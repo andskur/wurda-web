@@ -279,6 +279,40 @@ a:hover {
   cursor: not-allowed;
 }
 
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.copy-btn:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.copy-btn-dark {
+  background: transparent;
+  border-color: var(--text-muted);
+  color: var(--rune-fg);
+}
+
+.copy-btn-dark:hover {
+  background: #33312c;
+  border-color: var(--rune-fg);
+  color: var(--rune-fg);
+}
+
 @media (max-width: 720px) {
   :root {
     --gutter: 16px;

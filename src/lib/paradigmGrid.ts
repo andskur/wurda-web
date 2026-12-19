@@ -261,6 +261,27 @@ export function buildParadigmView(rows: ParadigmRow[]): ParadigmViewData {
   };
 }
 
+export function formatTableAsTsv(table: ParadigmTableBlock): string {
+  const header = [table.cornerHeader, ...table.columns].join("\t");
+  const lines = table.rows.map((row) =>
+    [row.label, ...row.cells.map((cell) => (cell.length === 0 ? "–" : cell.map((f) => f.form).join(", ")))].join("\t"),
+  );
+  return [header, ...lines].join("\n");
+}
+
+export function formatLeftoverAsTsv(rows: LeftoverSlotRow[]): string {
+  const lines = rows.map((row) =>
+    [row.label, row.forms.length === 0 ? "–" : row.forms.map((f) => f.form).join(", ")].join("\t"),
+  );
+  return ["Slot\tForms", ...lines].join("\n");
+}
+
+export function tableLabelKind(forms: ParadigmForm[]): "reconstructed" | "attested" | null {
+  if (forms.some((f) => f.label.kind === "reconstructed")) return "reconstructed";
+  if (forms.some((f) => f.label.kind === "attested")) return "attested";
+  return null;
+}
+
 export interface FlatDescendant { node: DescendantNode; depth: number; key: string; }
 
 export function flattenDescendants(

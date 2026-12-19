@@ -109,14 +109,14 @@ function SearchForm({
           <div className="example-links">
             <span>Examples from pack:</span>
             {examples.map((hit) => (
-              <button
+              <Link
                 key={hit.entry_id}
-                type="button"
+                to={`/?${toSearchParams({ q: hit.lemma, mode: "auto", lang, typos }).toString()}`}
                 className="example-btn"
-                onClick={() => onSubmit({ q: hit.lemma, mode: "auto", lang, typos })}
+                draggable={false}
               >
                 {displayLemma(hit.lemma, hit.label)}
-              </button>
+              </Link>
             ))}
           </div>
         )}
@@ -254,19 +254,23 @@ export function SearchView() {
               <ul className="search-hit-list">
                 {current.result.hits.map((hit) => (
                   <li key={`${hit.entry_id}-${hit.matched.kind}`} className="search-hit-row">
-                    <Link to={entryHref(hit.entry_id)} className="search-hit-link">
-                      <div className="search-hit-main">
-                        <span className="search-hit-lemma">{displayLemma(hit.lemma, hit.label)}</span>
-                        {hit.gloss_preview && <span className="search-hit-gloss">{hit.gloss_preview}</span>}
-                        <span className="search-hit-meta">
-                          {formatPosLine(hit.pos, hit.gender, hit.class)} · matched on{" "}
-                          {formatMatchReason(hit.matched)}
-                        </span>
-                      </div>
-                      <div className="search-hit-right">
-                        <LabelPill label={hit.label} />
-                      </div>
-                    </Link>
+                    <div className="search-hit-main">
+                      <Link
+                        to={entryHref(hit.entry_id)}
+                        className="search-hit-lemma"
+                        draggable={false}
+                      >
+                        {displayLemma(hit.lemma, hit.label)}
+                      </Link>
+                      {hit.gloss_preview && <span className="search-hit-gloss">{hit.gloss_preview}</span>}
+                      <span className="search-hit-meta">
+                        {formatPosLine(hit.pos, hit.gender, hit.class)} · matched on{" "}
+                        {formatMatchReason(hit.matched)}
+                      </span>
+                    </div>
+                    <div className="search-hit-right">
+                      <LabelPill label={hit.label} />
+                    </div>
                   </li>
                 ))}
               </ul>
