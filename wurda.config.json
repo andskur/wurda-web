@@ -1,0 +1,16 @@
+{
+  "wurdaRepo": "https://github.com/andskur/wurda.git",
+  "wurdaSha": "b198b85f6d6416364a6e69eb0c48b70732ee0785",
+  "rustVersion": "1.100.1",
+  "wasmBindgenVersion": "0.2.130",
+  "minNodeMajor": 22,
+  "dataRelease": {
+    "repo": "andskur/wurda-lexicon-data",
+    "tag": "2026.10.01-1",
+    "baseUrl": "https://github.com/andskur/wurda-lexicon-data/releases/download/2026.10.01-1",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-lexicon-gem-pro-2026.10.01-1.wpk",
+    "packSig": "wurda-lexicon-gem-pro-2026.10.01-1.wpk.minisig"
+  }
+}
