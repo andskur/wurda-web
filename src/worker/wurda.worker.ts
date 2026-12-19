@@ -33,6 +33,9 @@ async function handleInit(): Promise<void> {
 
     const t0 = performance.now();
     engine?.free();
+    // Note: Core::open_builtin(..., true) checks internal pack format/integrity only.
+    // Release Ed25519 signature verification runs once at fetch time in scripts/fetch-pack.mjs;
+    // this local app trusts the same-origin files in /packs/.
     engine = new Wurda([packBytes]);
     const openMs = Math.round((performance.now() - t0) * 10) / 10;
 
