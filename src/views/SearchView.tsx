@@ -19,7 +19,6 @@ import type {
   SearchHit,
   SearchMode,
   SearchResult,
-  WurdaError,
 } from "../wasm/pkg/web/types";
 
 interface QueryOutcome {
@@ -27,7 +26,7 @@ interface QueryOutcome {
   result: SearchResult | null;
   analyse: AnalyseResult | null;
   elapsedMs: number | null;
-  error: WurdaError | null;
+  error: { code: string; message: string } | null;
 }
 
 function SearchForm({
@@ -198,20 +197,8 @@ export function SearchView() {
           result: null,
           analyse: null,
           error: {
-            code: "invalid_input",
+            code: "worker_error",
             message: err instanceof Error ? err.message : String(err),
-            details: {
-              pack_code: null,
-              field: null,
-              limit: null,
-              id: null,
-              character: null,
-              sound: null,
-              profile: null,
-              span: null,
-              candidates: null,
-              detail: null,
-            },
           },
         });
       });
