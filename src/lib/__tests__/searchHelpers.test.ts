@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  formatMatchReason,
+  getAvailableLanguages,
+  parseSearchParams,
+  toSearchParams,
+} from "../searchHelpers";
+
+describe("searchHelpers", () => {
+  it("formats every match reason", () => {
+    expect(formatMatchReason({ kind: "headword" })).toBe("headword");
+    expect(formatMatchReason({ kind: "headword_exact" })).toBe("headword (exact)");
+    expect(formatMatchReason({ kind: "headword_prefix" })).toBe("headword (prefix)");
+    expect(formatMatchReason({ kind: "headword_typo", edits: 1 })).toBe("headword (1 edit)");
+    expect(formatMatchReason({ kind: "headword_typo", edits: 2 })).toBe("headword (2 edits)");
+    expect(formatMatchReason({ kind: "gloss", sense: "s1" })).toBe("gloss (s1)");
+    expect(formatMatchReason({ kind: "form", slot: "Case=Nom|Number=Plur" })).toBe(
+      "form (Case=Nom|Number=Plur)",
+    );
+  });
+
+  it("round-trips URL query params", () => {
+    const parsed = parseSearchParams(new URLSearchParams("q=wolf&mode=gloss&lang=gem-pro&typos=0"));
+    expect(parsed).toEqual({ q: "wolf", mode: "gloss", lang: "gem-pro", typos: false });
+    expect(toSearchParams(parsed).toString()).toBe("q=wolf&mode=gloss&lang=gem-pro&typos=0");
+
+    const defaults = parseSearchParams(new URLSearchParams("q=swerd"));
+    expect(defaults).toEqual({ q: "swerd", mode: "auto", lang: "", typos: true });
+    expect(toSearchParams(defaults).toString()).toBe("q=swerd");
+  });
+
+  it("deduplicates and sorts languages across packs", () => {
+    const info = {
+      sdk_version: "0.1.0",
+      alphabet_version: "0.1.0",
+      morphology_version: "0.1.0",
+      prosody_version: "0.1.0",
+      lexicon_version: "0.1.0",
+      alphabet_rule_pack_version: "1",
+      morphology_table_pack_version: "1",
+      prosody_rule_pack_version: "1",
+      packs: [
+        {
+          data_version: "1",
+          format_major: 2,
+          format_minor: 0,
+          languages: ["non", "gem-pro"],
+          licence: "CC BY-SA 4.0",
+          attribution: "",
+          builder_version: "0.1.0",
+          alphabet_rule_pack: null,
+          morphology_table_pack: null,
+          orthography_majors: {},
+          counts: { entries: 0, senses: 0, forms: 0, names: 0, redirects: 0, etymology_links: 0, descendants: 0 },
+          sources: [],
+        },
+        {
+          data_version: "1",
+          format_major: 2,
+          format_minor: 0,
+          languages: ["gem-pro", "ang"],
+          licence: "CC BY-SA 4.0",
+          attribution: "",
+          builder_version: "0.1.0",
+          alphabet_rule_pack: null,
+          morphology_table_pack: null,
+          orthography_majors: {},
+          counts: { entries: 0, senses: 0, forms: 0, names: 0, redirects: 0, etymology_links: 0, descendants: 0 },
+          sources: [],
+        },
+      ],
+      warnings: [],
+      licences: [],
+      attribution: [],
+    };
+    expect(getAvailableLanguages(info)).toEqual(["ang", "gem-pro", "non"]);
+    expect(getAvailableLanguages(null)).toEqual([]);
+  });
+});

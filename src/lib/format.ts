@@ -23,8 +23,12 @@ export function formatInscriptions(label: Label): string[] {
 
 export function formatSlotChips(slot: string): string[] {
   return slot
-    .split(/[._\s]+/)
-    .map((part) => part.trim())
+    .split(/[|._\s]+/)
+    .map((part) => {
+      const trimmed = part.trim();
+      const eq = trimmed.indexOf("=");
+      return (eq >= 0 ? trimmed.slice(eq + 1) : trimmed).toLowerCase();
+    })
     .filter(Boolean);
 }
 
