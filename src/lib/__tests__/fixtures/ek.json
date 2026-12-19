@@ -1,0 +1,229 @@
+{
+  "format": 1,
+  "wurda": "0.1.0",
+  "command": "forms",
+  "ok": true,
+  "result": {
+    "entry_id": "gem-pro/ek-1",
+    "language": "gem-pro",
+    "lemma": "ek",
+    "pos": "pron",
+    "gender": null,
+    "class": "pron.full",
+    "rows": [
+      {
+        "slot": "Case=Nom|Number=Sing",
+        "forms": [
+          {
+            "form": "ek",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:ek"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Number=Sing",
+        "forms": [
+          {
+            "form": "mek",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:mek"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Number=Sing",
+        "forms": [
+          {
+            "form": "miz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:miz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Number=Sing",
+        "forms": [
+          {
+            "form": "miz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:miz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Number=Dual",
+        "forms": [
+          {
+            "form": "wet",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:wet"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Number=Dual",
+        "forms": [
+          {
+            "form": "unk",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:unk",
+              "elder-futhark.early@1:uŋk"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Number=Dual",
+        "forms": [
+          {
+            "form": "unkiz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:unkiz",
+              "elder-futhark.early@1:uŋkiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Number=Dual",
+        "forms": [
+          {
+            "form": "unkiz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:unkiz",
+              "elder-futhark.early@1:uŋkiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Number=Plur",
+        "forms": [
+          {
+            "form": "wīz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:wiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Number=Plur",
+        "forms": [
+          {
+            "form": "uns",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:uns"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Number=Plur",
+        "forms": [
+          {
+            "form": "unsiz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:unsiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Number=Plur",
+        "forms": [
+          {
+            "form": "unsiz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:unsiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      }
+    ],
+    "label": {
+      "kind": "reconstructed",
+      "inscriptions": [],
+      "checked_against": null
+    }
+  },
+  "error": null
+}

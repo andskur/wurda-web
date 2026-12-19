@@ -1,0 +1,262 @@
+{
+  "format": 1,
+  "wurda": "0.1.0",
+  "command": "forms",
+  "ok": true,
+  "result": {
+    "entry_id": "gem-pro/wulfaz-1",
+    "language": "gem-pro",
+    "lemma": "wulfaz",
+    "pos": "noun",
+    "gender": "masc",
+    "class": "noun.a.m",
+    "rows": [
+      {
+        "slot": "Case=Nom|Number=Sing",
+        "forms": [
+          {
+            "form": "wulfaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Number=Plur",
+        "forms": [
+          {
+            "form": "wulfōz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfoz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "wulfōs",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfos"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Voc|Number=Sing",
+        "forms": [
+          {
+            "form": "wulf",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulf"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Voc|Number=Plur",
+        "forms": [
+          {
+            "form": "wulfōz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfoz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "wulfōs",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfos"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Number=Sing",
+        "forms": [
+          {
+            "form": "wulfą",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfa"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Number=Plur",
+        "forms": [
+          {
+            "form": "wulfanz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfanz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Number=Sing",
+        "forms": [
+          {
+            "form": "wulfas",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfas"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "wulfis",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfis"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Number=Plur",
+        "forms": [
+          {
+            "form": "wulfǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Number=Sing",
+        "forms": [
+          {
+            "form": "wulfai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Number=Plur",
+        "forms": [
+          {
+            "form": "wulfamaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfamaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Number=Sing",
+        "forms": [
+          {
+            "form": "wulfō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Number=Plur",
+        "forms": [
+          {
+            "form": "wulfamiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:wulfamiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      }
+    ],
+    "label": {
+      "kind": "reconstructed",
+      "inscriptions": [],
+      "checked_against": null
+    }
+  },
+  "error": null
+}

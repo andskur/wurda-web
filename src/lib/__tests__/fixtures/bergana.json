@@ -1,0 +1,898 @@
+{
+  "format": 1,
+  "wurda": "0.1.0",
+  "command": "forms",
+  "ok": true,
+  "result": {
+    "entry_id": "gem-pro/bergana-1",
+    "language": "gem-pro",
+    "lemma": "berganą",
+    "pos": "verb",
+    "gender": null,
+    "class": "verb.st.3",
+    "rows": [
+      {
+        "slot": "VerbForm=Inf",
+        "forms": [
+          {
+            "form": "berganą",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergana"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "birgizi",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:birgizi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "birgidi",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:birgidi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Dual|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergōz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergoz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Dual|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergadiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergadiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergamaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergamaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "birgid",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:birgid"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergandi",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergadi",
+              "elder-futhark.early@1:bergandi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergaų",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergaiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergaiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Dual|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergaiw",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergaiw"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Dual|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergaidiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergaidiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergaim",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergaim"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergaid",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergaid"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergain",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergain"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Imp|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "berg",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:berg"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Imp|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergadau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergadau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Imp|Number=Dual|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergadiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergadiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Imp|Number=Plur|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "birgid",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:birgid"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Imp|Number=Plur|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "bergandau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergadau",
+              "elder-futhark.early@1:bergandau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=1|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "barg",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:barg"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=2|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "barht",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:barht"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "barg",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:barg"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Dual|Person=1|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgū",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgu"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Dual|Person=2|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgudiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgudiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=1|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgum",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgum"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=2|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgud",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgud"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=3|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgun",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgun"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=1|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgį̄",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=2|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgīz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgī",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Dual|Person=1|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgīw",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgiw"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Dual|Person=2|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgīdiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgidiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=1|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgīm",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgim"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=2|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgīd",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgid"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=3|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "burgīn",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burgin"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=1|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "bergai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "bergazai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergazai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "bergadai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergadai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=1|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "bergandai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergadai",
+              "elder-futhark.early@1:bergandai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=2|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "bergandai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergadai",
+              "elder-futhark.early@1:bergandai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=3|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "bergandai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergadai",
+              "elder-futhark.early@1:bergandai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "bergaizau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergaizau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "bergaidau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergaidau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=1|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "bergaindau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergaidau",
+              "elder-futhark.early@1:bergaindau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=2|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "bergaindau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergaidau",
+              "elder-futhark.early@1:bergaindau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=3|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "bergaindau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergaidau",
+              "elder-futhark.early@1:bergaindau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Tense=Pres|VerbForm=Part",
+        "forms": [
+          {
+            "form": "bergandz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:bergadz",
+              "elder-futhark.early@1:bergandz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Tense=Past|VerbForm=Part",
+        "forms": [
+          {
+            "form": "burganaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:burganaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      }
+    ],
+    "label": {
+      "kind": "reconstructed",
+      "inscriptions": [],
+      "checked_against": null
+    }
+  },
+  "error": null
+}

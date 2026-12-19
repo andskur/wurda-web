@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import { useWurda } from "../context/WurdaContext";
-import { displayLemma, formatSlotChips } from "../lib/format";
 import { buildParadigmView } from "../lib/paradigmGrid";
 import { buildWriteRequest } from "../lib/requests";
 import type { ParadigmForm, ParadigmRow } from "../wasm/pkg/web/types";
@@ -29,7 +28,7 @@ function FormCell({
       {forms.map((f, idx) => {
         const key = `${f.form}\0${idx}`;
         const active = selectedKey === key;
-        const text = displayLemma(f.form, f.label);
+        const suffix = idx < forms.length - 1 ? "," : "";
         return (
           <button
             key={key}
@@ -39,10 +38,13 @@ function FormCell({
             onMouseEnter={() => {
               if (!active) onSelect(f, key);
             }}
-            title={`${text} · ${f.label.kind}${f.origin ? ` · ${f.origin}` : ""}`}
+            title={`${f.form} · ${f.label.kind}${f.origin ? ` · ${f.origin}` : ""}`}
             aria-expanded={active}
           >
-            <span className="lemma">{text}</span>
+            <span className="lemma">
+              {f.form}
+              {suffix}
+            </span>
             {active && (
               <span className="form-popover">
                 <LabelPill label={f.label} />
@@ -92,77 +94,103 @@ export function ParadigmTable({ rows }: { rows: ParadigmRow[] }) {
 
   const view = buildParadigmView(rows);
 
-  if (view.kind === "grid") {
-    return (
-      <div className="paradigm-scroll">
-        <table className="paradigm-table">
-          <thead>
-            <tr>
-              <th>Case</th>
-              {view.numbers.map((num) => (
-                <th key={num}>{num}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {view.cases.map((c) => (
-              <tr key={c}>
-                <th scope="row">{c}</th>
-                {view.numbers.map((num) => {
-                  const cellKey = `${c}|${num}`;
-                  const forms = view.cells[c]?.[num] ?? [];
+  return (
+    <div className="paradigm-views">
+      {view.summary.length > 0 && (
+        <dl className="paradigm-summary">
+          {view.summary.map((item) => (
+            <div key={item.label} className="paradigm-summary-item">
+              <dt>{item.label}</dt>
+              <dd className="lemma">{item.forms.map((f) => f.form).join(", ")}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {view.tables.map((block) => (
+        <div key={block.id} className="paradigm-block">
+          {block.title && <h3 className="paradigm-block-title">{block.title}</h3>}
+          <div className="paradigm-scroll">
+            <table className="paradigm-table">
+              <thead>
+                <tr>
+                  <th>{block.cornerHeader}</th>
+                  {block.columns.map((col) => (
+                    <th key={col}>{col}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {block.rows.map((row) => (
+                  <tr key={row.label}>
+                    <th scope="row">{row.label}</th>
+                    {row.cells.map((forms, colIdx) => {
+                      const col = block.columns[colIdx];
+                      const cellKey = `${block.id}|${row.label}|${col}`;
+                      return (
+                        <td key={cellKey}>
+                          <FormCell
+                            forms={forms}
+                            pairing={pairing}
+                            selectedKey={selected?.cellKey === cellKey ? selected.formKey : null}
+                            runeText={
+                              selected?.cellKey === cellKey ? runeCache[selected.form] : undefined
+                            }
+                            runeLoading={
+                              selected?.cellKey === cellKey && loadingForm === selected.form
+                            }
+                            onSelect={(f, fk) => handleSelect(cellKey, f, fk)}
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))}
+
+      {view.leftover.length > 0 && (
+        <div className="paradigm-block">
+          {view.tables.length > 0 && <h3 className="paradigm-block-title">Other forms</h3>}
+          <div className="paradigm-scroll">
+            <table className="paradigm-table">
+              <thead>
+                <tr>
+                  <th>Slot</th>
+                  <th>Forms</th>
+                </tr>
+              </thead>
+              <tbody>
+                {view.leftover.map((row) => {
+                  const cellKey = `leftover|${row.slot}`;
                   return (
-                    <td key={cellKey}>
-                      <FormCell
-                        forms={forms}
-                        pairing={pairing}
-                        selectedKey={selected?.cellKey === cellKey ? selected.formKey : null}
-                        runeText={selected?.cellKey === cellKey ? runeCache[selected.form] : undefined}
-                        runeLoading={
-                          selected?.cellKey === cellKey && loadingForm === selected.form
-                        }
-                        onSelect={(f, fk) => handleSelect(cellKey, f, fk)}
-                      />
-                    </td>
+                    <tr key={row.slot}>
+                      <th scope="row">{row.label}</th>
+                      <td>
+                        <FormCell
+                          forms={row.forms}
+                          pairing={pairing}
+                          selectedKey={selected?.cellKey === cellKey ? selected.formKey : null}
+                          runeText={
+                            selected?.cellKey === cellKey ? runeCache[selected.form] : undefined
+                          }
+                          runeLoading={
+                            selected?.cellKey === cellKey && loadingForm === selected.form
+                          }
+                          onSelect={(f, fk) => handleSelect(cellKey, f, fk)}
+                        />
+                      </td>
+                    </tr>
                   );
                 })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-  }
-
-  return (
-    <div className="paradigm-scroll">
-      <table className="paradigm-table">
-        <thead>
-          <tr>
-            <th>Slot</th>
-            <th>Forms</th>
-          </tr>
-        </thead>
-        <tbody>
-          {view.rows.map((row) => (
-            <tr key={row.slot}>
-              <th scope="row" title={row.slot}>
-                {formatSlotChips(row.slot).join(" · ") || row.slot}
-              </th>
-              <td>
-                <FormCell
-                  forms={row.forms}
-                  pairing={pairing}
-                  selectedKey={selected?.cellKey === row.slot ? selected.formKey : null}
-                  runeText={selected?.cellKey === row.slot ? runeCache[selected.form] : undefined}
-                  runeLoading={selected?.cellKey === row.slot && loadingForm === selected.form}
-                  onSelect={(f, fk) => handleSelect(row.slot, f, fk)}
-                />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
