@@ -46,6 +46,12 @@ Open the localhost URL printed by Vite.
 
 Lexicon `.wpk` packs and compiled wasm outputs are never committed to this repository; both `public/packs/` and `src/wasm/pkg/` are gitignored. All dictionary data comes from the signed `wurda-lexicon-data` release and carries CC BY-SA 4.0 attribution.
 
+## Trust Model
+
+- Release signature verification (`verifyRelease` against the built-in Ed25519 release public key for the manifest, pack, and both `.minisig` files) happens once at download time in `scripts/fetch-pack.mjs`.
+- In the local browser app, the Web Worker trusts same-origin files served from `/packs/` and passes the pack bytes to `new Wurda([packBytes])`, which checks internal pack format and integrity via `Core::open_builtin(..., true)` (not the release `.minisig` signatures). The `verification` object in `public/packs/pack-meta.json` records the fetch-time Node check rather than a fresh browser-side signature check.
+- If this app is ever adapted for a hosted deployment, also serve the manifest and `.minisig` files and run `verifyRelease` inside the worker before opening the pack.
+
 ## Licence
 
 All rights reserved.
