@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { Layout } from "./components/Layout";
 import { WurdaProvider } from "./context/WurdaContext";
+import { SearchView } from "./views/SearchView";
 
 function ViewPlaceholder({ title }: { title: string }) {
   return (
@@ -18,7 +19,7 @@ export function App() {
       <WurdaProvider>
         <Layout>
           <Routes>
-            <Route path="/" element={<ViewPlaceholder title="Search" />} />
+            <Route path="/" element={<SearchView />} />
             <Route path="/entry" element={<ViewPlaceholder title="Entry" />} />
             <Route path="/entry/*" element={<ViewPlaceholder title="Entry" />} />
             <Route path="/runes" element={<ViewPlaceholder title="Runes" />} />

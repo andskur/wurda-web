@@ -121,6 +121,7 @@ describe("format helpers", () => {
     expect(formatPosLine("noun", "m", "a-stem")).toBe("noun, m · a-stem");
     expect(formatPosLine("verb", null, null)).toBe("verb");
     expect(formatSlotChips("nom.pl")).toEqual(["nom", "pl"]);
+    expect(formatSlotChips("Case=Nom|Number=Sing")).toEqual(["nom", "sing"]);
     expect(entryHref("gem-pro/wulfaz-1")).toBe("/entry/gem-pro%2Fwulfaz-1");
     expect(scriptFontClass("got")).toBe("gothic");
     expect(scriptFontClass("gmq-pro")).toBe("runes");
