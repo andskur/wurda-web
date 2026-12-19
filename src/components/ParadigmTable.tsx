@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { useWurda } from "../context/WurdaContext";
-import { displayLemma } from "../lib/format";
+import { displayLemma, formatSlotChips } from "../lib/format";
 import { buildParadigmView } from "../lib/paradigmGrid";
 import { buildWriteRequest } from "../lib/requests";
 import type { ParadigmForm, ParadigmRow } from "../wasm/pkg/web/types";
@@ -146,7 +146,9 @@ export function ParadigmTable({ rows }: { rows: ParadigmRow[] }) {
         <tbody>
           {view.rows.map((row) => (
             <tr key={row.slot}>
-              <th scope="row">{row.slot}</th>
+              <th scope="row" title={row.slot}>
+                {formatSlotChips(row.slot).join(" · ") || row.slot}
+              </th>
               <td>
                 <FormCell
                   forms={row.forms}
