@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -70,9 +70,21 @@ function HitList({ hits }: { hits: ProsodyHit[] }) {
   );
 }
 
+function formatRhymeHeader(res: RhymeResult): string {
+  const label = res.loose ? `${res.kind} loose rhyme` : `${res.kind} rhyme`;
+  const rime =
+    res.kind === "half"
+      ? res.rime.coda
+        ? `-${res.rime.coda}-`
+        : "(no coda)"
+      : `-${res.rime.nucleus}${res.rime.coda}-`;
+  return `${label} ${rime} · ${res.total} word${res.total === 1 ? "" : "s"}`;
+}
+
 export function VerseView() {
   const { status, client, meta } = useWurda();
   const languages = getAvailableLanguages(meta?.info ?? null);
+  const requestSeqRef = useRef(0);
 
   const [word, setWord] = useState("");
   const [lang, setLang] = useState("");
@@ -93,6 +105,7 @@ export function VerseView() {
 
   async function runVerse(overrideLimit?: number) {
     if (!client || !word.trim()) return;
+    const reqId = ++requestSeqRef.current;
     const effectiveLimit = overrideLimit ?? limit;
     setLoading(true);
     const posList: Pos[] = pos ? [pos] : [];
@@ -123,11 +136,13 @@ export function VerseView() {
           }),
         ),
       ]);
+      if (reqId !== requestSeqRef.current) return;
       setAllitRes(aEnv.ok ? aEnv.result : null);
       setAllitErr(aEnv.ok ? null : aEnv.error);
       setRhymeRes(rEnv.ok ? rEnv.result : null);
       setRhymeErr(rEnv.ok ? null : rEnv.error);
     } catch (err: unknown) {
+      if (reqId !== requestSeqRef.current) return;
       const workerErr: SimpleError = {
         code: "worker_error",
         message: err instanceof Error ? err.message : String(err),
@@ -137,7 +152,9 @@ export function VerseView() {
       setRhymeRes(null);
       setRhymeErr(workerErr);
     } finally {
-      setLoading(false);
+      if (reqId === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }
 
@@ -301,12 +318,7 @@ export function VerseView() {
             <h2 className="section-heading" style={{ margin: 0 }}>
               Rhymes
             </h2>
-            {rhymeRes && (
-              <span className="verse-card-sub">
-                {rhymeRes.kind} rhyme -{rhymeRes.rime.nucleus}
-                {rhymeRes.rime.coda}- · {rhymeRes.total} word{rhymeRes.total === 1 ? "" : "s"}
-              </span>
-            )}
+            {rhymeRes && <span className="verse-card-sub">{formatRhymeHeader(rhymeRes)}</span>}
           </div>
           {rhymeErr && <ErrorBanner code={rhymeErr.code} message={rhymeErr.message} />}
           {rhymeRes ? (
