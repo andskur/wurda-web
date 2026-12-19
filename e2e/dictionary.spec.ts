@@ -51,6 +51,37 @@ test("walks Search, Entry, Runes, Verse, and About views", async ({ page }) => {
     await expect(page.getByLabel("Runic spelling")).toContainText("reconstructed");
     await expect(page.locator(".paradigm-table")).toContainText("wulfōs");
     await maybeShot(page, "entry.png");
+
+    // Full-pack verb, adjective, and gendered determiner tables
+    await page.goto("/entry/farn%C5%8Dn%C4%85");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("farnōną");
+    await expect(page.locator(".paradigm-summary")).toContainText("Infinitive");
+    await expect(page.locator(".paradigm-summary")).toContainText("Present participle");
+    await expect(page.locator(".paradigm-summary")).toContainText("Past participle");
+    await expect(page.locator(".paradigm-block-title")).toHaveText([
+      "Present active",
+      "Past active",
+      "Present passive",
+    ]);
+    await expect(page.locator(".paradigm-table")).toHaveCount(3);
+
+    await page.goto("/entry/g%C5%8Ddaz");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("gōdaz");
+    await expect(page.locator(".paradigm-summary")).toContainText("Comparative");
+    await expect(page.locator(".paradigm-summary")).toContainText("batizô");
+    await expect(page.locator(".paradigm-summary")).toContainText("Superlative");
+    await expect(page.locator(".paradigm-summary")).toContainText("batistaz");
+    await expect(page.locator(".paradigm-block-title")).toHaveText(["Strong", "Weak"]);
+    await expect(page.locator(".paradigm-table")).toHaveCount(2);
+
+    await page.goto("/entry/sa");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("sa");
+    await expect(page.locator(".paradigm-table")).toHaveCount(1);
+    const saFirstRow = page.locator(".paradigm-table tbody tr").first();
+    await expect(saFirstRow).toContainText("Nominative sg");
+    await expect(saFirstRow).toContainText("sa");
+    await expect(saFirstRow).toContainText("sō");
+    await expect(saFirstRow).toContainText("þat");
   } else {
     await searchInput.fill("sword");
     await page.getByRole("button", { name: "Search" }).click();
@@ -66,8 +97,25 @@ test("walks Search, Entry, Runes, Verse, and About views", async ({ page }) => {
     await list.getByRole("link", { name: /swerdą/i }).first().click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("swerdą");
     await expect(page.getByLabel("Runic spelling")).toContainText("reconstructed");
-    await expect(page.locator(".paradigm-table")).toContainText("Nom");
+    await expect(page.locator(".paradigm-table")).toContainText("Nominative");
     await maybeShot(page, "entry.png");
+
+    // Verb and adjective tables on fixture pack entries
+    await page.goto("/entry/beran%C4%85");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("beraną");
+    await expect(page.locator(".paradigm-block-title")).toHaveText([
+      "Present active",
+      "Past active",
+      "Present passive",
+    ]);
+    await expect(page.locator(".paradigm-table")).toHaveCount(3);
+
+    await page.goto("/entry/g%C5%8Ddaz");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("gōdaz");
+    await expect(page.locator(".paradigm-block-title")).toHaveText(["Strong", "Weak"]);
+    await expect(page.locator(".paradigm-table").first()).toContainText("Masculine");
+    await expect(page.locator(".paradigm-table").first()).toContainText("Feminine");
+    await expect(page.locator(".paradigm-table").first()).toContainText("Neuter");
   }
 
   // Empty search state
