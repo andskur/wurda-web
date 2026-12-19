@@ -213,12 +213,15 @@ test("supports selectable forms, Copy table TSV, Show runes, copy buttons, and p
   await toggle.check();
   const firstRunes = page.locator(".paradigm-table .form-runes").first();
   await expect(firstRunes).toContainText(/[\u16A0-\u16FF]/);
+  await expect(page.locator(".paradigm-runes-note")).toContainText("draft spelling rules");
+  await expect(page.locator(".paradigm-runes-note")).toContainText("reconstructed");
   if (FULL_PACK) {
     await expect(page.locator(".paradigm-table .form-runes").last()).toContainText(/[\u16A0-\u16FF]/);
     await maybeShot(page, "entry-wulfaz-runes.png");
   }
   await toggle.uncheck();
   await expect(page.locator(".paradigm-table .form-runes")).toHaveCount(0);
+  await expect(page.locator(".paradigm-runes-note")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Copy headword and runes" }).click();
   const headwordCopied = await page.evaluate(() => navigator.clipboard.readText());

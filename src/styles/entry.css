@@ -272,9 +272,30 @@
 
 .paradigm-toolbar {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.paradigm-toolbar-top {
+  display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.paradigm-runes-note {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.paradigm-rune-warnings {
+  margin: 0;
+  padding: 6px 10px 6px 24px;
+  border-radius: 6px;
+  background: var(--reconstructed-bg);
+  color: var(--reconstructed-fg);
+  font-size: 12px;
 }
 
 .paradigm-toggle {
@@ -373,6 +394,13 @@
 .form-runes {
   font-size: 15px;
   color: var(--text-secondary);
+}
+
+.form-rune-warn {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--reconstructed-fg);
 }
 
 .muted-dash {

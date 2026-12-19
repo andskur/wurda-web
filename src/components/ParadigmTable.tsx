@@ -11,6 +11,13 @@ import { buildWriteRequest } from "../lib/requests";
 import type { ParadigmForm, ParadigmRow } from "../wasm/pkg/web/types";
 import { CopyButton } from "./CopyButton";
 
+interface CachedRune {
+  text: string;
+  labelKind: string;
+  basisKind: string;
+  warnings: string[];
+}
+
 function FormCell({
   forms,
   showRunes,
@@ -20,13 +27,16 @@ function FormCell({
   forms: ParadigmForm[];
   showRunes: boolean;
   pairing?: string;
-  runeCache: Record<string, string>;
+  runeCache: Record<string, CachedRune>;
 }) {
   if (forms.length === 0) return <span className="muted-dash">–</span>;
 
-  const runes = showRunes && pairing
-    ? forms.map((f) => runeCache[`${pairing}\0${f.form}`] ?? "…").join(", ")
+  const entries = showRunes && pairing
+    ? forms.map((f) => runeCache[`${pairing}\0${f.form}`] ?? null)
     : null;
+  const cellWarnings = entries
+    ? Array.from(new Set(entries.flatMap((e) => e?.warnings ?? [])))
+    : [];
 
   return (
     <div className="form-cell">
@@ -43,7 +53,21 @@ function FormCell({
           </Fragment>
         ))}
       </div>
-      {runes !== null && <div className="form-runes runes">{runes}</div>}
+      {entries !== null && (
+        <div className="form-runes runes">
+          {entries.map((e) => e?.text ?? "…").join(", ")}
+          {cellWarnings.length > 0 && (
+            <span
+              className="form-rune-warn"
+              title={cellWarnings.join("; ")}
+              aria-label={`Warning: ${cellWarnings.join("; ")}`}
+            >
+              {" "}
+              (!)
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -57,8 +81,8 @@ export function ParadigmTable({ rows }: { rows: ParadigmRow[] }) {
   const { client, meta } = useWurda();
   const pairing = meta?.pairings[0]?.id;
   const [showRunes, setShowRunes] = useState(false);
-  const [runeCache, setRuneCache] = useState<Record<string, string>>({});
-  const cacheRef = useRef<Record<string, string>>({});
+  const [runeCache, setRuneCache] = useState<Record<string, CachedRune>>({});
+  const cacheRef = useRef<Record<string, CachedRune>>({});
 
   useEffect(() => {
     cacheRef.current = runeCache;
@@ -91,14 +115,24 @@ export function ParadigmTable({ rows }: { rows: ParadigmRow[] }) {
               const env = await client!.write(
                 buildWriteRequest({ textOrId: form, pairing, trace: false, maxAlternatives: 0 }),
               );
-              return env.ok ? ([`${pairing}\0${form}`, env.result.text] as const) : null;
+              return env.ok
+                ? ([
+                    `${pairing}\0${form}`,
+                    {
+                      text: env.result.text,
+                      labelKind: env.result.label.kind,
+                      basisKind: env.result.basis.kind,
+                      warnings: env.result.warnings.map((w) => w.message),
+                    },
+                  ] as const)
+                : null;
             } catch {
               return null;
             }
           }),
         );
         if (!active) return;
-        const updates: Record<string, string> = {};
+        const updates: Record<string, CachedRune> = {};
         for (const pair of entries) {
           if (pair) updates[pair[0]] = pair[1];
         }
@@ -114,6 +148,23 @@ export function ParadigmTable({ rows }: { rows: ParadigmRow[] }) {
     };
   }, [showRunes, client, pairing, uniqueForms]);
 
+  const runeSummary = useMemo(() => {
+    if (!showRunes || !pairing) return null;
+    const loaded = uniqueForms
+      .map((form) => runeCache[`${pairing}\0${form}`])
+      .filter((item): item is CachedRune => item !== undefined);
+    const labelKinds = Array.from(new Set(loaded.map((item) => item.labelKind)));
+    const basisKinds = Array.from(new Set(loaded.map((item) => item.basisKind)));
+    const warnedCount = loaded.filter((item) => item.warnings.length > 0).length;
+    const warnings = Array.from(new Set(loaded.flatMap((item) => item.warnings)));
+    return {
+      labelText: labelKinds.length > 0 ? labelKinds.join("/") : null,
+      basisText: basisKinds.length > 0 ? basisKinds.join("/") : null,
+      warnedCount,
+      warnings,
+    };
+  }, [showRunes, pairing, uniqueForms, runeCache]);
+
   if (rows.length === 0) {
     return <p className="entry-muted">No stored paradigm forms for this entry.</p>;
   }
@@ -122,14 +173,43 @@ export function ParadigmTable({ rows }: { rows: ParadigmRow[] }) {
     <div className="paradigm-views">
       {pairing && (
         <div className="paradigm-toolbar">
-          <label className="paradigm-toggle">
-            <input
-              type="checkbox"
-              checked={showRunes}
-              onChange={(e) => setShowRunes(e.target.checked)}
-            />
-            <span>Show runes</span>
-          </label>
+          <div className="paradigm-toolbar-top">
+            <label className="paradigm-toggle">
+              <input
+                type="checkbox"
+                checked={showRunes}
+                onChange={(e) => setShowRunes(e.target.checked)}
+              />
+              <span>Show runes</span>
+            </label>
+            {runeSummary && (
+              <span className="paradigm-runes-note">
+                Runes:{" "}
+                {runeSummary.labelText ? `${runeSummary.labelText} · ` : ""}
+                {runeSummary.basisText ? `basis: ${runeSummary.basisText} · ` : ""}
+                draft spelling rules (pairing {pairing})
+                {runeSummary.warnedCount > 0 && (
+                  <>
+                    {" · "}
+                    <span
+                      className="form-rune-warn"
+                      title={runeSummary.warnings.join("; ")}
+                    >
+                      {runeSummary.warnedCount} form
+                      {runeSummary.warnedCount === 1 ? "" : "s"} with warnings
+                    </span>
+                  </>
+                )}
+              </span>
+            )}
+          </div>
+          {runeSummary && runeSummary.warnings.length > 0 && (
+            <ul className="paradigm-rune-warnings">
+              {runeSummary.warnings.map((msg, idx) => (
+                <li key={idx}>{msg}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
