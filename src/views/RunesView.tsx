@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { useWurda } from "../context/WurdaContext";
@@ -275,7 +276,10 @@ export function RunesView() {
           {writeRes && (
             <div>
               <div className="rune-panel runes-output-panel">
-                <div className="runes-big">{writeRes.text}</div>
+                <div className="runes-output-head">
+                  <div className="runes-big">{writeRes.text}</div>
+                  <CopyButton label="Copy" ariaLabel="Copy runes" variant="dark" text={writeRes.text} />
+                </div>
                 <div className="runes-translit">{writeRes.transliteration}</div>
               </div>
               <div className="runes-meta-line">
@@ -501,8 +505,11 @@ export function RunesView() {
 
         {translitErr && <ErrorBanner code={translitErr.code} message={translitErr.message} />}
         {translitRes && (
-          <div className={translitRes.reverse ? "translit-output runes" : "translit-output"}>
-            {translitRes.output}
+          <div className="translit-output-row">
+            <div className={translitRes.reverse ? "translit-output runes" : "translit-output"}>
+              {translitRes.output}
+            </div>
+            <CopyButton label="Copy" ariaLabel="Copy transliteration" text={translitRes.output} />
           </div>
         )}
       </section>

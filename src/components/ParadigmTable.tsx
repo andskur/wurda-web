@@ -1,160 +1,218 @@
-import { useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 import { useWurda } from "../context/WurdaContext";
-import { buildParadigmView } from "../lib/paradigmGrid";
+import {
+  buildParadigmView,
+  formatLeftoverAsTsv,
+  formatTableAsTsv,
+  tableLabelKind,
+} from "../lib/paradigmGrid";
 import { buildWriteRequest } from "../lib/requests";
 import type { ParadigmForm, ParadigmRow } from "../wasm/pkg/web/types";
-import { LabelPill } from "./LabelPill";
+import { CopyButton } from "./CopyButton";
 
 function FormCell({
   forms,
+  showRunes,
   pairing,
-  onSelect,
-  selectedKey,
-  runeText,
-  runeLoading,
+  runeCache,
 }: {
   forms: ParadigmForm[];
+  showRunes: boolean;
   pairing?: string;
-  onSelect: (form: ParadigmForm, key: string) => void;
-  selectedKey: string | null;
-  runeText?: string;
-  runeLoading: boolean;
+  runeCache: Record<string, string>;
 }) {
   if (forms.length === 0) return <span className="muted-dash">–</span>;
 
+  const runes = showRunes && pairing
+    ? forms.map((f) => runeCache[`${pairing}\0${f.form}`] ?? "…").join(", ")
+    : null;
+
   return (
-    <div className="form-cell-stack">
-      {forms.map((f, idx) => {
-        const key = `${f.form}\0${idx}`;
-        const active = selectedKey === key;
-        const suffix = idx < forms.length - 1 ? "," : "";
-        return (
-          <button
-            key={key}
-            type="button"
-            className={active ? "form-btn active" : "form-btn"}
-            onClick={() => onSelect(f, key)}
-            onMouseEnter={() => {
-              if (!active) onSelect(f, key);
-            }}
-            title={`${f.form} · ${f.label.kind}${f.origin ? ` · ${f.origin}` : ""}`}
-            aria-expanded={active}
-          >
-            <span className="lemma">
+    <div className="form-cell">
+      <div className="form-line">
+        {forms.map((f, idx) => (
+          <Fragment key={`${f.form}\0${idx}`}>
+            {idx > 0 && ", "}
+            <span className="form-word lemma" title={`Origin: ${f.origin}`}>
               {f.form}
-              {suffix}
             </span>
-            {active && (
-              <span className="form-popover">
-                <LabelPill label={f.label} />
-                <span className="form-origin">Origin: {f.origin}</span>
-                {pairing && (
-                  <span className="form-runes runes">
-                    {runeLoading ? "…" : runeText ?? ""}
-                  </span>
-                )}
-              </span>
+            {f.label.kind === "attested" && (
+              <span className="pill pill-attested form-attested-tag">attested</span>
             )}
-          </button>
-        );
-      })}
+          </Fragment>
+        ))}
+      </div>
+      {runes !== null && <div className="form-runes runes">{runes}</div>}
     </div>
   );
+}
+
+function TableLabelBadge({ kind }: { kind: "reconstructed" | "attested" | null }) {
+  if (!kind) return null;
+  return <span className={`pill pill-${kind}`}>{kind}</span>;
 }
 
 export function ParadigmTable({ rows }: { rows: ParadigmRow[] }) {
   const { client, meta } = useWurda();
   const pairing = meta?.pairings[0]?.id;
-  const [selected, setSelected] = useState<{ cellKey: string; formKey: string; form: string } | null>(
-    null,
-  );
+  const [showRunes, setShowRunes] = useState(false);
   const [runeCache, setRuneCache] = useState<Record<string, string>>({});
-  const [loadingForm, setLoadingForm] = useState<string | null>(null);
+  const cacheRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    cacheRef.current = runeCache;
+  }, [runeCache]);
+
+  const view = useMemo(() => buildParadigmView(rows), [rows]);
+
+  const uniqueForms = useMemo(() => {
+    const seen = new Set<string>();
+    for (const row of rows) {
+      for (const f of row.forms) seen.add(f.form);
+    }
+    return Array.from(seen);
+  }, [rows]);
+
+  useEffect(() => {
+    if (!showRunes || !client || !pairing) return;
+    let active = true;
+    const missing = uniqueForms.filter((form) => !(`${pairing}\0${form}` in cacheRef.current));
+    if (missing.length === 0) return;
+
+    async function loadChunks() {
+      const chunkSize = 12;
+      for (let i = 0; i < missing.length; i += chunkSize) {
+        if (!active) return;
+        const batch = missing.slice(i, i + chunkSize);
+        const entries = await Promise.all(
+          batch.map(async (form) => {
+            try {
+              const env = await client!.write(
+                buildWriteRequest({ textOrId: form, pairing, trace: false, maxAlternatives: 0 }),
+              );
+              return env.ok ? ([`${pairing}\0${form}`, env.result.text] as const) : null;
+            } catch {
+              return null;
+            }
+          }),
+        );
+        if (!active) return;
+        const updates: Record<string, string> = {};
+        for (const pair of entries) {
+          if (pair) updates[pair[0]] = pair[1];
+        }
+        if (Object.keys(updates).length > 0) {
+          setRuneCache((prev) => ({ ...prev, ...updates }));
+        }
+      }
+    }
+
+    void loadChunks();
+    return () => {
+      active = false;
+    };
+  }, [showRunes, client, pairing, uniqueForms]);
 
   if (rows.length === 0) {
     return <p className="entry-muted">No stored paradigm forms for this entry.</p>;
   }
 
-  function handleSelect(cellKey: string, form: ParadigmForm, formKey: string) {
-    setSelected({ cellKey, formKey, form: form.form });
-    if (!client || !pairing || form.form in runeCache) return;
-    setLoadingForm(form.form);
-    void client
-      .write(buildWriteRequest({ textOrId: form.form, pairing, trace: false, maxAlternatives: 0 }))
-      .then((env) => {
-        if (env.ok) {
-          setRuneCache((prev) => ({ ...prev, [form.form]: env.result.text }));
-        }
-      })
-      .finally(() => {
-        setLoadingForm((prev) => (prev === form.form ? null : prev));
-      });
-  }
-
-  const view = buildParadigmView(rows);
-
   return (
     <div className="paradigm-views">
+      {pairing && (
+        <div className="paradigm-toolbar">
+          <label className="paradigm-toggle">
+            <input
+              type="checkbox"
+              checked={showRunes}
+              onChange={(e) => setShowRunes(e.target.checked)}
+            />
+            <span>Show runes</span>
+          </label>
+        </div>
+      )}
+
       {view.summary.length > 0 && (
         <dl className="paradigm-summary">
           {view.summary.map((item) => (
             <div key={item.label} className="paradigm-summary-item">
               <dt>{item.label}</dt>
-              <dd className="lemma">{item.forms.map((f) => f.form).join(", ")}</dd>
+              <dd>
+                <FormCell
+                  forms={item.forms}
+                  showRunes={showRunes}
+                  pairing={pairing}
+                  runeCache={runeCache}
+                />
+              </dd>
             </div>
           ))}
         </dl>
       )}
 
-      {view.tables.map((block) => (
-        <div key={block.id} className="paradigm-block">
-          {block.title && <h3 className="paradigm-block-title">{block.title}</h3>}
-          <div className="paradigm-scroll">
-            <table className="paradigm-table">
-              <thead>
-                <tr>
-                  <th>{block.cornerHeader}</th>
-                  {block.columns.map((col) => (
-                    <th key={col}>{col}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {block.rows.map((row) => (
-                  <tr key={row.label}>
-                    <th scope="row">{row.label}</th>
-                    {row.cells.map((forms, colIdx) => {
-                      const col = block.columns[colIdx];
-                      const cellKey = `${block.id}|${row.label}|${col}`;
-                      return (
-                        <td key={cellKey}>
+      {view.tables.map((block) => {
+        const forms = block.rows.flatMap((r) => r.cells.flat());
+        const kind = tableLabelKind(forms);
+        return (
+          <div key={block.id} className="paradigm-block">
+            <div className="paradigm-block-head">
+              <div className="paradigm-block-meta">
+                {block.title && <h3 className="paradigm-block-title">{block.title}</h3>}
+                <TableLabelBadge kind={kind} />
+              </div>
+              <CopyButton
+                label="Copy table"
+                ariaLabel={block.title ? `Copy ${block.title} table` : "Copy table"}
+                text={formatTableAsTsv(block)}
+              />
+            </div>
+            <div className="paradigm-scroll">
+              <table className="paradigm-table">
+                <thead>
+                  <tr>
+                    <th>{block.cornerHeader}</th>
+                    {block.columns.map((col) => (
+                      <th key={col}>{col}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row) => (
+                    <tr key={row.label}>
+                      <th scope="row">{row.label}</th>
+                      {row.cells.map((cell, colIdx) => (
+                        <td key={`${block.id}|${row.label}|${block.columns[colIdx]}`}>
                           <FormCell
-                            forms={forms}
+                            forms={cell}
+                            showRunes={showRunes}
                             pairing={pairing}
-                            selectedKey={selected?.cellKey === cellKey ? selected.formKey : null}
-                            runeText={
-                              selected?.cellKey === cellKey ? runeCache[selected.form] : undefined
-                            }
-                            runeLoading={
-                              selected?.cellKey === cellKey && loadingForm === selected.form
-                            }
-                            onSelect={(f, fk) => handleSelect(cellKey, f, fk)}
+                            runeCache={runeCache}
                           />
                         </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
 
       {view.leftover.length > 0 && (
         <div className="paradigm-block">
-          {view.tables.length > 0 && <h3 className="paradigm-block-title">Other forms</h3>}
+          <div className="paradigm-block-head">
+            <div className="paradigm-block-meta">
+              {view.tables.length > 0 && <h3 className="paradigm-block-title">Other forms</h3>}
+              <TableLabelBadge kind={tableLabelKind(view.leftover.flatMap((r) => r.forms))} />
+            </div>
+            <CopyButton
+              label="Copy table"
+              ariaLabel="Copy other forms table"
+              text={formatLeftoverAsTsv(view.leftover)}
+            />
+          </div>
           <div className="paradigm-scroll">
             <table className="paradigm-table">
               <thead>
@@ -164,28 +222,19 @@ export function ParadigmTable({ rows }: { rows: ParadigmRow[] }) {
                 </tr>
               </thead>
               <tbody>
-                {view.leftover.map((row) => {
-                  const cellKey = `leftover|${row.slot}`;
-                  return (
-                    <tr key={row.slot}>
-                      <th scope="row">{row.label}</th>
-                      <td>
-                        <FormCell
-                          forms={row.forms}
-                          pairing={pairing}
-                          selectedKey={selected?.cellKey === cellKey ? selected.formKey : null}
-                          runeText={
-                            selected?.cellKey === cellKey ? runeCache[selected.form] : undefined
-                          }
-                          runeLoading={
-                            selected?.cellKey === cellKey && loadingForm === selected.form
-                          }
-                          onSelect={(f, fk) => handleSelect(cellKey, f, fk)}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
+                {view.leftover.map((row) => (
+                  <tr key={row.slot}>
+                    <th scope="row">{row.label}</th>
+                    <td>
+                      <FormCell
+                        forms={row.forms}
+                        showRunes={showRunes}
+                        pairing={pairing}
+                        runeCache={runeCache}
+                      />
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

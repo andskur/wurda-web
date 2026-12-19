@@ -72,6 +72,13 @@
   margin-bottom: 16px;
 }
 
+.runes-output-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .runes-big {
   font-family: var(--font-runic);
   font-size: 38px;
@@ -232,7 +239,15 @@
   color: var(--text-muted);
 }
 
+.translit-output-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .translit-output {
+  flex: 1;
+  min-width: 0;
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 8px;

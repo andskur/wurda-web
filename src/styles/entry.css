@@ -23,6 +23,13 @@
   min-width: 0;
 }
 
+.entry-headword-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .entry-headword {
   margin: 0;
   font-family: var(--font-serif);
@@ -263,11 +270,43 @@
   color: var(--ink);
 }
 
+.paradigm-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.paradigm-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
 .paradigm-block {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+}
+
+.paradigm-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.paradigm-block-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .paradigm-block-title {
@@ -310,44 +349,30 @@
   white-space: nowrap;
 }
 
-.form-cell-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.form-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  border: 1px solid transparent;
-  background: transparent;
-  padding: 3px 6px;
-  border-radius: 6px;
-  cursor: pointer;
-  color: var(--ink);
-  font-size: 15px;
-  text-align: left;
-}
-
-.form-btn:hover,
-.form-btn.active {
-  background: var(--bg-surface);
-  border-color: var(--border);
-}
-
-.form-popover {
+.form-cell {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
-  color: var(--text-secondary);
+}
+
+.form-line {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.form-word {
+  color: var(--ink);
+}
+
+.form-attested-tag {
+  margin-left: 5px;
+  font-size: 11px;
+  padding: 1px 6px;
 }
 
 .form-runes {
-  font-size: 16px;
-  color: var(--ink);
+  font-size: 15px;
+  color: var(--text-secondary);
 }
 
 .muted-dash {
@@ -429,7 +454,14 @@
     flex-direction: column;
   }
 
-  .entry-headword {
+  .entry-headword-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.entry-headword {
     font-size: 38px;
   }
 

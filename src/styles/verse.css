@@ -106,25 +106,28 @@
 }
 
 .verse-hit-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--border);
+  color: var(--ink);
 }
 
 .verse-hit-row:last-child {
   border-bottom: none;
 }
 
-.verse-hit-link {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0;
+.verse-lemma-link {
+  align-self: flex-start;
   color: var(--ink);
+  text-decoration: none;
 }
 
-.verse-hit-link:hover {
+.verse-lemma-link:hover {
   color: var(--accent-hover);
-  text-decoration: none;
+  text-decoration: underline;
 }
 
 .verse-hit-main {

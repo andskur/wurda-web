@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   buildParadigmView,
   flattenDescendants,
+  formatLeftoverAsTsv,
+  formatTableAsTsv,
   humanSlot,
   parseSlotFeatures,
+  tableLabelKind,
   type ParadigmViewData,
 } from "../paradigmGrid";
 import type { DescendantNode, Label, ParadigmForm, ParadigmResult, ParadigmRow } from "../../wasm/pkg/web/types";
@@ -183,6 +186,29 @@ describe("paradigmGrid", () => {
     expect(c.leftover.map((l) => l.label)).toEqual(["accusative"]);
     assertExactlyOnce(cRows, c);
     expect(buildParadigmView([])).toEqual({ kind: "other", summary: [], tables: [], leftover: [] });
+  });
+
+  it("formats tables and leftover rows as TSV and derives table label kind", () => {
+    const f = buildParadigmView(fixtureRows(farnonaFixture as { result: ParadigmResult }));
+    const tsv = formatTableAsTsv(f.tables[0]).split("\n");
+    expect(tsv[0]).toBe("\tIndicative\tSubjunctive\tImperative");
+    expect(tsv[1]).toBe("1st sg\tfarnō\tfarnǭ\t–");
+    expect(tsv[2]).toBe("2nd sg\tfarnōsi\tfarnōs\tfarnō");
+
+    const w = buildParadigmView(fixtureRows(wulfazFixture as { result: ParadigmResult }));
+    const wTsv = formatTableAsTsv(w.tables[0]).split("\n");
+    expect(wTsv[0]).toBe("Case\tSingular\tPlural");
+    expect(wTsv[1]).toBe("Nominative\twulfaz\twulfōz, wulfōs");
+
+    expect(formatLeftoverAsTsv([{ slot: "Case=Acc", label: "accusative", forms: makeRow("Case=Acc", "sek").forms }]))
+      .toBe("Slot\tForms\naccusative\tsek");
+
+    const attestedForm: ParadigmForm = { form: "ek", origin: "inscription", rune_keys: [], label: { kind: "attested", inscriptions: [], checked_against: null } };
+    const reconForm: ParadigmForm = makeRow("Case=Nom", "a").forms[0];
+    expect(tableLabelKind([])).toBeNull();
+    expect(tableLabelKind([reconForm])).toBe("reconstructed");
+    expect(tableLabelKind([reconForm, attestedForm])).toBe("reconstructed");
+    expect(tableLabelKind([attestedForm])).toBe("attested");
   });
 
   it("caps descendants tree by depth and node count", () => {

@@ -54,16 +54,16 @@ function HitList({ hits }: { hits: ProsodyHit[] }) {
     <ul className="verse-hit-list">
       {hits.map((hit) => (
         <li key={hit.entry_id} className="verse-hit-row">
-          <Link to={entryHref(hit.entry_id)} className="verse-hit-link">
-            <div className="verse-hit-main">
+          <div className="verse-hit-main">
+            <Link to={entryHref(hit.entry_id)} className="verse-lemma-link" draggable={false}>
               <VerseLemma hit={hit} />
-              <span className="verse-meta">
-                {hit.gloss_preview ? `${hit.gloss_preview} · ` : ""}
-                {formatPosLine(hit.pos, hit.gender, hit.class)}
-              </span>
-            </div>
-            <LabelPill label={hit.label} showInscriptions={false} />
-          </Link>
+            </Link>
+            <span className="verse-meta">
+              {hit.gloss_preview ? `${hit.gloss_preview} · ` : ""}
+              {formatPosLine(hit.pos, hit.gender, hit.class)}
+            </span>
+          </div>
+          <LabelPill label={hit.label} showInscriptions={false} />
         </li>
       ))}
     </ul>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { CopyButton } from "../components/CopyButton";
 import { DescendantsTree } from "../components/DescendantsTree";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { EtymologyTree } from "../components/EtymologyTree";
@@ -239,9 +240,20 @@ export function EntryView() {
         <>
           <header className="entry-hero">
             <div className="entry-hero-left">
-              <h1 className="entry-headword">
-                {displayLemma(current.found.lemma, current.found.label)}
-              </h1>
+              <div className="entry-headword-row">
+                <h1 className="entry-headword">
+                  {displayLemma(current.found.lemma, current.found.label)}
+                </h1>
+                <CopyButton
+                  label="Copy"
+                  ariaLabel="Copy headword and runes"
+                  text={
+                    current.found.runes
+                      ? `${displayLemma(current.found.lemma, current.found.label)} ${current.found.runes.text}`
+                      : displayLemma(current.found.lemma, current.found.label)
+                  }
+                />
+              </div>
               <LabelPill label={current.found.label} />
               <div className="entry-class-line">
                 {formatPosLine(current.found.pos, current.found.gender, current.found.class)}
