@@ -1,0 +1,1148 @@
+{
+  "format": 1,
+  "wurda": "0.1.0",
+  "command": "forms",
+  "ok": true,
+  "result": {
+    "entry_id": "gem-pro/hwarjaz-1",
+    "language": "gem-pro",
+    "lemma": "hwarjaz",
+    "pos": "det",
+    "gender": null,
+    "class": "adj.ja",
+    "rows": [
+      {
+        "slot": "Case=Acc|Gender=Fem|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjōz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjoz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Fem|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjōnunz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjonunz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Fem|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjǭ",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Fem|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjōnų",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjonu"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Masc|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjanz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjanz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Masc|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjanunz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjanunz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Masc|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjanǭ",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Masc|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjanų",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjanu"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Neut|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Neut|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjōnō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjono"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Neut|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarją",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarja"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "hwarjat",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjat"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "hwarjatō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjato"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Neut|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjô",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Fem|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaimaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaimaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Fem|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjōmaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjomaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Fem|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaizōi",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaizoi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Fem|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjōni",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjoni"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Masc|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaimaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaimaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Masc|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjammaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjamaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Masc|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjammai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjamai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Masc|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarini",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarini"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Neut|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaimaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaimaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Neut|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjammaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjamaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Neut|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjammai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjamai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Neut|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarini",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarini"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Fem|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaizǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Fem|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjōnǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjono"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Fem|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaizōz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaizoz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Fem|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjōniz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjoniz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Masc|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaizǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Masc|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjanǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Masc|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjas",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjas"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "hwaris",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwaris"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Masc|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwariniz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwariniz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Neut|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaizǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Neut|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjanǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Neut|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjas",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjas"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "hwaris",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwaris"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Neut|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwariniz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwariniz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Fem|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaimiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaimiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Fem|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjōmiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjomiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Fem|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaizō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Fem|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjōnē",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjone"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Masc|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaimiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaimiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Masc|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjammiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjamiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Masc|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjanō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Masc|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarinē",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarine"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Neut|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaimiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaimiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Neut|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjammiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjamiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Neut|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjanō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Neut|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarinē",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarine"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Fem|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjôz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjoz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Fem|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjōniz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjoniz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Fem|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Fem|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjǭ",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Masc|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Masc|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjaniz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaniz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Masc|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Masc|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjô",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Neut|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarjō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Neut|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjōnō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjono"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Neut|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "hwarją",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarja"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "hwarjat",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjat"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "hwarjatō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjato"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Neut|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "hwarjô",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarjo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Degree=Cmp",
+        "forms": [
+          {
+            "form": "hwarizô",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwarizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Degree=Sup",
+        "forms": [
+          {
+            "form": "hwaristaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:hwaristaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      }
+    ],
+    "label": {
+      "kind": "reconstructed",
+      "inscriptions": [],
+      "checked_against": null
+    }
+  },
+  "error": null
+}

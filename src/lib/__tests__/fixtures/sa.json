@@ -1,0 +1,532 @@
+{
+  "format": 1,
+  "wurda": "0.1.0",
+  "command": "forms",
+  "ok": true,
+  "result": {
+    "entry_id": "gem-pro/sa-1",
+    "language": "gem-pro",
+    "lemma": "sa",
+    "pos": "det",
+    "gender": null,
+    "class": "pron.full",
+    "rows": [
+      {
+        "slot": "Case=Nom|Gender=Masc|Number=Sing",
+        "forms": [
+          {
+            "form": "sa",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:sa"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Fem|Number=Sing",
+        "forms": [
+          {
+            "form": "sō",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:so"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Neut|Number=Sing",
+        "forms": [
+          {
+            "form": "þat",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þat"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Masc|Number=Sing",
+        "forms": [
+          {
+            "form": "þanǭ",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Fem|Number=Sing",
+        "forms": [
+          {
+            "form": "þǭ",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Neut|Number=Sing",
+        "forms": [
+          {
+            "form": "þat",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þat"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Masc|Number=Sing",
+        "forms": [
+          {
+            "form": "þas",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þas"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Fem|Number=Sing",
+        "forms": [
+          {
+            "form": "þaizōz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þaizoz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Neut|Number=Sing",
+        "forms": [
+          {
+            "form": "þas",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þas"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Masc|Number=Sing",
+        "forms": [
+          {
+            "form": "þammai",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þamai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Fem|Number=Sing",
+        "forms": [
+          {
+            "form": "þaizōi",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þaizoi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Neut|Number=Sing",
+        "forms": [
+          {
+            "form": "þammai",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þamai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Masc|Number=Sing",
+        "forms": [
+          {
+            "form": "þanō",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Fem|Number=Sing",
+        "forms": [
+          {
+            "form": "þaizō",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þaizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Neut|Number=Sing",
+        "forms": [
+          {
+            "form": "þanō",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Masc|Number=Plur",
+        "forms": [
+          {
+            "form": "þai",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Fem|Number=Plur",
+        "forms": [
+          {
+            "form": "þôz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þoz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Neut|Number=Plur",
+        "forms": [
+          {
+            "form": "þō",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Masc|Number=Plur",
+        "forms": [
+          {
+            "form": "þanz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þanz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Fem|Number=Plur",
+        "forms": [
+          {
+            "form": "þōz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þoz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Neut|Number=Plur",
+        "forms": [
+          {
+            "form": "þō",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Masc|Number=Plur",
+        "forms": [
+          {
+            "form": "þaizǫ̂",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þaizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Fem|Number=Plur",
+        "forms": [
+          {
+            "form": "þaizǫ̂",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þaizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Neut|Number=Plur",
+        "forms": [
+          {
+            "form": "þaizǫ̂",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þaizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Masc|Number=Plur",
+        "forms": [
+          {
+            "form": "þaimaz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þaimaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Fem|Number=Plur",
+        "forms": [
+          {
+            "form": "þaimaz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þaimaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Neut|Number=Plur",
+        "forms": [
+          {
+            "form": "þaimaz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þaimaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Masc|Number=Plur",
+        "forms": [
+          {
+            "form": "þaimiz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þaimiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Fem|Number=Plur",
+        "forms": [
+          {
+            "form": "þaimiz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þaimiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Neut|Number=Plur",
+        "forms": [
+          {
+            "form": "þaimiz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:þaimiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      }
+    ],
+    "label": {
+      "kind": "reconstructed",
+      "inscriptions": [],
+      "checked_against": null
+    }
+  },
+  "error": null
+}

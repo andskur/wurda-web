@@ -1,0 +1,890 @@
+{
+  "format": 1,
+  "wurda": "0.1.0",
+  "command": "forms",
+  "ok": true,
+  "result": {
+    "entry_id": "gem-pro/farnona-1",
+    "language": "gem-pro",
+    "lemma": "farnōną",
+    "pos": "verb",
+    "gender": null,
+    "class": "verb.wk.2",
+    "rows": [
+      {
+        "slot": "VerbForm=Inf",
+        "forms": [
+          {
+            "form": "farnōną",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnona"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farno"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōsi",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnosi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōþi",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnoþi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Dual|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōs",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnos"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Dual|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōþiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnoþiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōmaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnomaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōþ",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnoþ"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōnþi",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnonþi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnǭ",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farno"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōs",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnos"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farno"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Dual|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōw",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnow"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Dual|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōþiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnoþiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōm",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnom"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōþ",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnoþ"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōn",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnon"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Imp|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farno"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Imp|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōþau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnoþau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Imp|Number=Dual|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōþiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnoþiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Imp|Number=Plur|Person=2|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōþ",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnoþ"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Imp|Number=Plur|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōnþau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnonþau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=1|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdǭ",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=2|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodez"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdē",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnode"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Dual|Person=1|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdū",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodedu"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Dual|Person=2|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdudiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodedudiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=1|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdum",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodedum"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=2|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdud",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodedud"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=3|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdun",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodedun"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=1|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdį̄",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodedi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=2|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdīz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodediz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdī",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodedi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Dual|Person=1|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdīw",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodediw"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Dual|Person=2|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdīdiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodedidiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=1|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdīm",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodedim"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=2|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdīd",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodedid"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=3|Tense=Past|VerbForm=Fin|Voice=Act",
+        "forms": [
+          {
+            "form": "farnōdēdīn",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodedin"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=1|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "farnōi",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnoi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "farnōsai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnosai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "farnōþai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnoþai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=1|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "farnōnþai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnonþai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=2|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "farnōnþai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnonþai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Ind|Number=Plur|Person=3|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "farnōnþai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnonþai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=2|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "farnōsau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnosau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "farnōþau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnoþau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=1|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "farnōnþau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnonþau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=2|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "farnōnþau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnonþau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Mood=Sub|Number=Plur|Person=3|Tense=Pres|VerbForm=Fin|Voice=Pass",
+        "forms": [
+          {
+            "form": "farnōnþau",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnonþau"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Tense=Pres|VerbForm=Part",
+        "forms": [
+          {
+            "form": "farnōndz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodz",
+              "elder-futhark.early@1:farnondz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Tense=Past|VerbForm=Part",
+        "forms": [
+          {
+            "form": "farnōdaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:farnodaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      }
+    ],
+    "label": {
+      "kind": "reconstructed",
+      "inscriptions": [],
+      "checked_against": null
+    }
+  },
+  "error": null
+}

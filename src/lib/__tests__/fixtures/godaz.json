@@ -1,0 +1,1148 @@
+{
+  "format": 1,
+  "wurda": "0.1.0",
+  "command": "forms",
+  "ok": true,
+  "result": {
+    "entry_id": "gem-pro/godaz-1",
+    "language": "gem-pro",
+    "lemma": "gōdaz",
+    "pos": "adj",
+    "gender": null,
+    "class": "adj.a",
+    "rows": [
+      {
+        "slot": "Case=Nom|Gender=Masc|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Fem|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Neut|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdą",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:goda"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "gōdat",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godat"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "gōdatō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godato"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Masc|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdanǭ",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Fem|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdǭ",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Neut|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdą",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:goda"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "gōdat",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godat"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "gōdatō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godato"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Masc|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdas",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godas"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "gōdis",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godis"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Fem|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaizōz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaizoz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Neut|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdas",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godas"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          },
+          {
+            "form": "gōdis",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godis"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Masc|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdammai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godamai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Fem|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaizōi",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaizoi"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Neut|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdammai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godamai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Masc|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdanō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Fem|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaizō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Neut|Number=Sing|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdanō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Masc|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdai",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godai"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Fem|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdôz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godoz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Neut|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Masc|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdanz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godanz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Fem|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdōz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godoz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Neut|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Masc|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaizǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Fem|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaizǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Neut|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaizǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Masc|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaimaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaimaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Fem|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaimaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaimaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Neut|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaimaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaimaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Masc|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaimiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaimiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Fem|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaimiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaimiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Neut|Number=Plur|Strength=Strong",
+        "forms": [
+          {
+            "form": "gōdaimiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaimiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Masc|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdô",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Fem|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdǭ",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Neut|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdô",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Masc|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdanų",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godanu"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Fem|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdōnų",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godonu"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Neut|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdô",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Masc|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdiniz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godiniz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Fem|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdōniz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godoniz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Neut|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdiniz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godiniz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Masc|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdini",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godini"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Fem|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdōni",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godoni"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Neut|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdini",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godini"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Masc|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdinē",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godine"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Fem|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdōnē",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godone"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Neut|Number=Sing|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdinē",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godine"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Masc|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdaniz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godaniz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Fem|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdōniz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godoniz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Nom|Gender=Neut|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdōnō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godono"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Masc|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdanunz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godanunz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Fem|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdōnunz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godonunz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Acc|Gender=Neut|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdōnō",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godono"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Masc|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdanǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Fem|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdōnǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godono"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Gen|Gender=Neut|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdanǫ̂",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godano"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Masc|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdammaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godamaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Fem|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdōmaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godomaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Dat|Gender=Neut|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdammaz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godamaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Masc|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdammiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godamiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Fem|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdōmiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godomiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Case=Ins|Gender=Neut|Number=Plur|Strength=Weak",
+        "forms": [
+          {
+            "form": "gōdammiz",
+            "origin": "generated",
+            "rune_keys": [
+              "elder-futhark.early@1:godamiz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Degree=Cmp",
+        "forms": [
+          {
+            "form": "batizô",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:batizo"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      },
+      {
+        "slot": "Degree=Sup",
+        "forms": [
+          {
+            "form": "batistaz",
+            "origin": "overridden",
+            "rune_keys": [
+              "elder-futhark.early@1:batistaz"
+            ],
+            "label": {
+              "kind": "reconstructed",
+              "inscriptions": [],
+              "checked_against": null
+            }
+          }
+        ]
+      }
+    ],
+    "label": {
+      "kind": "reconstructed",
+      "inscriptions": [],
+      "checked_against": null
+    }
+  },
+  "error": null
+}
