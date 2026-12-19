@@ -65,6 +65,22 @@
   opacity: 0.85;
 }
 
+.entry-rune-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--bg-page);
+}
+
+.entry-rune-warnings {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  color: var(--reconstructed-bg);
+}
+
 .entry-rune-link {
   color: var(--bg-page);
   font-size: 13px;

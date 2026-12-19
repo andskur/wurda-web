@@ -53,8 +53,12 @@ interface EntryState {
   found: EntryDetail | null;
   ambiguous: EntrySummary[] | null;
   paradigm: ParadigmResult | null;
-  etymology: EtymologyResult | null;
   error: { code: string; message: string } | null;
+}
+
+interface EtymologyState {
+  key: string;
+  result: EtymologyResult | null;
 }
 
 export function EntryView() {
@@ -73,8 +77,9 @@ export function EntryView() {
   const [depth, setDepth] = useState(2);
   const [lookup, setLookup] = useState("");
   const [entryState, setEntryState] = useState<EntryState | null>(null);
+  const [etymState, setEtymState] = useState<EtymologyState | null>(null);
   const lastEntry = readLastEntry();
-  const stateKey = `${targetId}\0${depth}`;
+  const stateKey = targetId;
 
   useEffect(() => {
     if (!targetId || status !== "ready" || !client) return;
@@ -90,7 +95,6 @@ export function EntryView() {
             found: null,
             ambiguous: null,
             paradigm: null,
-            etymology: null,
             error: env.error,
           });
           return;
@@ -101,24 +105,19 @@ export function EntryView() {
             found: null,
             ambiguous: env.result.ambiguous,
             paradigm: null,
-            etymology: null,
             error: null,
           });
           return;
         }
         const detail = env.result.found;
         writeLastEntry(detail.id);
-        const [parEnv, etymEnv] = await Promise.all([
-          client.paradigm(buildParadigmRequest(detail.id)),
-          client.etymology(buildEtymologyRequest({ id: detail.id, maxDepth: depth })),
-        ]);
+        const parEnv = await client.paradigm(buildParadigmRequest(detail.id));
         if (!active) return;
         setEntryState({
           key: stateKey,
           found: detail,
           ambiguous: null,
           paradigm: parEnv.ok ? parEnv.result : null,
-          etymology: etymEnv.ok ? etymEnv.result : null,
           error: null,
         });
       })
@@ -129,7 +128,6 @@ export function EntryView() {
           found: null,
           ambiguous: null,
           paradigm: null,
-          etymology: null,
           error: {
             code: "worker_error",
             message: err instanceof Error ? err.message : String(err),
@@ -140,7 +138,34 @@ export function EntryView() {
     return () => {
       active = false;
     };
-  }, [status, client, targetId, depth, stateKey]);
+  }, [status, client, targetId, stateKey]);
+
+  const current = entryState?.key === stateKey ? entryState : null;
+  const foundId = current?.found?.id ?? null;
+  const etymKey = foundId ? `${foundId}\0${depth}` : "";
+
+  useEffect(() => {
+    if (!foundId || status !== "ready" || !client) return;
+    let active = true;
+    void client
+      .etymology(buildEtymologyRequest({ id: foundId, maxDepth: depth }))
+      .then((env) => {
+        if (!active) return;
+        setEtymState({
+          key: etymKey,
+          result: env.ok ? env.result : null,
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setEtymState({ key: etymKey, result: null });
+      });
+    return () => {
+      active = false;
+    };
+  }, [status, client, foundId, depth, etymKey]);
+
+  const currentEtym = etymState?.key === etymKey ? etymState.result : null;
 
   function handleLookup(event: FormEvent) {
     event.preventDefault();
@@ -176,8 +201,6 @@ export function EntryView() {
       </div>
     );
   }
-
-  const current = entryState?.key === stateKey ? entryState : null;
 
   return (
     <div className="entry-page">
@@ -230,6 +253,17 @@ export function EntryView() {
               <div className="rune-panel entry-rune-panel" aria-label="Runic spelling">
                 <div className="entry-runes-large">{current.found.runes.text}</div>
                 <div className="entry-translit">{current.found.runes.transliteration}</div>
+                <div className="entry-rune-meta">
+                  <LabelPill label={current.found.runes.label} showInscriptions={false} />
+                  <span>basis: {current.found.runes.basis.kind} (draft spelling rules)</span>
+                </div>
+                {current.found.runes.warnings.length > 0 && (
+                  <ul className="entry-rune-warnings">
+                    {current.found.runes.warnings.map((w, idx) => (
+                      <li key={`${w.kind}-${idx}`}>{w.message}</li>
+                    ))}
+                  </ul>
+                )}
                 <Link
                   to={`/runes?write=${encodeURIComponent(current.found.id)}`}
                   className="entry-rune-link"
@@ -301,8 +335,8 @@ export function EntryView() {
                   </ul>
                 )}
 
-                {current.etymology && (
-                  <EtymologyTree etym={current.etymology} depth={depth} onDepthChange={setDepth} />
+                {currentEtym && (
+                  <EtymologyTree etym={currentEtym} depth={depth} onDepthChange={setDepth} />
                 )}
               </section>
 
