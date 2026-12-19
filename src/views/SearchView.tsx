@@ -140,9 +140,17 @@ export function SearchView() {
   useEffect(() => {
     if (status !== "ready" || !client) return;
     let active = true;
-    void client.search(buildSearchRequest({ query: "a", mode: "headword", limit: 4 })).then((env) => {
+    void client.search(buildSearchRequest({ query: "a", mode: "headword", limit: 20 })).then((env) => {
       if (active && env.ok) {
-        setExamples(env.result.hits);
+        const seen = new Set<string>();
+        const unique: SearchHit[] = [];
+        for (const hit of env.result.hits) {
+          if (hit.lemma.length < 3 || seen.has(hit.lemma)) continue;
+          seen.add(hit.lemma);
+          unique.push(hit);
+          if (unique.length >= 4) break;
+        }
+        setExamples(unique);
       }
     });
     return () => {
