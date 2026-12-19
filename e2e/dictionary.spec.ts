@@ -39,6 +39,7 @@ test("walks Search, Entry, Runes, Verse, and About views", async ({ page }) => {
   if (FULL_PACK) {
     await searchInput.fill("wolf");
     await page.getByRole("button", { name: "Search" }).click();
+    await expect(page).toHaveURL(/\?q=wolf/);
     const list = page.getByLabel("Search results");
     await expect(list).toContainText("wulfaz");
     await expect(list).toContainText(/frek[ôōǭ]/);
@@ -47,17 +48,24 @@ test("walks Search, Entry, Runes, Verse, and About views", async ({ page }) => {
 
     await list.getByRole("link", { name: /wulfaz/i }).first().click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfaz");
+    await expect(page.getByLabel("Runic spelling")).toContainText("reconstructed");
     await expect(page.locator(".paradigm-table")).toContainText("wulfōs");
     await maybeShot(page, "entry.png");
   } else {
     await searchInput.fill("sword");
     await page.getByRole("button", { name: "Search" }).click();
+    await expect(page).toHaveURL(/\?q=sword/);
     const list = page.getByLabel("Search results");
     await expect(list).toContainText("swerdą");
     await maybeShot(page, "search.png");
 
+    // Verify Form analysis card on an inflected form query
+    await searchInput.fill("swerdą");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page.getByLabel("Form analysis")).toContainText("is a form of");
     await list.getByRole("link", { name: /swerdą/i }).first().click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("swerdą");
+    await expect(page.getByLabel("Runic spelling")).toContainText("reconstructed");
     await expect(page.locator(".paradigm-table")).toContainText("Nom");
     await maybeShot(page, "entry.png");
   }
@@ -88,10 +96,16 @@ test("walks Search, Entry, Runes, Verse, and About views", async ({ page }) => {
   await page.getByRole("button", { name: "Find", exact: true }).click();
   await expect(page.getByLabel("Alliterates")).toContainText(/stave h/i);
   if (FULL_PACK) {
-    await expect(page.getByLabel("Rhymes")).toContainText(/rhyme -arj-/i);
+    await expect(page.getByLabel("Rhymes")).toContainText(/full rhyme -arj-/i);
     await expect(page.getByLabel("Rhymes").locator(".verse-hit-row").first()).toBeVisible();
   }
   await maybeShot(page, "verse.png");
+
+  if (FULL_PACK) {
+    await page.getByRole("button", { name: "Half rhyme" }).click();
+    await page.getByRole("button", { name: "Find", exact: true }).click();
+    await expect(page.getByLabel("Rhymes")).toContainText(/half rhyme -rj-/i);
+  }
 
   // About view + capture real-pack Chrome openMs
   await page.getByRole("link", { name: "About", exact: true }).click();
