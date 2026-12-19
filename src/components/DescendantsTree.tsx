@@ -1,0 +1,51 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+
+import { entryHref, scriptFontClass } from "../lib/format";
+import { flattenDescendants } from "../lib/paradigmGrid";
+import type { DescendantNode } from "../wasm/pkg/web/types";
+
+export function DescendantsTree({ nodes }: { nodes: DescendantNode[] }) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (nodes.length === 0) {
+    return <p className="entry-muted">No descendants recorded.</p>;
+  }
+
+  const { items, truncated } = flattenDescendants(
+    nodes,
+    expanded ? { maxDepth: 12, maxNodes: 400 } : { maxDepth: 2, maxNodes: 40 },
+  );
+
+  return (
+    <div className="desc-tree-wrap">
+      <ul className="desc-list">
+        {items.map(({ node, depth, key }) => {
+          const fontCls = scriptFontClass(node.lang);
+          return (
+            <li key={key} className="desc-item" style={{ paddingLeft: `${depth * 14}px` }}>
+              <span className="desc-lang">{node.lang}</span>{" "}
+              {node.target_id ? (
+                <Link to={entryHref(node.target_id)} className={fontCls}>
+                  {node.term}
+                </Link>
+              ) : (
+                <span className={fontCls}>{node.term}</span>
+              )}
+              {node.uncertain && <span className="entry-muted"> (?)</span>}
+            </li>
+          );
+        })}
+      </ul>
+
+      {(truncated || expanded) && (
+        <button type="button" className="link-btn" onClick={() => setExpanded((prev) => !prev)}>
+          {expanded ? "Show fewer descendants" : "Show full tree"}
+        </button>
+      )}
+      {expanded && truncated && (
+        <p className="entry-muted">Display capped at 400 nodes to keep the page responsive.</p>
+      )}
+    </div>
+  );
+}
