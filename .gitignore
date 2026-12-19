@@ -1,0 +1,8 @@
+node_modules/
+dist/
+src/wasm/pkg/
+public/packs/
+.cache/
+playwright-report/
+test-results/
+.DS_Store
