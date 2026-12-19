@@ -1,0 +1,43 @@
+import type { Label } from "../wasm/pkg/web/types";
+
+export function displayLemma(lemma: string, label: Label): string {
+  if (label.kind === "reconstructed" && !lemma.startsWith("*")) {
+    return `*${lemma}`;
+  }
+  return lemma;
+}
+
+export function formatPosLine(pos: string, gender: string | null, cls: string | null): string {
+  const head = gender ? `${pos}, ${gender}` : pos;
+  return cls ? `${head} · ${cls}` : head;
+}
+
+export function formatInscriptions(label: Label): string[] {
+  return label.inscriptions.map((item) => {
+    if (typeof item === "string") {
+      return item;
+    }
+    return item.reading_id ? `${item.id} (${item.reading_id})` : item.id;
+  });
+}
+
+export function formatSlotChips(slot: string): string[] {
+  return slot
+    .split(/[._\s]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+export function entryHref(idOrLemma: string): string {
+  return `/entry/${encodeURIComponent(idOrLemma)}`;
+}
+
+export function scriptFontClass(lang: string): string {
+  if (lang === "got") {
+    return "gothic";
+  }
+  if (lang.includes("runr") || lang === "gmq-pro") {
+    return "runes";
+  }
+  return "lemma";
+}

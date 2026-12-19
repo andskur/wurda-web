@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+
+import { WurdaClient, type WorkerLike } from "../client";
+import type { WorkerReadyPayload, WorkerRequestMessage, WorkerResponseMessage } from "../protocol";
+
+class FakeWorker implements WorkerLike {
+  sent: WorkerRequestMessage[] = [];
+  terminated = false;
+  private listeners = new Set<(event: MessageEvent<WorkerResponseMessage>) => void>();
+
+  postMessage(message: WorkerRequestMessage): void {
+    this.sent.push(message);
+  }
+
+  addEventListener(_type: "message", listener: (event: MessageEvent<WorkerResponseMessage>) => void): void {
+    this.listeners.add(listener);
+  }
+
+  removeEventListener(
+    _type: "message",
+    listener: (event: MessageEvent<WorkerResponseMessage>) => void,
+  ): void {
+    this.listeners.delete(listener);
+  }
+
+  terminate(): void {
+    this.terminated = true;
+  }
+
+  emit(data: WorkerResponseMessage): void {
+    const event = { data } as MessageEvent<WorkerResponseMessage>;
+    for (const listener of this.listeners) {
+      listener(event);
+    }
+  }
+}
+
+const sampleReady: WorkerReadyPayload = {
+  packMeta: { file: "fixture.wpk", fixture: true, verification: null },
+  openMs: 12.3,
+  info: {
+    sdk_version: "0.1.0",
+    alphabet_version: "0.1.0",
+    morphology_version: "0.1.0",
+    prosody_version: "0.1.0",
+    lexicon_version: "0.1.0",
+    alphabet_rule_pack_version: "1",
+    morphology_table_pack_version: "1",
+    prosody_rule_pack_version: "1",
+    packs: [],
+    warnings: [],
+    licences: ["CC BY-SA 4.0"],
+    attribution: ["Test attribution"],
+  },
+  scripts: [],
+  pairings: [],
+  profiles: {
+    rule_pack_version: "1",
+    phonology: [],
+    orthography: [],
+    transliteration: [],
+    pairings: [],
+  },
+};
+
+describe("WurdaClient", () => {
+  it("initializes and correlates out-of-order responses", async () => {
+    const worker = new FakeWorker();
+    const client = new WurdaClient(worker);
+
+    const readyPromise = client.init();
+    expect(worker.sent).toEqual([{ type: "init" }]);
+    worker.emit({ type: "ready", payload: sampleReady });
+    await expect(readyPromise).resolves.toEqual(sampleReady);
+
+    const p1 = client.search({ query: "wolf" });
+    const p2 = client.info();
+    const req1 = worker.sent[1];
+    const req2 = worker.sent[2];
+    if (req1.type !== "call" || req2.type !== "call") throw new Error("expected call messages");
+
+    worker.emit({
+      type: "result",
+      id: req2.id,
+      envelope: { format: 1, wurda: "0.1.0", command: "info", ok: true, result: sampleReady.info, error: null },
+    });
+    worker.emit({
+      type: "result",
+      id: req1.id,
+      envelope: {
+        format: 1,
+        wurda: "0.1.0",
+        command: "search",
+        ok: true,
+        result: { hits: [], truncated: false },
+        error: null,
+      },
+    });
+
+    const [searchEnv, infoEnv] = await Promise.all([p1, p2]);
+    expect(searchEnv.ok).toBe(true);
+    expect(infoEnv.ok).toBe(true);
+    client.dispose();
+    expect(worker.terminated).toBe(true);
+  });
+
+  it("rejects calls before init, on init error, and on dispose", async () => {
+    const w1 = new FakeWorker();
+    const c1 = new WurdaClient(w1);
+    await expect(c1.info()).rejects.toThrow(/not ready/i);
+
+    const initP = c1.init();
+    w1.emit({ type: "init-error", message: "boom" });
+    await expect(initP).rejects.toThrow("boom");
+
+    const w2 = new FakeWorker();
+    const c2 = new WurdaClient(w2);
+    const readyP = c2.init();
+    w2.emit({ type: "ready", payload: sampleReady });
+    await readyP;
+
+    const pending = c2.search({ query: "test" });
+    c2.dispose();
+    await expect(pending).rejects.toThrow(/disposed/i);
+  });
+});
