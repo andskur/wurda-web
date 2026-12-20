@@ -3,12 +3,14 @@ import type {
   AlliterateResult,
   AnalyseRequest,
   AnalyseResult,
+  AttestsResult,
   EntryRequest,
   EntryResult,
   Envelope,
   EtymologyRequest,
   EtymologyResult,
   InfoResult,
+  InscriptionResult,
   PairingSummary,
   ParadigmRequest,
   ParadigmResult,
@@ -27,10 +29,16 @@ import type {
   WriteResult,
 } from "../wasm/pkg/web/types";
 
+export interface InscriptionsPackMeta {
+  file: string;
+  verification: VerifyReleaseResult | null;
+}
+
 export interface PackMeta {
   file: string;
   fixture: boolean;
   verification: VerifyReleaseResult | null;
+  inscriptions?: InscriptionsPackMeta | null;
 }
 
 export interface WorkerReadyPayload {
@@ -52,6 +60,8 @@ export interface WorkerMethodMap {
   etymology: { arg: EtymologyRequest; env: Envelope<EtymologyResult, "etymology"> };
   paradigm: { arg: ParadigmRequest | string; env: Envelope<ParadigmResult, "forms"> };
   analyse: { arg: AnalyseRequest; env: Envelope<AnalyseResult, "analyse"> };
+  attestations: { arg: string; env: Envelope<AttestsResult, "attests"> };
+  inscription: { arg: string; env: Envelope<InscriptionResult, "inscription"> };
   write: { arg: WriteRequest; env: Envelope<WriteResult, "write"> };
   read: { arg: ReadRequest; env: Envelope<ReadResult, "read"> };
   transliterate: { arg: TranslitRequest; env: Envelope<TranslitResult, "translit"> };

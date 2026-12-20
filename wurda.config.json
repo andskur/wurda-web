@@ -1,6 +1,6 @@
 {
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "fffef247cf43d2ce6c360f1b162ae69b83486455",
+  "wurdaSha": "e4e3c91cec4990b1b91748fbb7b0adee8d734be9",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
@@ -12,5 +12,14 @@
     "manifestSig": "manifest.json.minisig",
     "pack": "wurda-lexicon-gem-pro-2026.10.01-1.wpk",
     "packSig": "wurda-lexicon-gem-pro-2026.10.01-1.wpk.minisig"
+  },
+  "inscriptionsRelease": {
+    "repo": "andskur/wurda-inscriptions",
+    "tag": "2026.12.20-1",
+    "baseUrl": "https://github.com/andskur/wurda-inscriptions/releases/download/2026.12.20-1",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-inscriptions-2026.12.20-1.wpk",
+    "packSig": "wurda-inscriptions-2026.12.20-1.wpk.minisig"
   }
 }

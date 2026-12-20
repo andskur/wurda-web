@@ -56,12 +56,32 @@
   color: var(--text-secondary);
 }
 
+.search-toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
 .typo-toggle {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
   color: var(--ink);
+}
+
+.typo-toggle-disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.search-results-attribution {
+  padding: 0 24px 16px;
+}
+
+.search-results-attribution .rundata-attribution {
+  margin-top: 0;
 }
 
 .example-links {

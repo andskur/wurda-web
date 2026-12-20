@@ -75,10 +75,70 @@ describe("WurdaClient", () => {
 
     const p1 = client.search({ query: "wolf" });
     const p2 = client.info();
+    const p3 = client.attestations("gem-pro/harjaz-1");
+    const p4 = client.inscription("DR 207");
     const req1 = worker.sent[1];
     const req2 = worker.sent[2];
-    if (req1.type !== "call" || req2.type !== "call") throw new Error("expected call messages");
+    const req3 = worker.sent[3];
+    const req4 = worker.sent[4];
+    if (req1.type !== "call" || req2.type !== "call" || req3.type !== "call" || req4.type !== "call") {
+      throw new Error("expected call messages");
+    }
 
+    worker.emit({
+      type: "result",
+      id: req4.id,
+      envelope: {
+        format: 1,
+        wurda: "0.2.0",
+        command: "inscription",
+        ok: false,
+        result: null,
+        error: {
+          code: "not_available",
+          message: "no inscriptions pack",
+          details: {
+            pack_code: null,
+            field: null,
+            limit: null,
+            id: null,
+            character: null,
+            sound: null,
+            profile: null,
+            span: null,
+            candidates: null,
+            detail: null,
+          },
+        },
+      },
+    });
+    worker.emit({
+      type: "result",
+      id: req3.id,
+      envelope: {
+        format: 1,
+        wurda: "0.2.0",
+        command: "attests",
+        ok: false,
+        result: null,
+        error: {
+          code: "not_available",
+          message: "no inscriptions pack",
+          details: {
+            pack_code: null,
+            field: null,
+            limit: null,
+            id: null,
+            character: null,
+            sound: null,
+            profile: null,
+            span: null,
+            candidates: null,
+            detail: null,
+          },
+        },
+      },
+    });
     worker.emit({
       type: "result",
       id: req2.id,
@@ -97,9 +157,11 @@ describe("WurdaClient", () => {
       },
     });
 
-    const [searchEnv, infoEnv] = await Promise.all([p1, p2]);
+    const [searchEnv, infoEnv, attEnv, insEnv] = await Promise.all([p1, p2, p3, p4]);
     expect(searchEnv.ok).toBe(true);
     expect(infoEnv.ok).toBe(true);
+    expect(attEnv.ok).toBe(false);
+    expect(insEnv.ok).toBe(false);
     client.dispose();
     expect(worker.terminated).toBe(true);
   });

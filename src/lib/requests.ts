@@ -26,6 +26,7 @@ export function buildSearchRequest(input: {
   mode?: SearchMode;
   limit?: number;
   typos?: boolean;
+  attestedOnly?: boolean;
 }): SearchRequest {
   const req: SearchRequest = { query: input.query.trim() };
   const lang = cleanOpt(input.language);
@@ -33,6 +34,7 @@ export function buildSearchRequest(input: {
   if (input.mode) req.mode = input.mode;
   if (input.limit !== undefined) req.limit = input.limit;
   if (input.typos !== undefined) req.typos = input.typos;
+  if (input.attestedOnly) req.attested_only = true;
   return req;
 }
 

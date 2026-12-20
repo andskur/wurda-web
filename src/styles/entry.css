@@ -477,6 +477,53 @@
   gap: 10px;
 }
 
+.attested-in-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.attestations-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.attestations-table th,
+.attestations-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.attestations-table thead th {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.attestations-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.attestation-signum {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.attestation-form {
+  font-family: var(--font-serif);
+  white-space: nowrap;
+}
+
+.attestation-compound-prefix {
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+
 @media (max-width: 820px) {
   .entry-hero {
     flex-direction: column;

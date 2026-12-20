@@ -17,6 +17,26 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+async function fetchOptionalInscriptions(packMeta: PackMeta): Promise<{
+  bytes: Uint8Array | null;
+  effectiveMeta: PackMeta;
+}> {
+  const insFile = packMeta.inscriptions?.file;
+  if (!insFile) {
+    return { bytes: null, effectiveMeta: { ...packMeta, inscriptions: null } };
+  }
+  try {
+    const res = await fetch(`/packs/${insFile}`);
+    if (!res.ok) {
+      return { bytes: null, effectiveMeta: { ...packMeta, inscriptions: null } };
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return { bytes, effectiveMeta: packMeta };
+  } catch {
+    return { bytes: null, effectiveMeta: { ...packMeta, inscriptions: null } };
+  }
+}
+
 async function handleInit(): Promise<void> {
   try {
     const metaRes = await fetch("/packs/pack-meta.json");
@@ -24,7 +44,10 @@ async function handleInit(): Promise<void> {
       throw new Error(`Failed to fetch pack metadata (HTTP ${metaRes.status}). Run npm run setup.`);
     }
     const packMeta = (await metaRes.json()) as PackMeta;
-    const packRes = await fetch(`/packs/${packMeta.file}`);
+    const [packRes, insResult] = await Promise.all([
+      fetch(`/packs/${packMeta.file}`),
+      fetchOptionalInscriptions(packMeta),
+    ]);
     if (!packRes.ok) {
       throw new Error(`Failed to fetch pack ${packMeta.file} (HTTP ${packRes.status}).`);
     }
@@ -33,10 +56,12 @@ async function handleInit(): Promise<void> {
 
     const t0 = performance.now();
     engine?.free();
-    // Note: Core::open_builtin(..., true) checks internal pack format/integrity only.
+    // Note: Core::open(..., verify_packs = true) checks internal pack format/integrity only.
     // Release Ed25519 signature verification runs once at fetch time in scripts/fetch-pack.mjs;
     // this local app trusts the same-origin files in /packs/.
-    engine = new Wurda([packBytes]);
+    engine = insResult.bytes
+      ? Wurda.withInscriptions([packBytes], insResult.bytes)
+      : new Wurda([packBytes]);
     const openMs = Math.round((performance.now() - t0) * 10) / 10;
 
     const infoEnv = engine.info();
@@ -51,7 +76,7 @@ async function handleInit(): Promise<void> {
     post({
       type: "ready",
       payload: {
-        packMeta,
+        packMeta: insResult.effectiveMeta,
         openMs,
         info: infoEnv.result,
         scripts: scriptsEnv.result,
@@ -84,6 +109,10 @@ function dispatch(w: Wurda, method: WorkerMethod, arg: unknown): unknown {
       return w.paradigm(arg as Parameters<Wurda["paradigm"]>[0]);
     case "analyse":
       return w.analyse(arg as Parameters<Wurda["analyse"]>[0]);
+    case "attestations":
+      return w.attestations(arg as string);
+    case "inscription":
+      return w.inscription(arg as string);
     case "write":
       return w.write(arg as Parameters<Wurda["write"]>[0]);
     case "read":

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
+import { RundataAttribution } from "../components/RundataAttribution";
 import { useWurda } from "../context/WurdaContext";
 import { displayLemma, entryHref, formatPosLine, formatSlotChips } from "../lib/format";
 import { buildAnalyseRequest, buildSearchRequest } from "../lib/requests";
@@ -33,12 +34,14 @@ function SearchForm({
   initial,
   languages,
   disabled,
+  hasInscriptions,
   examples,
   onSubmit,
 }: {
   initial: SearchQueryState;
   languages: string[];
   disabled: boolean;
+  hasInscriptions: boolean;
   examples: SearchHit[];
   onSubmit: (next: SearchQueryState) => void;
 }) {
@@ -46,10 +49,11 @@ function SearchForm({
   const [mode, setMode] = useState<SearchMode>(initial.mode);
   const [lang, setLang] = useState(initial.lang);
   const [typos, setTypos] = useState(initial.typos);
+  const [attestedOnly, setAttestedOnly] = useState(initial.attestedOnly);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    onSubmit({ q: inputQ, mode, lang, typos });
+    onSubmit({ q: inputQ, mode, lang, typos, attestedOnly });
   }
 
   return (
@@ -96,14 +100,33 @@ function SearchForm({
       </div>
 
       <div className="search-options-row">
-        <label className="typo-toggle">
-          <input
-            type="checkbox"
-            checked={typos}
-            onChange={(e) => setTypos(e.target.checked)}
-          />
-          <span>Allow typos</span>
-        </label>
+        <div className="search-toggles">
+          <label className="typo-toggle">
+            <input
+              type="checkbox"
+              checked={typos}
+              onChange={(e) => setTypos(e.target.checked)}
+            />
+            <span>Allow typos</span>
+          </label>
+
+          <label className={hasInscriptions ? "typo-toggle" : "typo-toggle typo-toggle-disabled"}>
+            <input
+              type="checkbox"
+              checked={attestedOnly && hasInscriptions}
+              disabled={!hasInscriptions}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setAttestedOnly(next);
+                onSubmit({ q: inputQ, mode, lang, typos, attestedOnly: next });
+              }}
+            />
+            <span>
+              Attested only
+              {!hasInscriptions ? " (no inscriptions pack)" : ""}
+            </span>
+          </label>
+        </div>
 
         {examples.length > 0 && (
           <div className="example-links">
@@ -111,7 +134,7 @@ function SearchForm({
             {examples.map((hit) => (
               <Link
                 key={hit.entry_id}
-                to={`/?${toSearchParams({ q: hit.lemma, mode: "auto", lang, typos }).toString()}`}
+                to={`/?${toSearchParams({ q: hit.lemma, mode: "auto", lang, typos, attestedOnly }).toString()}`}
                 className="example-btn"
                 draggable={false}
               >
@@ -130,7 +153,10 @@ export function SearchView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeQuery = parseSearchParams(searchParams);
   const trimmedQuery = activeQuery.q.trim();
-  const queryKey = `${trimmedQuery}\0${activeQuery.mode}\0${activeQuery.lang}\0${activeQuery.typos}`;
+  const inscriptionsPack = meta?.info.inscriptions_pack ?? null;
+  const hasInscriptions = Boolean(inscriptionsPack);
+  const shouldSearch = Boolean(trimmedQuery) || activeQuery.attestedOnly;
+  const queryKey = `${trimmedQuery}\0${activeQuery.mode}\0${activeQuery.lang}\0${activeQuery.typos}\0${activeQuery.attestedOnly}`;
 
   const [examples, setExamples] = useState<SearchHit[]>([]);
   const [outcome, setOutcome] = useState<QueryOutcome | null>(null);
@@ -158,27 +184,31 @@ export function SearchView() {
   }, [status, client]);
 
   useEffect(() => {
-    if (!trimmedQuery || status !== "ready" || !client) return;
+    if (!shouldSearch || status !== "ready" || !client) return;
     let active = true;
     const t0 = performance.now();
 
-    Promise.all([
-      client.search(
-        buildSearchRequest({
-          query: trimmedQuery,
-          language: activeQuery.lang || undefined,
-          mode: activeQuery.mode,
-          typos: activeQuery.typos,
-          limit: 50,
-        }),
-      ),
-      client.analyse(
-        buildAnalyseRequest({
-          form: trimmedQuery,
-          language: activeQuery.lang || undefined,
-        }),
-      ),
-    ])
+    const searchPromise = client.search(
+      buildSearchRequest({
+        query: trimmedQuery,
+        language: activeQuery.lang || undefined,
+        mode: activeQuery.mode,
+        typos: activeQuery.typos,
+        limit: !trimmedQuery && activeQuery.attestedOnly ? 100 : 50,
+        attestedOnly: activeQuery.attestedOnly,
+      }),
+    );
+
+    const analysePromise = trimmedQuery
+      ? client.analyse(
+          buildAnalyseRequest({
+            form: trimmedQuery,
+            language: activeQuery.lang || undefined,
+          }),
+        )
+      : Promise.resolve(null);
+
+    Promise.all([searchPromise, analysePromise])
       .then(([searchEnv, analyseEnv]) => {
         if (!active) return;
         setOutcome({
@@ -186,7 +216,7 @@ export function SearchView() {
           elapsedMs: Math.round((performance.now() - t0) * 10) / 10,
           result: searchEnv.ok ? searchEnv.result : null,
           error: searchEnv.ok ? null : searchEnv.error,
-          analyse: analyseEnv.ok ? analyseEnv.result : null,
+          analyse: analyseEnv && analyseEnv.ok ? analyseEnv.result : null,
         });
       })
       .catch((err: unknown) => {
@@ -206,10 +236,22 @@ export function SearchView() {
     return () => {
       active = false;
     };
-  }, [status, client, queryKey, trimmedQuery, activeQuery.lang, activeQuery.mode, activeQuery.typos]);
+  }, [
+    status,
+    client,
+    queryKey,
+    shouldSearch,
+    trimmedQuery,
+    activeQuery.lang,
+    activeQuery.mode,
+    activeQuery.typos,
+    activeQuery.attestedOnly,
+  ]);
 
-  const current = trimmedQuery && outcome?.key === queryKey ? outcome : null;
-  const searching = Boolean(trimmedQuery) && status === "ready" && !current;
+  const current = shouldSearch && outcome?.key === queryKey ? outcome : null;
+  const searching = shouldSearch && status === "ready" && !current;
+  const hasAttestedHit = Boolean(current?.result?.hits.some((h) => h.label.kind === "attested"));
+  const showRundataCredit = Boolean(inscriptionsPack && (activeQuery.attestedOnly || hasAttestedHit));
 
   return (
     <div className="search-page">
@@ -220,6 +262,7 @@ export function SearchView() {
         initial={activeQuery}
         languages={languages}
         disabled={status !== "ready"}
+        hasInscriptions={hasInscriptions}
         examples={examples}
         onSubmit={(next) => setSearchParams(toSearchParams(next))}
       />
@@ -236,18 +279,38 @@ export function SearchView() {
         <>
           <p className="search-summary" aria-live="polite">
             <span>
-              <strong>
-                {current.result.hits.length} result{current.result.hits.length === 1 ? "" : "s"}
-              </strong>{" "}
-              for “{trimmedQuery}”
-              {current.result.truncated ? " (truncated)" : ""}
+              {!trimmedQuery && activeQuery.attestedOnly ? (
+                <>
+                  <strong>
+                    {current.result.hits.length} attested{" "}
+                    {current.result.hits.length === 1 ? "entry" : "entries"}
+                  </strong>
+                  {current.result.truncated ? " (truncated)" : ""}
+                </>
+              ) : (
+                <>
+                  <strong>
+                    {current.result.hits.length} {activeQuery.attestedOnly ? "attested " : ""}
+                    result{current.result.hits.length === 1 ? "" : "s"}
+                  </strong>{" "}
+                  for “{trimmedQuery}”
+                  {current.result.truncated ? " (truncated)" : ""}
+                </>
+              )}
             </span>
             {current.elapsedMs !== null && <span>{current.elapsedMs} ms</span>}
           </p>
 
           {current.result.hits.length === 0 ? (
             <section className="card">
-              <p className="search-empty">No matching entries for “{trimmedQuery}”.</p>
+              <p className="search-empty">
+                {!trimmedQuery && activeQuery.attestedOnly
+                  ? hasInscriptions
+                    ? "No attested entries found."
+                    : "No inscriptions pack is loaded."
+                  : `No matching entries for “${trimmedQuery}”.`}
+              </p>
+              {showRundataCredit && <RundataAttribution source={inscriptionsPack?.source} />}
             </section>
           ) : (
             <section className="card search-results-card" aria-label="Search results">
@@ -264,16 +327,21 @@ export function SearchView() {
                       </Link>
                       {hit.gloss_preview && <span className="search-hit-gloss">{hit.gloss_preview}</span>}
                       <span className="search-hit-meta">
-                        {formatPosLine(hit.pos, hit.gender, hit.class)} · matched on{" "}
-                        {formatMatchReason(hit.matched)}
+                        {formatPosLine(hit.pos, hit.gender, hit.class)}
+                        {trimmedQuery ? ` · matched on ${formatMatchReason(hit.matched)}` : ""}
                       </span>
                     </div>
                     <div className="search-hit-right">
-                      <LabelPill label={hit.label} />
+                      <LabelPill label={hit.label} showInscriptions={false} />
                     </div>
                   </li>
                 ))}
               </ul>
+              {showRundataCredit && (
+                <div className="search-results-attribution">
+                  <RundataAttribution source={inscriptionsPack?.source} />
+                </div>
+              )}
             </section>
           )}
         </>
@@ -299,7 +367,7 @@ export function SearchView() {
                         <span className="lemma">{lemmaText}</span>
                       )}
                     </span>
-                    <LabelPill label={hit.label} />
+                    <LabelPill label={hit.label} showInscriptions={false} />
                   </div>
                   <div className="slot-chips">
                     {chips.map((chip, cidx) => (

@@ -110,6 +110,8 @@ export class WurdaClient {
   etymology = (req: WorkerMethodMap["etymology"]["arg"]) => this.call("etymology", req);
   paradigm = (req: WorkerMethodMap["paradigm"]["arg"]) => this.call("paradigm", req);
   analyse = (req: WorkerMethodMap["analyse"]["arg"]) => this.call("analyse", req);
+  attestations = (idOrLemma: string) => this.call("attestations", idOrLemma);
+  inscription = (idOrSignum: string) => this.call("inscription", idOrSignum);
   write = (req: WorkerMethodMap["write"]["arg"]) => this.call("write", req);
   read = (req: WorkerMethodMap["read"]["arg"]) => this.call("read", req);
   transliterate = (req: WorkerMethodMap["transliterate"]["arg"]) => this.call("transliterate", req);
