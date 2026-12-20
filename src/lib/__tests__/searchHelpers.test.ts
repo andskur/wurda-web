@@ -21,12 +21,28 @@ describe("searchHelpers", () => {
   });
 
   it("round-trips URL query params", () => {
-    const parsed = parseSearchParams(new URLSearchParams("q=wolf&mode=gloss&lang=gem-pro&typos=0"));
-    expect(parsed).toEqual({ q: "wolf", mode: "gloss", lang: "gem-pro", typos: false });
-    expect(toSearchParams(parsed).toString()).toBe("q=wolf&mode=gloss&lang=gem-pro&typos=0");
+    const parsed = parseSearchParams(
+      new URLSearchParams("q=wolf&mode=gloss&lang=gem-pro&typos=0&attested=1"),
+    );
+    expect(parsed).toEqual({
+      q: "wolf",
+      mode: "gloss",
+      lang: "gem-pro",
+      typos: false,
+      attestedOnly: true,
+    });
+    expect(toSearchParams(parsed).toString()).toBe(
+      "q=wolf&mode=gloss&lang=gem-pro&typos=0&attested=1",
+    );
 
     const defaults = parseSearchParams(new URLSearchParams("q=swerd"));
-    expect(defaults).toEqual({ q: "swerd", mode: "auto", lang: "", typos: true });
+    expect(defaults).toEqual({
+      q: "swerd",
+      mode: "auto",
+      lang: "",
+      typos: true,
+      attestedOnly: false,
+    });
     expect(toSearchParams(defaults).toString()).toBe("q=swerd");
   });
 

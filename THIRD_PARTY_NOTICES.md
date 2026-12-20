@@ -1,5 +1,14 @@
 # Third-Party Notices
 
+## Data Sources
+
+- **Scandinavian Runic-text Database (Rundata 3.1)**, Uppsala University, Department of Scandinavian Languages (Uppsala runforum): https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas
+  - The Wurda inscriptions pack is derived from Rundata 3.1 (`srd2014.zip`) and is made available under the **Open Data Commons Open Database License (ODbL) v1.0** (https://opendatacommons.org/licenses/odbl/1-0/), with individual contents under the **Open Data Commons Database Contents License (DbCL) v1.0** (https://opendatacommons.org/licenses/dbcl/1-0/).
+  - Required notice: Based on the Scandinavian Runic-text Database, Uppsala University (ODbL), https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas.
+- **English Wiktionary via kaikki.org (wiktextract)**, licensed under CC BY-SA 4.0.
+
+## Fonts
+
 This application bundles the following font families locally via `@fontsource/*`, each licensed under the SIL Open Font License, Version 1.1:
 
 - **Inter** (`@fontsource/inter`): Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)

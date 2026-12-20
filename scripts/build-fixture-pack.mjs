@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Builds the deterministic 29-entry fixture pack from WURDA_DIR (or .cache/wurda)
-// into gitignored public/packs/fixture.wpk for CI and local fixture E2E runs.
+// Builds the deterministic fixture lexicon and inscriptions packs from WURDA_DIR
+// (or .cache/wurda) into gitignored public/packs/ for CI and local fixture E2E runs.
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -42,9 +42,18 @@ if (!fs.existsSync(cliBin)) {
 const outDir = path.join(rootDir, "public/packs");
 fs.mkdirSync(outDir, { recursive: true });
 const outWpk = path.join(outDir, "fixture.wpk");
-execFileSync(process.execPath, [path.join(wurdaDir, "wasm/tests/build-fixture.mjs"), cliBin, outWpk], {
-  stdio: "inherit",
-});
+const outInsWpk = path.join(outDir, "fixture-inscriptions.wpk");
+execFileSync(
+  process.execPath,
+  [
+    path.join(wurdaDir, "wasm/tests/build-fixture.mjs"),
+    cliBin,
+    outWpk,
+    "--with-inscriptions",
+    outInsWpk,
+  ],
+  { stdio: "inherit" },
+);
 fs.writeFileSync(
   path.join(outDir, "pack-meta.json"),
   JSON.stringify(
@@ -52,9 +61,13 @@ fs.writeFileSync(
       file: "fixture.wpk",
       fixture: true,
       verification: null,
+      inscriptions: {
+        file: "fixture-inscriptions.wpk",
+        verification: null,
+      },
     },
     null,
     2,
   ) + "\n",
 );
-console.log("Wrote public/packs/pack-meta.json (fixture mode).");
+console.log("Wrote public/packs/pack-meta.json (fixture mode with inscriptions).");

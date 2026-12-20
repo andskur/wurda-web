@@ -7,8 +7,14 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { EtymologyTree } from "../components/EtymologyTree";
 import { LabelPill } from "../components/LabelPill";
 import { ParadigmTable } from "../components/ParadigmTable";
+import { RundataAttribution } from "../components/RundataAttribution";
 import { useWurda } from "../context/WurdaContext";
 import { displayLemma, entryHref, formatPosLine } from "../lib/format";
+import {
+  formatCompactAttestationPlace,
+  formatDatingEn,
+  inscriptionHref,
+} from "../lib/inscriptionsFormat";
 import { buildEntryRequest, buildEtymologyRequest, buildParadigmRequest } from "../lib/requests";
 import "../styles/entry.css";
 import type {
@@ -65,7 +71,7 @@ interface EtymologyState {
 export function EntryView() {
   const params = useParams();
   const navigate = useNavigate();
-  const { status, client } = useWurda();
+  const { status, client, meta } = useWurda();
 
   const rawSplat = params["*"] ?? "";
   let targetId = rawSplat;
@@ -254,7 +260,7 @@ export function EntryView() {
                   }
                 />
               </div>
-              <LabelPill label={current.found.label} />
+              <LabelPill label={current.found.label} showInscriptions={false} />
               <div className="entry-class-line">
                 {formatPosLine(current.found.pos, current.found.gender, current.found.class)}
               </div>
@@ -285,6 +291,55 @@ export function EntryView() {
               </div>
             )}
           </header>
+
+          {current.found.attestations && current.found.attestations.length > 0 && (
+            <section className="card attested-in-card" aria-label="Attested in">
+              <h2 className="section-heading">Attested in</h2>
+              <div className="paradigm-scroll">
+                <table className="attestations-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Signum</th>
+                      <th scope="col">Object</th>
+                      <th scope="col">Find place</th>
+                      <th scope="col">Dating</th>
+                      <th scope="col">Carved form</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {current.found.attestations.map((att, idx) => (
+                      <tr key={`${att.inscription_id}-${att.kind}-${att.token_raw}-${idx}`}>
+                        <td>
+                          <Link
+                            to={inscriptionHref(att.inscription_id)}
+                            className="attestation-signum"
+                          >
+                            {att.signum}
+                          </Link>
+                        </td>
+                        <td>{att.object_type_en ?? "—"}</td>
+                        <td>
+                          {formatCompactAttestationPlace(att.signum, att.find_place) ?? "—"}
+                        </td>
+                        <td>{formatDatingEn(att.dating)}</td>
+                        <td className="attestation-form">
+                          {att.kind === "compound" ? (
+                            <>
+                              <span className="attestation-compound-prefix">in </span>
+                              {att.matched_form}
+                            </>
+                          ) : (
+                            att.token_raw
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <RundataAttribution source={meta?.info.inscriptions_pack?.source} />
+            </section>
+          )}
 
           <div className="entry-grid">
             <div className="entry-main">

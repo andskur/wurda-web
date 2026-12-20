@@ -16,6 +16,8 @@ export function AboutView() {
   }
 
   const { info, packMeta, openMs } = meta;
+  const insPack = info.inscriptions_pack ?? null;
+  const insMeta = packMeta.inscriptions ?? null;
 
   return (
     <div className="about-page">
@@ -52,7 +54,7 @@ export function AboutView() {
           <h2 className="section-heading">Pack verification</h2>
           {packMeta.verification ? (
             <dl className="about-dl">
-              <dt>Status</dt>
+              <dt>Lexicon status</dt>
               <dd>Verified at fetch time (Ed25519)</dd>
               <dt>Data version</dt>
               <dd>{packMeta.verification.data_version}</dd>
@@ -68,8 +70,35 @@ export function AboutView() {
           ) : (
             <p className="about-muted">
               {packMeta.fixture
-                ? "Unsigned test fixture pack (fixture.wpk). Run npm run fetch-pack to download and verify the signed release."
-                : "No fetch-time signature verification record found for this pack."}
+                ? "Unsigned test fixture lexicon pack (fixture.wpk). Run npm run fetch-pack to download and verify the signed releases."
+                : "No fetch-time signature verification record found for the lexicon pack."}
+            </p>
+          )}
+
+          {insMeta?.verification ? (
+            <dl className="about-dl" style={{ marginTop: "14px", paddingTop: "14px", borderTop: "1px solid var(--border)" }}>
+              <dt>Inscriptions status</dt>
+              <dd>Verified at fetch time (Ed25519)</dd>
+              <dt>Data version</dt>
+              <dd>{insMeta.verification.data_version}</dd>
+              <dt>Pack name</dt>
+              <dd>{insMeta.verification.pack_name}</dd>
+              <dt>Size</dt>
+              <dd>{insMeta.verification.size.toLocaleString()} bytes</dd>
+              <dt>SHA-256</dt>
+              <dd>{insMeta.verification.sha256}</dd>
+              <dt>Min SDK</dt>
+              <dd>{insMeta.verification.min_sdk}</dd>
+            </dl>
+          ) : insPack ? (
+            <p className="about-muted" style={{ marginTop: "12px" }}>
+              {packMeta.fixture
+                ? "Unsigned test fixture inscriptions pack (fixture-inscriptions.wpk). Run npm run fetch-pack for the signed release."
+                : "No fetch-time signature verification record found for the inscriptions pack."}
+            </p>
+          ) : (
+            <p className="about-muted" style={{ marginTop: "12px" }}>
+              No inscriptions pack is loaded. Attestations and inscription pages are unavailable.
             </p>
           )}
         </section>
@@ -78,7 +107,7 @@ export function AboutView() {
       {info.packs.map((pack, idx) => (
         <section key={`${pack.data_version}-${idx}`} className="card" aria-label="Loaded pack">
           <h2 className="section-heading">
-            Loaded pack: {packMeta.file} ({pack.data_version})
+            Loaded lexicon pack: {packMeta.file} ({pack.data_version})
           </h2>
           <dl className="about-dl">
             <dt>Format</dt>
@@ -137,7 +166,7 @@ export function AboutView() {
                     <a href={src.url} target="_blank" rel="noreferrer">
                       {src.name}
                     </a>{" "}
-                    ({src.licence}) — {src.attribution}
+                    ({src.licence}): {src.attribution}
                   </li>
                 ))}
               </ul>
@@ -145,6 +174,62 @@ export function AboutView() {
           )}
         </section>
       ))}
+
+      {insPack && (
+        <section className="card" aria-label="Loaded inscriptions pack">
+          <h2 className="section-heading">
+            Loaded inscriptions pack: {insMeta?.file ?? "inscriptions"} ({insPack.data_version})
+          </h2>
+          <dl className="about-dl">
+            <dt>Format</dt>
+            <dd>
+              {insPack.format_major}.{insPack.format_minor}
+            </dd>
+            <dt>Lexicon version</dt>
+            <dd>{insPack.lexicon_version}</dd>
+            <dt>Builder version</dt>
+            <dd>{insPack.builder_version}</dd>
+            <dt>Licence</dt>
+            <dd>{insPack.source.licence}</dd>
+          </dl>
+
+          <table className="counts-table">
+            <tbody>
+              <tr>
+                <th scope="row">Inscriptions</th>
+                <td>{insPack.counts.inscriptions.toLocaleString()}</td>
+              </tr>
+              <tr>
+                <th scope="row">Tokens</th>
+                <td>{insPack.counts.tokens.toLocaleString()}</td>
+              </tr>
+              <tr>
+                <th scope="row">Direct links</th>
+                <td>{insPack.counts.accepted_direct.toLocaleString()}</td>
+              </tr>
+              <tr>
+                <th scope="row">Compound links</th>
+                <td>{insPack.counts.accepted_compound.toLocaleString()}</td>
+              </tr>
+              <tr>
+                <th scope="row">Attested entries</th>
+                <td>{insPack.counts.attested_entries.toLocaleString()}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h3 className="section-heading" style={{ marginTop: "16px" }}>
+            Source
+          </h3>
+          <p style={{ margin: "0", fontSize: "14px", color: "var(--text-secondary)" }}>
+            Based on the Scandinavian Runic-text Database ({insPack.source.version},{" "}
+            {insPack.source.licence}), Uppsala University:{" "}
+            <a href={insPack.source.url} target="_blank" rel="noreferrer">
+              {insPack.source.url}
+            </a>
+          </p>
+        </section>
+      )}
 
       <section className="card" aria-label="Licence and attribution">
         <h2 className="section-heading">Licence &amp; attribution</h2>

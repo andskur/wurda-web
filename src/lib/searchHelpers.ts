@@ -5,6 +5,7 @@ export interface SearchQueryState {
   mode: SearchMode;
   lang: string;
   typos: boolean;
+  attestedOnly: boolean;
 }
 
 const VALID_MODES = new Set<SearchMode>(["auto", "headword", "gloss"]);
@@ -44,11 +45,14 @@ export function parseSearchParams(params: URLSearchParams): SearchQueryState {
   const mode: SearchMode = rawMode && VALID_MODES.has(rawMode) ? rawMode : "auto";
   const typosParam = params.get("typos");
   const typos = typosParam === null ? true : typosParam !== "0" && typosParam !== "false";
+  const attestedParam = params.get("attested");
+  const attestedOnly = attestedParam === "1" || attestedParam === "true";
   return {
     q: params.get("q") ?? "",
     mode,
     lang: params.get("lang") ?? "",
     typos,
+    attestedOnly,
   };
 }
 
@@ -59,5 +63,6 @@ export function toSearchParams(state: SearchQueryState): URLSearchParams {
   if (state.mode !== "auto") params.set("mode", state.mode);
   if (state.lang) params.set("lang", state.lang);
   if (!state.typos) params.set("typos", "0");
+  if (state.attestedOnly) params.set("attested", "1");
   return params;
 }

@@ -4,6 +4,7 @@ import { Layout } from "./components/Layout";
 import { WurdaProvider } from "./context/WurdaContext";
 import { AboutView } from "./views/AboutView";
 import { EntryView } from "./views/EntryView";
+import { InscriptionView } from "./views/InscriptionView";
 import { RunesView } from "./views/RunesView";
 import { SearchView } from "./views/SearchView";
 import { VerseView } from "./views/VerseView";
@@ -17,6 +18,7 @@ export function App() {
             <Route path="/" element={<SearchView />} />
             <Route path="/entry" element={<EntryView />} />
             <Route path="/entry/*" element={<EntryView />} />
+            <Route path="/inscription/*" element={<InscriptionView />} />
             <Route path="/runes" element={<RunesView />} />
             <Route path="/verse" element={<VerseView />} />
             <Route path="/about" element={<AboutView />} />

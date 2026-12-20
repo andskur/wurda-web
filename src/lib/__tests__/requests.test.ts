@@ -28,6 +28,11 @@ describe("request builders", () => {
       mode: "auto",
       typos: true,
     });
+    expect(buildSearchRequest({ query: "", limit: 100, attestedOnly: true })).toEqual({
+      query: "",
+      limit: 100,
+      attested_only: true,
+    });
     expect(buildEntryRequest({ idOrLemma: " gem-pro/wulfaz-1 ", language: "gem-pro", withRunes: true })).toEqual({
       id_or_lemma: "gem-pro/wulfaz-1",
       language: "gem-pro",
