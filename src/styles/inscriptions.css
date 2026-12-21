@@ -1,0 +1,168 @@
+.inscriptions-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.inscriptions-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inscriptions-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 38px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.inscriptions-sub {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.inscriptions-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.inscriptions-filter-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.inscriptions-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 150px;
+}
+
+.inscriptions-field-grow {
+  flex: 1;
+  min-width: 240px;
+}
+
+.inscriptions-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.inscriptions-input,
+.inscriptions-select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+
+.inscriptions-input:focus,
+.inscriptions-select:focus {
+  border-color: var(--ink);
+}
+
+.inscriptions-filter-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.inscriptions-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.inscriptions-count {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.inscriptions-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.inscriptions-table th,
+.inscriptions-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.inscriptions-table thead th {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.inscriptions-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.inscription-row-signum {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.inscription-row-runes {
+  font-size: 15px;
+  color: var(--ink);
+  min-width: 140px;
+  max-width: 300px;
+  word-break: break-word;
+}
+
+.inscription-row-count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.inscriptions-muted {
+  color: var(--text-muted);
+  font-size: 14px;
+  margin: 0;
+}
+
+.inscriptions-empty-copy {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 720px) {
+  .inscriptions-title {
+    font-size: 30px;
+  }
+
+  .inscriptions-field {
+    width: 100%;
+    min-width: 0;
+  }
+}

@@ -113,6 +113,8 @@ function dispatch(w: Wurda, method: WorkerMethod, arg: unknown): unknown {
       return w.attestations(arg as string);
     case "inscription":
       return w.inscription(arg as string);
+    case "inscriptions":
+      return w.inscriptions();
     case "write":
       return w.write(arg as Parameters<Wurda["write"]>[0]);
     case "read":

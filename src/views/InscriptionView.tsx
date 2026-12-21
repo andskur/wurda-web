@@ -12,6 +12,7 @@ import {
   formatMaterialEn,
   formatObjectTypeEn,
   formatReadingLabel,
+  splitByLinkedSpans,
 } from "../lib/inscriptionsFormat";
 import { buildEntryRequest } from "../lib/requests";
 import "../styles/inscription.css";
@@ -117,11 +118,38 @@ export function InscriptionView() {
     : "";
   const findPlaceParts = detail ? formatDetailFindPlace(detail.signum, detail.object.find_place) : [];
 
+  const linkedTranslitSegments = detail
+    ? splitByLinkedSpans(
+        detail.transliteration,
+        detail.tokens.flatMap((tok) =>
+          tok.links.length > 0 && tok.span
+            ? [{ start: tok.span.start, end: tok.span.end, data: tok }]
+            : [],
+        ),
+      )
+    : [];
+  const linkedRuneSegments =
+    detail && detail.runes
+      ? splitByLinkedSpans(
+          detail.runes,
+          detail.tokens.flatMap((tok) =>
+            tok.links.length > 0 && tok.runes_span
+              ? [{ start: tok.runes_span.start, end: tok.runes_span.end, data: tok }]
+              : [],
+          ),
+        )
+      : [];
+
   return (
     <div className="inscription-page">
-      <Link to="/" className="inscription-back">
-        ← Back to Search
-      </Link>
+      <div className="inscription-nav-row">
+        <Link to="/inscriptions" className="inscription-back">
+          ← Back to all inscriptions
+        </Link>
+        <Link to="/" className="inscription-back-secondary">
+          Search dictionary
+        </Link>
+      </div>
 
       {!target && (
         <section className="card">
@@ -160,7 +188,24 @@ export function InscriptionView() {
             <div className="rune-panel inscription-rune-panel" aria-label="Inscription text">
               {detail.runes && (
                 <div className="inscription-runes-row">
-                  <div className="inscription-runes-large">{detail.runes}</div>
+                  <div className="inscription-runes-large">
+                    {linkedRuneSegments.map((seg, idx) =>
+                      seg.data ? (
+                        <Link
+                          key={`rune-${idx}`}
+                          to={entryHref(seg.data.links[0].entry)}
+                          className="inscription-token-link"
+                          title={seg.data.links
+                            .map((l) => current?.entryLabels[l.entry] ?? l.entry)
+                            .join(", ")}
+                        >
+                          {seg.text}
+                        </Link>
+                      ) : (
+                        <span key={`rune-${idx}`}>{seg.text}</span>
+                      ),
+                    )}
+                  </div>
                   <CopyButton
                     label="Copy runes"
                     ariaLabel="Copy runes"
@@ -170,7 +215,24 @@ export function InscriptionView() {
                 </div>
               )}
               <div className="inscription-translit-row">
-                <div className="inscription-translit">{detail.transliteration}</div>
+                <div className="inscription-translit">
+                  {linkedTranslitSegments.map((seg, idx) =>
+                    seg.data ? (
+                      <Link
+                        key={`tr-${idx}`}
+                        to={entryHref(seg.data.links[0].entry)}
+                        className="inscription-token-link"
+                        title={seg.data.links
+                          .map((l) => current?.entryLabels[l.entry] ?? l.entry)
+                          .join(", ")}
+                      >
+                        {seg.text}
+                      </Link>
+                    ) : (
+                      <span key={`tr-${idx}`}>{seg.text}</span>
+                    ),
+                  )}
+                </div>
                 <CopyButton
                   label="Copy"
                   ariaLabel="Copy transliteration"

@@ -112,6 +112,7 @@ export class WurdaClient {
   analyse = (req: WorkerMethodMap["analyse"]["arg"]) => this.call("analyse", req);
   attestations = (idOrLemma: string) => this.call("attestations", idOrLemma);
   inscription = (idOrSignum: string) => this.call("inscription", idOrSignum);
+  inscriptions = () => this.call("inscriptions");
   write = (req: WorkerMethodMap["write"]["arg"]) => this.call("write", req);
   read = (req: WorkerMethodMap["read"]["arg"]) => this.call("read", req);
   transliterate = (req: WorkerMethodMap["transliterate"]["arg"]) => this.call("transliterate", req);
