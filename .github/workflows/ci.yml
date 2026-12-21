@@ -92,14 +92,7 @@ jobs:
           npm run wasm
           npm run fixture-pack
 
-      - name: Build app and capture Ubuntu E2E screenshots (temporary)
+      - name: Build app and run E2E suite
         run: |
           npm run build
-          WURDA_SCREENSHOT_DIR=e2e/screenshots npx playwright test e2e/theme.spec.ts
-
-      - name: Upload Ubuntu E2E screenshots (temporary)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ubuntu-e2e-screenshots
-          path: e2e/screenshots/**/*.png
-          if-no-files-found: error
+          npm run e2e
