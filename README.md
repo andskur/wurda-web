@@ -1,6 +1,6 @@
 # wurda-web
 
-Local Proto-Germanic dictionary web app running the Wurda engines as WebAssembly in a browser Web Worker against the signed `2026.10.01-1` lexicon data release and the optional signed `2026.12.20-1` inscriptions pack. No server, no API, and no deployment.
+Local Proto-Germanic dictionary web app running the Wurda engines as WebAssembly in a browser Web Worker against the signed `2026.10.01-2` lexicon data release and the optional signed `2026.12.20-1` inscriptions pack. No server, no API, and no deployment.
 
 ## Prerequisites
 
@@ -24,14 +24,14 @@ npm run dev
 
 Open the localhost URL printed by Vite.
 
-- `npm run setup` checks prerequisites, builds `wurda/wasm` from the commit SHA pinned in `wurda.config.json` into gitignored `src/wasm/pkg/`, and downloads plus cryptographically verifies both signed packs (`wurda-lexicon-gem-pro-2026.10.01-1.wpk` and `wurda-inscriptions-2026.12.20-1.wpk`) into gitignored `public/packs/`.
+- `npm run setup` checks prerequisites, builds `wurda/wasm` from the commit SHA pinned in `wurda.config.json` into gitignored `src/wasm/pkg/`, and downloads plus cryptographically verifies both signed packs (`wurda-lexicon-gem-pro-2026.10.01-2.wpk` and `wurda-inscriptions-2026.12.20-1.wpk`) into gitignored `public/packs/`.
 - Set `WURDA_DIR=../wurda` to build `wurda/wasm` (or the fixture packs) from a local checkout instead of cloning the pinned SHA into `.cache/wurda`.
 
 ## Scripts
 
 - `npm run check-prereqs`: check Node, Rust, `wasm32-unknown-unknown`, and `wasm-bindgen-cli`
 - `npm run wasm`: compile `wurda/wasm` for `web` and `nodejs` into `src/wasm/pkg/`
-- `npm run fetch-pack`: download and verify both the signed `2026.10.01-1` lexicon pack and the signed `2026.12.20-1` inscriptions pack into `public/packs/`
+- `npm run fetch-pack`: download and verify both the signed `2026.10.01-2` lexicon pack and the signed `2026.12.20-1` inscriptions pack into `public/packs/`
 - `npm run fixture-pack`: build the offline test fixture lexicon pack (`fixture.wpk`) and inscriptions pack (`fixture-inscriptions.wpk`) into `public/packs/`
 - `npm run setup`: run `check-prereqs`, `wasm`, and `fetch-pack`
 - `npm run dev`: start the local Vite dev server
@@ -40,7 +40,7 @@ Open the localhost URL printed by Vite.
 - `npm test`: run Vitest unit tests
 - `npm run build`: typecheck and build production assets into `dist/`
 - `npm run e2e`: run Playwright tests against the built app and current packs in `public/packs/`
-- `npm run e2e:full`: run Playwright tests with `WURDA_FULL_PACK=1` against the real `2026.10.01-1` and `2026.12.20-1` packs
+- `npm run e2e:full`: run Playwright tests with `WURDA_FULL_PACK=1` against the real `2026.10.01-2` and `2026.12.20-1` packs
 
 ## Data and Privacy
 
