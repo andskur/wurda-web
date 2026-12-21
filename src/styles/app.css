@@ -4,29 +4,33 @@
   box-sizing: border-box;
 }
 
+html {
+  color-scheme: light dark;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
-  background: var(--bg-page);
-  color: var(--ink);
-  font-family: var(--font-ui);
+  background: var(--wurda-color-bg-page);
+  color: var(--wurda-color-text-primary);
+  font-family: var(--wurda-font-family-ui);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
 a {
-  color: var(--accent);
+  color: var(--wurda-color-accent);
   text-decoration: none;
 }
 
 a:hover {
-  color: var(--accent-hover);
+  color: var(--wurda-color-accent-hover);
   text-decoration: underline;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--wurda-color-focus);
   outline-offset: 2px;
 }
 
@@ -34,8 +38,8 @@ a:hover {
   position: absolute;
   left: -9999px;
   top: 8px;
-  background: var(--ink);
-  color: var(--bg-page);
+  background: var(--wurda-color-nav-active-bg);
+  color: var(--wurda-color-nav-active-fg);
   padding: 8px 14px;
   border-radius: 8px;
   z-index: 100;
@@ -52,14 +56,14 @@ a:hover {
 }
 
 .site-header {
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border);
+  background: var(--wurda-color-bg-surface);
+  border-bottom: 1px solid var(--wurda-color-border);
 }
 
 .header-inner {
-  max-width: var(--max-width);
+  max-width: var(--wurda-layout-max-width);
   margin: 0 auto;
-  padding: 16px var(--gutter);
+  padding: 16px var(--wurda-layout-gutter);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -71,18 +75,18 @@ a:hover {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
   flex-wrap: wrap;
 }
 
 .brand:hover {
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
   text-decoration: none;
 }
 
 .brand-runes {
-  font-family: var(--font-runic);
-  color: var(--accent);
+  font-family: var(--wurda-font-family-runic);
+  color: var(--wurda-color-accent);
   font-size: 20px;
   letter-spacing: 0.04em;
 }
@@ -95,7 +99,7 @@ a:hover {
 
 .brand-sub {
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .nav-pills {
@@ -110,42 +114,42 @@ a:hover {
   border-radius: 999px;
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--wurda-color-text-secondary);
 }
 
 .nav-pill:hover {
-  background: var(--border);
-  color: var(--ink);
+  background: var(--wurda-color-bg-hover);
+  color: var(--wurda-color-text-primary);
   text-decoration: none;
 }
 
 .nav-pill.active {
-  background: var(--ink);
-  color: var(--bg-page);
+  background: var(--wurda-color-nav-active-bg);
+  color: var(--wurda-color-nav-active-fg);
 }
 
 .main-container {
-  max-width: var(--max-width);
+  max-width: var(--wurda-layout-max-width);
   width: 100%;
   margin: 0 auto;
-  padding: var(--gutter);
+  padding: var(--wurda-layout-gutter);
   flex: 1;
 }
 
 .status-bar {
   margin-bottom: 16px;
   padding: 10px 14px;
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
+  border-radius: var(--wurda-radius-card);
+  border: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-surface);
+  color: var(--wurda-color-text-secondary);
   font-size: 14px;
 }
 
 .card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
+  background: var(--wurda-color-bg-card);
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-card);
   padding: 20px 24px;
 }
 
@@ -155,25 +159,25 @@ a:hover {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .lemma {
-  font-family: var(--font-serif);
+  font-family: var(--wurda-font-family-lemma);
 }
 
 .runes {
-  font-family: var(--font-runic);
+  font-family: var(--wurda-font-family-runic);
 }
 
 .gothic {
-  font-family: var(--font-gothic);
+  font-family: var(--wurda-font-family-gothic);
 }
 
 .rune-panel {
-  background: var(--rune-bg);
-  color: var(--rune-fg);
-  border-radius: var(--radius-card);
+  background: var(--wurda-color-rune-panel-bg);
+  color: var(--wurda-color-rune-panel-fg);
+  border-radius: var(--wurda-radius-rune-panel);
   padding: 20px 24px;
 }
 
@@ -194,30 +198,30 @@ a:hover {
 }
 
 .pill-reconstructed {
-  background: var(--reconstructed-bg);
-  color: var(--reconstructed-fg);
+  background: var(--wurda-color-label-reconstructed-bg);
+  color: var(--wurda-color-label-reconstructed-fg);
 }
 
 .pill-attested {
-  background: var(--attested-bg);
-  color: var(--attested-fg);
+  background: var(--wurda-color-label-attested-bg);
+  color: var(--wurda-color-label-attested-fg);
 }
 
 .pill-mixed {
-  background: var(--bg-surface);
-  color: var(--ink);
-  border: 1px solid var(--border);
+  background: var(--wurda-color-bg-surface);
+  color: var(--wurda-color-text-primary);
+  border: 1px solid var(--wurda-color-border);
 }
 
 .pill-inscriptions {
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--wurda-color-text-secondary);
 }
 
 .error-banner {
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-card);
-  background: var(--bg-card);
+  border: 1px solid var(--wurda-color-accent);
+  border-radius: var(--wurda-radius-card);
+  background: var(--wurda-color-bg-card);
   padding: 14px 18px;
   margin-bottom: 16px;
   font-size: 14px;
@@ -225,21 +229,21 @@ a:hover {
 
 .error-code {
   font-weight: 600;
-  color: var(--accent);
+  color: var(--wurda-color-accent);
   margin-right: 8px;
 }
 
 .site-footer {
-  background: var(--bg-surface);
-  border-top: 1px solid var(--border);
+  background: var(--wurda-color-bg-surface);
+  border-top: 1px solid var(--wurda-color-border);
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--wurda-color-text-secondary);
 }
 
 .footer-inner {
-  max-width: var(--max-width);
+  max-width: var(--wurda-layout-max-width);
   margin: 0 auto;
-  padding: 18px var(--gutter);
+  padding: 18px var(--wurda-layout-gutter);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -249,29 +253,29 @@ a:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
   font-weight: 500;
 }
 
 .footer-attr {
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .btn-primary {
-  background: var(--accent);
-  color: var(--bg-card);
-  border: 1px solid var(--accent);
+  background: var(--wurda-color-accent);
+  color: var(--wurda-color-on-accent);
+  border: 1px solid var(--wurda-color-accent);
   border-radius: 8px;
   padding: 0 20px;
-  font-family: var(--font-ui);
+  font-family: var(--wurda-font-family-ui);
   font-size: 15px;
   font-weight: 500;
   cursor: pointer;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--wurda-color-accent-hover);
+  border-color: var(--wurda-color-accent-hover);
 }
 
 .btn-primary:disabled {
@@ -284,11 +288,11 @@ a:hover {
   align-items: center;
   height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--wurda-color-border);
   border-radius: 6px;
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  font-family: var(--font-ui);
+  background: var(--wurda-color-bg-surface);
+  color: var(--wurda-color-text-secondary);
+  font-family: var(--wurda-font-family-ui);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -297,43 +301,43 @@ a:hover {
 }
 
 .copy-btn:hover {
-  border-color: var(--ink);
-  color: var(--ink);
+  border-color: var(--wurda-color-text-primary);
+  color: var(--wurda-color-text-primary);
 }
 
 .copy-btn-dark {
   background: transparent;
-  border-color: var(--text-muted);
-  color: var(--rune-fg);
+  border-color: var(--wurda-color-rune-panel-meta);
+  color: var(--wurda-color-rune-panel-fg);
 }
 
 .copy-btn-dark:hover {
-  background: #33312c;
-  border-color: var(--rune-fg);
-  color: var(--rune-fg);
+  background: var(--wurda-color-rune-panel-hover);
+  border-color: var(--wurda-color-rune-panel-fg);
+  color: var(--wurda-color-rune-panel-fg);
 }
 
 .rundata-attribution {
   margin: 12px 0 0;
   padding-top: 10px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--wurda-color-border);
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
   word-break: break-word;
 }
 
 .rundata-attribution a {
-  color: var(--text-secondary);
+  color: var(--wurda-color-text-secondary);
   text-decoration: underline;
 }
 
 .rundata-attribution a:hover {
-  color: var(--accent);
+  color: var(--wurda-color-accent);
 }
 
 @media (max-width: 720px) {
   :root {
-    --gutter: 16px;
+    --wurda-layout-gutter: 16px;
   }
 
   .header-inner {

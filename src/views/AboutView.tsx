@@ -76,7 +76,7 @@ export function AboutView() {
           )}
 
           {insMeta?.verification ? (
-            <dl className="about-dl" style={{ marginTop: "14px", paddingTop: "14px", borderTop: "1px solid var(--border)" }}>
+            <dl className="about-dl" style={{ marginTop: "14px", paddingTop: "14px", borderTop: "1px solid var(--wurda-color-border)" }}>
               <dt>Inscriptions status</dt>
               <dd>Verified at fetch time (Ed25519)</dd>
               <dt>Data version</dt>
@@ -221,7 +221,7 @@ export function AboutView() {
           <h3 className="section-heading" style={{ marginTop: "16px" }}>
             Source
           </h3>
-          <p style={{ margin: "0", fontSize: "14px", color: "var(--text-secondary)" }}>
+          <p style={{ margin: "0", fontSize: "14px", color: "var(--wurda-color-text-secondary)" }}>
             Based on the Scandinavian Runic-text Database ({insPack.source.version},{" "}
             {insPack.source.licence}), Uppsala University:{" "}
             <a href={insPack.source.url} target="_blank" rel="noreferrer">
@@ -237,7 +237,7 @@ export function AboutView() {
           Data licences: {info.licences.join(" · ") || "None listed"}
         </p>
         {info.attribution.map((line, idx) => (
-          <p key={idx} style={{ margin: "0 0 6px", fontSize: "14px", color: "var(--text-secondary)" }}>
+          <p key={idx} style={{ margin: "0 0 6px", fontSize: "14px", color: "var(--wurda-color-text-secondary)" }}>
             {line}
           </p>
         ))}

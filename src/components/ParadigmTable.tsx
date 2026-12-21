@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
+import { normalizeLemmaForDisplay } from "../lib/format";
+
 import { useWurda } from "../context/WurdaContext";
 import {
   buildParadigmView,
@@ -45,7 +47,7 @@ function FormCell({
           <Fragment key={`${f.form}\0${idx}`}>
             {idx > 0 && ", "}
             <span className="form-word lemma" title={`Origin: ${f.origin}`}>
-              {f.form}
+              {normalizeLemmaForDisplay(f.form)}
             </span>
             {f.label.kind === "attested" && (
               <span className="pill pill-attested form-attested-tag">attested</span>
