@@ -54,4 +54,4 @@ Lexicon and inscriptions `.wpk` packs and compiled wasm outputs are never commit
 
 ## Licence
 
-All rights reserved.
+The code is under the MIT License, see [LICENSE](LICENSE). The bundled fonts keep their own SIL Open Font License 1.1, and the dictionary and inscription packs fetched at setup keep their own licences (CC BY-SA 4.0 and ODbL 1.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
