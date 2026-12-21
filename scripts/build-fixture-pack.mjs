@@ -43,6 +43,7 @@ const outDir = path.join(rootDir, "public/packs");
 fs.mkdirSync(outDir, { recursive: true });
 const outWpk = path.join(outDir, "fixture.wpk");
 const outInsWpk = path.join(outDir, "fixture-inscriptions.wpk");
+const outV20Wpk = path.join(outDir, "fixture-v20.wpk");
 execFileSync(
   process.execPath,
   [
@@ -52,6 +53,11 @@ execFileSync(
     "--with-inscriptions",
     outInsWpk,
   ],
+  { stdio: "inherit" },
+);
+execFileSync(
+  process.execPath,
+  [path.join(wurdaDir, "wasm/tests/build-fixture.mjs"), cliBin, outV20Wpk],
   { stdio: "inherit" },
 );
 fs.writeFileSync(

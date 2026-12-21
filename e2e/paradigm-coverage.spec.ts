@@ -30,7 +30,7 @@ function loadPackMeta(): { file: string } {
 test("every form in every pack entry appears exactly once across tables and leftover", () => {
   test.setTimeout(120_000);
   const packFile = FULL_PACK
-    ? "wurda-lexicon-gem-pro-2026.10.01-1.wpk"
+    ? "wurda-lexicon-gem-pro-2026.10.01-2.wpk"
     : loadPackMeta().file;
   const packPath = path.resolve(process.cwd(), "public/packs", packFile);
   expect(fs.existsSync(packPath), `Missing pack at ${packPath}`).toBe(true);
