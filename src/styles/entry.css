@@ -480,48 +480,114 @@
 .attested-in-card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 12px;
 }
 
-.attestations-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
+.attestation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.attestations-table th,
-.attestations-table td {
-  text-align: left;
-  vertical-align: top;
-  padding: 9px 12px;
+.attestation-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
 }
 
-.attestations-table thead th {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-}
-
-.attestations-table tbody tr:last-child td {
+.attestation-card:last-child {
+  padding-bottom: 0;
   border-bottom: none;
 }
 
+.attestation-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.attestation-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
 .attestation-signum {
+  font-family: var(--font-serif);
+  font-size: 17px;
   font-weight: 600;
   white-space: nowrap;
 }
 
-.attestation-form {
+.attestation-meta {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.attestation-form-pill {
   font-family: var(--font-serif);
+  font-size: 13px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--ink);
   white-space: nowrap;
 }
 
 .attestation-compound-prefix {
   color: var(--text-muted);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: 12px;
+}
+
+.attestation-runestone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px;
+  user-select: text;
+}
+
+.attestation-runes {
+  font-family: var(--font-runic);
+  font-size: 26px;
+  line-height: 1.4;
+  color: var(--rune-fg);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.attestation-translit {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--bg-page);
+  opacity: 0.94;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.inscription-highlight {
+  background: var(--reconstructed-bg);
+  color: var(--ink);
+  padding: 0 3px;
+  border-radius: 4px;
+}
+
+.attestation-translation {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre-wrap;
 }
 
 @media (max-width: 820px) {

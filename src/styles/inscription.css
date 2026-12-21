@@ -4,9 +4,21 @@
   gap: 20px;
 }
 
+.inscription-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
 .inscription-back {
   font-size: 14px;
   font-weight: 500;
+}
+
+.inscription-back-secondary {
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
 .inscription-hero {
@@ -70,11 +82,13 @@
   line-height: 1.25;
   color: var(--rune-fg);
   word-break: break-word;
+  white-space: pre-wrap;
+  user-select: text;
 }
 
 .inscription-translit-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
@@ -82,8 +96,24 @@
 .inscription-translit {
   font-size: 15px;
   color: var(--bg-page);
-  opacity: 0.9;
+  opacity: 0.94;
   word-break: break-word;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.inscription-token-link {
+  background: var(--reconstructed-bg);
+  color: var(--ink);
+  padding: 0 3px;
+  border-radius: 4px;
+  text-decoration: none;
+}
+
+.inscription-token-link:hover {
+  background: var(--bg-card);
+  color: var(--accent-hover);
+  text-decoration: underline;
 }
 
 .inscription-grid {

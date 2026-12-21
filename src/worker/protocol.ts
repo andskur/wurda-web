@@ -11,6 +11,7 @@ import type {
   EtymologyResult,
   InfoResult,
   InscriptionResult,
+  InscriptionsListResult,
   PairingSummary,
   ParadigmRequest,
   ParadigmResult,
@@ -62,6 +63,7 @@ export interface WorkerMethodMap {
   analyse: { arg: AnalyseRequest; env: Envelope<AnalyseResult, "analyse"> };
   attestations: { arg: string; env: Envelope<AttestsResult, "attests"> };
   inscription: { arg: string; env: Envelope<InscriptionResult, "inscription"> };
+  inscriptions: { arg: undefined; env: Envelope<InscriptionsListResult, "inscriptions"> };
   write: { arg: WriteRequest; env: Envelope<WriteResult, "write"> };
   read: { arg: ReadRequest; env: Envelope<ReadResult, "read"> };
   transliterate: { arg: TranslitRequest; env: Envelope<TranslitResult, "translit"> };

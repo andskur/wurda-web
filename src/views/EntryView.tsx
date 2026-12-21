@@ -14,6 +14,7 @@ import {
   formatCompactAttestationPlace,
   formatDatingEn,
   inscriptionHref,
+  splitBySpan,
 } from "../lib/inscriptionsFormat";
 import { buildEntryRequest, buildEtymologyRequest, buildParadigmRequest } from "../lib/requests";
 import "../styles/entry.css";
@@ -295,34 +296,34 @@ export function EntryView() {
           {current.found.attestations && current.found.attestations.length > 0 && (
             <section className="card attested-in-card" aria-label="Attested in">
               <h2 className="section-heading">Attested in</h2>
-              <div className="paradigm-scroll">
-                <table className="attestations-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Signum</th>
-                      <th scope="col">Object</th>
-                      <th scope="col">Find place</th>
-                      <th scope="col">Dating</th>
-                      <th scope="col">Carved form</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {current.found.attestations.map((att, idx) => (
-                      <tr key={`${att.inscription_id}-${att.kind}-${att.token_raw}-${idx}`}>
-                        <td>
+              <div className="attestation-list">
+                {current.found.attestations.map((att, idx) => {
+                  const place = formatCompactAttestationPlace(att.signum, att.find_place);
+                  const metaParts = [att.object_type_en, place, formatDatingEn(att.dating)].filter(
+                    Boolean,
+                  );
+                  const runeParts = att.runes
+                    ? splitBySpan(att.runes, att.token_runes_span)
+                    : null;
+                  const translitParts = att.transliteration
+                    ? splitBySpan(att.transliteration, att.token_span)
+                    : null;
+                  return (
+                    <article
+                      key={`${att.inscription_id}-${att.kind}-${att.token_raw}-${idx}`}
+                      className="attestation-card"
+                    >
+                      <header className="attestation-card-head">
+                        <div className="attestation-card-title">
                           <Link
                             to={inscriptionHref(att.inscription_id)}
                             className="attestation-signum"
                           >
                             {att.signum}
                           </Link>
-                        </td>
-                        <td>{att.object_type_en ?? "—"}</td>
-                        <td>
-                          {formatCompactAttestationPlace(att.signum, att.find_place) ?? "—"}
-                        </td>
-                        <td>{formatDatingEn(att.dating)}</td>
-                        <td className="attestation-form">
+                          <span className="attestation-meta">{metaParts.join(" · ")}</span>
+                        </div>
+                        <span className="attestation-form-pill">
                           {att.kind === "compound" ? (
                             <>
                               <span className="attestation-compound-prefix">in </span>
@@ -331,11 +332,44 @@ export function EntryView() {
                           ) : (
                             att.token_raw
                           )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        </span>
+                      </header>
+
+                      <div className="rune-panel attestation-runestone">
+                        {att.runes && (
+                          <div className="attestation-runes">
+                            {runeParts ? (
+                              <>
+                                {runeParts.before}
+                                <mark className="inscription-highlight">{runeParts.match}</mark>
+                                {runeParts.after}
+                              </>
+                            ) : (
+                              att.runes
+                            )}
+                          </div>
+                        )}
+                        {att.transliteration && (
+                          <div className="attestation-translit">
+                            {translitParts ? (
+                              <>
+                                {translitParts.before}
+                                <mark className="inscription-highlight">{translitParts.match}</mark>
+                                {translitParts.after}
+                              </>
+                            ) : (
+                              att.transliteration
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {att.translation && (
+                        <p className="attestation-translation">{att.translation}</p>
+                      )}
+                    </article>
+                  );
+                })}
               </div>
               <RundataAttribution source={meta?.info.inscriptions_pack?.source} />
             </section>

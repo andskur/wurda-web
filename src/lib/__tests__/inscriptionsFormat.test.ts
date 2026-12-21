@@ -8,8 +8,12 @@ import {
   formatMaterialEn,
   formatObjectTypeEn,
   formatReadingLabel,
+  formatSummaryFindPlace,
   inscriptionHref,
+  splitByLinkedSpans,
+  splitBySpan,
   swedishProvinceFromSignum,
+  utf8ByteOffsetToUtf16,
 } from "../inscriptionsFormat";
 
 describe("inscriptionsFormat", () => {
@@ -101,5 +105,76 @@ describe("inscriptionsFormat", () => {
     ).toBe("bone/horn");
     expect(inscriptionHref("dr-207")).toBe("/inscription/dr-207");
     expect(inscriptionHref("DR 207")).toBe("/inscription/DR%20207");
+  });
+
+  it("converts UTF-8 byte offsets to UTF-16 indices across astral-plane runes", () => {
+    // Each Elder Futhark rune (U+16A0..U+16FF) is 3 bytes in UTF-8 and 1 code unit in UTF-16.
+    // Let's also test a 4-byte UTF-8 / 2-code-unit surrogate-pair character (Gothic U+10330).
+    const runes = "ᛖᚲ ᚺᚱᚨᛉᚨᛉ";
+    // "ᛖᚲ" = 6 bytes (2 UTF-16 units), " " = 1 byte (1 UTF-16 unit) => start of second word is byte 7, UTF-16 index 3.
+    expect(utf8ByteOffsetToUtf16(runes, 0)).toBe(0);
+    expect(utf8ByteOffsetToUtf16(runes, 7)).toBe(3);
+    expect(utf8ByteOffsetToUtf16(runes, 25)).toBe(runes.length);
+    expect(utf8ByteOffsetToUtf16(runes, 999)).toBe(runes.length);
+    expect(utf8ByteOffsetToUtf16(runes, -5)).toBe(0);
+
+    const astral = "𐌰ᛒ ᚲ";
+    // "𐌰" (U+10330) is 4 UTF-8 bytes, 2 UTF-16 code units; "ᛒ" is 3 UTF-8 bytes, 1 UTF-16 unit; " " is 1 byte.
+    expect(utf8ByteOffsetToUtf16(astral, 4)).toBe(2);
+    expect(utf8ByteOffsetToUtf16(astral, 8)).toBe(4);
+
+    // Split a single highlight span on Bo KJ73-style multi-byte transliteration & runes.
+    const tr = "ek hra(z)az ¶ swabaharjaz";
+    const startByte = new TextEncoder().encode("ek hra(z)az ¶ ").length;
+    const endByte = startByte + "swabaharjaz".length;
+    expect(splitBySpan(tr, { start: startByte, end: endByte })).toEqual({
+      before: "ek hra(z)az ¶ ",
+      match: "swabaharjaz",
+      after: "",
+    });
+    expect(splitBySpan(runes, { start: 7, end: 25 })).toEqual({
+      before: "ᛖᚲ ",
+      match: "ᚺᚱᚨᛉᚨᛉ",
+      after: "",
+    });
+    expect(splitBySpan(tr, null)).toBeNull();
+  });
+
+  it("splits text into non-overlapping linked segments", () => {
+    const text = "ek harja fahido";
+    const segs = splitByLinkedSpans(text, [
+      { start: 9, end: 15, data: "faihijana" },
+      { start: 0, end: 2, data: "ek" },
+      { start: 3, end: 8, data: "harjaz" },
+      { start: 4, end: 7, data: "overlap-ignored" },
+    ]);
+    expect(segs).toEqual([
+      { text: "ek", data: "ek" },
+      { text: " ", data: null },
+      { text: "harja", data: "harjaz" },
+      { text: " ", data: null },
+      { text: "fahido", data: "faihijana" },
+    ]);
+  });
+
+  it("formats summary find places concisely", () => {
+    expect(
+      formatSummaryFindPlace("Bo KJ73", {
+        place: "Rö",
+        parish: "Tanums sn",
+        district: "Tanums hd",
+        municipality: "Tanum",
+        country: "SE",
+      }),
+    ).toBe("Rö, Bohuslän, Sweden");
+    expect(
+      formatSummaryFindPlace("DR 207", {
+        place: "Vimose",
+        parish: "Næsbyhoved Broby sn",
+        district: "Odense hd",
+        municipality: null,
+        country: "DK",
+      }),
+    ).toBe("Vimose, Denmark");
   });
 });

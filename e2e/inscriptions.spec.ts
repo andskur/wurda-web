@@ -43,30 +43,51 @@ test("shows attested badges, attested-only toggle, entry Attested in section, an
   expect(badgeCount).toBe(await attRows.count());
   await expect(page.getByLabel("Search results")).toContainText(RUNDATA_TEXT);
 
-  // 3. harjaz entry shows "Attested in" with DR 207 direct before Bo KJ73 compound.
+  // 3. harjaz entry shows "Attested in" with DR 207 direct before Bo KJ73 compound, full text & highlight.
   await page.getByLabel("Search results").getByRole("link", { name: "harjaz", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("harjaz");
   const attestedSection = page.getByLabel("Attested in");
   await expect(attestedSection).toBeVisible();
   await expect(attestedSection).toContainText(RUNDATA_TEXT);
-  const rows = attestedSection.locator("tbody tr");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText("DR 207");
-  await expect(rows.nth(0)).toContainText("comb");
-  await expect(rows.nth(0)).toContainText("Vimose, Fyn, Denmark");
-  await expect(rows.nth(0)).toContainText("Proto-Norse period, ca 160 (Imer 2007)");
-  await expect(rows.nth(0)).toContainText("harja");
-  await expect(rows.nth(1)).toContainText("Bo KJ73");
-  await expect(rows.nth(1)).toContainText("runestone");
-  await expect(rows.nth(1)).toContainText("Rö, Bohuslän, Sweden");
-  await expect(rows.nth(1)).toContainText("in swabaharjaz");
+  const cards = attestedSection.locator(".attestation-card");
+  await expect(cards).toHaveCount(2);
 
-  // 4. Clicking DR 207 opens the inscription page with runes, translation, and link back to harjaz.
+  await expect(cards.nth(0)).toContainText("DR 207");
+  await expect(cards.nth(0)).toContainText("comb");
+  await expect(cards.nth(0)).toContainText("Vimose, Fyn, Denmark");
+  await expect(cards.nth(0)).toContainText("Proto-Norse period, ca 160 (Imer 2007)");
+  await expect(cards.nth(0)).toContainText("ᚺᚨᚱᛃᚨ");
+  await expect(cards.nth(0)).toContainText("harja");
+  await expect(cards.nth(0)).toContainText("Harja.");
+  await expect(cards.nth(0).locator("mark")).toHaveText(["ᚺᚨᚱᛃᚨ", "harja"]);
+
+  await expect(cards.nth(1)).toContainText("Bo KJ73");
+  await expect(cards.nth(1)).toContainText("runestone");
+  await expect(cards.nth(1)).toContainText("Rö, Bohuslän, Sweden");
+  await expect(cards.nth(1)).toContainText("in swabaharjaz");
+  await expect(cards.nth(1)).toContainText("ᛖᚲ ᚺᚱᚨᛉᚨᛉ ᛊᚨᛏᛁᛞᛟ ᛊᚹᚨᛒᚨᚺᚨᚱᛃᚨᛉ");
+  await expect(cards.nth(1)).toContainText("ek hra(z)az/hra(þ)az satido -tain");
+  await expect(cards.nth(1)).toContainText("stainawarijaz fahido");
+  await expect(cards.nth(1)).toContainText("Stainawarijaz carved.");
+  await expect(cards.nth(1).locator("mark")).toHaveText(["ᛊᚹᚨᛒᚨᚺᚨᚱᛃᚨᛉ", "swabaharjaz"]);
+
+  // 4. Clicking DR 207 opens the inscription page with runes, translation, linked highlights, and back link.
   await attestedSection.getByRole("link", { name: "DR 207" }).click();
   await expect(page).toHaveURL(/\/inscription\/dr-207/i);
+  await expect(page.getByRole("link", { name: /Back to all inscriptions/i })).toHaveAttribute(
+    "href",
+    "/inscriptions",
+  );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("DR 207");
-  await expect(page.getByLabel("Inscription text")).toContainText("ᚺᚨᚱᛃᚨ");
-  await expect(page.getByLabel("Inscription text")).toContainText("harja");
+  const insTextPanel = page.getByLabel("Inscription text");
+  await expect(insTextPanel).toContainText("ᚺᚨᚱᛃᚨ");
+  await expect(insTextPanel).toContainText("harja");
+  const panelLinks = insTextPanel.locator("a.inscription-token-link");
+  await expect(panelLinks).toHaveCount(2);
+  await expect(panelLinks.nth(0)).toHaveText("ᚺᚨᚱᛃᚨ");
+  await expect(panelLinks.nth(0)).toHaveAttribute("href", "/entry/gem-pro%2Fharjaz-1");
+  await expect(panelLinks.nth(1)).toHaveText("harja");
+  await expect(panelLinks.nth(1)).toHaveAttribute("href", "/entry/gem-pro%2Fharjaz-1");
   await expect(page.getByLabel("Object and context")).toContainText("comb");
   await expect(page.getByLabel("Object and context")).toContainText("bone");
   await expect(page.getByLabel("Object and context")).toContainText(
@@ -102,6 +123,37 @@ test("shows attested badges, attested-only toggle, entry Attested in section, an
   await expect(insCard).toContainText("Scandinavian Runic-text Database");
 });
 
+test("browses, filters, and opens inscriptions from the Inscriptions menu item", async ({ page }) => {
+  await page.goto("/");
+  await waitForPackReady(page);
+
+  const navLink = page.getByRole("navigation", { name: "Primary" }).getByRole("link", {
+    name: "Inscriptions",
+    exact: true,
+  });
+  await expect(navLink).toBeVisible();
+  await navLink.click();
+  await expect(page).toHaveURL(/\/inscriptions$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Inscriptions");
+
+  const rows = page.getByLabel("Inscriptions list").locator("tbody tr");
+  if (FULL_PACK) {
+    await expect(rows).toHaveCount(278);
+  } else {
+    const count = await rows.count();
+    expect(count).toBeGreaterThanOrEqual(2);
+  }
+
+  // Filter "Vimose" finds DR 207 and clicking it opens its page.
+  await page.getByLabel("Filter", { exact: true }).fill("Vimose");
+  await expect(rows).toHaveCount(FULL_PACK ? 7 : 1);
+  const dr207Link = rows.getByRole("link", { name: "DR 207", exact: true });
+  await expect(dr207Link).toHaveCount(1);
+  await dr207Link.click();
+  await expect(page).toHaveURL(/\/inscription\/dr-207/i);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("DR 207");
+});
+
 test("degrades gracefully when inscriptions pack is missing", async ({ page }) => {
   await page.route(/\/packs\/.*inscriptions.*\.wpk$/, (route) =>
     route.fulfill({ status: 404, body: "Not found" }),
@@ -109,6 +161,17 @@ test("degrades gracefully when inscriptions pack is missing", async ({ page }) =
   await page.goto("/");
   await waitForPackReady(page);
   await expect(page.getByLabel(/Attested only/i)).toBeDisabled();
+
+  const navLink = page.getByRole("navigation", { name: "Primary" }).getByRole("link", {
+    name: "Inscriptions",
+    exact: true,
+  });
+  await expect(navLink).toBeVisible();
+  await navLink.click();
+  await expect(page).toHaveURL(/\/inscriptions$/);
+  const missingCard = page.getByLabel("Inscriptions pack not loaded");
+  await expect(missingCard).toBeVisible();
+  await expect(missingCard).toContainText(/wurda-inscriptions|fetch-pack/i);
 
   await page.getByRole("link", { name: "About", exact: true }).click();
   await expect(page.getByLabel("Signature verification")).toContainText(

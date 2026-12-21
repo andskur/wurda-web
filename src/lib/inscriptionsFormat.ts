@@ -269,3 +269,105 @@ export function formatMaterialEn(obj: InscriptionObjectInfo): string | null {
 export function inscriptionHref(idOrSignum: string): string {
   return `/inscription/${encodeURIComponent(idOrSignum)}`;
 }
+
+/**
+ * Convert a UTF-8 byte offset (as emitted by Rust `ErrorSpan`) into a JS UTF-16
+ * string index. Handles multi-byte characters and surrogate pairs safely,
+ * clamping out-of-range offsets to `[0, text.length]`.
+ */
+export function utf8ByteOffsetToUtf16(text: string, byteOffset: number): number {
+  if (byteOffset <= 0) return 0;
+  let bytes = 0;
+  let i = 0;
+  while (i < text.length) {
+    if (bytes >= byteOffset) return i;
+    const cp = text.codePointAt(i)!;
+    const utf8Len = cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
+    if (bytes + utf8Len > byteOffset) return i;
+    bytes += utf8Len;
+    i += cp > 0xffff ? 2 : 1;
+  }
+  return text.length;
+}
+
+export interface TextSpan {
+  start: number;
+  end: number;
+}
+
+export function splitBySpan(
+  text: string,
+  span: TextSpan | null | undefined,
+): { before: string; match: string; after: string } | null {
+  if (!span || span.start < 0 || span.end <= span.start) return null;
+  const start = utf8ByteOffsetToUtf16(text, span.start);
+  const end = utf8ByteOffsetToUtf16(text, span.end);
+  if (end <= start) return null;
+  return {
+    before: text.slice(0, start),
+    match: text.slice(start, end),
+    after: text.slice(end),
+  };
+}
+
+export interface LinkedSpan<T> {
+  start: number;
+  end: number;
+  data: T;
+}
+
+export interface TextSegment<T> {
+  text: string;
+  data: T | null;
+}
+
+export function splitByLinkedSpans<T>(
+  text: string,
+  spans: Array<LinkedSpan<T>>,
+): Array<TextSegment<T>> {
+  if (spans.length === 0) {
+    return [{ text, data: null }];
+  }
+  const normalized = spans
+    .map((s) => ({
+      start: utf8ByteOffsetToUtf16(text, s.start),
+      end: utf8ByteOffsetToUtf16(text, s.end),
+      data: s.data,
+    }))
+    .filter((s) => s.end > s.start && s.start < text.length)
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+
+  const segments: Array<TextSegment<T>> = [];
+  let cursor = 0;
+  for (const seg of normalized) {
+    if (seg.start < cursor) continue;
+    if (seg.start > cursor) {
+      segments.push({ text: text.slice(cursor, seg.start), data: null });
+    }
+    segments.push({ text: text.slice(seg.start, seg.end), data: seg.data });
+    cursor = seg.end;
+  }
+  if (cursor < text.length) {
+    segments.push({ text: text.slice(cursor), data: null });
+  }
+  return segments;
+}
+
+export function formatSummaryFindPlace(signum: string, fp: InscriptionFindPlace): string {
+  const parts = formatDetailFindPlace(signum, fp);
+  const compact: string[] = [];
+  if (fp.place && !isUnknownPlace(fp.place) && !/\bhd\b/i.test(fp.place)) {
+    compact.push(fp.place);
+  }
+  const prov = swedishProvinceFromSignum(signum);
+  if (prov && !compact.some((p) => p.includes(prov))) {
+    compact.push(prov);
+  } else if (!prov && fp.district && !isUnknownPlace(fp.district) && !/\bhd\b/i.test(fp.district)) {
+    if (!compact.includes(fp.district)) compact.push(fp.district);
+  }
+  if (fp.country) {
+    compact.push(countryName(fp.country));
+  }
+  if (compact.length > 0) return compact.join(", ");
+  return parts.join(", ");
+}
