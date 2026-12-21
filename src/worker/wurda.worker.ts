@@ -115,6 +115,12 @@ function dispatch(w: Wurda, method: WorkerMethod, arg: unknown): unknown {
       return w.inscription(arg as string);
     case "inscriptions":
       return w.inscriptions();
+    case "buildName": {
+      const req = arg as { first: string; second: string; female?: boolean };
+      return w.buildName(req.first, req.second, req.female);
+    }
+    case "nameElements":
+      return w.nameElements();
     case "write":
       return w.write(arg as Parameters<Wurda["write"]>[0]);
     case "read":
