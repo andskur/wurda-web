@@ -95,11 +95,4 @@ jobs:
       - name: Build app and run E2E suite
         run: |
           npm run build
-          npx playwright test e2e/theme.spec.ts --update-snapshots || true
-
-      - name: Upload Ubuntu E2E screenshots (temporary)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ubuntu-e2e-screenshots
-          path: e2e/screenshots/**/*.png
-          if-no-files-found: error
+          npm run e2e

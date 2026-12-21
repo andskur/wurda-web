@@ -47,7 +47,7 @@ async function compareOrCapture(page: Page, viewName: string, scheme: "light" | 
   }
   await expect(page).toHaveScreenshot([scheme, `${viewName}.png`], {
     fullPage: true,
-    maxDiffPixelRatio: 0.04,
+    maxDiffPixelRatio: 0.02,
   });
 }
 
