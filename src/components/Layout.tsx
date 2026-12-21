@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: "/", label: "Search", end: true },
   { to: "/entry", label: "Entry", end: false },
   { to: "/inscriptions", label: "Inscriptions", end: false },
+  { to: "/name", label: "Name", end: false },
   { to: "/runes", label: "Runes", end: false },
   { to: "/verse", label: "Verse", end: false },
   { to: "/about", label: "About", end: false },

@@ -113,6 +113,9 @@ export class WurdaClient {
   attestations = (idOrLemma: string) => this.call("attestations", idOrLemma);
   inscription = (idOrSignum: string) => this.call("inscription", idOrSignum);
   inscriptions = () => this.call("inscriptions");
+  buildName = (first: string, second: string, female?: boolean) =>
+    this.call("buildName", { first, second, female });
+  nameElements = () => this.call("nameElements");
   write = (req: WorkerMethodMap["write"]["arg"]) => this.call("write", req);
   read = (req: WorkerMethodMap["read"]["arg"]) => this.call("read", req);
   transliterate = (req: WorkerMethodMap["transliterate"]["arg"]) => this.call("transliterate", req);

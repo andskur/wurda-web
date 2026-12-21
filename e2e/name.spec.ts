@@ -1,0 +1,78 @@
+import { expect, test } from "@playwright/test";
+
+const RUNDATA_TEXT =
+  "Based on the Scandinavian Runic-text Database, Uppsala University (ODbL), https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas";
+
+async function waitForPackReady(page: import("@playwright/test").Page) {
+  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/);
+  await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
+}
+
+test("builds attested, new, guessed, and feminine names via the Name page", async ({ page }) => {
+  await page.goto("/");
+  await waitForPackReady(page);
+
+  const navLink = page
+    .getByRole("navigation", { name: "Primary" })
+    .getByRole("link", { name: "Name", exact: true });
+  await expect(navLink).toBeVisible();
+  await navLink.click();
+  await expect(page).toHaveURL(/\/name$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Name builder");
+
+  const firstInput = page.getByLabel("First element");
+  const secondInput = page.getByLabel("Second element");
+  const femaleToggle = page.getByLabel("Female form");
+  const buildBtn = page.getByRole("button", { name: "Build name" });
+
+  // 1. Attested: hlewaz + gastiz -> Hlewagastiz, DR 12 link
+  await firstInput.fill("hlewaz");
+  await secondInput.fill("gastiz");
+  await buildBtn.click();
+
+  const result = page.getByLabel("Name result");
+  await expect(result).toBeVisible();
+  await expect(result.locator(".name-display")).toHaveText("Hlewagastiz");
+  await expect(result.locator(".pill-attested").first()).toHaveText("attested");
+  await expect(result).toContainText("ᚺᛚᛖᚹᚨᚷᚨᛊᛏᛁᛉ");
+  await expect(result).toContainText("hlewagastiz");
+  await expect(result).toContainText(RUNDATA_TEXT);
+  await expect(result.getByLabel("Name paradigm")).toContainText("Nominative");
+  await expect(result.getByLabel("Spelling trace")).toContainText("eld.z");
+
+  const dr12Link = result.getByLabel("Attested inscriptions").getByRole("link", { name: "DR 12" });
+  await expect(dr12Link).toHaveAttribute("href", /\/inscription\/dr-12/i);
+
+  // 2. New: ansuz + wulfaz -> Ansuwulfaz
+  await firstInput.fill("ansuz");
+  await secondInput.fill("wulfaz");
+  await buildBtn.click();
+  await expect(result.locator(".name-display")).toHaveText("Ansuwulfaz");
+  await expect(result.locator(".pill-new")).toHaveText("new");
+
+  // 3. Guessed: dagaz + gastiz -> Dagagastiz with a-stem rule warning
+  await firstInput.fill("dagaz");
+  await secondInput.fill("gastiz");
+  await buildBtn.click();
+  await expect(result.locator(".name-display")).toHaveText("Dagagastiz");
+  await expect(result.locator(".pill-guessed")).toHaveText("guessed");
+  await expect(result.getByLabel("Rule warnings")).toContainText("gem.name.first.a");
+
+  // 4. Female toggle: ansuz + wulfaz -> Ansuwulfō with female rule warning
+  await firstInput.fill("ansuz");
+  await secondInput.fill("wulfaz");
+  await femaleToggle.check();
+  await buildBtn.click();
+  await expect(result.locator(".name-display")).toHaveText("Ansuwulfō");
+  await expect(result.locator(".pill-guessed")).toHaveText("guessed");
+  await expect(result.getByLabel("Rule warnings")).toContainText("gem.name.female.a");
+
+  // Navigate to DR 12 from attested name link
+  await femaleToggle.uncheck();
+  await firstInput.fill("hlewaz");
+  await secondInput.fill("gastiz");
+  await buildBtn.click();
+  await result.getByLabel("Attested inscriptions").getByRole("link", { name: "DR 12" }).click();
+  await expect(page).toHaveURL(/\/inscription\/dr-12/i);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("DR 12");
+});
