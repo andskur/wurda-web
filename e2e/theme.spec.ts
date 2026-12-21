@@ -30,14 +30,25 @@ async function assertNoContrastViolations(page: Page, viewName: string, scheme: 
   ).toHaveLength(0);
 }
 
-async function captureIfRequested(page: Page, viewName: string, scheme: "light" | "dark") {
-  if (!SCREENSHOT_DIR) return;
-  const outDir = path.join(SCREENSHOT_DIR, scheme);
-  fs.mkdirSync(outDir, { recursive: true });
+const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
+
+async function compareOrCapture(page: Page, viewName: string, scheme: "light" | "dark") {
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
-  await page.screenshot({ path: path.join(outDir, `${viewName}.png`), fullPage: true });
+  if (SCREENSHOT_DIR) {
+    const outDir = path.join(SCREENSHOT_DIR, scheme);
+    fs.mkdirSync(outDir, { recursive: true });
+    await page.screenshot({ path: path.join(outDir, `${viewName}.png`), fullPage: true });
+    return;
+  }
+  if (FULL_PACK) {
+    return;
+  }
+  await expect(page).toHaveScreenshot([scheme, `${viewName}.png`], {
+    fullPage: true,
+    maxDiffPixelRatio: 0.04,
+  });
 }
 
 interface ViewSpec {
@@ -191,7 +202,7 @@ for (const scheme of ["light", "dark"] as const) {
     for (const view of VIEWS) {
       await view.open(page);
       await assertNoContrastViolations(page, view.name, scheme);
-      await captureIfRequested(page, view.name, scheme);
+      await compareOrCapture(page, view.name, scheme);
     }
   });
 }
