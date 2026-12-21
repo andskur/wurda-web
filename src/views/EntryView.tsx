@@ -9,7 +9,7 @@ import { LabelPill } from "../components/LabelPill";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { RundataAttribution } from "../components/RundataAttribution";
 import { useWurda } from "../context/WurdaContext";
-import { displayLemma, entryHref, formatPosLine } from "../lib/format";
+import { displayLemma, entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
 import {
   formatCompactAttestationPlace,
   formatDatingEn,
@@ -231,7 +231,7 @@ export function EntryView() {
             {current.ambiguous.map((item) => (
               <li key={item.id}>
                 <Link to={entryHref(item.id)} className="lemma">
-                  {displayLemma(item.lemma, item.label)}
+                  {renderLemma(item.lemma, item.label)}
                 </Link>{" "}
                 <span className="entry-muted">
                   {formatPosLine(item.pos, item.gender, item.class)} · {item.gloss_preview}
@@ -249,7 +249,7 @@ export function EntryView() {
             <div className="entry-hero-left">
               <div className="entry-headword-row">
                 <h1 className="entry-headword">
-                  {displayLemma(current.found.lemma, current.found.label)}
+                  {renderLemma(current.found.lemma, current.found.label)}
                 </h1>
                 <CopyButton
                   label="Copy"
@@ -327,10 +327,10 @@ export function EntryView() {
                           {att.kind === "compound" ? (
                             <>
                               <span className="attestation-compound-prefix">in </span>
-                              {att.matched_form}
+                              {normalizeLemmaForDisplay(att.matched_form)}
                             </>
                           ) : (
-                            att.token_raw
+                            normalizeLemmaForDisplay(att.token_raw)
                           )}
                         </span>
                       </header>
@@ -425,10 +425,10 @@ export function EntryView() {
                         <span className="entry-muted">{link.relation} · {link.lang} </span>
                         {link.target_id ? (
                           <Link to={entryHref(link.target_id)} className="lemma">
-                            {link.term ?? link.target_id}
+                            {normalizeLemmaForDisplay(link.term ?? link.target_id)}
                           </Link>
                         ) : (
-                          <span className="lemma">{link.term ?? "—"}</span>
+                          <span className="lemma">{normalizeLemmaForDisplay(link.term ?? "—")}</span>
                         )}
                         {link.gloss && <span className="entry-muted"> “{link.gloss}”</span>}
                       </li>

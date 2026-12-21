@@ -19,15 +19,13 @@
     "e2e:full": "npm run build && WURDA_FULL_PACK=1 playwright test"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.3.2",
-    "@fontsource/noto-sans-gothic": "^5.3.1",
-    "@fontsource/noto-sans-runic": "^5.3.1",
-    "@fontsource/source-serif-4": "^5.3.2",
+    "@wurda/design": "github:andskur/wurda-design#466b43f6e3ae671e41b22e08109e48bc9e1c06eb",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",

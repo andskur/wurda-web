@@ -32,22 +32,22 @@
 
 .entry-headword {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--wurda-font-family-lemma);
   font-size: 52px;
   font-weight: 600;
   line-height: 1.05;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
   word-break: break-word;
 }
 
 .entry-class-line {
   font-size: 15px;
-  color: var(--text-secondary);
+  color: var(--wurda-color-text-secondary);
 }
 
 .entry-id {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .entry-rune-panel {
@@ -59,17 +59,16 @@
 }
 
 .entry-runes-large {
-  font-family: var(--font-runic);
+  font-family: var(--wurda-font-family-runic);
   font-size: 44px;
   line-height: 1.15;
-  color: var(--rune-fg);
+  color: var(--wurda-color-rune-panel-fg);
   word-break: break-all;
 }
 
 .entry-translit {
   font-size: 14px;
-  color: var(--bg-page);
-  opacity: 0.85;
+  color: var(--wurda-color-rune-panel-meta);
 }
 
 .entry-rune-meta {
@@ -78,25 +77,25 @@
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: var(--bg-page);
+  color: var(--wurda-color-rune-panel-meta);
 }
 
 .entry-rune-warnings {
   margin: 0;
   padding-left: 16px;
   font-size: 12px;
-  color: var(--reconstructed-bg);
+  color: var(--wurda-color-rune-panel-link);
 }
 
 .entry-rune-link {
-  color: var(--bg-page);
+  color: var(--wurda-color-rune-panel-link);
   font-size: 13px;
   text-decoration: underline;
   align-self: flex-start;
 }
 
 .entry-rune-link:hover {
-  color: var(--reconstructed-bg);
+  color: var(--wurda-color-rune-panel-fg);
 }
 
 .entry-grid {
@@ -126,11 +125,11 @@
 }
 
 .entry-aside .card {
-  background: var(--bg-surface);
+  background: var(--wurda-color-bg-surface);
 }
 
 .entry-muted {
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
   font-size: 13px;
   margin: 0;
 }
@@ -154,9 +153,9 @@
   font-size: 11px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  background: var(--wurda-color-bg-surface);
+  border: 1px solid var(--wurda-color-border);
+  color: var(--wurda-color-text-secondary);
 }
 
 .gloss-row {
@@ -169,18 +168,18 @@
 
 .gloss-text {
   font-size: 15px;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
 }
 
 .gloss-source {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .etym-text {
   margin: 0 0 12px;
   font-size: 15px;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
 }
 
 .etym-links {
@@ -194,7 +193,7 @@
 }
 
 .etym-tree {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--wurda-color-border);
   padding-top: 14px;
 }
 
@@ -210,15 +209,15 @@
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--wurda-color-text-secondary);
 }
 
 .depth-control select {
   padding: 3px 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--wurda-color-border);
   border-radius: 6px;
-  background: var(--bg-card);
-  color: var(--ink);
+  background: var(--wurda-color-bg-card);
+  color: var(--wurda-color-text-primary);
 }
 
 .etym-steps {
@@ -245,8 +244,8 @@
   gap: 8px 24px;
   padding: 10px 14px;
   border-radius: 8px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
+  background: var(--wurda-color-bg-surface);
+  border: 1px solid var(--wurda-color-border);
   font-size: 14px;
 }
 
@@ -259,7 +258,7 @@
 .paradigm-summary-item dt {
   font-size: 12px;
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -267,7 +266,7 @@
 .paradigm-summary-item dd {
   margin: 0;
   font-size: 15px;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
 }
 
 .paradigm-toolbar {
@@ -286,15 +285,15 @@
 
 .paradigm-runes-note {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .paradigm-rune-warnings {
   margin: 0;
   padding: 6px 10px 6px 24px;
   border-radius: 6px;
-  background: var(--reconstructed-bg);
-  color: var(--reconstructed-fg);
+  background: var(--wurda-color-label-reconstructed-bg);
+  color: var(--wurda-color-label-reconstructed-fg);
   font-size: 12px;
 }
 
@@ -304,7 +303,7 @@
   gap: 8px;
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--wurda-color-text-secondary);
   cursor: pointer;
 }
 
@@ -334,7 +333,7 @@
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
 }
 
 .paradigm-scroll {
@@ -354,19 +353,19 @@
   text-align: left;
   vertical-align: top;
   padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--wurda-color-border);
 }
 
 .paradigm-table thead th {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .paradigm-table tbody th {
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--wurda-color-text-secondary);
   white-space: nowrap;
 }
 
@@ -378,11 +377,11 @@
 
 .form-line {
   font-size: 15px;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
 }
 
 .form-word {
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
 }
 
 .form-attested-tag {
@@ -393,18 +392,18 @@
 
 .form-runes {
   font-size: 15px;
-  color: var(--text-secondary);
+  color: var(--wurda-color-text-secondary);
 }
 
 .form-rune-warn {
-  font-family: var(--font-ui);
+  font-family: var(--wurda-font-family-ui);
   font-size: 12px;
   font-weight: 600;
-  color: var(--reconstructed-fg);
+  color: var(--wurda-color-label-reconstructed-fg);
 }
 
 .muted-dash {
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .desc-list {
@@ -419,8 +418,8 @@
 
 .desc-lang {
   font-size: 12px;
-  color: var(--text-muted);
-  font-family: var(--font-ui);
+  color: var(--wurda-color-text-muted);
+  font-family: var(--wurda-font-family-ui);
 }
 
 .link-btn {
@@ -428,15 +427,15 @@
   background: none;
   border: none;
   padding: 0;
-  color: var(--accent);
-  font-family: var(--font-ui);
+  color: var(--wurda-color-accent);
+  font-family: var(--wurda-font-family-ui);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
 }
 
 .link-btn:hover {
-  color: var(--accent-hover);
+  color: var(--wurda-color-accent-hover);
   text-decoration: underline;
 }
 
@@ -461,10 +460,10 @@
   min-width: 0;
   height: 44px;
   padding: 0 14px;
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--wurda-color-text-primary);
   border-radius: 8px;
-  background: var(--bg-card);
-  color: var(--ink);
+  background: var(--wurda-color-bg-card);
+  color: var(--wurda-color-text-primary);
   font-size: 15px;
 }
 
@@ -494,7 +493,7 @@
   flex-direction: column;
   gap: 10px;
   padding-bottom: 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--wurda-color-border);
 }
 
 .attestation-card:last-child {
@@ -519,7 +518,7 @@
 }
 
 .attestation-signum {
-  font-family: var(--font-serif);
+  font-family: var(--wurda-font-family-lemma);
   font-size: 17px;
   font-weight: 600;
   white-space: nowrap;
@@ -527,23 +526,23 @@
 
 .attestation-meta {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--wurda-color-text-secondary);
 }
 
 .attestation-form-pill {
-  font-family: var(--font-serif);
+  font-family: var(--wurda-font-family-lemma);
   font-size: 13px;
   padding: 2px 10px;
   border-radius: 999px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  color: var(--ink);
+  background: var(--wurda-color-bg-surface);
+  border: 1px solid var(--wurda-color-border);
+  color: var(--wurda-color-text-primary);
   white-space: nowrap;
 }
 
 .attestation-compound-prefix {
-  color: var(--text-muted);
-  font-family: var(--font-ui);
+  color: var(--wurda-color-text-muted);
+  font-family: var(--wurda-font-family-ui);
   font-size: 12px;
 }
 
@@ -556,37 +555,36 @@
 }
 
 .attestation-runes {
-  font-family: var(--font-runic);
+  font-family: var(--wurda-font-family-runic);
   font-size: 26px;
   line-height: 1.4;
-  color: var(--rune-fg);
+  color: var(--wurda-color-rune-panel-fg);
   word-break: break-word;
   white-space: pre-wrap;
 }
 
 .attestation-translit {
-  font-family: var(--font-serif);
+  font-family: var(--wurda-font-family-lemma);
   font-size: 15px;
   line-height: 1.5;
-  color: var(--bg-page);
-  opacity: 0.94;
+  color: var(--wurda-color-rune-panel-meta);
   word-break: break-word;
   white-space: pre-wrap;
 }
 
 .inscription-highlight {
-  background: var(--reconstructed-bg);
-  color: var(--ink);
+  background: var(--wurda-color-label-reconstructed-bg);
+  color: var(--wurda-color-label-reconstructed-fg);
   padding: 0 3px;
   border-radius: 4px;
 }
 
 .attestation-translation {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--wurda-font-family-lemma);
   font-size: 15px;
   line-height: 1.5;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
   white-space: pre-wrap;
 }
 

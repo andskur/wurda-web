@@ -5,7 +5,7 @@ import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { RundataAttribution } from "../components/RundataAttribution";
 import { useWurda } from "../context/WurdaContext";
-import { displayLemma, entryHref } from "../lib/format";
+import { displayLemma, entryHref, normalizeLemmaForDisplay } from "../lib/format";
 import {
   formatDatingEn,
   formatDetailFindPlace,
@@ -287,7 +287,7 @@ export function InscriptionView() {
                       <span className="inscription-reading-label">
                         {formatReadingLabel(reading.kind)}
                       </span>
-                      <p className="inscription-reading-text">{reading.text}</p>
+                      <p className="inscription-reading-text">{normalizeLemmaForDisplay(reading.text)}</p>
                     </div>
                   ))}
                 </div>
@@ -314,11 +314,11 @@ export function InscriptionView() {
                   <tbody>
                     {linkedRows.map((row) => (
                       <tr key={row.key}>
-                        <td className="lemma">{row.raw}</td>
+                        <td className="lemma">{normalizeLemmaForDisplay(row.raw)}</td>
                         <td className="runes">{row.runes ?? "—"}</td>
                         <td>
                           <Link to={entryHref(row.entry)} className="lemma">
-                            {row.lemmaLabel}
+                            {normalizeLemmaForDisplay(row.lemmaLabel)}
                           </Link>
                         </td>
                         <td>

@@ -1,11 +1,5 @@
-import "@fontsource/inter/400.css";
-import "@fontsource/inter/500.css";
-import "@fontsource/inter/600.css";
-import "@fontsource/noto-sans-gothic/400.css";
-import "@fontsource/noto-sans-runic/400.css";
-import "@fontsource/source-serif-4/400.css";
-import "@fontsource/source-serif-4/600.css";
-import "./styles/tokens.css";
+import "@wurda/design/fonts.css";
+import "@wurda/design/tokens.css";
 import "./styles/app.css";
 
 import { StrictMode } from "react";

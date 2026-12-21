@@ -1,10 +1,25 @@
+import { normalizeLemmaForDisplay as designNormalizeLemma } from "@wurda/design";
+
 import type { Label } from "../wasm/pkg/web/types";
+
+/**
+ * Decomposes only codepoints absent from Source Serif 4 4.005R (ǫ, ǭ, Ǫ, Ǭ)
+ * via @wurda/design's NFD helper while keeping other precomposed Latin Extended
+ * letters (such as ą and ō) NFC for copy-paste and text matching.
+ */
+export function normalizeLemmaForDisplay(text: string): string {
+  return text.replace(/[\u01EA-\u01ED]/g, (ch) => designNormalizeLemma(ch));
+}
 
 export function displayLemma(lemma: string, label: Label): string {
   if (label.kind === "reconstructed" && !lemma.startsWith("*")) {
     return `*${lemma}`;
   }
   return lemma;
+}
+
+export function renderLemma(lemma: string, label: Label): string {
+  return normalizeLemmaForDisplay(displayLemma(lemma, label));
 }
 
 export function formatPosLine(pos: string, gender: string | null, cls: string | null): string {

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-import { displayLemma, entryHref } from "../lib/format";
+import { entryHref, renderLemma } from "../lib/format";
 import type { EtymologyResult } from "../wasm/pkg/web/types";
 import { LabelPill } from "./LabelPill";
 
@@ -44,7 +44,7 @@ export function EtymologyTree({
               style={{ paddingLeft: `${Math.max(0, step.depth) * 16}px` }}
             >
               <Link to={entryHref(step.entry.id)} className="lemma">
-                {displayLemma(step.entry.lemma, step.entry.label)}
+                {renderLemma(step.entry.lemma, step.entry.label)}
               </Link>
               {step.via_relation && <span className="entry-muted"> ({step.via_relation})</span>}
               {step.entry.gloss_preview && (

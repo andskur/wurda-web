@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { useWurda } from "../context/WurdaContext";
-import { entryHref, formatPosLine } from "../lib/format";
+import { entryHref, formatPosLine, normalizeLemmaForDisplay } from "../lib/format";
 import { buildAlliterateRequest, buildRhymeRequest } from "../lib/requests";
 import { getAvailableLanguages } from "../lib/searchHelpers";
 import "../styles/verse.css";
@@ -40,8 +40,8 @@ function VerseLemma({ hit }: { hit: ProsodyHit }) {
   return (
     <span className="verse-lemma">
       {star}
-      {prefix && <span className="verse-prefix">{prefix}</span>}
-      <strong className="verse-stem">{rest}</strong>
+      {prefix && <span className="verse-prefix">{normalizeLemmaForDisplay(prefix)}</span>}
+      <strong className="verse-stem">{normalizeLemmaForDisplay(rest)}</strong>
     </span>
   );
 }

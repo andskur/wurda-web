@@ -6,6 +6,7 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { RundataAttribution } from "../components/RundataAttribution";
 import { useWurda } from "../context/WurdaContext";
+import { normalizeLemmaForDisplay } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
 import "../styles/name.css";
 import type {
@@ -318,7 +319,7 @@ export function NameView() {
           <div className="name-hero">
             <div className="name-hero-left">
               <div className="name-title-row">
-                <h2 className="name-display">{result.name}</h2>
+                <h2 className="name-display">{normalizeLemmaForDisplay(result.name)}</h2>
                 <span className={`pill pill-${result.label}`}>{result.label}</span>
                 <CopyButton text={result.name} label="Copy name" ariaLabel="Copy name" />
               </div>
@@ -402,11 +403,11 @@ export function NameView() {
               ].map(({ part, isFirst }) => (
                 <div key={isFirst ? "first" : "second"} className="name-element-card">
                   <div className="name-element-form">
-                    {isFirst ? `${part.form}-` : `-${part.form}`}
+                    {normalizeLemmaForDisplay(isFirst ? `${part.form}-` : `-${part.form}`)}
                   </div>
                   <div className="name-element-lemma">
                     <Link to={`/entry/${encodeURIComponent(part.entry_id)}`}>
-                      *{part.lemma}
+                      *{normalizeLemmaForDisplay(part.lemma)}
                     </Link>
                     {part.gloss_preview ? ` "${part.gloss_preview}"` : ""}
                   </div>

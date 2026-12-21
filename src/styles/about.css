@@ -20,12 +20,12 @@
 }
 
 .about-dl dt {
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .about-dl dd {
   margin: 0;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
   word-break: break-word;
 }
 
@@ -39,7 +39,7 @@
 .counts-table th,
 .counts-table td {
   padding: 6px 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--wurda-color-border);
   text-align: left;
 }
 
@@ -63,7 +63,7 @@
 }
 
 .about-muted {
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
   font-size: 13px;
   margin: 8px 0 0;
 }

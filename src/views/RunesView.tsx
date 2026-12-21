@@ -5,7 +5,7 @@ import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { useWurda } from "../context/WurdaContext";
-import { displayLemma, entryHref } from "../lib/format";
+import { entryHref, renderLemma } from "../lib/format";
 import { buildReadRequest, buildTranslitRequest, buildWriteRequest } from "../lib/requests";
 import "../styles/runes.css";
 import type {
@@ -432,11 +432,11 @@ export function RunesView() {
                               <span>
                                 {cand.entry_id ? (
                                   <Link to={entryHref(cand.entry_id)} className="lemma">
-                                    {displayLemma(cand.text, cand.label)}
+                                    {renderLemma(cand.text, cand.label)}
                                   </Link>
                                 ) : (
                                   <span className="lemma">
-                                    {displayLemma(cand.text, cand.label)}
+                                    {renderLemma(cand.text, cand.label)}
                                   </span>
                                 )}
                                 {cand.detail ? ` — ${cand.detail}` : ""}

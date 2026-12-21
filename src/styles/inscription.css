@@ -18,7 +18,7 @@
 
 .inscription-back-secondary {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--wurda-color-text-secondary);
 }
 
 .inscription-hero {
@@ -44,21 +44,21 @@
 
 .inscription-signum {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--wurda-font-family-lemma);
   font-size: 46px;
   font-weight: 600;
   line-height: 1.05;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
 }
 
 .inscription-sub {
   font-size: 15px;
-  color: var(--text-secondary);
+  color: var(--wurda-color-text-secondary);
 }
 
 .inscription-other-signa {
   font-size: 13px;
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .inscription-rune-panel {
@@ -77,10 +77,10 @@
 }
 
 .inscription-runes-large {
-  font-family: var(--font-runic);
+  font-family: var(--wurda-font-family-runic);
   font-size: 36px;
   line-height: 1.25;
-  color: var(--rune-fg);
+  color: var(--wurda-color-rune-panel-fg);
   word-break: break-word;
   white-space: pre-wrap;
   user-select: text;
@@ -95,24 +95,23 @@
 
 .inscription-translit {
   font-size: 15px;
-  color: var(--bg-page);
-  opacity: 0.94;
+  color: var(--wurda-color-rune-panel-meta);
   word-break: break-word;
   white-space: pre-wrap;
   user-select: text;
 }
 
 .inscription-token-link {
-  background: var(--reconstructed-bg);
-  color: var(--ink);
+  background: var(--wurda-color-label-reconstructed-bg);
+  color: var(--wurda-color-label-reconstructed-fg);
   padding: 0 3px;
   border-radius: 4px;
   text-decoration: none;
 }
 
 .inscription-token-link:hover {
-  background: var(--bg-card);
-  color: var(--accent-hover);
+  background: var(--wurda-color-rune-panel-fg);
+  color: var(--wurda-color-rune-panel-bg);
   text-decoration: underline;
 }
 
@@ -132,12 +131,12 @@
 }
 
 .inscription-dl dt {
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .inscription-dl dd {
   margin: 0;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
   word-break: break-word;
 }
 
@@ -158,14 +157,14 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .inscription-reading-text {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--wurda-font-family-lemma);
   font-size: 16px;
-  color: var(--ink);
+  color: var(--wurda-color-text-primary);
 }
 
 .inscription-tokens-table {
@@ -179,14 +178,14 @@
   text-align: left;
   vertical-align: top;
   padding: 9px 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--wurda-color-border);
 }
 
 .inscription-tokens-table thead th {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
 }
 
 .inscription-tokens-table tbody tr:last-child td {
@@ -194,7 +193,7 @@
 }
 
 .inscription-muted {
-  color: var(--text-muted);
+  color: var(--wurda-color-text-muted);
   font-size: 13px;
   margin: 0;
 }
@@ -205,14 +204,14 @@
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  background: var(--wurda-color-bg-surface);
+  border: 1px solid var(--wurda-color-border);
+  color: var(--wurda-color-text-secondary);
 }
 
 .inscription-kind-direct {
-  background: var(--attested-bg);
-  color: var(--attested-fg);
+  background: var(--wurda-color-label-attested-bg);
+  color: var(--wurda-color-label-attested-fg);
   border-color: transparent;
 }
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
-import { entryHref, scriptFontClass } from "../lib/format";
+import { entryHref, normalizeLemmaForDisplay, scriptFontClass } from "../lib/format";
 import { flattenDescendants } from "../lib/paradigmGrid";
 import type { DescendantNode } from "../wasm/pkg/web/types";
 
@@ -27,10 +27,12 @@ export function DescendantsTree({ nodes }: { nodes: DescendantNode[] }) {
               <span className="desc-lang">{node.lang}</span>{" "}
               {node.target_id ? (
                 <Link to={entryHref(node.target_id)} className={fontCls}>
-                  {node.term}
+                  {fontCls === "lemma" ? normalizeLemmaForDisplay(node.term) : node.term}
                 </Link>
               ) : (
-                <span className={fontCls}>{node.term}</span>
+                <span className={fontCls}>
+                  {fontCls === "lemma" ? normalizeLemmaForDisplay(node.term) : node.term}
+                </span>
               )}
               {node.uncertain && <span className="entry-muted"> (?)</span>}
             </li>

@@ -5,7 +5,7 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { RundataAttribution } from "../components/RundataAttribution";
 import { useWurda } from "../context/WurdaContext";
-import { displayLemma, entryHref, formatPosLine, formatSlotChips } from "../lib/format";
+import { entryHref, formatPosLine, formatSlotChips, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
 import { buildAnalyseRequest, buildSearchRequest } from "../lib/requests";
 import {
   formatMatchReason,
@@ -138,7 +138,7 @@ function SearchForm({
                 className="example-btn"
                 draggable={false}
               >
-                {displayLemma(hit.lemma, hit.label)}
+                {renderLemma(hit.lemma, hit.label)}
               </Link>
             ))}
           </div>
@@ -323,7 +323,7 @@ export function SearchView() {
                         className="search-hit-lemma"
                         draggable={false}
                       >
-                        {displayLemma(hit.lemma, hit.label)}
+                        {renderLemma(hit.lemma, hit.label)}
                       </Link>
                       {hit.gloss_preview && <span className="search-hit-gloss">{hit.gloss_preview}</span>}
                       <span className="search-hit-meta">
@@ -352,13 +352,13 @@ export function SearchView() {
           <h2 className="section-heading">Form analysis</h2>
           <ul className="analyser-list">
             {current.analyse.analyses.map((hit, idx) => {
-              const lemmaText = displayLemma(hit.lemma, hit.label);
+              const lemmaText = renderLemma(hit.lemma, hit.label);
               const chips = formatSlotChips(hit.slot);
               return (
                 <li key={`${hit.entry_id ?? hit.lemma}-${hit.slot}-${idx}`} className="analyser-item">
                   <div className="analyser-headline">
                     <span>
-                      <strong className="lemma">{current.analyse?.form}</strong> is a form of{" "}
+                      <strong className="lemma">{normalizeLemmaForDisplay(current.analyse?.form ?? "")}</strong> is a form of{" "}
                       {hit.entry_id ? (
                         <Link to={entryHref(hit.entry_id)} className="lemma">
                           {lemmaText}
