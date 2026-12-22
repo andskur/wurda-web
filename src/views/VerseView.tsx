@@ -1,18 +1,56 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
+import { RundataAttribution } from "../components/RundataAttribution";
 import { useWurda } from "../context/WurdaContext";
-import { entryHref, formatPosLine, normalizeLemmaForDisplay } from "../lib/format";
-import { buildAlliterateRequest, buildRhymeRequest } from "../lib/requests";
+import {
+  VERSE_EASY_TO_RHYME_IDS,
+  VERSE_EXAMPLE_ENTRY_ID,
+  VERSE_EXAMPLE_SIGNUM,
+} from "../lib/featured";
+import { entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
+import {
+  formatDatingEn,
+  formatSummaryFindPlace,
+  inscriptionHref,
+} from "../lib/inscriptionsFormat";
+import { buildAlliterateRequest, buildEntryRequest, buildRhymeRequest } from "../lib/requests";
+import { filterDefined } from "../lib/searchEmpty";
 import { getAvailableLanguages } from "../lib/searchHelpers";
+import { markStaveWords } from "../lib/verseEmpty";
 import "../styles/verse.css";
-import type { AlliterateResult, Pos, ProsodyHit, RhymeResult } from "../wasm/pkg/web/types";
+import type {
+  AlliterateResult,
+  EntryDetail,
+  InscriptionResult,
+  Pos,
+  ProsodyHit,
+  RhymeResult,
+} from "../wasm/pkg/web/types";
 
 interface SimpleError {
   code: string;
   message: string;
+}
+
+interface WorkedExampleData {
+  entry: EntryDetail;
+  allit: AlliterateResult;
+  rhyme: RhymeResult;
+}
+
+interface EasyRhymeItem {
+  entry: EntryDetail;
+  allitTotal: number;
+  rhymeTotal: number;
+}
+
+interface VerseExamplesData {
+  inscription: InscriptionResult | null;
+  worked: WorkedExampleData | null;
+  easyToRhyme: EasyRhymeItem[];
 }
 
 const POS_OPTIONS: Pos[] = [
@@ -81,9 +119,32 @@ function formatRhymeHeader(res: RhymeResult): string {
   return `${label} ${rime} · ${res.total} word${res.total === 1 ? "" : "s"}`;
 }
 
+function primaryGloss(entry: EntryDetail): string {
+  return entry.senses[0]?.glosses[0]?.text ?? "";
+}
+
+function StaveMarkedText({ text, staveChars }: { text: string; staveChars: readonly string[] }) {
+  const parts = markStaveWords(text, staveChars);
+  return (
+    <>
+      {parts.map((seg, idx) =>
+        seg.marked ? (
+          <mark key={idx} className="verse-stave-mark">
+            {seg.text}
+          </mark>
+        ) : (
+          <span key={idx}>{seg.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
 export function VerseView() {
   const { status, client, meta } = useWurda();
   const languages = getAvailableLanguages(meta?.info ?? null);
+  const inscriptionsPack = meta?.info.inscriptions_pack ?? null;
+  const hasInscriptions = Boolean(inscriptionsPack);
   const requestSeqRef = useRef(0);
 
   const [word, setWord] = useState("");
@@ -102,9 +163,81 @@ export function VerseView() {
   const [rhymeRes, setRhymeRes] = useState<RhymeResult | null>(null);
   const [rhymeErr, setRhymeErr] = useState<SimpleError | null>(null);
   const [loading, setLoading] = useState(false);
+  const [examples, setExamples] = useState<VerseExamplesData | null>(null);
 
-  async function runVerse(overrideLimit?: number) {
-    if (!client || !word.trim()) return;
+  useEffect(() => {
+    if (status !== "ready" || !client) return;
+    let active = true;
+
+    async function loadExamples() {
+      if (!client) return;
+
+      const insPromise = hasInscriptions
+        ? client
+            .inscription(VERSE_EXAMPLE_SIGNUM)
+            .then((env) => (env.ok ? env.result : null))
+            .catch(() => null)
+        : Promise.resolve(null);
+
+      const workedPromise = client
+        .entry(buildEntryRequest({ idOrLemma: VERSE_EXAMPLE_ENTRY_ID }))
+        .then(async (env): Promise<WorkedExampleData | null> => {
+          if (!env.ok || !("found" in env.result)) return null;
+          const entry = env.result.found;
+          const [aEnv, rEnv] = await Promise.all([
+            client.alliterate(buildAlliterateRequest({ word: entry.lemma, limit: 6, prefixSkip: true })),
+            client.rhyme(buildRhymeRequest({ word: entry.lemma, limit: 6, prefixSkip: true })),
+          ]);
+          if (!aEnv.ok || !rEnv.ok) return null;
+          return { entry, allit: aEnv.result, rhyme: rEnv.result };
+        })
+        .catch(() => null);
+
+      const easyPromise = Promise.all(
+        VERSE_EASY_TO_RHYME_IDS.map(async (id): Promise<EasyRhymeItem | null> => {
+          try {
+            const env = await client.entry(buildEntryRequest({ idOrLemma: id }));
+            if (!env.ok || !("found" in env.result)) return null;
+            const entry = env.result.found;
+            const [aEnv, rEnv] = await Promise.all([
+              client.alliterate(buildAlliterateRequest({ word: entry.lemma, limit: 1, prefixSkip: true })),
+              client.rhyme(buildRhymeRequest({ word: entry.lemma, limit: 1, prefixSkip: true })),
+            ]);
+            if (!aEnv.ok || !rEnv.ok) return null;
+            return { entry, allitTotal: aEnv.result.total, rhymeTotal: rEnv.result.total };
+          } catch {
+            return null;
+          }
+        }),
+      ).then(filterDefined);
+
+      const [inscription, worked, easyToRhyme] = await Promise.all([
+        insPromise,
+        workedPromise,
+        easyPromise,
+      ]);
+      if (!active) return;
+      setExamples({ inscription, worked, easyToRhyme });
+    }
+
+    void loadExamples();
+    return () => {
+      active = false;
+    };
+  }, [status, client, hasInscriptions]);
+
+  function clearResults() {
+    requestSeqRef.current += 1;
+    setAllitRes(null);
+    setAllitErr(null);
+    setRhymeRes(null);
+    setRhymeErr(null);
+    setLoading(false);
+  }
+
+  async function runVerse(overrideLimit?: number, overrideWord?: string) {
+    const targetWord = (overrideWord ?? word).trim();
+    if (!client || !targetWord) return;
     const reqId = ++requestSeqRef.current;
     const effectiveLimit = overrideLimit ?? limit;
     setLoading(true);
@@ -113,7 +246,7 @@ export function VerseView() {
       const [aEnv, rEnv] = await Promise.all([
         client.alliterate(
           buildAlliterateRequest({
-            word,
+            word: targetWord,
             language: lang || undefined,
             pos: posList,
             limit: effectiveLimit,
@@ -125,7 +258,7 @@ export function VerseView() {
         ),
         client.rhyme(
           buildRhymeRequest({
-            word,
+            word: targetWord,
             language: lang || undefined,
             pos: posList,
             limit: effectiveLimit,
@@ -160,6 +293,10 @@ export function VerseView() {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (!word.trim()) {
+      clearResults();
+      return;
+    }
     void runVerse();
   }
 
@@ -168,6 +305,22 @@ export function VerseView() {
     setLimit(next);
     void runVerse(next);
   }
+
+  function handleExampleSearch(lemma: string) {
+    setWord(lemma);
+    void runVerse(undefined, lemma);
+  }
+
+  const hasSearched = Boolean(allitRes || rhymeRes || allitErr || rhymeErr || loading);
+  const showExamples = !hasSearched && Boolean(
+    examples && (examples.inscription || examples.worked || examples.easyToRhyme.length > 0),
+  );
+  const dr12Line =
+    examples?.inscription?.readings.find((r) => r.kind === "fornspr")?.text ??
+    examples?.inscription?.transliteration ??
+    null;
+  const dr12English =
+    examples?.inscription?.readings.find((r) => r.kind === "english")?.text ?? null;
 
   return (
     <div className="verse-page">
@@ -181,7 +334,13 @@ export function VerseView() {
             aria-label="Word for alliteration and rhyme"
             placeholder="Enter a Proto-Germanic word…"
             value={word}
-            onChange={(e) => setWord(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setWord(next);
+              if (!next.trim()) {
+                clearResults();
+              }
+            }}
           />
 
           <select
@@ -279,68 +438,205 @@ export function VerseView() {
         </div>
       </form>
 
-      <div className="verse-grid">
-        <section className="card" aria-label="Alliterates">
-          <div className="verse-card-head">
-            <h2 className="section-heading" style={{ margin: 0 }}>
-              Alliterates
-            </h2>
-            {allitRes && (
-              <span className="verse-card-sub">
-                stave {allitRes.stave.value} · {allitRes.total} word
-                {allitRes.total === 1 ? "" : "s"}
-              </span>
-            )}
-          </div>
-          {allitErr && <ErrorBanner code={allitErr.code} message={allitErr.message} />}
-          {allitRes ? (
-            <>
-              {allitRes.same_root_hidden > 0 && (
-                <p className="verse-meta" style={{ marginBottom: "8px" }}>
-                  {allitRes.same_root_hidden} same-root result
-                  {allitRes.same_root_hidden === 1 ? "" : "s"} hidden.
-                </p>
-              )}
-              <HitList hits={allitRes.hits} />
-              {allitRes.truncated && limit < 200 && (
-                <button type="button" className="verse-more" onClick={handleShowMore}>
-                  Show more
-                </button>
-              )}
-            </>
-          ) : (
-            !allitErr && <p className="verse-empty">Enter a word above to find alliterations.</p>
-          )}
-        </section>
+      {showExamples && examples && (
+        <div className="verse-examples">
+          {examples.inscription && (
+            <section className="card verse-example-ins" aria-label="Alliteration in runes">
+              <div className="verse-card-head">
+                <h2 className="section-heading" style={{ margin: 0 }}>
+                  Alliteration on the horn
+                </h2>
+                <span className="verse-card-sub">
+                  <Link to={inscriptionHref(examples.inscription.id)} className="verse-ins-signum">
+                    {examples.inscription.signum}
+                  </Link>
+                  {" · "}
+                  {[
+                    examples.inscription.object.object_type_en,
+                    formatSummaryFindPlace(
+                      examples.inscription.signum,
+                      examples.inscription.object.find_place,
+                    ),
+                    formatDatingEn(examples.inscription.dating.text),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </div>
 
-        <section className="card" aria-label="Rhymes">
-          <div className="verse-card-head">
-            <h2 className="section-heading" style={{ margin: 0 }}>
-              Rhymes
-            </h2>
-            {rhymeRes && <span className="verse-card-sub">{formatRhymeHeader(rhymeRes)}</span>}
-          </div>
-          {rhymeErr && <ErrorBanner code={rhymeErr.code} message={rhymeErr.message} />}
-          {rhymeRes ? (
-            <>
-              {rhymeRes.same_root_hidden > 0 && (
-                <p className="verse-meta" style={{ marginBottom: "8px" }}>
-                  {rhymeRes.same_root_hidden} same-root result
-                  {rhymeRes.same_root_hidden === 1 ? "" : "s"} hidden.
-                </p>
-              )}
-              <HitList hits={rhymeRes.hits} />
-              {rhymeRes.truncated && limit < 200 && (
-                <button type="button" className="verse-more" onClick={handleShowMore}>
-                  Show more
-                </button>
-              )}
-            </>
-          ) : (
-            !rhymeErr && <p className="verse-empty">Enter a word above to find rhymes.</p>
+              <div className="rune-panel verse-ins-panel">
+                {examples.inscription.runes && (
+                  <div className="verse-ins-runes" lang="und-Runr">
+                    <StaveMarkedText text={examples.inscription.runes} staveChars={["ᚺ"]} />
+                  </div>
+                )}
+                {dr12Line && (
+                  <div className="verse-ins-line">
+                    <StaveMarkedText text={dr12Line} staveChars={["h"]} />
+                  </div>
+                )}
+              </div>
+
+              {dr12English && <p className="verse-ins-translation">{dr12English}</p>}
+              {inscriptionsPack && <RundataAttribution source={inscriptionsPack.source} />}
+            </section>
           )}
-        </section>
-      </div>
+
+          {examples.worked && (
+            <section className="card verse-worked-card" aria-label="Worked example">
+              <div className="verse-card-head">
+                <div className="verse-worked-title">
+                  <h2 className="section-heading" style={{ margin: 0 }}>
+                    Worked example
+                  </h2>
+                  <div className="verse-worked-headword">
+                    <Link to={entryHref(examples.worked.entry.id)} className="verse-worked-lemma">
+                      {renderLemma(examples.worked.entry.lemma, examples.worked.entry.label)}
+                    </Link>
+                    <LabelPill label={examples.worked.entry.label} showInscriptions={false} />
+                    {primaryGloss(examples.worked.entry) && (
+                      <span className="verse-meta">{primaryGloss(examples.worked.entry)}</span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => handleExampleSearch(examples.worked!.entry.lemma)}
+                >
+                  Search {renderLemma(examples.worked.entry.lemma, examples.worked.entry.label)}
+                </button>
+              </div>
+
+              <div className="verse-grid">
+                <div className="verse-worked-col">
+                  <div className="verse-card-head">
+                    <h3 className="verse-sub-heading">Alliterates</h3>
+                    <span className="verse-card-sub">
+                      stave {examples.worked.allit.stave.value} · {examples.worked.allit.total} word
+                      {examples.worked.allit.total === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  <HitList hits={examples.worked.allit.hits} />
+                </div>
+
+                <div className="verse-worked-col">
+                  <div className="verse-card-head">
+                    <h3 className="verse-sub-heading">Rhymes</h3>
+                    <span className="verse-card-sub">{formatRhymeHeader(examples.worked.rhyme)}</span>
+                  </div>
+                  <HitList hits={examples.worked.rhyme.hits} />
+                </div>
+              </div>
+            </section>
+          )}
+
+          {examples.easyToRhyme.length > 0 && (
+            <section className="card" aria-label="Easy to rhyme">
+              <h2 className="section-heading">Easy to rhyme</h2>
+              <div className="verse-easy-grid">
+                {examples.easyToRhyme.map((item) => (
+                  <button
+                    key={item.entry.id}
+                    type="button"
+                    className="verse-easy-btn"
+                    onClick={() => handleExampleSearch(item.entry.lemma)}
+                  >
+                    <div className="verse-easy-top">
+                      <span className="verse-easy-lemma">
+                        {renderLemma(item.entry.lemma, item.entry.label)}
+                      </span>
+                      {item.entry.label.kind === "attested" && (
+                        <LabelPill label={item.entry.label} showInscriptions={false} />
+                      )}
+                    </div>
+                    {primaryGloss(item.entry) && (
+                      <span className="verse-easy-gloss">{primaryGloss(item.entry)}</span>
+                    )}
+                    <span className="verse-easy-counts">
+                      {item.rhymeTotal} rhyme{item.rhymeTotal === 1 ? "" : "s"} · {item.allitTotal}{" "}
+                      allit.
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      {(hasSearched || (!showExamples && !examples)) && (
+        <div className="verse-grid">
+          <section className="card" aria-label="Alliterates">
+            <div className="verse-card-head">
+              <h2 className="section-heading" style={{ margin: 0 }}>
+                Alliterates
+              </h2>
+              {allitRes && (
+                <span className="verse-card-sub">
+                  stave {allitRes.stave.value} · {allitRes.total} word
+                  {allitRes.total === 1 ? "" : "s"}
+                </span>
+              )}
+            </div>
+            {allitErr && <ErrorBanner code={allitErr.code} message={allitErr.message} />}
+            {allitRes ? (
+              <>
+                {allitRes.same_root_hidden > 0 && (
+                  <p className="verse-meta" style={{ marginBottom: "8px" }}>
+                    {allitRes.same_root_hidden} same-root result
+                    {allitRes.same_root_hidden === 1 ? "" : "s"} hidden.
+                  </p>
+                )}
+                <HitList hits={allitRes.hits} />
+                {allitRes.truncated && limit < 200 && (
+                  <button type="button" className="verse-more" onClick={handleShowMore}>
+                    Show more
+                  </button>
+                )}
+              </>
+            ) : (
+              !allitErr && (
+                <p className="verse-empty">
+                  {loading ? "Finding alliterations…" : "Enter a word above to find alliterations."}
+                </p>
+              )
+            )}
+          </section>
+
+          <section className="card" aria-label="Rhymes">
+            <div className="verse-card-head">
+              <h2 className="section-heading" style={{ margin: 0 }}>
+                Rhymes
+              </h2>
+              {rhymeRes && <span className="verse-card-sub">{formatRhymeHeader(rhymeRes)}</span>}
+            </div>
+            {rhymeErr && <ErrorBanner code={rhymeErr.code} message={rhymeErr.message} />}
+            {rhymeRes ? (
+              <>
+                {rhymeRes.same_root_hidden > 0 && (
+                  <p className="verse-meta" style={{ marginBottom: "8px" }}>
+                    {rhymeRes.same_root_hidden} same-root result
+                    {rhymeRes.same_root_hidden === 1 ? "" : "s"} hidden.
+                  </p>
+                )}
+                <HitList hits={rhymeRes.hits} />
+                {rhymeRes.truncated && limit < 200 && (
+                  <button type="button" className="verse-more" onClick={handleShowMore}>
+                    Show more
+                  </button>
+                )}
+              </>
+            ) : (
+              !rhymeErr && (
+                <p className="verse-empty">
+                  {loading ? "Finding rhymes…" : "Enter a word above to find rhymes."}
+                </p>
+              )
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

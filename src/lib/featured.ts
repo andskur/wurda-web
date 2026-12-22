@@ -104,15 +104,31 @@ export const BY_MEANING_GROUPS: readonly MeaningGroup[] = [
   },
 ];
 
+export const RUNES_WRITE_EXAMPLE_ID = "gem-pro/wulfaz-1";
+export const VERSE_EXAMPLE_SIGNUM = "DR 12";
+export const VERSE_EXAMPLE_ENTRY_ID = "gem-pro/hurna-1";
+
+export const VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
+  "gem-pro/stainaz-1",
+  "gem-pro/dagaz-1",
+  "gem-pro/landa-1",
+  "gem-pro/handuz-1",
+  "gem-pro/modaz-1",
+  "gem-pro/harjaz-1",
+];
+
 export function allFeaturedEntryIds(): string[] {
   const ids = new Set<string>();
   for (const item of CARVED_IN_RUNES) ids.add(item.entryId);
   for (const group of BY_MEANING_GROUPS) {
     for (const id of group.entryIds) ids.add(id);
   }
+  ids.add(VERSE_EXAMPLE_ENTRY_ID);
+  ids.add(RUNES_WRITE_EXAMPLE_ID);
+  for (const id of VERSE_EASY_TO_RHYME_IDS) ids.add(id);
   return Array.from(ids);
 }
 
 export function allFeaturedSignums(): string[] {
-  return Array.from(new Set(CARVED_IN_RUNES.map((item) => item.signum)));
+  return Array.from(new Set([...CARVED_IN_RUNES.map((item) => item.signum), VERSE_EXAMPLE_SIGNUM]));
 }

@@ -1,15 +1,25 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { useWurda } from "../context/WurdaContext";
+import { RUNES_WRITE_EXAMPLE_ID } from "../lib/featured";
 import { entryHref, renderLemma } from "../lib/format";
-import { buildReadRequest, buildTranslitRequest, buildWriteRequest } from "../lib/requests";
+import {
+  buildEntryRequest,
+  buildReadRequest,
+  buildSearchRequest,
+  buildTranslitRequest,
+  buildWriteRequest,
+} from "../lib/requests";
+import { extractRuneNameMap, NO_RUNE_NAME_TEXT, orderRunesByKylver } from "../lib/runeNames";
+import { filterDefined } from "../lib/searchEmpty";
 import "../styles/runes.css";
 import type {
   Direction,
+  EntryDetail,
   ReadResult,
   Separator,
   TranslitResult,
@@ -21,8 +31,17 @@ interface SimpleError {
   message: string;
 }
 
+interface WriteExampleData {
+  entry: EntryDetail;
+  written: WriteResult;
+}
+
 const SEPARATORS: Separator[] = ["none", "space", "single-dot", "double-dot", "cross"];
 const DIRECTIONS: Direction[] = ["ltr", "rtl", "boustrophedon"];
+
+function primaryGloss(entry: EntryDetail): string {
+  return entry.senses[0]?.glosses[0]?.text ?? "";
+}
 
 export function RunesView() {
   const { status, client, meta } = useWurda();
@@ -31,9 +50,10 @@ export function RunesView() {
 
   const pairings = meta?.pairings ?? [];
   const scripts = meta?.scripts ?? [];
+  const primaryScript = meta?.scripts[0];
   const defaultPairing = pairings[0]?.id ?? "";
   const defaultScript = scripts[0]?.id ?? "";
-  const paletteLetters = scripts[0]?.letters.filter((l) => Boolean(l.char)) ?? [];
+  const paletteLetters = useMemo(() => orderRunesByKylver(primaryScript), [primaryScript]);
 
   const [writeInput, setWriteInput] = useState(initialWrite);
   const [writePairing, setWritePairing] = useState("");
@@ -43,11 +63,13 @@ export function RunesView() {
   const [showTrace, setShowTrace] = useState(true);
   const [writeRes, setWriteRes] = useState<WriteResult | null>(null);
   const [writeErr, setWriteErr] = useState<SimpleError | null>(null);
+  const [writeExample, setWriteExample] = useState<WriteExampleData | null>(null);
 
   const [readInput, setReadInput] = useState("");
   const [readPairing, setReadPairing] = useState<string>("__default__");
   const [readRes, setReadRes] = useState<ReadResult | null>(null);
   const [readErr, setReadErr] = useState<SimpleError | null>(null);
+  const [runeNames, setRuneNames] = useState<Map<string, EntryDetail[]> | null>(null);
 
   const [translitInput, setTranslitInput] = useState("");
   const [translitScript, setTranslitScript] = useState("");
@@ -96,13 +118,65 @@ export function RunesView() {
     };
   }, [initialWrite, status, client, defaultPairing]);
 
-  async function handleWrite(e: FormEvent) {
-    e.preventDefault();
-    if (!client || !writeInput.trim()) return;
+  useEffect(() => {
+    if (status !== "ready" || !client) return;
+    let active = true;
+
+    const writeExPromise = client
+      .entry(buildEntryRequest({ idOrLemma: RUNES_WRITE_EXAMPLE_ID }))
+      .then(async (env): Promise<WriteExampleData | null> => {
+        if (!env.ok || !("found" in env.result)) return null;
+        const entry = env.result.found;
+        const wEnv = await client.write(
+          buildWriteRequest({
+            textOrId: entry.id,
+            pairing: defaultPairing || undefined,
+            separator: "space",
+            direction: "ltr",
+            maxAlternatives: 4,
+            trace: false,
+          }),
+        );
+        if (!wEnv.ok) return null;
+        return { entry, written: wEnv.result };
+      })
+      .catch(() => null);
+
+    const runeNamesPromise = client
+      .search(buildSearchRequest({ query: "rune", mode: "gloss", limit: 100 }))
+      .then(async (env): Promise<Map<string, EntryDetail[]>> => {
+        if (!env.ok) return new Map();
+        const details = await Promise.all(
+          env.result.hits.map(async (hit): Promise<EntryDetail | null> => {
+            try {
+              const eEnv = await client.entry(buildEntryRequest({ idOrLemma: hit.entry_id }));
+              return eEnv.ok && "found" in eEnv.result ? eEnv.result.found : null;
+            } catch {
+              return null;
+            }
+          }),
+        );
+        return extractRuneNameMap(filterDefined(details));
+      })
+      .catch(() => new Map<string, EntryDetail[]>());
+
+    void Promise.all([writeExPromise, runeNamesPromise]).then(([ex, names]) => {
+      if (!active) return;
+      setWriteExample(ex);
+      setRuneNames(names);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [status, client, defaultPairing]);
+
+  async function runWrite(target: string) {
+    if (!client || !target.trim()) return;
     try {
       const env = await client.write(
         buildWriteRequest({
-          textOrId: writeInput,
+          textOrId: target,
           pairing: effectiveWritePairing || undefined,
           separator,
           direction,
@@ -126,9 +200,23 @@ export function RunesView() {
     }
   }
 
+  async function handleWrite(e: FormEvent) {
+    e.preventDefault();
+    if (!writeInput.trim()) {
+      setWriteRes(null);
+      setWriteErr(null);
+      return;
+    }
+    await runWrite(writeInput);
+  }
+
   async function handleRead(e: FormEvent) {
     e.preventDefault();
-    if (!client || !readInput.trim()) return;
+    if (!client || !readInput.trim()) {
+      setReadRes(null);
+      setReadErr(null);
+      return;
+    }
     try {
       const env = await client.read(
         buildReadRequest({
@@ -180,6 +268,9 @@ export function RunesView() {
     }
   }
 
+  const showWriteExample = !writeRes && !writeErr && Boolean(writeExample);
+  const showFullFuthark = !readRes && !readErr && paletteLetters.length > 0;
+
   return (
     <div className="runes-page">
       <h1 className="section-heading">Runes</h1>
@@ -195,7 +286,14 @@ export function RunesView() {
                 aria-label="Text or entry ID to write in runes"
                 placeholder="Latin lemma or entry ID…"
                 value={writeInput}
-                onChange={(e) => setWriteInput(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setWriteInput(next);
+                  if (!next.trim()) {
+                    setWriteRes(null);
+                    setWriteErr(null);
+                  }
+                }}
               />
               <button type="submit" className="btn-primary" disabled={status !== "ready"}>
                 Write
@@ -273,6 +371,52 @@ export function RunesView() {
 
           {writeErr && <ErrorBanner code={writeErr.code} message={writeErr.message} />}
 
+          {showWriteExample && writeExample && (
+            <div className="runes-write-example" aria-label="Write example">
+              <div className="runes-example-head">
+                <div className="runes-example-title">
+                  <span className="runes-example-kicker">Example</span>
+                  <Link to={entryHref(writeExample.entry.id)} className="runes-example-lemma">
+                    {renderLemma(writeExample.entry.lemma, writeExample.entry.label)}
+                  </Link>
+                  {primaryGloss(writeExample.entry) && (
+                    <span className="runes-muted">{primaryGloss(writeExample.entry)}</span>
+                  )}
+                </div>
+                <LabelPill label={writeExample.entry.label} showInscriptions={false} />
+              </div>
+
+              <div className="rune-panel runes-output-panel">
+                <div className="runes-output-head">
+                  <div className="runes-example-big">{writeExample.written.text}</div>
+                  <CopyButton
+                    label="Copy"
+                    ariaLabel="Copy example runes"
+                    variant="dark"
+                    text={writeExample.written.text}
+                  />
+                </div>
+                <div className="runes-translit">{writeExample.written.transliteration}</div>
+              </div>
+
+              <div className="runes-example-foot">
+                <span className="runes-muted">
+                  {writeExample.written.pairing.id} · basis: {writeExample.written.basis.kind}
+                </span>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setWriteInput(writeExample.entry.id);
+                    void runWrite(writeExample.entry.id);
+                  }}
+                >
+                  Show full breakdown
+                </button>
+              </div>
+            </div>
+          )}
+
           {writeRes && (
             <div>
               <div className="rune-panel runes-output-panel">
@@ -343,7 +487,14 @@ export function RunesView() {
                 aria-label="Runes to read"
                 placeholder="Type or click runes below…"
                 value={readInput}
-                onChange={(e) => setReadInput(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setReadInput(next);
+                  if (!next.trim()) {
+                    setReadRes(null);
+                    setReadErr(null);
+                  }
+                }}
               />
               <button type="submit" className="btn-primary" disabled={status !== "ready"}>
                 Read
@@ -371,29 +522,89 @@ export function RunesView() {
 
           {paletteLetters.length > 0 && (
             <>
-              <div className="palette-grid" aria-label="Elder Futhark palette">
-                {paletteLetters.map((letter) => (
-                  <button
-                    key={letter.id}
-                    type="button"
-                    className="palette-btn"
-                    title={`${letter.id} (${letter.translit})`}
-                    aria-label={`${letter.char} ${letter.translit}`}
-                    onClick={() => setReadInput((prev) => prev + (letter.char ?? ""))}
-                  >
-                    {letter.char}
-                  </button>
-                ))}
-              </div>
+              {showFullFuthark ? (
+                <div className="futhark-ref" aria-label="Elder Futhark (G 88 Kylver order)">
+                  <div className="futhark-ref-head">
+                    <span className="runes-example-kicker">Elder Futhark</span>
+                    <span className="runes-muted">Kylver stone (G 88) order · click to add</span>
+                  </div>
+                  <div className="futhark-grid">
+                    {paletteLetters.map((letter) => {
+                      const glyph = letter.char ?? "";
+                      const entries = runeNames?.get(glyph) ?? [];
+                      const nameLabel =
+                        entries.length > 0
+                          ? entries.map((en) => renderLemma(en.lemma, en.label)).join(" / ")
+                          : NO_RUNE_NAME_TEXT;
+                      return (
+                        <button
+                          key={glyph}
+                          type="button"
+                          className="futhark-tile"
+                          data-rune={glyph}
+                          title={`${glyph} (${letter.translit})`}
+                          aria-label={`${glyph} sound ${letter.translit}, ${nameLabel}`}
+                          onClick={() => setReadInput((prev) => prev + glyph)}
+                        >
+                          <span className="futhark-glyph">{glyph}</span>
+                          <span className="futhark-sound">{letter.translit}</span>
+                          <span
+                            className={
+                              entries.length > 0 ? "futhark-name" : "futhark-name futhark-name-missing"
+                            }
+                          >
+                            {nameLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="palette-grid" aria-label="Elder Futhark palette">
+                  {paletteLetters.map((letter) => {
+                    const glyph = letter.char ?? "";
+                    return (
+                      <button
+                        key={glyph}
+                        type="button"
+                        className="palette-btn"
+                        title={`${glyph} (${letter.translit})`}
+                        aria-label={`${glyph} ${letter.translit}`}
+                        onClick={() => setReadInput((prev) => prev + glyph)}
+                      >
+                        {glyph}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <div className="palette-actions">
                 <button
                   type="button"
                   className="btn-secondary"
-                  onClick={() => setReadInput((prev) => Array.from(prev).slice(0, -1).join(""))}
+                  onClick={() =>
+                    setReadInput((prev) => {
+                      const next = Array.from(prev).slice(0, -1).join("");
+                      if (!next.trim()) {
+                        setReadRes(null);
+                        setReadErr(null);
+                      }
+                      return next;
+                    })
+                  }
                 >
                   Backspace
                 </button>
-                <button type="button" className="btn-secondary" onClick={() => setReadInput("")}>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    setReadInput("");
+                    setReadRes(null);
+                    setReadErr(null);
+                  }}
+                >
                   Clear
                 </button>
               </div>
