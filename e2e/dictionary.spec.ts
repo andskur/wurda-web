@@ -38,7 +38,7 @@ test("walks Search, Entry, Runes, Verse, and About views", async ({ page }) => {
   const searchInput = page.getByRole("searchbox");
   if (FULL_PACK) {
     await searchInput.fill("wolf");
-    await page.getByRole("button", { name: "Search" }).click();
+    await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/\?q=wolf/);
     const list = page.getByLabel("Search results");
     await expect(list).toContainText("wulfaz");
@@ -87,7 +87,7 @@ test("walks Search, Entry, Runes, Verse, and About views", async ({ page }) => {
     await maybeShot(page, "entry-sa.png");
   } else {
     await searchInput.fill("sword");
-    await page.getByRole("button", { name: "Search" }).click();
+    await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page).toHaveURL(/\?q=sword/);
     const list = page.getByLabel("Search results");
     await expect(list).toContainText("swerdą");
@@ -95,7 +95,7 @@ test("walks Search, Entry, Runes, Verse, and About views", async ({ page }) => {
 
     // Verify Form analysis card on an inflected form query
     await searchInput.fill("swerdą");
-    await page.getByRole("button", { name: "Search" }).click();
+    await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page.getByLabel("Form analysis")).toContainText("is a form of");
     await list.getByRole("link", { name: /swerdą/i }).first().click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("swerdą");
@@ -124,7 +124,7 @@ test("walks Search, Entry, Runes, Verse, and About views", async ({ page }) => {
   // Empty search state
   await page.getByRole("link", { name: "Search", exact: true }).click();
   await page.getByRole("searchbox").fill("zzzznoentryzzz");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText(/No matching entries/i)).toBeVisible();
 
   // Runes view: write + read via palette + transliterate

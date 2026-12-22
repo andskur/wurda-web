@@ -39,8 +39,14 @@ Open the localhost URL printed by Vite.
 - `npm run typecheck`: run `tsc --noEmit`
 - `npm test`: run Vitest unit tests
 - `npm run build`: typecheck and build production assets into `dist/`
-- `npm run e2e`: run Playwright tests against the built app and current packs in `public/packs/`
+- `npm run e2e`: run Playwright tests against the built app and current packs in `public/packs/` (set `WURDA_E2E_PORT=<port>` to use a dedicated local preview port instead of `4173`)
 - `npm run e2e:full`: run Playwright tests with `WURDA_FULL_PACK=1` against the real `2026.10.01-2` and `2026.12.20-1` packs
+
+## Tabs and Browser Storage
+
+- A tab strip sits under the header on every page with `+` (empty search tab), **Compare**, and **Open draft**. Normal clicks stay in the current tab; **Open in new tab** beside each search result opens a background tab without losing your search. Cmd-click, Ctrl-click, and middle click keep standard browser behavior.
+- Each tab keeps its page, query, and scroll position while open, and Back/Forward moves across tabs via history state.
+- Browser storage is kept under a single versioned key (`wurda.web.v1`). Each browser window stores its own window ID in `sessionStorage` and updates only its own tab slice in `localStorage`, so two open windows never overwrite each other's tabs. A newly opened window seeds its tabs from the last active window so open tabs return after closing and reopening the browser.
 
 ## Data and Privacy
 

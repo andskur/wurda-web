@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { RundataAttribution } from "../components/RundataAttribution";
+import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { displayLemma, entryHref, normalizeLemmaForDisplay } from "../lib/format";
 import {
@@ -32,6 +33,7 @@ function formatEntryLabel(detail: EntryDetail): string {
 export function InscriptionView() {
   const params = useParams();
   const { status, client } = useWurda();
+  const { setActiveTabTitle } = useTabs();
 
   const rawSplat = params["*"] ?? "";
   let target = rawSplat;
@@ -59,6 +61,7 @@ export function InscriptionView() {
       }
 
       const detail = env.result;
+      setActiveTabTitle(detail.signum);
       const uniqueIds = Array.from(
         new Set(detail.tokens.flatMap((tok) => tok.links.map((link) => link.entry))),
       );
@@ -91,7 +94,7 @@ export function InscriptionView() {
     return () => {
       active = false;
     };
-  }, [status, client, target]);
+  }, [status, client, target, setActiveTabTitle]);
 
   const current = state?.key === target ? state : null;
   const detail = current?.detail ?? null;

@@ -118,7 +118,7 @@ test("app works and Name page explains missing name data on a format 2.0 pack", 
 
   const searchInput = page.getByRole("searchbox");
   await searchInput.fill("sword");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByLabel("Search results")).toContainText("swerdą");
 
   await page

@@ -1,0 +1,210 @@
+.tab-strip-shell {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--wurda-color-bg-surface);
+  border-bottom: 1px solid var(--wurda-color-border);
+  width: 100%;
+  overflow: hidden;
+}
+
+.tab-strip-inner {
+  max-width: var(--wurda-layout-max-width);
+  margin: 0 auto;
+  padding: 6px var(--wurda-layout-gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wurda-space-3);
+  min-width: 0;
+}
+
+.tab-strip-scroll {
+  display: flex;
+  align-items: center;
+  gap: var(--wurda-space-1);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.tab-item {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-width: 220px;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-nav-pill);
+  background: var(--wurda-color-bg-page);
+  color: var(--wurda-color-text-secondary);
+}
+
+.tab-item:hover {
+  background: var(--wurda-color-bg-hover);
+  color: var(--wurda-color-text-primary);
+}
+
+.tab-item-active {
+  background: var(--wurda-color-bg-card);
+  color: var(--wurda-color-text-primary);
+  border-color: var(--wurda-color-accent);
+}
+
+.tab-button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--wurda-font-family-ui);
+  font-size: var(--wurda-font-size-small);
+  font-weight: var(--wurda-font-weight-medium);
+  padding: 4px 6px 4px 10px;
+  min-height: 28px;
+  max-width: 180px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tab-item-active .tab-button {
+  font-weight: var(--wurda-font-weight-semibold);
+}
+
+.tab-button-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--wurda-color-text-muted);
+  font-size: 16px;
+  line-height: 1;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  margin-right: 2px;
+  border-radius: var(--wurda-radius-nav-pill);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab-close:hover {
+  background: var(--wurda-color-bg-hover);
+  color: var(--wurda-color-text-primary);
+}
+
+.tab-new {
+  appearance: none;
+  flex: 0 0 auto;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-nav-pill);
+  background: var(--wurda-color-bg-card);
+  color: var(--wurda-color-text-primary);
+  font-size: 18px;
+  line-height: 1;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tab-new:hover {
+  background: var(--wurda-color-bg-hover);
+}
+
+.tab-strip-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--wurda-space-2);
+  flex: 0 0 auto;
+}
+
+.tab-action-btn {
+  appearance: none;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-nav-pill);
+  background: var(--wurda-color-bg-card);
+  color: var(--wurda-color-text-primary);
+  font-family: var(--wurda-font-family-ui);
+  font-size: var(--wurda-font-size-small);
+  font-weight: var(--wurda-font-weight-medium);
+  padding: 4px 10px;
+  min-height: 28px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tab-action-btn:hover {
+  background: var(--wurda-color-bg-hover);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.storage-warning-banner {
+  margin-bottom: var(--wurda-space-4);
+  padding: 10px 14px;
+  border-radius: var(--wurda-radius-card);
+  border: 1px solid var(--wurda-color-accent);
+  background: var(--wurda-color-bg-surface);
+  color: var(--wurda-color-text-primary);
+  font-size: var(--wurda-font-size-small);
+}
+
+.open-in-tab-btn {
+  appearance: none;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-nav-pill);
+  background: var(--wurda-color-bg-surface);
+  color: var(--wurda-color-text-secondary);
+  font-family: var(--wurda-font-family-ui);
+  font-size: var(--wurda-font-size-label);
+  font-weight: var(--wurda-font-weight-medium);
+  padding: 4px 8px;
+  min-height: 26px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.open-in-tab-btn:hover {
+  background: var(--wurda-color-bg-hover);
+  color: var(--wurda-color-text-primary);
+}
+
+@media (max-width: 720px) {
+  .tab-strip-inner {
+    flex-wrap: wrap;
+    gap: var(--wurda-space-2);
+  }
+
+  .tab-strip-scroll {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .tab-strip-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
