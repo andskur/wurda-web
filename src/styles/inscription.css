@@ -42,6 +42,28 @@
   flex-wrap: wrap;
 }
 
+.inscription-metre-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--wurda-color-accent);
+  border-radius: 6px;
+  background: var(--wurda-color-accent);
+  color: var(--wurda-color-on-accent);
+  font-family: var(--wurda-font-family-ui);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.inscription-metre-btn:hover {
+  background: var(--wurda-color-accent-hover);
+  border-color: var(--wurda-color-accent-hover);
+}
+
 .inscription-signum {
   margin: 0;
   font-family: var(--wurda-font-family-lemma);

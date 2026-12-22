@@ -185,4 +185,59 @@ describe("WurdaClient", () => {
     c2.dispose();
     await expect(pending).rejects.toThrow(/disposed/i);
   });
+
+  it("correlates metres and metre calls", async () => {
+    const worker = new FakeWorker();
+    const client = new WurdaClient(worker);
+    const readyP = client.init();
+    worker.emit({ type: "ready", payload: sampleReady });
+    await readyP;
+
+    const pMetres = client.metres();
+    const pMetre = client.metre({ text: "ek hlewagastiz", language: "gem-pro" });
+    const req1 = worker.sent[1];
+    const req2 = worker.sent[2];
+    if (req1.type !== "call" || req2.type !== "call") {
+      throw new Error("expected call messages");
+    }
+    expect(req1.method).toBe("metres");
+    expect(req2.method).toBe("metre");
+
+    worker.emit({
+      type: "result",
+      id: req2.id,
+      envelope: {
+        format: 1,
+        wurda: "0.4.2",
+        command: "metre",
+        ok: true,
+        result: {
+          source: { kind: "composition", label: "composition", inscription: null },
+          language: "gem-pro",
+          rule_pack_version: "2026.12.4",
+          not_found_words: [],
+          suggestions: [],
+          metres: [],
+        },
+        error: null,
+      },
+    });
+    worker.emit({
+      type: "result",
+      id: req1.id,
+      envelope: {
+        format: 1,
+        wurda: "0.4.2",
+        command: "metres",
+        ok: true,
+        result: { rule_pack_version: "2026.12.4", metres: [] },
+        error: null,
+      },
+    });
+
+    const [metresEnv, metreEnv] = await Promise.all([pMetres, pMetre]);
+    expect(metresEnv.ok).toBe(true);
+    expect(metreEnv.ok).toBe(true);
+    client.dispose();
+  });
 });

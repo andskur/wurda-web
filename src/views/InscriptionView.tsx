@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -31,6 +31,7 @@ function formatEntryLabel(detail: EntryDetail): string {
 }
 
 export function InscriptionView() {
+  const navigate = useNavigate();
   const params = useParams();
   const { status, client } = useWurda();
   const { setActiveTabTitle } = useTabs();
@@ -179,6 +180,15 @@ export function InscriptionView() {
                   ariaLabel="Copy signum and transliteration"
                   text={`${detail.signum} (${detail.transliteration})`}
                 />
+                <button
+                  type="button"
+                  className="inscription-metre-btn"
+                  onClick={() =>
+                    navigate(`/metre?inscription=${encodeURIComponent(detail.signum)}`)
+                  }
+                >
+                  Check metre
+                </button>
               </div>
               <div className="inscription-sub">{detail.rundata_signum}</div>
               {detail.other_signa.length > 0 && (

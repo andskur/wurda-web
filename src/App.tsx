@@ -11,6 +11,7 @@ import { DraftView } from "./views/DraftView";
 import { EntryView } from "./views/EntryView";
 import { InscriptionsView } from "./views/InscriptionsView";
 import { InscriptionView } from "./views/InscriptionView";
+import { MetreView } from "./views/MetreView";
 import { NameView } from "./views/NameView";
 import { RunesView } from "./views/RunesView";
 import { SavedView } from "./views/SavedView";
@@ -37,6 +38,7 @@ export function App() {
                   <Route path="/name" element={<NameView />} />
                   <Route path="/runes" element={<RunesView />} />
                   <Route path="/verse" element={<VerseView />} />
+                  <Route path="/metre" element={<MetreView />} />
                   <Route path="/about" element={<AboutView />} />
                 </Routes>
               </Layout>

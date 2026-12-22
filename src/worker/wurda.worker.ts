@@ -133,6 +133,10 @@ function dispatch(w: Wurda, method: WorkerMethod, arg: unknown): unknown {
       return w.rhyme(arg as Parameters<Wurda["rhyme"]>[0]);
     case "compare":
       return w.compare(arg as Parameters<Wurda["compare"]>[0]);
+    case "metre":
+      return w.metre(arg as Parameters<Wurda["metre"]>[0]);
+    case "metres":
+      return w.metres();
   }
 }
 

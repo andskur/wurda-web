@@ -5,6 +5,8 @@ import type {
   Direction,
   EntryRequest,
   EtymologyRequest,
+  MetreRequest,
+  MetreWordInput,
   ParadigmRequest,
   Pos,
   ReadRequest,
@@ -163,5 +165,31 @@ export function buildCompareRequest(input: {
   };
   const lang = cleanOpt(input.language);
   if (lang) req.language = lang;
+  return req;
+}
+
+export function buildMetreRequest(input: {
+  language?: string | null;
+  metre?: string | null;
+  text?: string | null;
+  words?: MetreWordInput[] | null;
+  inscription?: string | null;
+  section?: string | null;
+}): MetreRequest {
+  const req: MetreRequest = {};
+  const lang = cleanOpt(input.language);
+  if (lang) req.language = lang;
+  const metre = cleanOpt(input.metre);
+  if (metre) req.metre = metre;
+  if (input.words && input.words.length > 0) {
+    req.words = input.words;
+  } else if (input.inscription !== undefined && input.inscription !== null) {
+    const ins = cleanOpt(input.inscription);
+    if (ins) req.inscription = ins;
+    const section = cleanOpt(input.section);
+    if (section) req.section = section;
+  } else if (input.text !== undefined && input.text !== null) {
+    req.text = input.text;
+  }
   return req;
 }

@@ -1,0 +1,749 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+
+import { ErrorBanner } from "../components/ErrorBanner";
+import { RundataAttribution } from "../components/RundataAttribution";
+import { useDraft } from "../context/DraftContext";
+import { useTabs } from "../context/TabsContext";
+import { useWurda } from "../context/WurdaContext";
+import { formatDraftTransliteration } from "../lib/draft";
+import { inscriptionHref } from "../lib/inscriptionsFormat";
+import {
+  METRE_EXAMPLES,
+  METRE_LANGUAGES,
+  annotateLineWords,
+  draftToMetreWords,
+  extractInscriptionSections,
+  formatLineRole,
+  formatRhymeTag,
+  formatStaveTag,
+  formatSyllableCount,
+  formatVerdictWord,
+  groupMetreAssumptions,
+  normalizeSectionParam,
+  splitMetreResults,
+  type MetreExample,
+} from "../lib/metre";
+import { buildMetreRequest } from "../lib/requests";
+import "../styles/metre.css";
+import type {
+  InscriptionResult,
+  MetreCheckItem,
+  MetreListItem,
+  MetreResult,
+  MetreWordInput,
+} from "../wasm/pkg/web/types";
+
+interface MetreLocationState {
+  draftWords?: MetreWordInput[];
+  draftText?: string;
+  draftName?: string;
+}
+
+interface MetreErrorState {
+  code: string;
+  message: string;
+  field?: string | null;
+  candidates?: string[] | null;
+}
+
+function MetreCard({ item }: { item: MetreCheckItem }) {
+  const notes = useMemo(() => groupMetreAssumptions(item.assumptions), [item.assumptions]);
+  const verdictText = formatVerdictWord(item.verdict);
+
+  return (
+    <article
+      className="card metre-result-card"
+      aria-label={`${item.metre_name}: ${verdictText}`}
+      data-metre-id={item.metre_id}
+    >
+      <div className="metre-result-head">
+        <div className="metre-result-title-wrap">
+          <h3 className="metre-result-title">{item.metre_name}</h3>
+          <div className="metre-result-tags">
+            {item.fragment && <span className="pill pill-mixed">Incomplete stanza</span>}
+            {item.division === "chosen_by_wurda" && (
+              <span className="pill pill-mixed">Line breaks chosen by Wurda</span>
+            )}
+            {item.equally_good_divisions > 1 && (
+              <span className="pill pill-mixed">
+                {item.equally_good_divisions} tied divisions
+              </span>
+            )}
+          </div>
+        </div>
+        <span className={`metre-verdict metre-verdict-${item.verdict}`}>{verdictText}</span>
+      </div>
+
+      {item.usage_note && <p className="metre-banner-note">{item.usage_note}</p>}
+
+      {item.review === "pending" && (
+        <div className="metre-review-banner" role="note">
+          <strong>Rules under review:</strong>{" "}
+          {item.review_note ??
+            "These rules have not yet been checked against all standard references."}
+        </div>
+      )}
+
+      {notes.length > 0 && (
+        <div className="metre-notes-box" aria-label="Notes and assumptions">
+          <h4 className="metre-notes-heading">Notes and assumptions</h4>
+          <ul className="metre-notes-list">
+            {notes.map((n, idx) => (
+              <li key={`${n.code}-${n.lineIndex ?? "all"}-${idx}`}>
+                <strong>{n.code}</strong>
+                {n.lineIndex !== null ? ` (line ${n.lineIndex + 1})` : ""}: {n.detail}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <ol className="metre-lines-list" aria-label={`Lines for ${item.metre_name}`}>
+        {item.lines.map((line) => {
+          const annotated = annotateLineWords(line);
+          return (
+            <li key={line.index} className="metre-line-row">
+              <div className="metre-line-meta">
+                <span className="metre-line-label">
+                  Line {line.index + 1} ({formatLineRole(line.role)})
+                </span>
+                <span className="metre-syllables">
+                  {formatSyllableCount(line.raw_syllables, line.resolved_syllables)}
+                </span>
+              </div>
+
+              <div className="metre-words">
+                {annotated.map((entry) => {
+                  const wordClasses = ["metre-word"];
+                  if (entry.stave?.is_head_stave) {
+                    wordClasses.push("metre-word-head-stave");
+                  } else if (entry.stave) {
+                    wordClasses.push("metre-word-stave");
+                  }
+                  if (entry.rhymes.length > 0) {
+                    wordClasses.push("metre-word-rhyme");
+                  }
+
+                  return (
+                    <span key={entry.index} className="metre-word-unit">
+                      <span className={wordClasses.join(" ")}>{entry.word}</span>
+                      {(entry.stave || entry.rhymes.length > 0) && (
+                        <span className="metre-word-badges">
+                          {entry.stave && (
+                            <span className="metre-mark-tag metre-mark-stave">
+                              {formatStaveTag(entry.stave)}
+                            </span>
+                          )}
+                          {entry.rhymes.map((r, rIdx) => (
+                            <span
+                              key={`${entry.index}-${r.kind}-${rIdx}`}
+                              className="metre-mark-tag metre-mark-rhyme"
+                            >
+                              {formatRhymeTag(r)}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+
+              {line.rules.length > 0 && (
+                <ul className="metre-rules-list">
+                  {line.rules.map((r, rIdx) => (
+                    <li
+                      key={`${r.rule}-${r.reason_code}-${rIdx}`}
+                      className={
+                        r.status === "miss" ? "metre-rule-row metre-rule-miss" : "metre-rule-row"
+                      }
+                    >
+                      <span className={`metre-rule-badge metre-rule-badge-${r.status}`}>
+                        {r.status === "pass" ? "Pass" : r.status === "miss" ? "Miss" : "Unknown"}
+                      </span>
+                      <strong>{r.rule}</strong>
+                      <span>({r.reason_code}):</span>
+                      <span>{r.detail}</span>
+                      {r.source && <span className="metre-rule-source">[{r.source}]</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </article>
+  );
+}
+
+export function MetreView() {
+  const { status, client, meta } = useWurda();
+  const { setActiveTabTitle } = useTabs();
+  const { activeDraft } = useDraft();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestSeqRef = useRef(0);
+
+  const insParam = searchParams.get("inscription")?.trim() ?? "";
+  const sectionParam = searchParams.get("section")?.trim() ?? "";
+  const sourceParam = searchParams.get("source")?.trim() ?? "";
+
+  const locState = (location.state as MetreLocationState | null) ?? null;
+
+  const [text, setText] = useState("");
+  const [language, setLanguage] = useState<string>("gem-pro");
+  const [metre, setMetre] = useState<string>("");
+  const [metreOptions, setMetreOptions] = useState<MetreListItem[]>([]);
+
+  const [draftWords, setDraftWords] = useState<MetreWordInput[] | null>(null);
+  const [draftName, setDraftName] = useState<string>("");
+
+  const [insDetail, setInsDetail] = useState<InscriptionResult | null>(null);
+  const [result, setResult] = useState<MetreResult | null>(null);
+  const [error, setError] = useState<MetreErrorState | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const lastAutoKeyRef = useRef<string>("");
+
+  useEffect(() => {
+    setActiveTabTitle(insParam ? `Metre: ${insParam}` : "Metre");
+  }, [insParam, setActiveTabTitle]);
+
+  useEffect(() => {
+    if (status !== "ready" || !client) return;
+    let active = true;
+    client
+      .metres()
+      .then((env) => {
+        if (active && env.ok) {
+          setMetreOptions(env.result.metres);
+        }
+      })
+      .catch(() => {
+        if (active) setMetreOptions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [status, client]);
+
+  const runCheck = useCallback(
+    async (opts: {
+      language: string;
+      metre: string;
+      text?: string;
+      words?: MetreWordInput[] | null;
+      inscription?: string;
+      section?: string;
+    }) => {
+      if (!client || status !== "ready") return;
+      const reqId = ++requestSeqRef.current;
+      setLoading(true);
+      setError(null);
+      try {
+        const req = buildMetreRequest({
+          language: opts.language,
+          metre: opts.metre || undefined,
+          text: opts.words ? undefined : opts.text,
+          words: opts.words ?? undefined,
+          inscription: opts.inscription,
+          section: opts.section,
+        });
+        const env = await client.metre(req);
+        if (reqId !== requestSeqRef.current) return;
+        if (env.ok) {
+          setResult(env.result);
+          setError(null);
+        } else {
+          setResult(null);
+          setError({
+            code: env.error.code,
+            message: env.error.message,
+            field: env.error.details.field,
+            candidates: env.error.details.candidates,
+          });
+        }
+      } catch (err: unknown) {
+        if (reqId !== requestSeqRef.current) return;
+        setResult(null);
+        setError({
+          code: "worker_error",
+          message: err instanceof Error ? err.message : String(err),
+        });
+      } finally {
+        if (reqId === requestSeqRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [client, status],
+  );
+
+  // Auto-run when arriving from an inscription page or draft page.
+  useEffect(() => {
+    if (status !== "ready" || !client) return;
+
+    if (insParam) {
+      const key = `ins:${insParam}:${sectionParam}`;
+      if (lastAutoKeyRef.current === key) return;
+      lastAutoKeyRef.current = key;
+      const reqId = ++requestSeqRef.current;
+
+      let active = true;
+      const c = client;
+      const runIns = async () => {
+        setDraftWords(null);
+        setDraftName("");
+        setText("");
+        setLanguage("gem-pro");
+        setMetre("");
+        setLoading(true);
+        setError(null);
+        try {
+          const [insEnv, metreEnv] = await Promise.all([
+            c.inscription(insParam).catch(() => null),
+            c.metre(
+              buildMetreRequest({
+                language: "gem-pro",
+                inscription: insParam,
+                section: sectionParam || undefined,
+              }),
+            ),
+          ]);
+          if (!active || reqId !== requestSeqRef.current) return;
+          setInsDetail(insEnv && insEnv.ok ? insEnv.result : null);
+          if (metreEnv.ok) {
+            setResult(metreEnv.result);
+            setError(null);
+          } else {
+            setResult(null);
+            setError({
+              code: metreEnv.error.code,
+              message: metreEnv.error.message,
+              field: metreEnv.error.details.field,
+              candidates: metreEnv.error.details.candidates,
+            });
+          }
+        } catch (err: unknown) {
+          if (!active || reqId !== requestSeqRef.current) return;
+          setResult(null);
+          setError({
+            code: "worker_error",
+            message: err instanceof Error ? err.message : String(err),
+          });
+        } finally {
+          if (active && reqId === requestSeqRef.current) {
+            setLoading(false);
+          }
+        }
+      };
+      void runIns();
+      return () => {
+        active = false;
+        if (lastAutoKeyRef.current === key) {
+          lastAutoKeyRef.current = "";
+        }
+      };
+    }
+
+    if (sourceParam === "draft") {
+      const incomingWords =
+        locState?.draftWords && locState.draftWords.length > 0
+          ? locState.draftWords
+          : draftToMetreWords(activeDraft.items);
+      const incomingText =
+        locState?.draftText !== undefined
+          ? locState.draftText
+          : formatDraftTransliteration(activeDraft.items);
+      const incomingName = locState?.draftName ?? activeDraft.name;
+      const key = `draft:${incomingText}:${incomingWords.map((w) => `${w.entry_id ?? ""}:${w.form}:${w.line_break_after ? 1 : 0}`).join(",")}`;
+      if (lastAutoKeyRef.current === key) return;
+      lastAutoKeyRef.current = key;
+      const reqId = ++requestSeqRef.current;
+
+      let active = true;
+      const c = client;
+      const runDraft = async () => {
+        setInsDetail(null);
+        setDraftWords(incomingWords);
+        setDraftName(incomingName);
+        setText(incomingText);
+        setLanguage("gem-pro");
+        setMetre("");
+        if (incomingWords.length === 0) return;
+        setLoading(true);
+        setError(null);
+        try {
+          const env = await c.metre(
+            buildMetreRequest({
+              language: "gem-pro",
+              words: incomingWords,
+            }),
+          );
+          if (!active || reqId !== requestSeqRef.current) return;
+          if (env.ok) {
+            setResult(env.result);
+            setError(null);
+          } else {
+            setResult(null);
+            setError({
+              code: env.error.code,
+              message: env.error.message,
+              field: env.error.details.field,
+              candidates: env.error.details.candidates,
+            });
+          }
+        } catch (err: unknown) {
+          if (!active || reqId !== requestSeqRef.current) return;
+          setResult(null);
+          setError({
+            code: "worker_error",
+            message: err instanceof Error ? err.message : String(err),
+          });
+        } finally {
+          if (active && reqId === requestSeqRef.current) {
+            setLoading(false);
+          }
+        }
+      };
+      void runDraft();
+      return () => {
+        active = false;
+        if (lastAutoKeyRef.current === key) {
+          lastAutoKeyRef.current = "";
+        }
+      };
+    }
+
+    lastAutoKeyRef.current = "";
+  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft]);
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (draftWords && draftWords.length > 0) {
+      void runCheck({ language, metre, words: draftWords });
+      return;
+    }
+    if (insParam && !text.trim()) {
+      void runCheck({
+        language,
+        metre,
+        inscription: insParam,
+        section: sectionParam || undefined,
+      });
+      return;
+    }
+    if (!text.trim()) {
+      requestSeqRef.current += 1;
+      setResult(null);
+      setError(null);
+      return;
+    }
+    if (insParam) {
+      setSearchParams({}, { replace: true });
+      setInsDetail(null);
+      lastAutoKeyRef.current = "";
+    }
+    void runCheck({ language, metre, text });
+  }
+
+  function handleClear() {
+    requestSeqRef.current += 1;
+    lastAutoKeyRef.current = "";
+    setText("");
+    setDraftWords(null);
+    setDraftName("");
+    setInsDetail(null);
+    setResult(null);
+    setError(null);
+    setLoading(false);
+    if (insParam || sectionParam || sourceParam) {
+      setSearchParams({}, { replace: true });
+    }
+  }
+
+  function handleExample(ex: MetreExample) {
+    lastAutoKeyRef.current = "";
+    setDraftWords(null);
+    setDraftName("");
+    setInsDetail(null);
+    setText(ex.text);
+    setLanguage(ex.language);
+    setMetre(ex.metre);
+    if (insParam || sectionParam || sourceParam) {
+      setSearchParams({}, { replace: true });
+    }
+    void runCheck({ language: ex.language, metre: ex.metre, text: ex.text });
+  }
+
+  function handlePickSection(candidate: string) {
+    const clean = candidate.trim().replace(/^§+/, "");
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("inscription", insParam);
+    nextParams.set("section", clean);
+    setSearchParams(nextParams, { replace: true });
+  }
+
+  const sectionPreviews = useMemo(
+    () => (insDetail ? extractInscriptionSections(insDetail) : new Map<string, string>()),
+    [insDetail],
+  );
+
+  const showSectionPicker = Boolean(
+    insParam &&
+      error &&
+      error.code === "invalid_input" &&
+      error.field === "section" &&
+      error.candidates &&
+      error.candidates.length > 0,
+  );
+
+  const splitResults = useMemo(
+    () => (result ? splitMetreResults(result.language, result.metres) : { primary: [], modern: [] }),
+    [result],
+  );
+
+  const inscriptionsSource = meta?.info.inscriptions_pack?.source ?? null;
+  const showEmptyExamples = !text.trim() && !insParam && !draftWords && !result && !error && !loading;
+
+  const draftEntryCount = draftWords ? draftWords.filter((w) => Boolean(w.entry_id)).length : 0;
+  const draftFreeCount = draftWords ? draftWords.length - draftEntryCount : 0;
+
+  return (
+    <div className="metre-page">
+      <header className="metre-header">
+        <h1 className="metre-title">Metre</h1>
+        <p className="metre-sub">
+          Check Proto-Germanic or Old Norse verse lines against alliterative and skaldic metres.
+        </p>
+      </header>
+
+      <section className="card" aria-label="Metre checker input">
+        <form className="metre-form" onSubmit={handleSubmit}>
+          <div className="metre-field">
+            <label htmlFor="metre-text" className="metre-label">
+              Verse lines (one line per verse line)
+            </label>
+            <textarea
+              id="metre-text"
+              className="metre-textarea"
+              placeholder="Enter one verse line per line..."
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                if (draftWords) {
+                  setDraftWords(null);
+                  setDraftName("");
+                }
+                if (insParam) {
+                  setSearchParams({}, { replace: true });
+                  setInsDetail(null);
+                  lastAutoKeyRef.current = "";
+                }
+              }}
+            />
+          </div>
+
+          <div className="metre-controls">
+            <div className="metre-control-group">
+              <label htmlFor="metre-language" className="metre-label">
+                Language
+              </label>
+              <select
+                id="metre-language"
+                className="metre-select"
+                aria-label="Language"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+              >
+                {METRE_LANGUAGES.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="metre-control-group">
+              <label htmlFor="metre-picker" className="metre-label">
+                Metre
+              </label>
+              <select
+                id="metre-picker"
+                className="metre-select"
+                aria-label="Metre"
+                value={metre}
+                onChange={(e) => setMetre(e.target.value)}
+              >
+                <option value="">Any metre</option>
+                {metreOptions.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.review === "pending" ? `${m.name} (rules under review)` : m.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="metre-actions">
+              <button
+                type="submit"
+                className="btn-primary metre-submit"
+                disabled={status !== "ready" || loading}
+              >
+                {loading ? "Checking..." : "Check metre"}
+              </button>
+              {(text.trim() || insParam || draftWords || result || error) && (
+                <button type="button" className="metre-btn-secondary" onClick={handleClear}>
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        </form>
+      </section>
+
+      {draftWords && draftWords.length > 0 && (
+        <div className="metre-banner" role="status" aria-label="Draft source details">
+          <div className="metre-banner-row">
+            <span className="pill pill-mixed">From draft</span>
+            <strong>{draftName.trim() || "Untitled draft"}</strong>
+          </div>
+          <p className="metre-banner-note">
+            Checked {draftWords.length} ordered {draftWords.length === 1 ? "word" : "words"} (
+            {draftEntryCount} from dictionary, {draftFreeCount} not in the dictionary) using the
+            draft line breaks. Visual separator ignored.
+          </p>
+        </div>
+      )}
+
+      {showEmptyExamples && (
+        <section className="card" aria-label="Example texts">
+          <h2 className="section-heading">Example texts</h2>
+          <div className="metre-examples-grid">
+            {METRE_EXAMPLES.map((ex) => (
+              <button
+                key={ex.id}
+                type="button"
+                className="metre-example-btn"
+                disabled={status !== "ready"}
+                onClick={() => handleExample(ex)}
+              >
+                <div className="metre-example-head">
+                  <span className="metre-example-title">{ex.title}</span>
+                  <span className="metre-example-meta">{ex.subtitle}</span>
+                </div>
+                <span className="metre-example-preview">{ex.text}</span>
+                <span className="metre-example-source">{ex.source}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {showSectionPicker && error?.candidates && (
+        <section className="card" aria-label="Choose a reading">
+          <h2 className="section-heading">Choose a reading</h2>
+          <p className="metre-banner-note">
+            {insDetail ? (
+              <>
+                <Link to={inscriptionHref(insDetail.id)}>{insDetail.signum}</Link> has multiple
+                alternative readings. Pick one reading to check:
+              </>
+            ) : (
+              <>Inscription {insParam} has multiple alternative readings. Pick one to check:</>
+            )}
+          </p>
+          <div className="metre-picker-list">
+            {error.candidates.map((cand) => {
+              const norm = normalizeSectionParam(cand);
+              const preview = sectionPreviews.get(norm);
+              return (
+                <button
+                  key={cand}
+                  type="button"
+                  className="metre-picker-btn"
+                  onClick={() => handlePickSection(cand)}
+                >
+                  <span className="metre-picker-label">{cand}</span>
+                  {preview && <span className="metre-picker-preview">{preview}</span>}
+                </button>
+              );
+            })}
+          </div>
+          <RundataAttribution source={insDetail?.source ?? inscriptionsSource} />
+        </section>
+      )}
+
+      {error && !showSectionPicker && <ErrorBanner code={error.code} message={error.message} />}
+
+      {result && (
+        <div className="metre-results-stack" aria-label="Metre results">
+          {result.source.kind === "composition" ? (
+            <div className="metre-banner" aria-label="Source label">
+              <div className="metre-banner-row">
+                <span className="pill pill-reconstructed">Your composition</span>
+              </div>
+              <p className="metre-banner-note">
+                This text is labelled as your own composition, never as an attested historical text.
+              </p>
+            </div>
+          ) : (
+            <div className="metre-banner" aria-label="Inscription source">
+              <div className="metre-banner-row">
+                <span className="pill pill-mixed">Inscription reading</span>
+                {result.source.inscription && (
+                  <span>
+                    <Link to={inscriptionHref(result.source.inscription.id)}>
+                      {result.source.inscription.signum}
+                    </Link>
+                    {result.source.inscription.section
+                      ? ` ${result.source.inscription.section}`
+                      : ""}{" "}
+                    ({result.source.inscription.rundata_signum},{" "}
+                    {result.source.inscription.reading_kind} reading)
+                  </span>
+                )}
+              </div>
+              <RundataAttribution source={insDetail?.source ?? inscriptionsSource} />
+            </div>
+          )}
+
+          {result.not_found_words.length > 0 && (
+            <p className="metre-not-found">
+              Not found in lexicon: {result.not_found_words.join(", ")}
+            </p>
+          )}
+
+          {splitResults.primary.map((item) => (
+            <MetreCard key={item.metre_id} item={item} />
+          ))}
+
+          {splitResults.modern.length > 0 && (
+            <section
+              className="metre-results-stack"
+              aria-label="Modern use of a later Norse metre"
+            >
+              <h2 className="metre-group-heading">Modern use of a later Norse metre</h2>
+              {splitResults.modern.map((item) => (
+                <MetreCard key={item.metre_id} item={item} />
+              ))}
+            </section>
+          )}
+
+          {result.suggestions.length > 0 && (
+            <section className="card" aria-label="Suggestions">
+              <h2 className="section-heading">Suggestions</h2>
+              <ul className="metre-suggestions">
+                {result.suggestions.map((s, idx) => (
+                  <li key={`${s.line_index}-${s.missing_kind}-${idx}`}>{s.reason}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
