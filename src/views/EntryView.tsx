@@ -8,6 +8,7 @@ import { EtymologyTree } from "../components/EtymologyTree";
 import { LabelPill } from "../components/LabelPill";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { RundataAttribution } from "../components/RundataAttribution";
+import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { displayLemma, entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
 import {
@@ -73,6 +74,7 @@ export function EntryView() {
   const params = useParams();
   const navigate = useNavigate();
   const { status, client, meta } = useWurda();
+  const { setActiveTabTitle } = useTabs();
 
   const rawSplat = params["*"] ?? "";
   let targetId = rawSplat;
@@ -119,6 +121,7 @@ export function EntryView() {
         }
         const detail = env.result.found;
         writeLastEntry(detail.id);
+        setActiveTabTitle(renderLemma(detail.lemma, detail.label));
         const parEnv = await client.paradigm(buildParadigmRequest(detail.id));
         if (!active) return;
         setEntryState({
@@ -146,7 +149,7 @@ export function EntryView() {
     return () => {
       active = false;
     };
-  }, [status, client, targetId, stateKey]);
+  }, [status, client, targetId, stateKey, setActiveTabTitle]);
 
   const current = entryState?.key === stateKey ? entryState : null;
   const foundId = current?.found?.id ?? null;

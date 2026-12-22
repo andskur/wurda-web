@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 
+import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { ErrorBanner } from "./ErrorBanner";
+import { TabStrip } from "./TabStrip";
 
 const NAV_ITEMS = [
   { to: "/", label: "Search", end: true },
@@ -16,6 +18,7 @@ const NAV_ITEMS = [
 
 export function Layout({ children }: { children: ReactNode }) {
   const { status, error, meta } = useWurda();
+  const { storageWarning } = useTabs();
   const primaryPack = meta?.info.packs[0] ?? null;
   const totalEntries = meta?.info.packs.reduce((sum, p) => sum + p.counts.entries, 0) ?? 0;
 
@@ -50,7 +53,14 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
+      <TabStrip />
+
       <main id="main-content" className="main-container">
+        {storageWarning && (
+          <div className="storage-warning-banner" role="status" aria-live="polite">
+            {storageWarning}
+          </div>
+        )}
         {status === "loading" && (
           <div className="status-bar" role="status" aria-live="polite">
             Loading Proto-Germanic lexicon pack in your browser…

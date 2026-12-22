@@ -18,7 +18,7 @@ test("shows attested badges, attested-only toggle, entry Attested in section, an
   // 1. Search "harjaz" shows the attested badge.
   const searchInput = page.getByRole("searchbox");
   await searchInput.fill("harjaz");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL(/\?q=harjaz/);
   const results = page.getByLabel("Search results");
   const harjazRow = results.locator(".search-hit-row", { hasText: "harjaz" }).first();

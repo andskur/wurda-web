@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { RundataAttribution } from "../components/RundataAttribution";
+import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { entryHref, formatPosLine, formatSlotChips, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
 import { buildAnalyseRequest, buildSearchRequest } from "../lib/requests";
@@ -150,6 +151,7 @@ function SearchForm({
 
 export function SearchView() {
   const { status, client, meta } = useWurda();
+  const { openInNewTab } = useTabs();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeQuery = parseSearchParams(searchParams);
   const trimmedQuery = activeQuery.q.trim();
@@ -333,6 +335,14 @@ export function SearchView() {
                     </div>
                     <div className="search-hit-right">
                       <LabelPill label={hit.label} showInscriptions={false} />
+                      <button
+                        type="button"
+                        className="open-in-tab-btn"
+                        aria-label={`Open ${renderLemma(hit.lemma, hit.label)} in new tab`}
+                        onClick={() => openInNewTab(entryHref(hit.entry_id), renderLemma(hit.lemma, hit.label))}
+                      >
+                        Open in new tab
+                      </button>
                     </div>
                   </li>
                 ))}
