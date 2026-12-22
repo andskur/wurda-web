@@ -64,11 +64,29 @@ interface ViewSpec {
 
 const VIEWS: ViewSpec[] = [
   {
+    name: "search-empty",
+    open: async (page) => {
+      await page.goto("/");
+      await waitForPackReady(page);
+      await expect(page.getByRole("region", { name: "By meaning" })).toBeVisible();
+    },
+  },
+  {
     name: "search",
     open: async (page) => {
       await page.goto("/?q=wolf");
       await waitForPackReady(page);
       await expect(page.getByLabel("Search results")).toBeVisible();
+    },
+  },
+  {
+    name: "search-no-results",
+    open: async (page) => {
+      const q = FULL_PACK ? "wulfs" : "wulfx";
+      await page.goto(`/?q=${q}`);
+      await waitForPackReady(page);
+      await expect(page.getByRole("region", { name: "No results" })).toBeVisible();
+      await expect(page.getByLabel("Close words")).toBeVisible();
     },
   },
   {
@@ -220,6 +238,7 @@ test("CSS tokens switch cleanly across media preference and data-theme overrides
 for (const scheme of ["light", "dark"] as const) {
   test(`all views pass axe color-contrast in ${scheme} theme`, async ({ page }) => {
     test.setTimeout(120_000);
+    await page.clock.setFixedTime(new Date("2026-12-21T12:00:00Z"));
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.emulateMedia({ colorScheme: scheme });
 
