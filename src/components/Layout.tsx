@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 
+import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { ErrorBanner } from "./ErrorBanner";
@@ -13,12 +14,14 @@ const NAV_ITEMS = [
   { to: "/name", label: "Name", end: false },
   { to: "/runes", label: "Runes", end: false },
   { to: "/verse", label: "Verse", end: false },
+  { to: "/saved", label: "Saved", end: false },
   { to: "/about", label: "About", end: false },
 ] as const;
 
 export function Layout({ children }: { children: ReactNode }) {
   const { status, error, meta } = useWurda();
   const { storageWarning } = useTabs();
+  const { totalCount } = useSaved();
   const primaryPack = meta?.info.packs[0] ?? null;
   const totalEntries = meta?.info.packs.reduce((sum, p) => sum + p.counts.entries, 0) ?? 0;
 
@@ -47,6 +50,11 @@ export function Layout({ children }: { children: ReactNode }) {
                 className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}
               >
                 {item.label}
+                {item.to === "/saved" && totalCount > 0 && (
+                  <span className="nav-pill-count" aria-label={`${totalCount} saved`}>
+                    ({totalCount})
+                  </span>
+                )}
               </NavLink>
             ))}
           </nav>
