@@ -720,11 +720,7 @@ export function DraftView() {
                       <span className="draft-word-form">
                         {normalizeLemmaForDisplay(text)}
                       </span>
-                      {item.kind === "entry" ? (
-                        entry ? (
-                          <LabelPill label={entry.detail.label} showInscriptions={false} />
-                        ) : null
-                      ) : (
+                      {item.kind === "free" && (
                         <span className="pill pill-mixed">not in the dictionary</span>
                       )}
                       {info?.runes && <span className="runes">{info.runes}</span>}
@@ -794,6 +790,9 @@ export function DraftView() {
                         <Link to={entryHref(item.entryId)}>
                           {renderLemma(entry.detail.lemma, entry.detail.label)}
                         </Link>
+                        {entry.detail.label.kind === "attested" && (
+                          <span className="pill pill-attested">attested word</span>
+                        )}
                       </>
                     )}
                     {info && (

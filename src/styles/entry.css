@@ -80,6 +80,13 @@
   color: var(--wurda-color-rune-panel-meta);
 }
 
+.entry-rune-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--wurda-color-rune-panel-meta);
+}
+
 .entry-rune-warnings {
   margin: 0;
   padding-left: 16px;
@@ -384,10 +391,17 @@
   color: var(--wurda-color-text-primary);
 }
 
-.form-attested-tag {
-  margin-left: 5px;
-  font-size: 11px;
-  padding: 1px 6px;
+.forms-carved-line {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--wurda-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.forms-carved-line a {
+  color: var(--wurda-color-accent);
+  text-decoration: underline;
 }
 
 .form-runes {

@@ -1,4 +1,5 @@
 import type {
+  Attestation,
   InscriptionFindPlace,
   InscriptionObjectInfo,
 } from "../wasm/pkg/web/types";
@@ -370,4 +371,60 @@ export function formatSummaryFindPlace(signum: string, fp: InscriptionFindPlace)
   }
   if (compact.length > 0) return compact.join(", ");
   return parts.join(", ");
+}
+
+export interface CarvedFormGroup {
+  isCompound: boolean;
+  form: string;
+  inscriptions: Array<{ inscriptionId: string; signum: string }>;
+  overflowCount: number;
+}
+
+const MAX_CARVED_SIGNUMS = 3;
+
+export function groupCarvedAttestations(
+  attestations: ReadonlyArray<
+    Pick<Attestation, "kind" | "token_raw" | "matched_form" | "inscription_id" | "signum">
+  >,
+): CarvedFormGroup[] {
+  if (attestations.length === 0) return [];
+  const groups: Array<{
+    isCompound: boolean;
+    form: string;
+    allInscriptions: Array<{ inscriptionId: string; signum: string }>;
+    seenIds: Set<string>;
+  }> = [];
+  const indexByKey = new Map<string, number>();
+
+  for (const att of attestations) {
+    const isCompound = att.kind === "compound";
+    const form = isCompound ? att.matched_form : att.token_raw;
+    const key = `${isCompound ? "c" : "d"}\0${form}`;
+    const existingIdx = indexByKey.get(key);
+    if (existingIdx !== undefined) {
+      const group = groups[existingIdx];
+      if (!group.seenIds.has(att.inscription_id)) {
+        group.seenIds.add(att.inscription_id);
+        group.allInscriptions.push({
+          inscriptionId: att.inscription_id,
+          signum: att.signum,
+        });
+      }
+    } else {
+      indexByKey.set(key, groups.length);
+      groups.push({
+        isCompound,
+        form,
+        allInscriptions: [{ inscriptionId: att.inscription_id, signum: att.signum }],
+        seenIds: new Set([att.inscription_id]),
+      });
+    }
+  }
+
+  return groups.map((g) => ({
+    isCompound: g.isCompound,
+    form: g.form,
+    inscriptions: g.allInscriptions.slice(0, MAX_CARVED_SIGNUMS),
+    overflowCount: Math.max(0, g.allInscriptions.length - MAX_CARVED_SIGNUMS),
+  }));
 }
