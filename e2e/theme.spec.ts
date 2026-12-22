@@ -140,6 +140,14 @@ const VIEWS: ViewSpec[] = [
     },
   },
   {
+    name: "saved",
+    open: async (page) => {
+      await page.goto("/saved");
+      await waitForPackReady(page);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Saved");
+    },
+  },
+  {
     name: "about",
     open: async (page) => {
       await page.goto("/about");

@@ -8,6 +8,7 @@ import { EtymologyTree } from "../components/EtymologyTree";
 import { LabelPill } from "../components/LabelPill";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { RundataAttribution } from "../components/RundataAttribution";
+import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { displayLemma, entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
@@ -75,6 +76,7 @@ export function EntryView() {
   const navigate = useNavigate();
   const { status, client, meta } = useWurda();
   const { setActiveTabTitle } = useTabs();
+  const { isSaved, toggleSavedWord } = useSaved();
 
   const rawSplat = params["*"] ?? "";
   let targetId = rawSplat;
@@ -263,6 +265,14 @@ export function EntryView() {
                       : displayLemma(current.found.lemma, current.found.label)
                   }
                 />
+                <button
+                  type="button"
+                  className="entry-save-btn"
+                  aria-pressed={isSaved(current.found.id)}
+                  onClick={() => toggleSavedWord(current.found!.id)}
+                >
+                  {isSaved(current.found.id) ? "Saved" : "Save"}
+                </button>
               </div>
               <LabelPill label={current.found.label} showInscriptions={false} />
               <div className="entry-class-line">
