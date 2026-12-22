@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  MAX_RECENT_ENTRIES,
   MAX_WINDOWS,
   STORAGE_KEY,
   STORAGE_VERSION,
@@ -14,6 +15,7 @@ import {
   writeStoredData,
   writeWindowTabs,
 } from "../storage";
+import { readRecentEntries, recordRecentEntry } from "../recentEntries";
 
 function createMemoryStorage(): Storage {
   const map = new Map<string, string>();
@@ -173,5 +175,47 @@ describe("storage", () => {
     const ok = writeStoredData(emptyStoredData());
     expect(ok).toBe(false);
     expect(getStorageWarning()).toContain("not be kept");
+  });
+
+  it("validates, defaults, and round-trips recentEntries in unified storage", () => {
+    const legacy = validateStoredData({
+      version: STORAGE_VERSION,
+      windows: {},
+      lastActiveWindowId: null,
+      savedWords: [],
+      drafts: [],
+      activeDraftId: null,
+    });
+    expect(legacy?.recentEntries).toEqual([]);
+
+    const filtered = validateStoredData({
+      version: STORAGE_VERSION,
+      windows: {},
+      lastActiveWindowId: null,
+      savedWords: [],
+      drafts: [],
+      activeDraftId: null,
+      recentEntries: [
+        { id: "gem-pro/ek-1", lemma: "ek", gloss: "I", attested: true },
+        { id: "gem-pro/ek-1", lemma: "dup", gloss: "dup", attested: false },
+        { id: "", lemma: "bad", gloss: "", attested: false },
+      ],
+    });
+    expect(filtered?.recentEntries).toEqual([
+      { id: "gem-pro/ek-1", lemma: "ek", gloss: "I", attested: true },
+    ]);
+
+    for (let i = 0; i < MAX_RECENT_ENTRIES + 3; i += 1) {
+      recordRecentEntry({
+        id: `gem-pro/w-${i}`,
+        lemma: `w${i}`,
+        gloss: `g${i}`,
+        attested: i % 2 === 0,
+      });
+    }
+    const recent = readRecentEntries();
+    expect(recent).toHaveLength(MAX_RECENT_ENTRIES);
+    expect(recent[0].id).toBe(`gem-pro/w-${MAX_RECENT_ENTRIES + 2}`);
+    expect(readStoredData().recentEntries).toEqual(recent);
   });
 });

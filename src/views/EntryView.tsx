@@ -8,6 +8,7 @@ import { EtymologyTree } from "../components/EtymologyTree";
 import { LabelPill } from "../components/LabelPill";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { RundataAttribution } from "../components/RundataAttribution";
+import { WordBrowseView } from "../components/WordBrowseView";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
@@ -18,6 +19,7 @@ import {
   inscriptionHref,
   splitBySpan,
 } from "../lib/inscriptionsFormat";
+import { recordRecentEntry } from "../lib/recentEntries";
 import { buildEntryRequest, buildEtymologyRequest, buildParadigmRequest } from "../lib/requests";
 import "../styles/entry.css";
 import type {
@@ -29,14 +31,6 @@ import type {
 } from "../wasm/pkg/web/types";
 
 const LAST_ENTRY_KEY = "wurda.lastEntryId";
-
-function readLastEntry(): string | null {
-  try {
-    return window.sessionStorage.getItem(LAST_ENTRY_KEY);
-  } catch {
-    return null;
-  }
-}
 
 function writeLastEntry(id: string): void {
   try {
@@ -90,7 +84,6 @@ export function EntryView() {
   const [lookup, setLookup] = useState("");
   const [entryState, setEntryState] = useState<EntryState | null>(null);
   const [etymState, setEtymState] = useState<EtymologyState | null>(null);
-  const lastEntry = readLastEntry();
   const stateKey = targetId;
 
   useEffect(() => {
@@ -123,6 +116,12 @@ export function EntryView() {
         }
         const detail = env.result.found;
         writeLastEntry(detail.id);
+        recordRecentEntry({
+          id: detail.id,
+          lemma: detail.lemma,
+          gloss: detail.senses[0]?.glosses[0]?.text ?? "",
+          attested: detail.label.kind === "attested",
+        });
         setActiveTabTitle(renderLemma(detail.lemma, detail.label));
         const parEnv = await client.paradigm(buildParadigmRequest(detail.id));
         if (!active) return;
@@ -188,30 +187,11 @@ export function EntryView() {
 
   if (!targetId) {
     return (
-      <div className="entry-page">
-        <h1 className="section-heading">Entry lookup</h1>
-        <section className="card">
-          <p className="entry-muted">Enter an entry ID or headword lemma to view its full entry.</p>
-          <form className="entry-lookup-form" onSubmit={handleLookup}>
-            <input
-              className="entry-lookup-input"
-              type="text"
-              aria-label="Entry ID or lemma"
-              placeholder="Entry ID or lemma…"
-              value={lookup}
-              onChange={(e) => setLookup(e.target.value)}
-            />
-            <button type="submit" className="btn-primary">
-              Open
-            </button>
-          </form>
-          {lastEntry && (
-            <p className="entry-muted" style={{ marginTop: "12px" }}>
-              Last viewed: <Link to={entryHref(lastEntry)}>{lastEntry}</Link>
-            </p>
-          )}
-        </section>
-      </div>
+      <WordBrowseView
+        lookup={lookup}
+        onLookupChange={setLookup}
+        onLookupSubmit={handleLookup}
+      />
     );
   }
 

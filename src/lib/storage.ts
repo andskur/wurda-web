@@ -14,6 +14,14 @@ export const STORAGE_KEY = "wurda.web.v1";
 export const STORAGE_VERSION = 1;
 export const WINDOW_ID_KEY = "wurda.windowId";
 export const MAX_WINDOWS = 20;
+export const MAX_RECENT_ENTRIES = 8;
+
+export interface RecentEntryRecord {
+  id: string;
+  lemma: string;
+  gloss: string;
+  attested: boolean;
+}
 
 export interface StoredTab {
   id: string;
@@ -39,6 +47,7 @@ export interface StoredData {
   savedWords: SavedWordRecord[];
   drafts: DraftRecord[];
   activeDraftId: string | null;
+  recentEntries: RecentEntryRecord[];
 }
 
 export type StorageWarningListener = (warning: string | null) => void;
@@ -74,6 +83,7 @@ export function emptyStoredData(): StoredData {
     savedWords: [],
     drafts: [],
     activeDraftId: null,
+    recentEntries: [],
   };
 }
 
@@ -107,6 +117,17 @@ function isSavedWordRecord(value: unknown): value is SavedWordRecord {
     typeof value.entryId === "string" &&
     value.entryId.length > 0 &&
     typeof value.savedAt === "string"
+  );
+}
+
+function isRecentEntryRecord(value: unknown): value is RecentEntryRecord {
+  return (
+    isObject(value) &&
+    typeof value.id === "string" &&
+    value.id.length > 0 &&
+    typeof value.lemma === "string" &&
+    typeof value.gloss === "string" &&
+    typeof value.attested === "boolean"
   );
 }
 
@@ -196,6 +217,23 @@ export function validateStoredData(raw: unknown): StoredData | null {
       ? raw.activeDraftId
       : null;
 
+  const recentEntries: RecentEntryRecord[] = [];
+  if (Array.isArray(raw.recentEntries)) {
+    const seen = new Set<string>();
+    for (const item of raw.recentEntries) {
+      if (isRecentEntryRecord(item) && !seen.has(item.id)) {
+        seen.add(item.id);
+        recentEntries.push({
+          id: item.id,
+          lemma: item.lemma,
+          gloss: item.gloss,
+          attested: item.attested,
+        });
+        if (recentEntries.length >= MAX_RECENT_ENTRIES) break;
+      }
+    }
+  }
+
   return {
     version: STORAGE_VERSION,
     windows,
@@ -203,6 +241,7 @@ export function validateStoredData(raw: unknown): StoredData | null {
     savedWords,
     drafts,
     activeDraftId,
+    recentEntries,
   };
 }
 

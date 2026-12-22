@@ -32,27 +32,33 @@ async function assertNoContrastViolations(page: Page, viewName: string, scheme: 
 
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 
-async function compareOrCapture(page: Page, viewName: string, scheme: "light" | "dark") {
+async function compareOrCapture(
+  page: Page,
+  viewName: string,
+  scheme: "light" | "dark",
+  fullPage = true,
+) {
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
   if (SCREENSHOT_DIR) {
     const outDir = path.join(SCREENSHOT_DIR, scheme);
     fs.mkdirSync(outDir, { recursive: true });
-    await page.screenshot({ path: path.join(outDir, `${viewName}.png`), fullPage: true });
+    await page.screenshot({ path: path.join(outDir, `${viewName}.png`), fullPage });
     return;
   }
   if (FULL_PACK) {
     return;
   }
   await expect(page).toHaveScreenshot([scheme, `${viewName}.png`], {
-    fullPage: true,
+    fullPage,
     maxDiffPixelRatio: 0.02,
   });
 }
 
 interface ViewSpec {
   name: string;
+  fullPage?: boolean;
   open: (page: Page) => Promise<void>;
 }
 
@@ -71,6 +77,16 @@ const VIEWS: ViewSpec[] = [
       await page.goto("/entry/gem-pro%2Fwulfaz-1");
       await waitForPackReady(page);
       await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfaz");
+    },
+  },
+  {
+    name: "entry-browse",
+    fullPage: false,
+    open: async (page) => {
+      await page.goto("/entry");
+      await waitForPackReady(page);
+      await expect(page.locator(".word-browse-title")).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Jump to letter" })).toBeVisible();
     },
   },
   {
@@ -210,7 +226,7 @@ for (const scheme of ["light", "dark"] as const) {
     for (const view of VIEWS) {
       await view.open(page);
       await assertNoContrastViolations(page, view.name, scheme);
-      await compareOrCapture(page, view.name, scheme);
+      await compareOrCapture(page, view.name, scheme, view.fullPage ?? true);
     }
   });
 }
