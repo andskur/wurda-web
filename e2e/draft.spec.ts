@@ -144,3 +144,31 @@ test("Gallehus example gives 20 runes, DR 12 and Vr 1, and 31 runes with hlewaga
   await expect(page.getByLabel("Rune count")).toContainText("31 runes");
   await expect(page.getByLabel("Draft words")).toContainText("not in the dictionary");
 });
+
+test("Draft cards label attested words next to word metadata, never beside the chosen form", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const id of ["gem-pro/harjaz-1", "gem-pro/wulfaz-1"]) {
+    await page.goto(`/entry/${encodeURIComponent(id)}`);
+    await waitForPackReady(page);
+    await page.getByRole("button", { name: "Add to draft" }).click();
+  }
+
+  await page.goto("/draft");
+  await waitForPackReady(page);
+
+  await expect(page.getByLabel("Draft preview").locator(".pill-reconstructed")).toHaveText(
+    "reconstructed",
+  );
+
+  const cards = page.getByLabel("Draft words").locator(".draft-word-card");
+  await expect(cards).toHaveCount(2);
+
+  const harjazCard = cards.filter({ hasText: "harjaz" });
+  await expect(harjazCard.locator(".draft-word-card-title .pill-attested")).toHaveCount(0);
+  await expect(harjazCard.locator(".draft-word-meta .pill-attested")).toHaveText("attested word");
+
+  const wulfazCard = cards.filter({ hasText: "wulfaz" });
+  await expect(wulfazCard.locator(".pill-attested")).toHaveCount(0);
+});

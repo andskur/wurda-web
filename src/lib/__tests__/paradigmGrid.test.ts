@@ -7,7 +7,6 @@ import {
   formatTableAsTsv,
   humanSlot,
   parseSlotFeatures,
-  tableLabelKind,
   type ParadigmViewData,
 } from "../paradigmGrid";
 import type { DescendantNode, Label, ParadigmForm, ParadigmResult, ParadigmRow } from "../../wasm/pkg/web/types";
@@ -188,7 +187,7 @@ describe("paradigmGrid", () => {
     expect(buildParadigmView([])).toEqual({ kind: "other", summary: [], tables: [], leftover: [] });
   });
 
-  it("formats tables and leftover rows as TSV and derives table label kind", () => {
+  it("formats tables and leftover rows as TSV", () => {
     const f = buildParadigmView(fixtureRows(farnonaFixture as { result: ParadigmResult }));
     const tsv = formatTableAsTsv(f.tables[0]).split("\n");
     expect(tsv[0]).toBe("\tIndicative\tSubjunctive\tImperative");
@@ -202,13 +201,6 @@ describe("paradigmGrid", () => {
 
     expect(formatLeftoverAsTsv([{ slot: "Case=Acc", label: "accusative", forms: makeRow("Case=Acc", "sek").forms }]))
       .toBe("Slot\tForms\naccusative\tsek");
-
-    const attestedForm: ParadigmForm = { form: "ek", origin: "inscription", rune_keys: [], label: { kind: "attested", inscriptions: [], checked_against: null } };
-    const reconForm: ParadigmForm = makeRow("Case=Nom", "a").forms[0];
-    expect(tableLabelKind([])).toBeNull();
-    expect(tableLabelKind([reconForm])).toBe("reconstructed");
-    expect(tableLabelKind([reconForm, attestedForm])).toBe("reconstructed");
-    expect(tableLabelKind([attestedForm])).toBe("attested");
   });
 
   it("caps descendants tree by depth and node count", () => {

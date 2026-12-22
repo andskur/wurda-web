@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
@@ -178,4 +179,120 @@ test("degrades gracefully when inscriptions pack is missing", async ({ page }) =
     "No inscriptions pack is loaded.",
   );
   await expect(page.getByLabel("Loaded inscriptions pack")).toHaveCount(0);
+});
+
+test("separates word labels, rune labels, carved line, and reconstructed table forms", async ({
+  page,
+}) => {
+  const cases = [
+    {
+      name: "harjaz",
+      id: "gem-pro/harjaz-1",
+      wordLabel: "attested",
+      runeLabel: "reconstructed",
+      expectRuneNote: true,
+      expectCarved: "Carved: harja (DR 207), in swabaharjaz (Bo KJ73)",
+      carvedLinks: [
+        { text: "DR 207", href: "/inscription/dr-207" },
+        { text: "Bo KJ73", href: "/inscription/bo-kj73" },
+      ],
+    },
+    ...(FULL_PACK
+      ? [
+          {
+            name: "laukaz",
+            id: "gem-pro/laukaz-1",
+            wordLabel: "attested",
+            runeLabel: "attested",
+            expectRuneNote: false,
+            expectCarved: "laukaz (DR IK26, DR IK8)",
+            carvedLinks: [
+              { text: "DR IK26", href: "/inscription/dr-ik26" },
+              { text: "DR IK8", href: "/inscription/dr-ik8" },
+            ],
+          },
+        ]
+      : []),
+    {
+      name: "wulfaz",
+      id: "gem-pro/wulfaz-1",
+      wordLabel: "reconstructed",
+      runeLabel: "reconstructed",
+      expectRuneNote: false,
+      expectCarved: null as string | null,
+      carvedLinks: [],
+    },
+  ];
+
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      for (const tc of cases) {
+        await page.goto(`/entry/${encodeURIComponent(tc.id)}`);
+        await waitForPackReady(page);
+        await expect(page.getByRole("heading", { level: 1 })).toContainText(tc.name);
+
+        // Word label in hero.
+        await expect(page.locator(".entry-hero-left .pill")).toHaveText(tc.wordLabel);
+
+        // Rune panel label and optional clarifying note.
+        const runePanel = page.getByLabel("Runic spelling");
+        await expect(runePanel.locator(".entry-rune-meta .pill")).toHaveText(tc.runeLabel);
+        if (tc.expectRuneNote) {
+          await expect(runePanel.locator(".entry-rune-note")).toHaveText(
+            "Headword spelling (see Attested in for what is carved).",
+          );
+        } else {
+          await expect(runePanel.locator(".entry-rune-note")).toHaveCount(0);
+        }
+
+        // Carved line above the paradigm table.
+        const carvedLine = page.getByLabel("Carved forms");
+        if (tc.expectCarved) {
+          await expect(carvedLine).toBeVisible();
+          await expect(carvedLine).toContainText(tc.expectCarved);
+          const links = carvedLine.locator("a");
+          expect(await links.count()).toBeGreaterThanOrEqual(1);
+          for (const link of tc.carvedLinks) {
+            await expect(carvedLine.getByRole("link", { name: link.text })).toHaveAttribute(
+              "href",
+              link.href,
+            );
+          }
+          if (tc.carvedLinks.length === 0) {
+            await expect(links.first()).toHaveAttribute("href", /^\/inscription\//);
+          }
+          await expect(page.locator(".attested-in-card")).toContainText(RUNDATA_TEXT);
+        } else {
+          await expect(carvedLine).toHaveCount(0);
+        }
+
+        // Paradigm table forms are never called attested.
+        const paradigmViews = page.locator(".paradigm-views");
+        await expect(paradigmViews.locator(".pill-attested")).toHaveCount(0);
+        await expect(paradigmViews.locator(".pill-reconstructed").first()).toHaveText(
+          "reconstructed",
+        );
+        const firstFormSpan = paradigmViews.locator(".form-word").first();
+        await expect(firstFormSpan).toBeVisible();
+        expect(await firstFormSpan.evaluate((el) => el.tagName)).toBe("SPAN");
+
+        // No horizontal overflow at 390px and 1280px.
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(1);
+
+        // Color contrast check.
+        const results = await new AxeBuilder({ page })
+          .withRules(["color-contrast"])
+          .analyze();
+        expect(
+          results.violations,
+          `axe violations on ${tc.name} (${scheme}, ${width}px)`,
+        ).toEqual([]);
+      }
+    }
+  }
 });

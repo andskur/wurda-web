@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { CopyButton } from "../components/CopyButton";
@@ -17,6 +17,7 @@ import { displayLemma, entryHref, formatPosLine, normalizeLemmaForDisplay, rende
 import {
   formatCompactAttestationPlace,
   formatDatingEn,
+  groupCarvedAttestations,
   inscriptionHref,
   splitBySpan,
 } from "../lib/inscriptionsFormat";
@@ -284,6 +285,12 @@ export function EntryView() {
                   <LabelPill label={current.found.runes.label} showInscriptions={false} />
                   <span>basis: {current.found.runes.basis.kind} (draft spelling rules)</span>
                 </div>
+                {current.found.label.kind === "attested" &&
+                  current.found.runes.label.kind === "reconstructed" && (
+                    <p className="entry-rune-note">
+                      Headword spelling (see Attested in for what is carved).
+                    </p>
+                  )}
                 {current.found.runes.warnings.length > 0 && (
                   <ul className="entry-rune-warnings">
                     {current.found.runes.warnings.map((w, idx) => (
@@ -451,6 +458,33 @@ export function EntryView() {
 
               <section className="card">
                 <h2 className="section-heading">Forms</h2>
+                {current.found.attestations && current.found.attestations.length > 0 && (() => {
+                  const carvedGroups = groupCarvedAttestations(current.found.attestations);
+                  if (carvedGroups.length === 0) return null;
+                  return (
+                    <p className="forms-carved-line" aria-label="Carved forms">
+                      Carved:{" "}
+                      {carvedGroups.map((group, gIdx) => (
+                        <Fragment key={`${group.isCompound ? "c" : "d"}\0${group.form}`}>
+                          {gIdx > 0 && ", "}
+                          {group.isCompound ? (
+                            <>in {normalizeLemmaForDisplay(group.form)}</>
+                          ) : (
+                            normalizeLemmaForDisplay(group.form)
+                          )}{" "}
+                          (
+                          {group.inscriptions.map((ins, iIdx) => (
+                            <Fragment key={ins.inscriptionId}>
+                              {iIdx > 0 && ", "}
+                              <Link to={inscriptionHref(ins.inscriptionId)}>{ins.signum}</Link>
+                            </Fragment>
+                          ))}
+                          {group.overflowCount > 0 && `, and ${group.overflowCount} more`})
+                        </Fragment>
+                      ))}
+                    </p>
+                  );
+                })()}
                 <ParadigmTable
                   rows={current.paradigm?.rows ?? []}
                   entryId={current.found.id}

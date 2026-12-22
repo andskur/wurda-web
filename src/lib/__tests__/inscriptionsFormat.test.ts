@@ -9,6 +9,7 @@ import {
   formatObjectTypeEn,
   formatReadingLabel,
   formatSummaryFindPlace,
+  groupCarvedAttestations,
   inscriptionHref,
   splitByLinkedSpans,
   splitBySpan,
@@ -176,5 +177,68 @@ describe("inscriptionsFormat", () => {
         country: "DK",
       }),
     ).toBe("Vimose, Denmark");
+  });
+
+  it("groups carved attestations by kind and form, dedupes inscriptions, and caps at 3 signums", () => {
+    expect(groupCarvedAttestations([])).toEqual([]);
+
+    const harjaz = groupCarvedAttestations([
+      {
+        kind: "direct",
+        token_raw: "harja",
+        matched_form: "harja",
+        inscription_id: "dr-207",
+        signum: "DR 207",
+      },
+      {
+        kind: "compound",
+        token_raw: "swabaharjaz",
+        matched_form: "swabaharjaz",
+        inscription_id: "bo-kj73",
+        signum: "Bo KJ73",
+      },
+    ]);
+    expect(harjaz).toEqual([
+      {
+        isCompound: false,
+        form: "harja",
+        inscriptions: [{ inscriptionId: "dr-207", signum: "DR 207" }],
+        overflowCount: 0,
+      },
+      {
+        isCompound: true,
+        form: "swabaharjaz",
+        inscriptions: [{ inscriptionId: "bo-kj73", signum: "Bo KJ73" }],
+        overflowCount: 0,
+      },
+    ]);
+
+    const many = groupCarvedAttestations([
+      { kind: "direct", token_raw: "alu", matched_form: "alu", inscription_id: "dr-1", signum: "DR 1" },
+      { kind: "direct", token_raw: "alu", matched_form: "alu", inscription_id: "dr-1", signum: "DR 1" },
+      { kind: "direct", token_raw: "alu", matched_form: "alu", inscription_id: "dr-2", signum: "DR 2" },
+      { kind: "direct", token_raw: "alu", matched_form: "alu", inscription_id: "dr-3", signum: "DR 3" },
+      { kind: "direct", token_raw: "alu", matched_form: "alu", inscription_id: "dr-4", signum: "DR 4" },
+      { kind: "direct", token_raw: "alu", matched_form: "alu", inscription_id: "dr-5", signum: "DR 5" },
+      { kind: "direct", token_raw: "Alu", matched_form: "Alu", inscription_id: "n-kj1", signum: "N KJ1" },
+    ]);
+    expect(many).toEqual([
+      {
+        isCompound: false,
+        form: "alu",
+        inscriptions: [
+          { inscriptionId: "dr-1", signum: "DR 1" },
+          { inscriptionId: "dr-2", signum: "DR 2" },
+          { inscriptionId: "dr-3", signum: "DR 3" },
+        ],
+        overflowCount: 2,
+      },
+      {
+        isCompound: false,
+        form: "Alu",
+        inscriptions: [{ inscriptionId: "n-kj1", signum: "N KJ1" }],
+        overflowCount: 0,
+      },
+    ]);
   });
 });

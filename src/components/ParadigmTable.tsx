@@ -8,7 +8,6 @@ import {
   buildParadigmView,
   formatLeftoverAsTsv,
   formatTableAsTsv,
-  tableLabelKind,
 } from "../lib/paradigmGrid";
 import { buildWriteRequest } from "../lib/requests";
 import type { ParadigmForm, ParadigmRow } from "../wasm/pkg/web/types";
@@ -69,9 +68,6 @@ function FormCell({
                   +
                 </button>
               )}
-              {f.label.kind === "attested" && (
-                <span className="pill pill-attested form-attested-tag">attested</span>
-              )}
             </Fragment>
           );
         })}
@@ -93,11 +89,6 @@ function FormCell({
       )}
     </div>
   );
-}
-
-function TableLabelBadge({ kind }: { kind: "reconstructed" | "attested" | null }) {
-  if (!kind) return null;
-  return <span className={`pill pill-${kind}`}>{kind}</span>;
 }
 
 export function ParadigmTable({ rows, entryId }: { rows: ParadigmRow[]; entryId?: string }) {
@@ -261,64 +252,60 @@ export function ParadigmTable({ rows, entryId }: { rows: ParadigmRow[]; entryId?
         </dl>
       )}
 
-      {view.tables.map((block) => {
-        const forms = block.rows.flatMap((r) => r.cells.flat());
-        const kind = tableLabelKind(forms);
-        return (
-          <div key={block.id} className="paradigm-block">
-            <div className="paradigm-block-head">
-              <div className="paradigm-block-meta">
-                {block.title && <h3 className="paradigm-block-title">{block.title}</h3>}
-                <TableLabelBadge kind={kind} />
-              </div>
-              <CopyButton
-                label="Copy table"
-                ariaLabel={block.title ? `Copy ${block.title} table` : "Copy table"}
-                text={formatTableAsTsv(block)}
-              />
+      {view.tables.map((block) => (
+        <div key={block.id} className="paradigm-block">
+          <div className="paradigm-block-head">
+            <div className="paradigm-block-meta">
+              {block.title && <h3 className="paradigm-block-title">{block.title}</h3>}
+              <span className="pill pill-reconstructed">reconstructed</span>
             </div>
-            <div className="paradigm-scroll">
-              <table className="paradigm-table">
-                <thead>
-                  <tr>
-                    <th>{block.cornerHeader}</th>
-                    {block.columns.map((col) => (
-                      <th key={col}>{col}</th>
+            <CopyButton
+              label="Copy table"
+              ariaLabel={block.title ? `Copy ${block.title} table` : "Copy table"}
+              text={formatTableAsTsv(block)}
+            />
+          </div>
+          <div className="paradigm-scroll">
+            <table className="paradigm-table">
+              <thead>
+                <tr>
+                  <th>{block.cornerHeader}</th>
+                  {block.columns.map((col) => (
+                    <th key={col}>{col}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {block.rows.map((row) => (
+                  <tr key={row.label}>
+                    <th scope="row">{row.label}</th>
+                    {row.cells.map((cell, colIdx) => (
+                      <td key={`${block.id}|${row.label}|${block.columns[colIdx]}`}>
+                        <FormCell
+                          forms={cell}
+                          showRunes={showRunes}
+                          pairing={pairing}
+                          runeCache={runeCache}
+                          entryId={entryId}
+                          slotLabel={`${block.title ? `${block.title} · ` : ""}${row.label} ${block.columns[colIdx]}`}
+                          onAddForm={handleAddForm}
+                        />
+                      </td>
                     ))}
                   </tr>
-                </thead>
-                <tbody>
-                  {block.rows.map((row) => (
-                    <tr key={row.label}>
-                      <th scope="row">{row.label}</th>
-                      {row.cells.map((cell, colIdx) => (
-                        <td key={`${block.id}|${row.label}|${block.columns[colIdx]}`}>
-                          <FormCell
-                            forms={cell}
-                            showRunes={showRunes}
-                            pairing={pairing}
-                            runeCache={runeCache}
-                            entryId={entryId}
-                            slotLabel={`${block.title ? `${block.title} · ` : ""}${row.label} ${block.columns[colIdx]}`}
-                            onAddForm={handleAddForm}
-                          />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
-        );
-      })}
+        </div>
+      ))}
 
       {view.leftover.length > 0 && (
         <div className="paradigm-block">
           <div className="paradigm-block-head">
             <div className="paradigm-block-meta">
               {view.tables.length > 0 && <h3 className="paradigm-block-title">Other forms</h3>}
-              <TableLabelBadge kind={tableLabelKind(view.leftover.flatMap((r) => r.forms))} />
+              <span className="pill pill-reconstructed">reconstructed</span>
             </div>
             <CopyButton
               label="Copy table"

@@ -276,12 +276,6 @@ export function formatLeftoverAsTsv(rows: LeftoverSlotRow[]): string {
   return ["Slot\tForms", ...lines].join("\n");
 }
 
-export function tableLabelKind(forms: ParadigmForm[]): "reconstructed" | "attested" | null {
-  if (forms.some((f) => f.label.kind === "reconstructed")) return "reconstructed";
-  if (forms.some((f) => f.label.kind === "attested")) return "attested";
-  return null;
-}
-
 export interface FlatDescendant { node: DescendantNode; depth: number; key: string; }
 
 export function flattenDescendants(
