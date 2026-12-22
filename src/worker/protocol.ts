@@ -14,6 +14,9 @@ import type {
   InfoResult,
   InscriptionResult,
   InscriptionsListResult,
+  MetreListResult,
+  MetreRequest,
+  MetreResult,
   NameElementsResult,
   NameResult,
   PairingSummary,
@@ -76,6 +79,8 @@ export interface WorkerMethodMap {
   alliterate: { arg: AlliterateRequest; env: Envelope<AlliterateResult, "alliterate"> };
   rhyme: { arg: RhymeRequest; env: Envelope<RhymeResult, "rhyme"> };
   compare: { arg: CompareRequest; env: Envelope<CompareResult, "compare"> };
+  metre: { arg: MetreRequest; env: Envelope<MetreResult, "metre"> };
+  metres: { arg: undefined; env: Envelope<MetreListResult, "metres"> };
 }
 
 export type WorkerMethod = keyof WorkerMethodMap;

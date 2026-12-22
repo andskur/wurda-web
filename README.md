@@ -48,6 +48,7 @@ Open the localhost URL printed by Vite.
 - **Search**: before typing, shows a local-date word of the day from the attested entries (with its inscription, living descendants, and Rundata credit), six carved-in-runes words, six curated meaning groups, and Try chips (`wolf`, `hurną`, `gastimaz`). When a finished search returns no hits, the No results card shows up to five close words from shorter prefixes, search tips, and a link into the word index.
 - **Entry (no word open)**: loads `public/packs/word-index.json` lazily to browse all words with a side alphabet jump bar and counts, kind filters, and recently opened entries kept in this browser.
 - **Verse (no query)**: shows the Gallehus horn (`DR 12`) alliteration example with Rundata credit, a worked example for `hurną`, and six easy-to-rhyme starter words with computed counts.
+- **Metre (`/metre`)**: checks Proto-Germanic or Old Norse verse lines against the loaded metres (`Wurda.metre` and `Wurda.metres`), with cleared empty-state examples (Gallehus horn, Vǫluspá 3, Hávamál 77, Karlevi stanza), non-colour stave and rhyme markings, raw and resolved syllable counts, visible notes and assumptions, and **Check metre** links from both Draft and Inscription pages.
 - **Runes (no query)**: shows a written example in the Write card and the 24 Elder Futhark runes in Kylver stone (`G 88`) order in the Read card. Clicking a rune appends it to the Read box. Names come only from pack entries whose gloss names the rune; `ᚢ`, `ᚲ`, and `ᛈ` show `no entry names it`.
 
 ## Tabs and Browser Storage

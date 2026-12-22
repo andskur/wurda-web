@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { CopyButton } from "../components/CopyButton";
 import { LabelPill } from "../components/LabelPill";
@@ -21,6 +21,7 @@ import {
 } from "../lib/draft";
 import { entryHref, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
+import { draftToMetreWords } from "../lib/metre";
 import {
   buildAlliterateRequest,
   buildEntryRequest,
@@ -50,6 +51,7 @@ interface EntryMeta {
 }
 
 export function DraftView() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedId = searchParams.get("id");
   const { status, client, meta } = useWurda();
@@ -346,6 +348,16 @@ export function DraftView() {
     setFeedback("Draft restored.");
   }
 
+  function handleCheckMetre() {
+    navigate("/metre?source=draft", {
+      state: {
+        draftWords: draftToMetreWords(activeDraft.items),
+        draftText: formatDraftTransliteration(activeDraft.items),
+        draftName: activeDraft.name,
+      },
+    });
+  }
+
   const lines = useMemo(() => groupDraftIntoLines(activeDraft.items), [activeDraft.items]);
   const sepChar = draftSeparatorChar(activeDraft.separator);
 
@@ -510,6 +522,13 @@ export function DraftView() {
           />
           {activeDraft.items.length > 0 && (
             <>
+              <button
+                type="button"
+                className="draft-btn draft-btn-primary"
+                onClick={handleCheckMetre}
+              >
+                Check metre
+              </button>
               <CopyButton label="Copy runes" ariaLabel="Copy runes" text={allRunesText} />
               <CopyButton
                 label="Copy transliteration"

@@ -16,6 +16,7 @@ const NAV_ITEMS = [
   { to: "/name", label: "Name", end: false },
   { to: "/runes", label: "Runes", end: false },
   { to: "/verse", label: "Verse", end: false },
+  { to: "/metre", label: "Metre", end: false },
   { to: "/saved", label: "Saved", end: false },
   { to: "/about", label: "About", end: false },
 ] as const;

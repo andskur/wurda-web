@@ -173,6 +173,25 @@ const VIEWS: ViewSpec[] = [
     },
   },
   {
+    name: "metre-empty",
+    open: async (page) => {
+      await page.goto("/metre");
+      await waitForPackReady(page);
+      await expect(page.getByRole("region", { name: "Example texts" })).toBeVisible();
+    },
+  },
+  {
+    name: "metre",
+    open: async (page) => {
+      await page.goto("/metre");
+      await waitForPackReady(page);
+      await page.getByLabel("Example texts").getByRole("button", { name: /Gallehus horn/i }).click();
+      await expect(
+        page.locator('[data-metre-id="germanic_long_line"] .metre-verdict'),
+      ).toHaveText("Fits");
+    },
+  },
+  {
     name: "name",
     open: async (page) => {
       await page.goto("/name");

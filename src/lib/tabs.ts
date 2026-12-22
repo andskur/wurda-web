@@ -56,6 +56,7 @@ export function titleFromPath(path: string): string {
   if (pathname === "/name") return "Name";
   if (pathname === "/runes") return "Runes";
   if (pathname === "/verse") return "Verse";
+  if (pathname === "/metre") return "Metre";
   if (pathname === "/about") return "About";
   return "Wurda";
 }
