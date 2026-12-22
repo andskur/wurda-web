@@ -133,11 +133,27 @@ const VIEWS: ViewSpec[] = [
     },
   },
   {
+    name: "runes-empty",
+    open: async (page) => {
+      await page.goto("/runes");
+      await waitForPackReady(page);
+      await expect(page.getByLabel("Elder Futhark (G 88 Kylver order)")).toBeVisible();
+    },
+  },
+  {
     name: "runes",
     open: async (page) => {
       await page.goto("/runes?write=gem-pro%2Fwulfaz-1");
       await waitForPackReady(page);
       await expect(page.getByLabel("Runes output").or(page.locator(".runes-output-panel")).first()).toBeVisible();
+    },
+  },
+  {
+    name: "verse-empty",
+    open: async (page) => {
+      await page.goto("/verse");
+      await waitForPackReady(page);
+      await expect(page.getByRole("region", { name: "Easy to rhyme" })).toBeVisible();
     },
   },
   {
