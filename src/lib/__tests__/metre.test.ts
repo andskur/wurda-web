@@ -6,13 +6,20 @@ import {
   annotateLineWords,
   draftToMetreWords,
   extractInscriptionSections,
+  formatAssumptionLabel,
   formatLineRole,
   formatRhymeTag,
+  formatRuleBadge,
+  formatRuleCategory,
+  formatRuleReasonLabel,
   formatStaveTag,
   formatSyllableCount,
+  formatVerdictLabel,
   formatVerdictWord,
   groupMetreAssumptions,
+  matchActiveExample,
   normalizeSectionParam,
+  shouldOpenMetreByDefault,
   splitMetreResults,
 } from "../metre";
 import type {
@@ -47,6 +54,170 @@ describe("metre helpers", () => {
 
     expect(formatSyllableCount(4, 4)).toBe("4 raw / 4 resolved");
     expect(formatSyllableCount(7, 6)).toBe("7 raw -> 6 resolved");
+  });
+
+  it("tracks active example only while text is unchanged", () => {
+    const ex = METRE_EXAMPLES[0];
+    expect(matchActiveExample(ex, ex.text)).toBe(ex);
+    expect(matchActiveExample(ex, `${ex.text} `)).toBeNull();
+    expect(matchActiveExample(null, ex.text)).toBeNull();
+  });
+
+  it("formats short-text verdicts with line counts", () => {
+    const mkLines = (n: number) =>
+      Array.from({ length: n }, (_, index) => ({
+        index,
+        role: "on_verse" as const,
+        words: ["a"],
+        raw_syllables: 1,
+        resolved_syllables: 1,
+        stressed_words: [0],
+        staves: [],
+        head_stave: null,
+        rhymes: [],
+        rules: [],
+      }));
+    expect(
+      formatVerdictLabel({
+        metre_id: "ljodahattr",
+        verdict: "fits",
+        fragment: true,
+        lines: mkLines(2),
+      }),
+    ).toBe("Fits so far (2 of 6 lines)");
+    expect(
+      formatVerdictLabel({
+        metre_id: "drottkvaett",
+        verdict: "close",
+        fragment: true,
+        lines: mkLines(4),
+      }),
+    ).toBe("Close so far (4 of 8 lines)");
+    expect(
+      formatVerdictLabel({
+        metre_id: "ljodahattr",
+        verdict: "fits",
+        fragment: false,
+        lines: mkLines(6),
+      }),
+    ).toBe("Fits");
+    expect(
+      formatVerdictLabel({
+        metre_id: "fornyrdislag",
+        verdict: "does_not_fit",
+        fragment: true,
+        lines: mkLines(2),
+      }),
+    ).toBe("Does not fit");
+    expect(
+      formatVerdictLabel({
+        metre_id: "fornyrdislag",
+        verdict: "cannot_tell",
+        fragment: true,
+        lines: mkLines(2),
+      }),
+    ).toBe("Cannot tell");
+    expect(
+      formatVerdictLabel({
+        metre_id: "custom_metre",
+        verdict: "fits",
+        fragment: true,
+        lines: mkLines(2),
+      }),
+    ).toBe("Fits so far (incomplete)");
+    expect(
+      formatVerdictLabel(
+        {
+          metre_id: "custom_metre",
+          verdict: "fits",
+          fragment: true,
+          lines: mkLines(2),
+        },
+        new Map([["custom_metre", 4]]),
+      ),
+    ).toBe("Fits so far (2 of 4 lines)");
+  });
+
+  it("maps internal codes to plain labels and distinguishes missing odd-line rhyme", () => {
+    const assumptionCodes = [
+      "rhythm_not_judged",
+      "assumed_stressed",
+      "unstressed_word_clash",
+      "incomplete_stanza",
+      "division_not_given",
+      "division_search_budget_exhausted",
+      "multiple_equal_divisions",
+      "unmatched_text",
+      "no_valid_division",
+      "empty_input",
+      "too_few_words",
+      "galdralag_extra_full_line_missing",
+      "stanza_ambiguous_fornyrdislag_malahattr",
+      "stanza_rhythm_mismatch",
+      "pronoun_or_particle_carries_stave",
+      "verb_carries_stave",
+      "rhyme_vowel_equivalence",
+      "merged_words",
+      "unexpected_future_code",
+    ];
+    for (const code of assumptionCodes) {
+      const label = formatAssumptionLabel(code);
+      expect(label).not.toContain("_");
+      expect(label.length).toBeGreaterThan(0);
+    }
+
+    const reasonCodes = [
+      "staves_match",
+      "head_stave_matched",
+      "missing_matching_stave",
+      "head_stave_unmatched",
+      "full_line_alliterates",
+      "full_line_missing_alliteration",
+      "unpaired_half_line",
+      "rhythm_not_judged",
+      "positions_in_range",
+      "position_count_near",
+      "positions_out_of_range",
+      "stresses_out_of_range",
+      "trochaic_cadence",
+      "missing_trochaic_cadence",
+      "bugge_cadence_ok",
+      "bugge_heavy_trochee_ending",
+      "adalhending_found",
+      "skothending_found",
+      "second_rhyme_not_penultimate",
+      "missing_odd_line_rhyme",
+      "missing_required_rhyme",
+      "custom_reason_code",
+    ];
+    for (const code of reasonCodes) {
+      const label = formatRuleReasonLabel(code);
+      expect(label).not.toContain("_");
+      expect(label.length).toBeGreaterThan(0);
+    }
+
+    expect(formatRuleCategory("alliteration")).toBe("Alliteration");
+    expect(formatRuleCategory("positions")).toBe("Syllable count");
+    expect(formatRuleCategory("cadence")).toBe("Line ending");
+    expect(formatRuleCategory("rhyme")).toBe("Internal rhyme");
+    expect(formatRuleCategory("custom_rule")).toBe("Custom rule");
+
+    expect(formatRuleBadge({ status: "pass", reason_code: "missing_odd_line_rhyme" })).toEqual({
+      label: "Allowed (missing)",
+      variant: "allowed",
+    });
+    expect(formatRuleBadge({ status: "pass", reason_code: "staves_match" })).toEqual({
+      label: "Pass",
+      variant: "pass",
+    });
+    expect(formatRuleBadge({ status: "miss", reason_code: "missing_matching_stave" })).toEqual({
+      label: "Miss",
+      variant: "miss",
+    });
+    expect(formatRuleBadge({ status: "unknown", reason_code: "rhythm_not_judged" })).toEqual({
+      label: "Not judged",
+      variant: "unknown",
+    });
   });
 
   it("groups assumed_stressed notes onto one line while keeping other notes", () => {
@@ -89,15 +260,19 @@ describe("metre helpers", () => {
     ]);
   });
 
-  it("splits Proto-Germanic period forms from modern use of later Norse metres", () => {
-    const mk = (id: string, usage: MetreCheckItem["usage"]): MetreCheckItem => ({
+  it("splits period forms from modern use and orders fits, close, cannot tell, does not fit", () => {
+    const mk = (
+      id: string,
+      usage: MetreCheckItem["usage"],
+      verdict: MetreCheckItem["verdict"] = "cannot_tell",
+    ): MetreCheckItem => ({
       metre_id: id,
       metre_name: id,
       usage,
       usage_note: usage === "modern_use" ? "modern use of a later Norse metre" : null,
       review: "checked",
       review_note: null,
-      verdict: "cannot_tell",
+      verdict,
       fragment: true,
       division: "given",
       equally_good_divisions: 1,
@@ -106,18 +281,37 @@ describe("metre helpers", () => {
     });
 
     const gemPro = splitMetreResults("gem-pro", [
-      mk("germanic_long_line", "period_form"),
-      mk("fornyrdislag", "modern_use"),
+      mk("germanic_long_line", "period_form", "fits"),
+      mk("galdralag", "modern_use", "does_not_fit"),
+      mk("fornyrdislag", "modern_use", "cannot_tell"),
+      mk("drottkvaett", "modern_use", "close"),
+      mk("ljodahattr", "modern_use", "fits"),
     ]);
     expect(gemPro.primary.map((m) => m.metre_id)).toEqual(["germanic_long_line"]);
-    expect(gemPro.modern.map((m) => m.metre_id)).toEqual(["fornyrdislag"]);
+    expect(gemPro.modern.map((m) => m.metre_id)).toEqual([
+      "ljodahattr",
+      "drottkvaett",
+      "fornyrdislag",
+      "galdralag",
+    ]);
 
     const non = splitMetreResults("non", [
-      mk("fornyrdislag", "period_form"),
-      mk("drottkvaett", "period_form"),
+      mk("galdralag", "period_form", "does_not_fit"),
+      mk("fornyrdislag", "period_form", "fits"),
+      mk("drottkvaett", "period_form", "close"),
     ]);
-    expect(non.primary).toHaveLength(2);
+    expect(non.primary.map((m) => m.metre_id)).toEqual([
+      "fornyrdislag",
+      "drottkvaett",
+      "galdralag",
+    ]);
     expect(non.modern).toEqual([]);
+
+    expect(shouldOpenMetreByDefault({ verdict: "fits" }, 6)).toBe(true);
+    expect(shouldOpenMetreByDefault({ verdict: "close" }, 6)).toBe(true);
+    expect(shouldOpenMetreByDefault({ verdict: "cannot_tell" }, 6)).toBe(false);
+    expect(shouldOpenMetreByDefault({ verdict: "does_not_fit" }, 6)).toBe(false);
+    expect(shouldOpenMetreByDefault({ verdict: "does_not_fit" }, 1)).toBe(true);
   });
 
   it("converts draft items to ordered MetreWordInput values without separators", () => {
