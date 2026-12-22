@@ -1,0 +1,118 @@
+// Hand-picked entry IDs, group names, inscription signums, and try-chip queries.
+// Holds identifiers only. Glosses, runes, readings, and dates come from the open packs.
+
+export interface TryChip {
+  query: string;
+  label: string;
+  hint: string;
+}
+
+export interface CarvedInRunesItem {
+  entryId: string;
+  signum: string;
+}
+
+export interface MeaningGroup {
+  name: string;
+  entryIds: readonly string[];
+}
+
+export const SEARCH_TRY_CHIPS: readonly TryChip[] = [
+  { query: "wolf", label: "wolf", hint: "meaning" },
+  { query: "hurną", label: "hurną", hint: "headword" },
+  { query: "gastimaz", label: "gastimaz", hint: "form" },
+];
+
+export const WOTD_ALLOWED_POS: readonly string[] = ["noun", "adj", "propn", "verb"];
+export const WOTD_EXCLUDED_IDS: readonly string[] = ["gem-pro/isti-1", "gem-pro/was-1"];
+
+export const CARVED_IN_RUNES: readonly CarvedInRunesItem[] = [
+  { entryId: "gem-pro/hrabnaz-1", signum: "Vr 1" },
+  { entryId: "gem-pro/swester-1", signum: "N KJ76" },
+  { entryId: "gem-pro/mekijaz-1", signum: "DR 205" },
+  { entryId: "gem-pro/harjaz-1", signum: "DR 207" },
+  { entryId: "gem-pro/laukaz-1", signum: "N KJ37" },
+  { entryId: "gem-pro/alu-1", signum: "N KJ57" },
+];
+
+export const BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+  {
+    name: "Family",
+    entryIds: [
+      "gem-pro/fader-1",
+      "gem-pro/moder-1",
+      "gem-pro/brother-1",
+      "gem-pro/swester-1",
+      "gem-pro/sunuz-1",
+      "gem-pro/duhter-1",
+    ],
+  },
+  {
+    name: "Animals",
+    entryIds: [
+      "gem-pro/wulfaz-1",
+      "gem-pro/bero-1",
+      "gem-pro/hrabnaz-1",
+      "gem-pro/aro-1",
+      "gem-pro/hundaz-1",
+      "gem-pro/ehwaz-1",
+    ],
+  },
+  {
+    name: "Sky and weather",
+    entryIds: [
+      "gem-pro/sunno-3",
+      "gem-pro/meno-2",
+      "gem-pro/sterno-1",
+      "gem-pro/thunraz-2",
+      "gem-pro/snaiwaz-1",
+      "gem-pro/windaz-1",
+    ],
+  },
+  {
+    name: "War",
+    entryIds: [
+      "gem-pro/swerda-1",
+      "gem-pro/gaizaz-1",
+      "gem-pro/skelduz-1",
+      "gem-pro/helmaz-1",
+      "gem-pro/harjaz-1",
+      "gem-pro/gunthiz-1",
+    ],
+  },
+  {
+    name: "Body",
+    entryIds: [
+      "gem-pro/handuz-1",
+      "gem-pro/fots-1",
+      "gem-pro/herto-1",
+      "gem-pro/augo-1",
+      "gem-pro/auso-1",
+      "gem-pro/munthaz-1",
+    ],
+  },
+  {
+    name: "Time",
+    entryIds: [
+      "gem-pro/dagaz-1",
+      "gem-pro/nahts-1",
+      "gem-pro/jera-1",
+      "gem-pro/menoths-1",
+      "gem-pro/sumaraz-1",
+      "gem-pro/wintruz-2",
+    ],
+  },
+];
+
+export function allFeaturedEntryIds(): string[] {
+  const ids = new Set<string>();
+  for (const item of CARVED_IN_RUNES) ids.add(item.entryId);
+  for (const group of BY_MEANING_GROUPS) {
+    for (const id of group.entryIds) ids.add(id);
+  }
+  return Array.from(ids);
+}
+
+export function allFeaturedSignums(): string[] {
+  return Array.from(new Set(CARVED_IN_RUNES.map((item) => item.signum)));
+}
