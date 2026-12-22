@@ -121,6 +121,7 @@ export class WurdaClient {
   transliterate = (req: WorkerMethodMap["transliterate"]["arg"]) => this.call("transliterate", req);
   alliterate = (req: WorkerMethodMap["alliterate"]["arg"]) => this.call("alliterate", req);
   rhyme = (req: WorkerMethodMap["rhyme"]["arg"]) => this.call("rhyme", req);
+  compare = (req: WorkerMethodMap["compare"]["arg"]) => this.call("compare", req);
 
   dispose(): void {
     if (this.disposed) return;

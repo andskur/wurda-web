@@ -198,6 +198,14 @@ const VIEWS: ViewSpec[] = [
     },
   },
   {
+    name: "compare",
+    open: async (page) => {
+      await page.goto("/compare?words=harjaz,wulfaz");
+      await waitForPackReady(page);
+      await expect(page.getByLabel("Comparison table")).toBeVisible();
+    },
+  },
+  {
     name: "about",
     open: async (page) => {
       await page.goto("/about");

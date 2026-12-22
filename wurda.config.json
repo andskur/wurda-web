@@ -1,6 +1,6 @@
 {
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "08815a978b4d895e8b32b846c9ff320d9fbbf8ef",
+  "wurdaSha": "70f7a1f4d92e11c6dbbbc34cdee0427ff925b447",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
