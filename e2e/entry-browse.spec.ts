@@ -1,11 +1,398 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 
-async function waitForBrowseReady(page: import("@playwright/test").Page) {
+const PRIORITY_JUMP_ORDER = ["s", "e", "o", "b", "h", "j", "-", "a", "f"];
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildMixedLetterOrder(allLetters: string[]): string[] {
+  const present = new Set(allLetters);
+  const out: string[] = [];
+  const used = new Set<string>();
+  for (const letter of PRIORITY_JUMP_ORDER) {
+    if (present.has(letter) && !used.has(letter)) {
+      out.push(letter);
+      used.add(letter);
+    }
+  }
+  const rest = allLetters.filter((l) => !used.has(l));
+  let lo = 0;
+  let hi = rest.length - 1;
+  let takeHigh = true;
+  while (lo <= hi) {
+    if (takeHigh) {
+      out.push(rest[hi]);
+      hi -= 1;
+    } else {
+      out.push(rest[lo]);
+      lo += 1;
+    }
+    takeHigh = !takeHigh;
+  }
+  return out;
+}
+
+function letterButton(page: Page, letter: string) {
+  return page
+    .getByRole("navigation", { name: "Jump to letter" })
+    .locator(".word-alpha-btn", {
+      has: page.locator(".word-alpha-char", {
+        hasText: new RegExp(`^${escapeRegExp(letter)}$`),
+      }),
+    });
+}
+
+async function waitForBrowseReady(page: Page) {
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/);
   await expect(page.locator(".word-browse-title")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Jump to letter" })).toBeVisible();
+}
+
+interface LandingMetrics {
+  ok: boolean;
+  reason: string;
+  currentLetter: string | null;
+  stripBottom: number;
+  sectionTop: number;
+  headingBottom: number;
+  firstRowTop: number;
+  firstVisibleLemma: string | null;
+  expectedFirstLemma: string | null;
+  scrollY: number;
+  maxScrollY: number;
+  atBottom: boolean;
+}
+
+async function readLandingMetrics(page: Page, letter: string): Promise<LandingMetrics> {
+  return page.evaluate((targetLetter) => {
+    const strip = document.querySelector(".tab-strip-shell");
+    const stripBottom = strip ? strip.getBoundingClientRect().bottom : 0;
+    const section = document.querySelector(`.word-letter-section[data-letter="${targetLetter}"]`);
+    const navCurrent =
+      document
+        .querySelector(".word-alpha-btn[aria-current='location'] .word-alpha-char")
+        ?.textContent?.trim() ?? null;
+    const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const scrollY = window.scrollY;
+    const atBottom = scrollY >= maxScrollY - 2;
+
+    if (!section) {
+      return {
+        ok: false,
+        reason: `missing section for ${targetLetter}`,
+        currentLetter: navCurrent,
+        stripBottom,
+        sectionTop: NaN,
+        headingBottom: NaN,
+        firstRowTop: NaN,
+        firstVisibleLemma: null,
+        expectedFirstLemma: null,
+        scrollY,
+        maxScrollY,
+        atBottom,
+      };
+    }
+
+    const heading = section.querySelector("h2");
+    const firstRow = section.querySelector(".word-row");
+    if (!heading || !firstRow) {
+      return {
+        ok: false,
+        reason: `missing heading or first row for ${targetLetter}`,
+        currentLetter: navCurrent,
+        stripBottom,
+        sectionTop: section.getBoundingClientRect().top,
+        headingBottom: NaN,
+        firstRowTop: NaN,
+        firstVisibleLemma: null,
+        expectedFirstLemma: null,
+        scrollY,
+        maxScrollY,
+        atBottom,
+      };
+    }
+
+    const sectionTop = section.getBoundingClientRect().top;
+    const headingBottom = heading.getBoundingClientRect().bottom;
+    const firstRowRect = firstRow.getBoundingClientRect();
+    const expectedFirstLemma = firstRow.querySelector(".word-row-lemma")?.textContent?.trim() ?? null;
+
+    // Find the first word row in the entire document visible below the sticky heading.
+    let firstVisibleRow: Element | null = null;
+    for (const row of document.querySelectorAll(".word-row")) {
+      if (row.getBoundingClientRect().bottom > headingBottom + 1) {
+        firstVisibleRow = row;
+        break;
+      }
+    }
+    const firstVisibleLemma =
+      firstVisibleRow?.querySelector(".word-row-lemma")?.textContent?.trim() ?? null;
+
+    if (navCurrent !== targetLetter) {
+      return {
+        ok: false,
+        reason: `current letter is "${navCurrent}", expected "${targetLetter}"`,
+        currentLetter: navCurrent,
+        stripBottom,
+        sectionTop,
+        headingBottom,
+        firstRowTop: firstRowRect.top,
+        firstVisibleLemma,
+        expectedFirstLemma,
+        scrollY,
+        maxScrollY,
+        atBottom,
+      };
+    }
+
+    if (atBottom) {
+      const sectionVisible = sectionTop >= stripBottom - 4 && sectionTop < window.innerHeight;
+      const firstRowUnderHeading =
+        firstRowRect.top >= headingBottom - 2 &&
+        firstRowRect.top <= headingBottom + 8 &&
+        firstRowRect.top < window.innerHeight;
+      if (!sectionVisible || !firstRowUnderHeading) {
+        return {
+          ok: false,
+          reason: `short tail section "${targetLetter}" not cleanly visible at bottom`,
+          currentLetter: navCurrent,
+          stripBottom,
+          sectionTop,
+          headingBottom,
+          firstRowTop: firstRowRect.top,
+          firstVisibleLemma,
+          expectedFirstLemma,
+          scrollY,
+          maxScrollY,
+          atBottom,
+        };
+      }
+      return {
+        ok: true,
+        reason: "ok (atBottom)",
+        currentLetter: navCurrent,
+        stripBottom,
+        sectionTop,
+        headingBottom,
+        firstRowTop: firstRowRect.top,
+        firstVisibleLemma,
+        expectedFirstLemma,
+        scrollY,
+        maxScrollY,
+        atBottom,
+      };
+    }
+
+    const sectionAligned = sectionTop >= stripBottom - 4 && sectionTop <= stripBottom + 4;
+    const isFirstRow =
+      firstVisibleRow === firstRow &&
+      firstRowRect.top >= headingBottom - 2 &&
+      firstRowRect.top <= headingBottom + 8;
+
+    const ok = sectionAligned && isFirstRow;
+    const reason = ok
+      ? "ok"
+      : !sectionAligned
+        ? `sectionTop ${sectionTop.toFixed(1)} != stripBottom ${stripBottom.toFixed(1)}`
+        : `firstVisible "${firstVisibleLemma}" != "${expectedFirstLemma}" (rowTop ${firstRowRect.top.toFixed(1)}, headingBottom ${headingBottom.toFixed(1)})`;
+
+    return {
+      ok,
+      reason,
+      currentLetter: navCurrent,
+      stripBottom,
+      sectionTop,
+      headingBottom,
+      firstRowTop: firstRowRect.top,
+      firstVisibleLemma,
+      expectedFirstLemma,
+      scrollY,
+      maxScrollY,
+      atBottom,
+    };
+  }, letter);
+}
+
+async function assertLandedOnLetter(page: Page, letter: string) {
+  let last: LandingMetrics | null = null;
+  try {
+    await expect
+      .poll(
+        async () => {
+          const m = await readLandingMetrics(page, letter);
+          last = m;
+          return m.ok;
+        },
+        {
+          timeout: 4000,
+          intervals: [100, 150, 200, 250],
+        },
+      )
+      .toBe(true);
+  } catch {
+    throw new Error(`Failed to land on letter "${letter}": ${JSON.stringify(last)}`);
+  }
+
+  // Confirm position stays stable after settling.
+  await page.waitForTimeout(250);
+  const settled = await readLandingMetrics(page, letter);
+  expect(
+    settled.ok,
+    `Position drifted after settling on letter "${letter}": ${JSON.stringify(settled)}`,
+  ).toBe(true);
+}
+
+async function runAllLettersJumpCheck(page: Page, expectedCount: number) {
+  const nav = page.getByRole("navigation", { name: "Jump to letter" });
+  const allLetters = await nav.locator(".word-alpha-char").allTextContents();
+  expect(allLetters).toHaveLength(expectedCount);
+
+  const order = buildMixedLetterOrder(allLetters);
+  expect(order).toHaveLength(expectedCount);
+
+  for (const letter of order) {
+    const btn = letterButton(page, letter);
+    await btn.click();
+    await expect(btn).toHaveAttribute("aria-current", "location");
+    await assertLandedOnLetter(page, letter);
+  }
+}
+
+async function buildGeneratedIndexBody(page: Page): Promise<string> {
+  const resp = await page.request.get("/packs/word-index.json");
+  expect(resp.ok()).toBe(true);
+  const real = (await resp.json()) as {
+    lexiconRelease: string | null;
+    inscriptionsRelease: string | null;
+  };
+  const letters = [
+    "a",
+    "b",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+    "j",
+    "k",
+    "l",
+    "m",
+    "n",
+    "o",
+    "p",
+    "r",
+    "s",
+    "t",
+    "þ",
+    "u",
+    "w",
+    "-",
+  ];
+  const entries: Array<[string, string, string, string | null, string, boolean]> = [];
+  for (let li = 0; li < letters.length; li += 1) {
+    const letter = letters[li];
+    // Keep the final suffix section short so atBottom handling is exercised.
+    const count = letter === "-" ? 4 : 210 + (li % 3) * 40;
+    for (let i = 0; i < count; i += 1) {
+      const lemma =
+        letter === "-"
+          ? `-s${String(i).padStart(3, "0")}az`
+          : `${letter}w${String(i).padStart(3, "0")}az`;
+      const longGloss =
+        i % 3 === 0
+          ? `gloss ${i} with extended explanatory description that wraps across multiple lines to force real height drift from estimated row height`
+          : `gloss ${i}`;
+      entries.push([
+        `gem-pro/${letter === "-" ? "suf" : letter}-${i}`,
+        lemma,
+        i % 4 === 0 ? "verb" : "noun",
+        i % 4 === 0 ? "verb.wk.1" : "a-stem",
+        longGloss,
+        i % 17 === 0,
+      ]);
+    }
+  }
+  return JSON.stringify({
+    format: 1,
+    lexiconRelease: real.lexiconRelease,
+    inscriptionsRelease: real.inscriptionsRelease,
+    count: entries.length,
+    fields: ["id", "lemma", "pos", "class", "gloss", "attested"],
+    entries,
+  });
+}
+
+async function assertInputCancelsJump(page: Page) {
+  // Jump to 'a' first so 'w' is far down the page.
+  await letterButton(page, "a").click();
+  await assertLandedOnLetter(page, "a");
+
+  // Trigger smooth jump to 'w', then interrupt with wheel and check it does not snap to 'w'.
+  await letterButton(page, "w").click();
+  await page.mouse.move(640, 450);
+  await page.waitForTimeout(40);
+  await page.mouse.wheel(0, 120);
+  await page.waitForTimeout(80);
+  const wheelUserY = await page.evaluate(() => window.scrollY);
+  const wSectionTop = await page.evaluate(() => {
+    const el = document.querySelector('.word-letter-section[data-letter="w"]');
+    return el ? el.getBoundingClientRect().top : Infinity;
+  });
+  // Sanity: we should still be far from 'w' right after cancelling.
+  expect(wSectionTop).toBeGreaterThan(200);
+  await page.waitForTimeout(900);
+  const wheelAfterY = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(wheelAfterY - wheelUserY)).toBeLessThanOrEqual(40);
+
+  // Trigger smooth jump to 'w' from 'a', then interrupt with touchstart.
+  await letterButton(page, "a").click();
+  await assertLandedOnLetter(page, "a");
+  await letterButton(page, "w").click();
+  await page.waitForTimeout(40);
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("touchstart", { bubbles: true }));
+    window.scrollTo({ top: 900, behavior: "instant" });
+  });
+  await page.waitForTimeout(100);
+  const touchUserY = await page.evaluate(() => window.scrollY);
+  const touchWTop = await page.evaluate(() => {
+    const el = document.querySelector('.word-letter-section[data-letter="w"]');
+    return el ? el.getBoundingClientRect().top : Infinity;
+  });
+  expect(touchWTop).toBeGreaterThan(200);
+  await page.waitForTimeout(900);
+  const touchAfterY = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(touchAfterY - touchUserY)).toBeLessThanOrEqual(40);
+
+  // Trigger smooth jump to 'w' from 'a', then interrupt with keydown.
+  await letterButton(page, "a").click();
+  await assertLandedOnLetter(page, "a");
+  await letterButton(page, "w").click();
+  await page.waitForTimeout(40);
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    window.scrollTo({ top: 650, behavior: "instant" });
+  });
+  await page.waitForTimeout(100);
+  const keyUserY = await page.evaluate(() => window.scrollY);
+  const keyWTop = await page.evaluate(() => {
+    const el = document.querySelector('.word-letter-section[data-letter="w"]');
+    return el ? el.getBoundingClientRect().top : Infinity;
+  });
+  expect(keyWTop).toBeGreaterThan(200);
+  await page.waitForTimeout(900);
+  const keyAfterY = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(keyAfterY - keyUserY)).toBeLessThanOrEqual(40);
+
+  // Second click during the first jump wins.
+  await letterButton(page, "w").click();
+  await page.waitForTimeout(30);
+  await letterButton(page, "b").click();
+  await assertLandedOnLetter(page, "b");
 }
 
 test("Entry browse supports alphabet jump, scroll-spy, kind filter, Back, and recently opened", async ({
@@ -54,8 +441,8 @@ test("Entry browse supports alphabet jump, scroll-spy, kind filter, Back, and re
   const targetSection = page.locator(`.word-letter-section[data-letter="${targetLetter}"]`);
   const targetHeading = targetSection.locator("h2");
   await expect(targetHeading).toBeFocused();
-  // Wait for scroll animation/content-visibility settle check to finish.
-  await page.waitForTimeout(800);
+  // Wait for smooth scroll and content-visibility settle check to finish.
+  await assertLandedOnLetter(page, targetLetter);
   const headingTop = await targetHeading.evaluate((el) => el.getBoundingClientRect().top);
   const stripBottom = await page
     .locator(".tab-strip-shell")
@@ -183,3 +570,79 @@ test("Entry browse handles missing and stale word-index.json gracefully", async 
     "npm run setup",
   );
 });
+
+for (const cfg of [
+  { width: 1280, height: 900, reducedMotion: "no-preference" as const, label: "1280px normal motion" },
+  { width: 390, height: 844, reducedMotion: "no-preference" as const, label: "390px normal motion" },
+  { width: 1280, height: 900, reducedMotion: "reduce" as const, label: "1280px reduced motion" },
+  { width: 390, height: 844, reducedMotion: "reduce" as const, label: "390px reduced motion" },
+]) {
+  test(`Full pack: all 22 letters land at section start (${cfg.label})`, async ({ page }) => {
+    test.skip(!FULL_PACK, "Full pack letter jump matrix runs only with WURDA_FULL_PACK=1");
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: cfg.width, height: cfg.height });
+    await page.emulateMedia({ reducedMotion: cfg.reducedMotion });
+    await page.goto("/entry");
+    await waitForBrowseReady(page);
+    await runAllLettersJumpCheck(page, 22);
+  });
+}
+
+test("Full pack: direct ?letter= link, Back from entry, cancel on input, and second click wins", async ({
+  page,
+}) => {
+  test.skip(!FULL_PACK, "Full pack letter jump test runs only with WURDA_FULL_PACK=1");
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  await page.goto("/entry?letter=s");
+  await waitForBrowseReady(page);
+  await assertLandedOnLetter(page, "s");
+
+  await page.goto("/entry?letter=b");
+  await waitForBrowseReady(page);
+  await assertLandedOnLetter(page, "b");
+
+  // Jump to 's', open its first entry, then navigate Back.
+  await letterButton(page, "s").click();
+  await assertLandedOnLetter(page, "s");
+  const firstSRow = page.locator('.word-letter-section[data-letter="s"] .word-row-lemma').first();
+  const sLemma = (await firstSRow.innerText()).replace(/^\*/, "");
+  await firstSRow.click();
+  await expect(page).toHaveURL(/\/entry\/.+/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(sLemma);
+
+  await page.goBack();
+  await waitForBrowseReady(page);
+  await expect(page).toHaveURL(/\/entry\?letter=s/);
+  await assertLandedOnLetter(page, "s");
+
+  // User input cancels pending jump correction and second click wins.
+  await assertInputCancelsJump(page);
+});
+
+for (const cfg of [
+  { width: 1280, height: 900, reducedMotion: "no-preference" as const, label: "1280px normal motion" },
+  { width: 1280, height: 900, reducedMotion: "reduce" as const, label: "1280px reduced motion" },
+  { width: 390, height: 844, reducedMotion: "no-preference" as const, label: "390px normal motion" },
+]) {
+  test(`Generated rows: all 22 letters land at section start (${cfg.label})`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const body = await buildGeneratedIndexBody(page);
+    await page.route("**/packs/word-index.json", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body,
+      }),
+    );
+    await page.setViewportSize({ width: cfg.width, height: cfg.height });
+    await page.emulateMedia({ reducedMotion: cfg.reducedMotion });
+    await page.goto("/entry");
+    await waitForBrowseReady(page);
+    await runAllLettersJumpCheck(page, 22);
+    if (cfg.width === 1280 && cfg.reducedMotion === "no-preference") {
+      await assertInputCancelsJump(page);
+    }
+  });
+}

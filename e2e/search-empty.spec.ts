@@ -6,12 +6,18 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 import { allFeaturedEntryIds, allFeaturedSignums } from "../src/lib/featured";
-import type { EntryResult, Envelope, InscriptionResult } from "../src/wasm/pkg/web/types";
+import { filterWordOfTheDayPool, isLivingGermanicLang, pickLivingDescendants } from "../src/lib/searchEmpty";
+import type { EntryResult, Envelope, InscriptionResult, SearchResult } from "../src/wasm/pkg/web/types";
 
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 const require = createRequire(import.meta.url);
 
 interface NodeWurdaInstance {
+  search(req: {
+    query: string;
+    attested_only: boolean;
+    limit: number;
+  }): Envelope<SearchResult, "search">;
   entry(req: { id_or_lemma: string }): Envelope<EntryResult, "entry">;
   inscription(id_or_signum: string): Envelope<InscriptionResult, "inscription">;
   free(): void;
@@ -65,6 +71,109 @@ test("all featured entry IDs and signums exist in the full packs", () => {
   } finally {
     core.free();
   }
+});
+
+const DEAD_OR_HISTORICAL_CODES = new Set([
+  "gmq-pro",
+  "non",
+  "non-oen",
+  "non-own",
+  "gmq-osw",
+  "gmq-osw-lat",
+  "gmq-oda",
+  "gmq-ogt",
+  "gmq-mno",
+  "nrn",
+  "got",
+  "gme-bur",
+  "gme-cgo",
+  "xvn",
+  "ang",
+  "enm",
+  "enm-esc",
+  "enm-nor",
+  "gmw-msc",
+  "gmw-fin",
+  "yol",
+  "osx",
+  "gml",
+  "odt",
+  "dum",
+  "gmw-jdt",
+  "dcr",
+  "skw",
+  "brc",
+  "ofs",
+  "goh",
+  "gmh",
+  "frk",
+  "lng",
+  "gem-sue",
+  "gem-pro",
+  "gmw-pro",
+  "gmq",
+  "rmg",
+]);
+
+test("Word of the day pool lists only living Germanic descendants in the full pack", () => {
+  test.skip(!FULL_PACK, "Full pack validation runs only with WURDA_FULL_PACK=1");
+  const packsDir = path.resolve(process.cwd(), "public/packs");
+  const meta = JSON.parse(fs.readFileSync(path.join(packsDir, "pack-meta.json"), "utf8")) as {
+    file: string;
+    inscriptions?: { file: string } | null;
+  };
+  const { Wurda } = require(path.resolve(process.cwd(), "src/wasm/pkg/nodejs/wurda_wasm.js")) as NodeWurdaModule;
+  const lexBytes = new Uint8Array(fs.readFileSync(path.join(packsDir, meta.file)));
+  const insBytes = new Uint8Array(fs.readFileSync(path.join(packsDir, meta.inscriptions!.file)));
+  const core = Wurda.withInscriptions([lexBytes], insBytes);
+
+  try {
+    const searchEnv = core.search({ query: "", attested_only: true, limit: 100 });
+    expect(searchEnv.ok).toBe(true);
+    if (!searchEnv.ok) return;
+    expect(searchEnv.result.truncated).toBe(false);
+    const pool = filterWordOfTheDayPool(searchEnv.result.hits);
+    expect(pool.length).toBeGreaterThan(0);
+
+    for (const item of pool) {
+      const env = core.entry({ id_or_lemma: item.entry_id });
+      expect(env.ok).toBe(true);
+      if (!env.ok || !("found" in env.result)) continue;
+      const descs = pickLivingDescendants(env.result.found.etymology.descendants, 5);
+      for (const d of descs) {
+        expect(
+          isLivingGermanicLang(d.lang),
+          `${item.entry_id} returned non-living code "${d.lang}"`,
+        ).toBe(true);
+        expect(
+          DEAD_OR_HISTORICAL_CODES.has(d.lang),
+          `${item.entry_id} returned dead/historical code "${d.lang}"`,
+        ).toBe(false);
+      }
+      if (item.entry_id === "gem-pro/talgijana-1") {
+        expect(descs.map((d) => d.lang)).toEqual(["sv", "nb", "nn", "is"]);
+      }
+    }
+  } finally {
+    core.free();
+  }
+});
+
+test("Word of the day on 2026-12-22 (talgijaną) excludes Proto-Norse from Living descendants", async ({
+  page,
+}) => {
+  test.skip(!FULL_PACK, "Full pack validation runs only with WURDA_FULL_PACK=1");
+  await page.clock.setFixedTime(new Date("2026-12-22T12:00:00Z"));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await waitForPackReady(page);
+
+  const wotd = page.getByRole("region", { name: "Word of the day" });
+  await expect(wotd).toBeVisible();
+  await expect(wotd).toContainText("talgijaną");
+  await expect(wotd).not.toContainText("gmq-pro");
+  await expect(wotd.locator(".search-wotd-desc")).not.toContainText("ᛏᚨᛚᚷᛁᛞᚨᛁ");
+  await expect(wotd.locator(".search-desc-chip")).toHaveCount(4);
 });
 
 test("Search empty screen shows Try chips, discovery cards, and does not fetch word-index.json", async ({

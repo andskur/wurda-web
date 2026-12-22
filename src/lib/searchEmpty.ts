@@ -10,8 +10,10 @@ import { formatSummaryFindPlace } from "./inscriptionsFormat";
 const ALLOWED_POS_SET = new Set<string>(WOTD_ALLOWED_POS);
 const EXCLUDED_ID_SET = new Set<string>(WOTD_EXCLUDED_IDS);
 
-// Preferred modern living Germanic languages for the Word of the Day summary.
+// Living Germanic languages accepted for the Word of the Day summary, in preference order.
+// Dead, historical, proto, mixed, creole, and non-Germanic codes are intentionally excluded.
 const LIVING_LANG_ORDER = [
+  // Primary modern standard languages (kept first in original order).
   "en",
   "de",
   "nl",
@@ -23,8 +25,62 @@ const LIVING_LANG_ORDER = [
   "is",
   "fo",
   "fy",
-];
-const LIVING_LANG_RANK = new Map(LIVING_LANG_ORDER.map((lang, idx) => [lang, idx]));
+  // Additional living West Germanic languages occurring in the lexicon pack.
+  "af",
+  "sco",
+  "yi",
+  "lb",
+  "nds",
+  "nds-de",
+  "nds-nl",
+  "frr",
+  "stq",
+  "li",
+  "vls",
+  "zea",
+  // Living High and Low German regional varieties.
+  "gsw",
+  "gsw-fr",
+  "bar",
+  "swg",
+  "pfl",
+  "vmf",
+  "de-CH",
+  "wae",
+  "cim",
+  "mhn",
+  "pdc",
+  "pdt",
+  "hrx",
+  "wym",
+  "gmw-cfr",
+  "gmw-rfr",
+  "gmw-ecg",
+  "gmw-bgh",
+  "gmw-gts",
+  "gmw-stm",
+  "gmw-tsx",
+  "gmw-vog",
+  "gmw-zps",
+  // Living North Germanic regional varieties.
+  "ovd",
+  "jut",
+  "gmq-gut",
+  "gmq-jmk",
+  "gmq-scy",
+  // Living English and Scots dialects.
+  "scz",
+  "en-geo",
+] as const;
+
+export const LIVING_GERMANIC_LANGS: readonly string[] = LIVING_LANG_ORDER;
+const LIVING_LANG_RANK = new Map<string, number>(
+  LIVING_LANG_ORDER.map((lang, idx) => [lang, idx]),
+);
+
+export function isLivingGermanicLang(lang: string): boolean {
+  return LIVING_LANG_RANK.has(lang);
+}
 
 export function filterWordOfTheDayPool(hits: readonly SearchHit[]): SearchHit[] {
   const seen = new Set<string>();
@@ -67,18 +123,11 @@ export function pickLivingDescendants(
   max = 5,
 ): SimpleDescendant[] {
   const living = new Map<string, SimpleDescendant>();
-  const fallback = new Map<string, SimpleDescendant>();
 
   const walk = (list: readonly DescendantNode[]) => {
     for (const node of list) {
-      if (node.lang && node.term) {
-        if (LIVING_LANG_RANK.has(node.lang)) {
-          if (!living.has(node.lang)) {
-            living.set(node.lang, { lang: node.lang, term: node.term });
-          }
-        } else if (!fallback.has(node.lang)) {
-          fallback.set(node.lang, { lang: node.lang, term: node.term });
-        }
+      if (node.lang && node.term && LIVING_LANG_RANK.has(node.lang) && !living.has(node.lang)) {
+        living.set(node.lang, { lang: node.lang, term: node.term });
       }
       if (node.children.length > 0) {
         walk(node.children);
@@ -88,18 +137,9 @@ export function pickLivingDescendants(
 
   walk(nodes);
 
-  const orderedLiving = Array.from(living.values()).sort(
-    (a, b) => (LIVING_LANG_RANK.get(a.lang) ?? 99) - (LIVING_LANG_RANK.get(b.lang) ?? 99),
-  );
-  if (orderedLiving.length >= max) {
-    return orderedLiving.slice(0, max);
-  }
-  const combined = [...orderedLiving];
-  for (const item of fallback.values()) {
-    if (combined.length >= max) break;
-    combined.push(item);
-  }
-  return combined;
+  return Array.from(living.values())
+    .sort((a, b) => (LIVING_LANG_RANK.get(a.lang) ?? 999) - (LIVING_LANG_RANK.get(b.lang) ?? 999))
+    .slice(0, max);
 }
 
 export interface ShorterPrefixResult {

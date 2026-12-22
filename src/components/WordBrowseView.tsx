@@ -30,6 +30,11 @@ import { RundataAttribution } from "./RundataAttribution";
 
 const CHUNK_SIZE = 50;
 const ESTIMATED_ROW_HEIGHT = 44;
+const MAX_CORRECTION_ATTEMPTS = 20;
+const DRIFT_TOLERANCE_PX = 2;
+const SMOOTH_POLL_MS = 80;
+const SMOOTH_MAX_WAIT_MS = 1600;
+const SETTLE_CONFIRM_MS = 120;
 
 const ATTESTED_LABEL: Label = {
   kind: "attested",
@@ -59,6 +64,14 @@ function prefersReducedMotion(): boolean {
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
+}
+
+function computeSectionScroll(section: HTMLElement) {
+  const offset = getStickyOffset();
+  const drift = section.getBoundingClientRect().top - offset;
+  const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const targetTop = Math.min(maxScrollY, Math.max(0, window.scrollY + drift));
+  return { drift, targetTop, delta: targetTop - window.scrollY };
 }
 
 function EntryLookupForm({
@@ -111,8 +124,9 @@ export function WordBrowseView({
   const listCardRef = useRef<HTMLDivElement | null>(null);
   const sectionRefs = useRef<Map<string, HTMLElement>>(new Map());
   const headingRefs = useRef<Map<string, HTMLHeadingElement>>(new Map());
-  const scrollLockRef = useRef<number>(0);
-  const settleTimerRef = useRef<number | null>(null);
+  const jumpIdRef = useRef<number>(0);
+  const scrollLockRef = useRef<boolean>(false);
+  const cleanupJumpRef = useRef<(() => void) | null>(null);
   const restoredUrlLetterRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -168,51 +182,147 @@ export function WordBrowseView({
     return grouped.sections[0].letter;
   }, [grouped, activeLetter, urlLetter]);
 
-  const clearScrollLock = useCallback(() => {
-    scrollLockRef.current = 0;
-    if (settleTimerRef.current !== null) {
-      window.clearTimeout(settleTimerRef.current);
-      settleTimerRef.current = null;
+  const cancelJump = useCallback((opts?: { stopSmooth?: boolean }) => {
+    const wasJumping = scrollLockRef.current;
+    jumpIdRef.current += 1;
+    scrollLockRef.current = false;
+    const cleanup = cleanupJumpRef.current;
+    cleanupJumpRef.current = null;
+    if (cleanup) cleanup();
+    if (opts?.stopSmooth && wasJumping) {
+      window.scrollTo({ top: window.scrollY, behavior: "instant" });
     }
   }, []);
 
   const scrollToLetter = useCallback(
     (letter: string, opts: { smooth: boolean; focus: boolean }) => {
+      cancelJump();
+      const jumpId = jumpIdRef.current;
+      const section = sectionRefs.current.get(letter);
+      if (!section) return;
       const heading = headingRefs.current.get(letter);
-      if (!heading) return;
 
-      const offset = getStickyOffset();
-      const targetTop = Math.max(0, window.scrollY + heading.getBoundingClientRect().top - offset);
-      const useSmooth = opts.smooth && !prefersReducedMotion();
-
-      scrollLockRef.current = Date.now() + (useSmooth ? 700 : 250);
-      window.scrollTo({ top: targetTop, behavior: useSmooth ? "smooth" : "auto" });
-
+      scrollLockRef.current = true;
       if (opts.focus) {
-        heading.focus({ preventScroll: true });
+        heading?.focus({ preventScroll: true });
       }
 
-      if (settleTimerRef.current !== null) {
-        window.clearTimeout(settleTimerRef.current);
-      }
-      // Correct landing position once content-visibility settles above-the-fold heights.
-      settleTimerRef.current = window.setTimeout(() => {
-        settleTimerRef.current = null;
-        if (scrollLockRef.current === 0) return;
-        const currentHeading = headingRefs.current.get(letter);
-        if (!currentHeading) return;
-        const currentOffset = getStickyOffset();
-        const drift = currentHeading.getBoundingClientRect().top - currentOffset;
-        if (Math.abs(drift) > 8) {
-          window.scrollTo({
-            top: Math.max(0, window.scrollY + drift),
-            behavior: "auto",
+      const { targetTop, delta } = computeSectionScroll(section);
+      const useSmooth =
+        opts.smooth && !prefersReducedMotion() && Math.abs(delta) > DRIFT_TOLERANCE_PX;
+
+      window.scrollTo({ top: targetTop, behavior: useSmooth ? "smooth" : "instant" });
+
+      const finish = () => {
+        if (jumpIdRef.current !== jumpId) return;
+        scrollLockRef.current = false;
+        cleanupJumpRef.current = null;
+      };
+
+      const scheduleNextFrame = (fn: () => void) => {
+        let raf1 = 0;
+        let raf2 = 0;
+        let cancelled = false;
+        raf1 = window.requestAnimationFrame(() => {
+          if (cancelled || jumpIdRef.current !== jumpId) return;
+          raf2 = window.requestAnimationFrame(() => {
+            if (cancelled || jumpIdRef.current !== jumpId) return;
+            cleanupJumpRef.current = null;
+            fn();
           });
+        });
+        cleanupJumpRef.current = () => {
+          cancelled = true;
+          if (raf1 !== 0) window.cancelAnimationFrame(raf1);
+          if (raf2 !== 0) window.cancelAnimationFrame(raf2);
+        };
+      };
+
+      const scheduleDelayedFrame = (delayMs: number, fn: () => void) => {
+        let rafId = 0;
+        let cancelled = false;
+        const timerId = window.setTimeout(() => {
+          if (cancelled || jumpIdRef.current !== jumpId) return;
+          rafId = window.requestAnimationFrame(() => {
+            if (cancelled || jumpIdRef.current !== jumpId) return;
+            cleanupJumpRef.current = null;
+            fn();
+          });
+        }, delayMs);
+        cleanupJumpRef.current = () => {
+          cancelled = true;
+          window.clearTimeout(timerId);
+          if (rafId !== 0) window.cancelAnimationFrame(rafId);
+        };
+      };
+
+      // Measure the section (not its sticky heading) and repeat until content-visibility settles.
+      const runCorrection = (attempts: number, stablePhase: number) => {
+        if (jumpIdRef.current !== jumpId) return;
+        const currentSection = sectionRefs.current.get(letter);
+        if (!currentSection) {
+          finish();
+          return;
         }
-        scrollLockRef.current = 0;
-      }, useSmooth ? 550 : 120);
+        const { drift, targetTop: nextTop, delta: nextDelta } = computeSectionScroll(currentSection);
+        if (Math.abs(drift) <= DRIFT_TOLERANCE_PX || Math.abs(nextDelta) <= DRIFT_TOLERANCE_PX) {
+          if (stablePhase === 0) {
+            scheduleNextFrame(() => runCorrection(attempts, 1));
+            return;
+          }
+          if (stablePhase === 1) {
+            scheduleDelayedFrame(SETTLE_CONFIRM_MS, () => runCorrection(attempts, 2));
+            return;
+          }
+          finish();
+          return;
+        }
+        if (attempts >= MAX_CORRECTION_ATTEMPTS) {
+          finish();
+          return;
+        }
+        window.scrollTo({ top: nextTop, behavior: "instant" });
+        scheduleNextFrame(() => runCorrection(attempts + 1, 0));
+      };
+
+      if (useSmooth) {
+        let triggered = false;
+        const startedAt = Date.now();
+        let lastY = window.scrollY;
+        let idleTicks = 0;
+
+        const trigger = () => {
+          if (triggered || jumpIdRef.current !== jumpId) return;
+          triggered = true;
+          const cleanup = cleanupJumpRef.current;
+          cleanupJumpRef.current = null;
+          if (cleanup) cleanup();
+          scheduleNextFrame(() => runCorrection(0, 0));
+        };
+
+        const intervalId = window.setInterval(() => {
+          const y = window.scrollY;
+          if (Math.abs(y - lastY) < 1) {
+            idleTicks += 1;
+          } else {
+            idleTicks = 0;
+            lastY = y;
+          }
+          if (idleTicks >= 2 || Date.now() - startedAt >= SMOOTH_MAX_WAIT_MS) {
+            trigger();
+          }
+        }, SMOOTH_POLL_MS);
+
+        window.addEventListener("scrollend", trigger, { once: true });
+        cleanupJumpRef.current = () => {
+          window.clearInterval(intervalId);
+          window.removeEventListener("scrollend", trigger);
+        };
+      } else {
+        scheduleNextFrame(() => runCorrection(0, 0));
+      }
     },
-    [],
+    [cancelJump],
   );
 
   // Restore ?letter= position when the index loads or Back returns with a letter param.
@@ -225,22 +335,33 @@ export function WordBrowseView({
     if (restoredUrlLetterRef.current === restoreKey) return;
     if (!grouped.sections.some((s) => s.letter === urlLetter)) return;
     restoredUrlLetterRef.current = restoreKey;
-    requestAnimationFrame(() => {
+    let ran = false;
+    const rafId = window.requestAnimationFrame(() => {
+      ran = true;
       setActiveLetter(urlLetter);
       scrollToLetter(urlLetter, { smooth: false, focus: false });
     });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (!ran && restoredUrlLetterRef.current === restoreKey) {
+        restoredUrlLetterRef.current = null;
+      }
+    };
   }, [grouped, urlLetter, activeKind, scrollToLetter]);
 
-  // Cancel scroll lock immediately on direct user input.
+  // Cancel scroll lock and pending correction immediately on direct user input.
   useEffect(() => {
-    window.addEventListener("wheel", clearScrollLock, { passive: true });
-    window.addEventListener("touchstart", clearScrollLock, { passive: true });
+    const onUserInput = () => cancelJump({ stopSmooth: true });
+    window.addEventListener("wheel", onUserInput, { passive: true });
+    window.addEventListener("touchstart", onUserInput, { passive: true });
+    window.addEventListener("keydown", onUserInput, { passive: true });
     return () => {
-      window.removeEventListener("wheel", clearScrollLock);
-      window.removeEventListener("touchstart", clearScrollLock);
-      clearScrollLock();
+      window.removeEventListener("wheel", onUserInput);
+      window.removeEventListener("touchstart", onUserInput);
+      window.removeEventListener("keydown", onUserInput);
+      cancelJump();
     };
-  }, [clearScrollLock]);
+  }, [cancelJump]);
 
   // Scroll-spy: update current letter while scrolling and always highlight last letter at bottom.
   useEffect(() => {
@@ -249,7 +370,7 @@ export function WordBrowseView({
 
     const computeActive = () => {
       rafId = 0;
-      if (Date.now() < scrollLockRef.current) return;
+      if (scrollLockRef.current) return;
       const sections = grouped.sections;
       const listBottom = listCardRef.current?.getBoundingClientRect().bottom ?? Infinity;
       const docAtBottom =
