@@ -131,6 +131,8 @@ function dispatch(w: Wurda, method: WorkerMethod, arg: unknown): unknown {
       return w.alliterate(arg as Parameters<Wurda["alliterate"]>[0]);
     case "rhyme":
       return w.rhyme(arg as Parameters<Wurda["rhyme"]>[0]);
+    case "compare":
+      return w.compare(arg as Parameters<Wurda["compare"]>[0]);
   }
 }
 

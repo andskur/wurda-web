@@ -1,6 +1,7 @@
 import type {
   AlliterateRequest,
   AnalyseRequest,
+  CompareRequest,
   Direction,
   EntryRequest,
   EtymologyRequest,
@@ -150,5 +151,17 @@ export function buildRhymeRequest(input: {
   if (input.half !== undefined) req.half = input.half;
   if (input.loose !== undefined) req.loose = input.loose;
   if (input.sameRoot !== undefined) req.same_root = input.sameRoot;
+  return req;
+}
+
+export function buildCompareRequest(input: {
+  words: string[];
+  language?: string | null;
+}): CompareRequest {
+  const req: CompareRequest = {
+    words: input.words.map((w) => w.trim()).filter(Boolean),
+  };
+  const lang = cleanOpt(input.language);
+  if (lang) req.language = lang;
   return req;
 }

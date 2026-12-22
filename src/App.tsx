@@ -5,6 +5,7 @@ import { SavedProvider } from "./context/SavedContext";
 import { TabsProvider } from "./context/TabsContext";
 import { WurdaProvider } from "./context/WurdaContext";
 import { AboutView } from "./views/AboutView";
+import { CompareView } from "./views/CompareView";
 import { EntryView } from "./views/EntryView";
 import { InscriptionsView } from "./views/InscriptionsView";
 import { InscriptionView } from "./views/InscriptionView";
@@ -13,15 +14,6 @@ import { RunesView } from "./views/RunesView";
 import { SavedView } from "./views/SavedView";
 import { SearchView } from "./views/SearchView";
 import { VerseView } from "./views/VerseView";
-
-function ComparePlaceholder() {
-  return (
-    <section className="card">
-      <h1 className="section-heading">Compare words</h1>
-      <p>Side-by-side word comparison opens in this tab.</p>
-    </section>
-  );
-}
 
 function DraftPlaceholder() {
   return (
@@ -46,7 +38,7 @@ export function App() {
                 <Route path="/inscriptions" element={<InscriptionsView />} />
                 <Route path="/inscription/*" element={<InscriptionView />} />
                 <Route path="/saved" element={<SavedView />} />
-                <Route path="/compare" element={<ComparePlaceholder />} />
+                <Route path="/compare" element={<CompareView />} />
                 <Route path="/draft" element={<DraftPlaceholder />} />
                 <Route path="/name" element={<NameView />} />
                 <Route path="/runes" element={<RunesView />} />

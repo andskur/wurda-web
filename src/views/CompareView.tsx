@@ -1,0 +1,624 @@
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+
+import { ErrorBanner } from "../components/ErrorBanner";
+import { LabelPill } from "../components/LabelPill";
+import { RundataAttribution } from "../components/RundataAttribution";
+import { useSaved } from "../context/SavedContext";
+import { useTabs } from "../context/TabsContext";
+import { useWurda } from "../context/WurdaContext";
+import {
+  MAX_COMPARE_WORDS,
+  MIN_COMPARE_WORDS,
+  addCompareWord,
+  buildSharedStaveMap,
+  formatAlliterationGroupLine,
+  formatAttestationText,
+  formatCompareClass,
+  formatCompareRime,
+  parseCompareWordsParam,
+  removeCompareWord,
+  replaceCompareWord,
+  serializeCompareWordsParam,
+} from "../lib/compare";
+import { entryHref, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
+import { inscriptionHref } from "../lib/inscriptionsFormat";
+import { buildCompareRequest, buildEntryRequest, buildSearchRequest } from "../lib/requests";
+import "../styles/compare.css";
+import type {
+  CompareAmbiguous,
+  ComparePayload,
+  CompareWord,
+  EntryDetail,
+  SearchHit,
+} from "../wasm/pkg/web/types";
+
+type CompareState =
+  | { kind: "ok"; key: string; payload: ComparePayload }
+  | { kind: "ambiguous"; key: string; ambiguous: CompareAmbiguous }
+  | { kind: "error"; key: string; code: string; message: string };
+
+const CASE_ROWS = [
+  { key: "nominative", label: "nominative" },
+  { key: "accusative", label: "accusative" },
+  { key: "genitive", label: "genitive" },
+  { key: "dative", label: "dative" },
+] as const;
+
+export function CompareView() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { status, client, meta } = useWurda();
+  const { savedWords } = useSaved();
+  const { setActiveTabTitle } = useTabs();
+
+  const wordsParam = searchParams.get("words");
+  const words = useMemo(() => parseCompareWordsParam(wordsParam), [wordsParam]);
+  const wordsKey = serializeCompareWordsParam(words);
+
+  const [query, setQuery] = useState("");
+  const [suggestions, setSuggestions] = useState<SearchHit[]>([]);
+  const [savedDetails, setSavedDetails] = useState<Record<string, EntryDetail>>({});
+  const [compareState, setCompareState] = useState<CompareState | null>(null);
+
+  useEffect(() => {
+    if (words.length === 0) {
+      setActiveTabTitle("Compare");
+    } else if (words.length === 1) {
+      setActiveTabTitle(`Compare: ${words[0]}`);
+    } else {
+      setActiveTabTitle(`Compare (${words.length})`);
+    }
+  }, [words, setActiveTabTitle]);
+
+  function updateWords(next: string[]) {
+    const serialized = serializeCompareWordsParam(next);
+    if (serialized) {
+      setSearchParams({ words: serialized }, { replace: false });
+    } else {
+      setSearchParams({}, { replace: false });
+    }
+  }
+
+  // Resolve labels for saved words so the quick-add picker shows readable lemmas.
+  useEffect(() => {
+    if (status !== "ready" || !client || savedWords.length === 0) return;
+    let active = true;
+
+    async function loadSaved() {
+      const missing = savedWords.filter((item) => !(item.entryId in savedDetails));
+      if (missing.length === 0) return;
+      const updates: Record<string, EntryDetail> = {};
+      await Promise.all(
+        missing.map(async (item) => {
+          try {
+            const env = await client!.entry(
+              buildEntryRequest({ idOrLemma: item.entryId, withRunes: false }),
+            );
+            if (env.ok && "found" in env.result) {
+              updates[item.entryId] = env.result.found;
+            }
+          } catch {
+            // Keep missing saved IDs out of quick-add buttons.
+          }
+        }),
+      );
+      if (active && Object.keys(updates).length > 0) {
+        setSavedDetails((prev) => ({ ...prev, ...updates }));
+      }
+    }
+
+    void loadSaved();
+    return () => {
+      active = false;
+    };
+  }, [status, client, savedWords, savedDetails]);
+
+  // Live search suggestions for adding words to the comparison.
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed || status !== "ready" || !client || words.length >= MAX_COMPARE_WORDS) {
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      client
+        .search(buildSearchRequest({ query: trimmed, limit: 6 }))
+        .then((env) => {
+          if (!active) return;
+          if (env.ok) {
+            setSuggestions(env.result.hits);
+          } else {
+            setSuggestions([]);
+          }
+        })
+        .catch(() => {
+          if (active) setSuggestions([]);
+        });
+    }, 150);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [query, status, client, words.length]);
+
+  // Run Core::compare via the worker whenever there are 2-8 words.
+  useEffect(() => {
+    if (status !== "ready" || !client || words.length < MIN_COMPARE_WORDS) {
+      return;
+    }
+    let active = true;
+
+    client
+      .compare(buildCompareRequest({ words }))
+      .then((env) => {
+        if (!active) return;
+        if (!env.ok) {
+          setCompareState({
+            kind: "error",
+            key: wordsKey,
+            code: env.error.code,
+            message: env.error.message,
+          });
+          return;
+        }
+        if ("ambiguous" in env.result) {
+          setCompareState({
+            kind: "ambiguous",
+            key: wordsKey,
+            ambiguous: env.result.ambiguous,
+          });
+          return;
+        }
+        setCompareState({
+          kind: "ok",
+          key: wordsKey,
+          payload: env.result.compared,
+        });
+      })
+      .catch((err) => {
+        if (!active) return;
+        setCompareState({
+          kind: "error",
+          key: wordsKey,
+          code: "worker_error",
+          message: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [status, client, words, wordsKey]);
+
+  function handleAddQuerySubmit(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = query.trim();
+    if (!trimmed || words.length >= MAX_COMPARE_WORDS) return;
+    const exactMatch = suggestions.find(
+      (hit) => hit.entry_id === trimmed || hit.lemma.toLowerCase() === trimmed.toLowerCase(),
+    );
+    const toAdd = exactMatch ? exactMatch.entry_id : trimmed;
+    updateWords(addCompareWord(words, toAdd));
+    setQuery("");
+    setSuggestions([]);
+  }
+
+  function handlePickWord(idOrLemma: string) {
+    updateWords(addCompareWord(words, idOrLemma));
+    setQuery("");
+    setSuggestions([]);
+  }
+
+  function handleRemoveWord(wordOrId: string) {
+    const next = removeCompareWord(words, wordOrId);
+    updateWords(next);
+  }
+
+  const activeState = compareState && compareState.key === wordsKey ? compareState : null;
+  const payload = activeState?.kind === "ok" ? activeState.payload : null;
+  const wordsById = useMemo(() => {
+    const map = new Map<string, CompareWord>();
+    if (payload) {
+      for (const word of payload.words) {
+        map.set(word.entry_id, word);
+      }
+    }
+    return map;
+  }, [payload]);
+
+  const sharedStaves = useMemo(
+    () => (payload ? buildSharedStaveMap(payload) : new Map()),
+    [payload],
+  );
+
+  const visibleSuggestions = query.trim() && words.length < MAX_COMPARE_WORDS ? suggestions : [];
+
+  const availableSaved = savedWords.filter((item) => {
+    const detail = savedDetails[item.entryId];
+    return Boolean(detail) && !words.includes(item.entryId);
+  });
+
+  const hasAttestationData =
+    payload !== null &&
+    (payload.inscriptions_source !== null ||
+      payload.words.some((word) => word.attestations.length > 0));
+
+  const isLoadingCompare =
+    status === "ready" &&
+    words.length >= MIN_COMPARE_WORDS &&
+    activeState === null;
+
+  return (
+    <div className="compare-page">
+      <div className="compare-header">
+        <h1 className="compare-title">Compare words</h1>
+        <p className="compare-sub">
+          Compare {MIN_COMPARE_WORDS} to {MAX_COMPARE_WORDS} words side by side for runes, sound,
+          attestations, and singular case forms.
+        </p>
+      </div>
+
+      <section className="card compare-controls" aria-label="Choose words to compare">
+        <form className="compare-search-form" onSubmit={handleAddQuerySubmit}>
+          <input
+            type="text"
+            className="compare-search-input"
+            aria-label="Add word to compare"
+            placeholder="Search a lemma or entry ID to add..."
+            value={query}
+            disabled={words.length >= MAX_COMPARE_WORDS}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              setQuery(nextVal);
+              if (!nextVal.trim()) setSuggestions([]);
+            }}
+          />
+          <button
+            type="submit"
+            className="compare-btn compare-btn-primary"
+            disabled={!query.trim() || words.length >= MAX_COMPARE_WORDS}
+          >
+            Add word
+          </button>
+        </form>
+
+        {words.length >= MAX_COMPARE_WORDS && (
+          <p className="compare-guidance" role="status">
+            Maximum of {MAX_COMPARE_WORDS} words reached. Remove a word to add another.
+          </p>
+        )}
+
+        {visibleSuggestions.length > 0 && (
+          <ul className="compare-suggestions" aria-label="Search suggestions">
+            {visibleSuggestions.map((hit) => {
+              const display = renderLemma(hit.lemma, hit.label);
+              const alreadyAdded = words.includes(hit.entry_id);
+              return (
+                <li key={hit.entry_id} className="compare-suggestion-row">
+                  <div className="compare-suggestion-meta">
+                    <span className="compare-suggestion-lemma">{display}</span>
+                    <LabelPill label={hit.label} showInscriptions={false} />
+                    {hit.gloss_preview && (
+                      <span className="compare-suggestion-gloss">{hit.gloss_preview}</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="compare-btn"
+                    disabled={alreadyAdded || words.length >= MAX_COMPARE_WORDS}
+                    onClick={() => handlePickWord(hit.entry_id)}
+                  >
+                    {alreadyAdded ? "Added" : "Add"}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {words.length > 0 && (
+          <div className="compare-chip-group">
+            <span className="compare-chip-label">
+              Selected ({words.length}/{MAX_COMPARE_WORDS})
+            </span>
+            <div className="compare-chip-row">
+              {words.map((word) => {
+                const matched = payload?.words.find(
+                  (w) => w.entry_id === word || w.lemma === word,
+                );
+                const label = matched ? renderLemma(matched.lemma, matched.label) : word;
+                return (
+                  <span key={word} className="compare-selected-chip">
+                    <span>{label}</span>
+                    <button
+                      type="button"
+                      className="compare-chip-remove"
+                      aria-label={`Remove ${label}`}
+                      onClick={() => handleRemoveWord(word)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {availableSaved.length > 0 && words.length < MAX_COMPARE_WORDS && (
+          <div className="compare-chip-group">
+            <span className="compare-chip-label">From saved words</span>
+            <div className="compare-chip-row">
+              {availableSaved.map((item) => {
+                const detail = savedDetails[item.entryId];
+                const display = renderLemma(detail.lemma, detail.label);
+                return (
+                  <button
+                    key={item.entryId}
+                    type="button"
+                    className="compare-btn"
+                    onClick={() => handlePickWord(item.entryId)}
+                  >
+                    + {display}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {words.length < MIN_COMPARE_WORDS && (
+        <section className="card" aria-label="Comparison guidance">
+          <p className="compare-guidance">
+            {words.length === 0
+              ? `Add at least ${MIN_COMPARE_WORDS} words above or from your saved words to compare them side by side.`
+              : "Add one more word to start the comparison."}
+          </p>
+        </section>
+      )}
+
+      {isLoadingCompare && (
+        <section className="card">
+          <p className="compare-guidance">Comparing words...</p>
+        </section>
+      )}
+
+      {activeState?.kind === "error" && (
+        <ErrorBanner code={activeState.code} message={activeState.message} />
+      )}
+
+      {activeState?.kind === "ambiguous" && (
+        <section className="card compare-ambiguous" aria-label="Disambiguate word">
+          <p className="compare-ambiguous-title">
+            &ldquo;{activeState.ambiguous.word}&rdquo; matches more than one entry. Pick which one
+            to compare:
+          </p>
+          <ul className="compare-ambiguous-list">
+            {activeState.ambiguous.candidates.map((candidate) => {
+              const display = renderLemma(candidate.lemma, candidate.label);
+              return (
+                <li key={candidate.id} className="compare-ambiguous-item">
+                  <div className="compare-suggestion-meta">
+                    <span className="compare-suggestion-lemma">{display}</span>
+                    <LabelPill label={candidate.label} showInscriptions={false} />
+                    <span className="compare-suggestion-gloss">
+                      {candidate.pos}
+                      {candidate.gloss_preview ? ` · ${candidate.gloss_preview}` : ""}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="compare-btn"
+                    onClick={() =>
+                      updateWords(
+                        replaceCompareWord(words, activeState.ambiguous.word, candidate.id),
+                      )
+                    }
+                  >
+                    Use {display}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {payload && (
+        <section className="card" aria-label="Comparison table">
+          <div className="compare-table-wrap">
+            <table className="compare-table">
+              <thead>
+                <tr>
+                  <th scope="col">Field</th>
+                  {payload.words.map((word, idx) => {
+                    const display = renderLemma(word.lemma, word.label);
+                    const urlToken = words[idx] ?? word.entry_id;
+                    return (
+                      <th key={word.entry_id} scope="col">
+                        <div className="compare-col-head">
+                          <Link to={entryHref(word.entry_id)} className="compare-col-link">
+                            {display}
+                          </Link>
+                          <button
+                            type="button"
+                            className="compare-chip-remove"
+                            aria-label={`Remove ${display} from table`}
+                            onClick={() => handleRemoveWord(urlToken)}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">label</th>
+                  {payload.words.map((word) => (
+                    <td key={word.entry_id}>
+                      <LabelPill label={word.label} showInscriptions={false} />
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <th scope="row">runes</th>
+                  {payload.words.map((word) => (
+                    <td key={word.entry_id}>
+                      {word.runes ? (
+                        <span className="compare-runes-cell">
+                          <span className="runes">{word.runes}</span>
+                          <span className="compare-rune-count">{word.rune_count}</span>
+                        </span>
+                      ) : (
+                        <span className="compare-empty-dash">–</span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <th scope="row">meaning</th>
+                  {payload.words.map((word) => (
+                    <td key={word.entry_id}>
+                      {word.meaning || <span className="compare-empty-dash">–</span>}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <th scope="row">class</th>
+                  {payload.words.map((word) => (
+                    <td key={word.entry_id}>{formatCompareClass(word)}</td>
+                  ))}
+                </tr>
+                <tr>
+                  <th scope="row">alliterates on</th>
+                  {payload.words.map((word) => {
+                    const shared = sharedStaves.get(word.entry_id);
+                    return (
+                      <td
+                        key={word.entry_id}
+                        className={shared ? "compare-stave-shared" : undefined}
+                      >
+                        {word.stave ? (
+                          <>
+                            <span className={shared ? "compare-stave-value" : undefined}>
+                              {word.stave.kind === "vowel" ? "vowel" : word.stave.value}
+                            </span>
+                            {shared && (
+                              <span className="compare-stave-peers">
+                                shares with {shared.peers.join(", ")}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="compare-empty-dash">–</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+                <tr>
+                  <th scope="row">rhymes on</th>
+                  {payload.words.map((word) => (
+                    <td key={word.entry_id}>{formatCompareRime(word.rime)}</td>
+                  ))}
+                </tr>
+                <tr>
+                  <th scope="row">found in</th>
+                  {payload.words.map((word) => (
+                    <td key={word.entry_id}>
+                      {word.attestations.length === 0 ? (
+                        <span className="compare-empty-dash">–</span>
+                      ) : (
+                        <ul className="compare-att-list">
+                          {word.attestations.map((att) => (
+                            <li key={`${att.inscription_id}\0${att.form}\0${att.kind}`}>
+                              <Link to={inscriptionHref(att.inscription_id)}>{att.signum}</Link>{" "}
+                              <span className="compare-att-form">
+                                {formatAttestationText(att.form, att.kind)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+                {CASE_ROWS.map((row) => (
+                  <tr key={row.key}>
+                    <th scope="row">
+                      {row.label}
+                      {row.key === "nominative" &&
+                        payload.words.some((w) => w.cases.scope === "strong_masculine_singular") && (
+                          <span className="compare-case-note">
+                            adjectives: strong masc. sg.
+                          </span>
+                        )}
+                    </th>
+                    {payload.words.map((word) => {
+                      const forms = word.cases[row.key];
+                      if (forms.length === 0) {
+                        return (
+                          <td key={word.entry_id}>
+                            <span className="compare-empty-dash">–</span>
+                          </td>
+                        );
+                      }
+                      return (
+                        <td key={word.entry_id}>
+                          {forms.map((form, idx) => (
+                            <Fragment key={`${form}\0${idx}`}>
+                              {idx > 0 && ", "}
+                              <span className="compare-form-item lemma">
+                                {normalizeLemmaForDisplay(form)}
+                              </span>
+                            </Fragment>
+                          ))}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {(payload.alliteration_groups.length > 0 || payload.rhyme_groups.length > 0) && (
+            <div className="compare-groups">
+              {payload.alliteration_groups.map((group) => (
+                <p key={`allit-${group.stave}`} className="compare-group-line">
+                  {formatAlliterationGroupLine(group, wordsById)}
+                </p>
+              ))}
+              {payload.rhyme_groups.map((group) => {
+                const labels = group.entry_ids.map((id) => {
+                  const w = wordsById.get(id);
+                  return w ? renderLemma(w.lemma, w.label) : id;
+                });
+                return (
+                  <p
+                    key={`rhyme-${group.rime.nucleus}-${group.rime.coda}`}
+                    className="compare-group-line"
+                  >
+                    Rhyme together on -{group.rime.nucleus}
+                    {group.rime.coda}-: {labels.join(", ")}
+                  </p>
+                );
+              })}
+            </div>
+          )}
+
+          {hasAttestationData && (
+            <RundataAttribution
+              source={payload.inscriptions_source ?? meta?.info.inscriptions_pack?.source}
+            />
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

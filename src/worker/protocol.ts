@@ -4,6 +4,8 @@ import type {
   AnalyseRequest,
   AnalyseResult,
   AttestsResult,
+  CompareRequest,
+  CompareResult,
   EntryRequest,
   EntryResult,
   Envelope,
@@ -73,6 +75,7 @@ export interface WorkerMethodMap {
   transliterate: { arg: TranslitRequest; env: Envelope<TranslitResult, "translit"> };
   alliterate: { arg: AlliterateRequest; env: Envelope<AlliterateResult, "alliterate"> };
   rhyme: { arg: RhymeRequest; env: Envelope<RhymeResult, "rhyme"> };
+  compare: { arg: CompareRequest; env: Envelope<CompareResult, "compare"> };
 }
 
 export type WorkerMethod = keyof WorkerMethodMap;
