@@ -24,7 +24,7 @@ npm run dev
 
 Open the localhost URL printed by Vite.
 
-- `npm run setup` checks prerequisites, builds `wurda/wasm` from the commit SHA pinned in `wurda.config.json` into gitignored `src/wasm/pkg/`, and downloads plus cryptographically verifies both signed packs (`wurda-lexicon-gem-pro-2026.10.01-2.wpk` and `wurda-inscriptions-2026.12.20-1.wpk`) into gitignored `public/packs/`.
+- `npm run setup` checks prerequisites, builds `wurda/wasm` from the commit SHA pinned in `wurda.config.json` into gitignored `src/wasm/pkg/`, downloads plus cryptographically verifies both signed packs (`wurda-lexicon-gem-pro-2026.10.01-2.wpk` and `wurda-inscriptions-2026.12.20-1.wpk`) into gitignored `public/packs/`, and builds the gitignored `public/packs/word-index.json` used when browsing all words on the Entry page.
 - Set `WURDA_DIR=../wurda` to build `wurda/wasm` (or the fixture packs) from a local checkout instead of cloning the pinned SHA into `.cache/wurda`.
 
 ## Scripts
@@ -32,8 +32,9 @@ Open the localhost URL printed by Vite.
 - `npm run check-prereqs`: check Node, Rust, `wasm32-unknown-unknown`, and `wasm-bindgen-cli`
 - `npm run wasm`: compile `wurda/wasm` for `web` and `nodejs` into `src/wasm/pkg/`
 - `npm run fetch-pack`: download and verify both the signed `2026.10.01-2` lexicon pack and the signed `2026.12.20-1` inscriptions pack into `public/packs/`
-- `npm run fixture-pack`: build the offline test fixture lexicon pack (`fixture.wpk`) and inscriptions pack (`fixture-inscriptions.wpk`) into `public/packs/`
-- `npm run setup`: run `check-prereqs`, `wasm`, and `fetch-pack`
+- `npm run build-index`: build the gitignored `public/packs/word-index.json` from the open packs in `public/packs/` by walking base headword prefixes with the Node wasm build (fails if the entry count does not match the pack)
+- `npm run fixture-pack`: build the offline test fixture lexicon pack (`fixture.wpk`), inscriptions pack (`fixture-inscriptions.wpk`), and matching `word-index.json` into `public/packs/`
+- `npm run setup`: run `check-prereqs`, `wasm`, `fetch-pack`, and `build-index`
 - `npm run dev`: start the local Vite dev server
 - `npm run lint`: run ESLint
 - `npm run typecheck`: run `tsc --noEmit`
@@ -41,6 +42,13 @@ Open the localhost URL printed by Vite.
 - `npm run build`: typecheck and build production assets into `dist/`
 - `npm run e2e`: run Playwright tests against the built app and current packs in `public/packs/` (set `WURDA_E2E_PORT=<port>` to use a dedicated local preview port instead of `4173`)
 - `npm run e2e:full`: run Playwright tests with `WURDA_FULL_PACK=1` against the real `2026.10.01-2` and `2026.12.20-1` packs
+
+## Discovery and Browse Views
+
+- **Search**: before typing, shows a local-date word of the day from the attested entries (with its inscription, living descendants, and Rundata credit), six carved-in-runes words, six curated meaning groups, and Try chips (`wolf`, `hurną`, `gastimaz`). When a finished search returns no hits, the No results card shows up to five close words from shorter prefixes, search tips, and a link into the word index.
+- **Entry (no word open)**: loads `public/packs/word-index.json` lazily to browse all words with a side alphabet jump bar and counts, kind filters, and recently opened entries kept in this browser.
+- **Verse (no query)**: shows the Gallehus horn (`DR 12`) alliteration example with Rundata credit, a worked example for `hurną`, and six easy-to-rhyme starter words with computed counts.
+- **Runes (no query)**: shows a written example in the Write card and the 24 Elder Futhark runes in Kylver stone (`G 88`) order in the Read card. Clicking a rune appends it to the Read box. Names come only from pack entries whose gloss names the rune; `ᚢ`, `ᚲ`, and `ᛈ` show `no entry names it`.
 
 ## Tabs and Browser Storage
 
@@ -51,7 +59,7 @@ Open the localhost URL printed by Vite.
 
 ## Data and Privacy
 
-Lexicon and inscriptions `.wpk` packs and compiled wasm outputs are never committed to this repository; both `public/packs/` and `src/wasm/pkg/` are gitignored. Lexicon data comes from the signed `wurda-lexicon-data` release (CC BY-SA 4.0). Inscription data comes from the signed `wurda-inscriptions` release (ODbL-1.0 AND DbCL-1.0), based on the Scandinavian Runic-text Database, Uppsala University. If the inscriptions pack is absent from `public/packs/`, the app still loads the lexicon pack and shows no attestations (and the About page reports that no inscriptions pack is loaded).
+Lexicon and inscriptions `.wpk` packs, `public/packs/word-index.json`, and compiled wasm outputs are never committed to this repository; both `public/packs/` and `src/wasm/pkg/` are gitignored. The word index is generated locally from the verified packs and is ignored by the app if its release tags do not match the open packs (in which case re-run `npm run setup` or `npm run build-index`). Lexicon data comes from the signed `wurda-lexicon-data` release (CC BY-SA 4.0). Inscription data comes from the signed `wurda-inscriptions` release (ODbL-1.0 AND DbCL-1.0), based on the Scandinavian Runic-text Database, Uppsala University. If the inscriptions pack is absent from `public/packs/`, the app still loads the lexicon pack and shows no attestations (and the About page reports that no inscriptions pack is loaded).
 
 ## Trust Model
 

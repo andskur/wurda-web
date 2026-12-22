@@ -270,3 +270,135 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+
+.runes-write-example {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wurda-space-3);
+  padding-top: var(--wurda-space-3);
+  border-top: 1px solid var(--wurda-color-border);
+}
+
+.runes-example-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wurda-space-2);
+  flex-wrap: wrap;
+}
+
+.runes-example-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wurda-space-2);
+  flex-wrap: wrap;
+}
+
+.runes-example-kicker {
+  font-size: var(--wurda-font-size-label);
+  font-weight: var(--wurda-font-weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--wurda-color-text-muted);
+}
+
+.runes-example-lemma {
+  font-family: var(--wurda-font-family-lemma);
+  font-size: 18px;
+  font-weight: var(--wurda-font-weight-semibold);
+  color: var(--wurda-color-text-primary);
+}
+
+.runes-example-big {
+  font-family: var(--wurda-font-family-runic);
+  font-size: 36px;
+  line-height: 1.2;
+  color: var(--wurda-color-rune-panel-fg);
+  word-break: break-all;
+}
+
+.runes-example-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wurda-space-2);
+  flex-wrap: wrap;
+}
+
+.futhark-ref {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wurda-space-2);
+  margin-bottom: var(--wurda-space-3);
+}
+
+.futhark-ref-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--wurda-space-2);
+  flex-wrap: wrap;
+}
+
+.futhark-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--wurda-space-2);
+}
+
+.futhark-tile {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  min-height: 76px;
+  padding: var(--wurda-space-2) var(--wurda-space-1);
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-nav-pill);
+  background: var(--wurda-color-bg-surface);
+  color: var(--wurda-color-text-primary);
+  font-family: var(--wurda-font-family-ui);
+  cursor: pointer;
+  min-width: 0;
+  text-align: center;
+}
+
+.futhark-tile:hover {
+  border-color: var(--wurda-color-accent);
+  background: var(--wurda-color-bg-hover);
+}
+
+.futhark-glyph {
+  font-family: var(--wurda-font-family-runic);
+  font-size: 24px;
+  line-height: 1.15;
+  color: var(--wurda-color-text-primary);
+}
+
+.futhark-sound {
+  font-size: var(--wurda-font-size-label);
+  font-weight: var(--wurda-font-weight-semibold);
+  color: var(--wurda-color-accent);
+}
+
+.futhark-name {
+  font-family: var(--wurda-font-family-lemma);
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--wurda-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.futhark-name-missing {
+  font-family: var(--wurda-font-family-ui);
+  font-style: italic;
+  color: var(--wurda-color-text-muted);
+}
+
+@media (max-width: 520px) {
+  .futhark-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
