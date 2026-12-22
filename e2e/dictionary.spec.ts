@@ -179,7 +179,7 @@ test("supports selectable forms, Copy table TSV, Show runes, copy buttons, and p
   await page.goto(targetPath);
   await waitForPackReady(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(expectedLemma);
-  await expect(page.locator(".paradigm-table tbody td button")).toHaveCount(0);
+  await expect(page.locator(".paradigm-table tbody td button:not(.draft-add-btn)")).toHaveCount(0);
 
   const word = page.locator(".paradigm-table tbody td .form-word").first();
   await expect(word).toBeVisible();

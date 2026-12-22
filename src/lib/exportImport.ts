@@ -15,6 +15,9 @@ import {
 
 export const EXPORT_FORMAT = "wurda-web-export";
 export const EXPORT_VERSION = 1;
+export const MAX_IMPORT_BYTES = 1024 * 1024;
+export const MAX_IMPORT_WORDS = 5000;
+export const MAX_IMPORT_DRAFTS = 500;
 
 export interface ExportPayload {
   format: typeof EXPORT_FORMAT;
@@ -71,6 +74,12 @@ export function serializeExport(data: Pick<StoredData, "savedWords" | "drafts">)
 }
 
 export function parseAndMergeImport(rawJson: string, current: StoredData): ImportResult {
+  if (rawJson.length > MAX_IMPORT_BYTES) {
+    return {
+      ok: false,
+      error: "This file is too large to import (limit is 1 MB). Nothing was changed.",
+    };
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawJson);
@@ -99,10 +108,22 @@ export function parseAndMergeImport(rawJson: string, current: StoredData): Impor
       error: "The savedWords list in this file is invalid. Nothing was changed.",
     };
   }
+  if (parsed.savedWords.length > MAX_IMPORT_WORDS) {
+    return {
+      ok: false,
+      error: `This file contains too many saved words (limit is ${MAX_IMPORT_WORDS}). Nothing was changed.`,
+    };
+  }
   if (!Array.isArray(parsed.drafts) || !parsed.drafts.every(isDraftRecordValid)) {
     return {
       ok: false,
       error: "The drafts list in this file is invalid. Nothing was changed.",
+    };
+  }
+  if (parsed.drafts.length > MAX_IMPORT_DRAFTS) {
+    return {
+      ok: false,
+      error: `This file contains too many drafts (limit is ${MAX_IMPORT_DRAFTS}). Nothing was changed.`,
     };
   }
 

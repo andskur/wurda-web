@@ -9,6 +9,7 @@ import { LabelPill } from "../components/LabelPill";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { RundataAttribution } from "../components/RundataAttribution";
 import { WordBrowseView } from "../components/WordBrowseView";
+import { useDraft } from "../context/DraftContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
@@ -71,6 +72,7 @@ export function EntryView() {
   const { status, client, meta } = useWurda();
   const { setActiveTabTitle } = useTabs();
   const { isSaved, toggleSavedWord } = useSaved();
+  const { addEntryItem } = useDraft();
 
   const rawSplat = params["*"] ?? "";
   let targetId = rawSplat;
@@ -252,6 +254,19 @@ export function EntryView() {
                   onClick={() => toggleSavedWord(current.found!.id)}
                 >
                   {isSaved(current.found.id) ? "Saved" : "Save"}
+                </button>
+                <button
+                  type="button"
+                  className="entry-save-btn"
+                  onClick={() =>
+                    addEntryItem({
+                      entryId: current.found!.id,
+                      form: current.found!.lemma,
+                      slot: null,
+                    })
+                  }
+                >
+                  Add to draft
                 </button>
               </div>
               <LabelPill label={current.found.label} showInscriptions={false} />
@@ -436,7 +451,10 @@ export function EntryView() {
 
               <section className="card">
                 <h2 className="section-heading">Forms</h2>
-                <ParadigmTable rows={current.paradigm?.rows ?? []} />
+                <ParadigmTable
+                  rows={current.paradigm?.rows ?? []}
+                  entryId={current.found.id}
+                />
               </section>
             </div>
 

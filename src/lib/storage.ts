@@ -51,8 +51,10 @@ export interface StoredData {
 }
 
 export type StorageWarningListener = (warning: string | null) => void;
+export type StoredDataListener = (data: StoredData) => void;
 
 const listeners = new Set<StorageWarningListener>();
+const dataListeners = new Set<StoredDataListener>();
 let currentWarning: string | null = null;
 let memoryFallback: StoredData | null = null;
 
@@ -73,6 +75,19 @@ export function subscribeStorageWarning(listener: StorageWarningListener): () =>
   return () => {
     listeners.delete(listener);
   };
+}
+
+export function subscribeStoredData(listener: StoredDataListener): () => void {
+  dataListeners.add(listener);
+  return () => {
+    dataListeners.delete(listener);
+  };
+}
+
+function notifyDataListeners(data: StoredData): void {
+  for (const listener of dataListeners) {
+    listener(data);
+  }
 }
 
 export function emptyStoredData(): StoredData {
@@ -311,6 +326,7 @@ function pruneWindows(
 
 export function writeStoredData(next: StoredData): boolean {
   memoryFallback = next;
+  notifyDataListeners(next);
   const storage = getLocalStorage();
   if (!storage) {
     setWarning("Browser storage is unavailable. Changes will not be kept after you close this page.");
@@ -379,4 +395,5 @@ export function resetStorageForTests(): void {
   memoryFallback = null;
   currentWarning = null;
   listeners.clear();
+  dataListeners.clear();
 }

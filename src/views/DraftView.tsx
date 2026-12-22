@@ -1,0 +1,915 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+
+import { CopyButton } from "../components/CopyButton";
+import { LabelPill } from "../components/LabelPill";
+import { RundataAttribution } from "../components/RundataAttribution";
+import { useDraft } from "../context/DraftContext";
+import { useTabs } from "../context/TabsContext";
+import { useWurda } from "../context/WurdaContext";
+import {
+  DRAFT_SEPARATORS,
+  buildDraftStaveGroups,
+  countRunesWithoutSeparators,
+  draftItemText,
+  draftSeparatorChar,
+  findSharedInscriptions,
+  formatDraftTransliteration,
+  groupDraftIntoLines,
+  type DraftItem,
+  type DraftRecord,
+} from "../lib/draft";
+import { entryHref, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
+import { inscriptionHref } from "../lib/inscriptionsFormat";
+import {
+  buildAlliterateRequest,
+  buildEntryRequest,
+  buildParadigmRequest,
+  buildSearchRequest,
+  buildWriteRequest,
+} from "../lib/requests";
+import "../styles/draft.css";
+import type {
+  AttestsResult,
+  EntryDetail,
+  ParadigmResult,
+  SearchHit,
+  StaveInfo,
+} from "../wasm/pkg/web/types";
+
+interface ItemEnrichment {
+  runes: string | null;
+  runeCount: number;
+  stave: StaveInfo | null;
+}
+
+interface EntryMeta {
+  detail: EntryDetail;
+  paradigm: ParadigmResult | null;
+  attestations: AttestsResult | null;
+}
+
+export function DraftView() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedId = searchParams.get("id");
+  const { status, client, meta } = useWurda();
+  const { setActiveTabTitle } = useTabs();
+  const pairing = meta?.pairings[0]?.id;
+
+  const {
+    drafts,
+    activeDraft,
+    selectDraft,
+    startNewDraft,
+    renameDraft,
+    setSeparator,
+    addEntryItem,
+    addFreeItem,
+    updateItemForm,
+    replaceItemWithEntry,
+    replaceItemWithFree,
+    removeItem,
+    moveItem,
+    toggleLineBreak,
+    saveCurrentDraft,
+    deleteDraft,
+    restoreDraft,
+  } = useDraft();
+
+  const [dictQuery, setDictQuery] = useState("");
+  const [dictHits, setDictHits] = useState<SearchHit[]>([]);
+  const [freeText, setFreeText] = useState("");
+  const [freeError, setFreeError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState(false);
+  const [deletedUndo, setDeletedUndo] = useState<DraftRecord | null>(null);
+
+  const [replacingItemId, setReplacingItemId] = useState<string | null>(null);
+  const [replaceQuery, setReplaceQuery] = useState("");
+  const [replaceHits, setReplaceHits] = useState<SearchHit[]>([]);
+  const [replaceError, setReplaceError] = useState<string | null>(null);
+
+  const [itemInfo, setItemInfo] = useState<Record<string, ItemEnrichment>>({});
+  const [entryMeta, setEntryMeta] = useState<Record<string, EntryMeta>>({});
+
+  useEffect(() => {
+    if (requestedId && drafts.some((d) => d.id === requestedId) && activeDraft.id !== requestedId) {
+      selectDraft(requestedId);
+    }
+  }, [requestedId, drafts, activeDraft.id, selectDraft]);
+
+  useEffect(() => {
+    const title = activeDraft.name.trim();
+    setActiveTabTitle(title ? `Draft: ${title}` : "Draft");
+  }, [activeDraft.name, setActiveTabTitle]);
+
+  // Live dictionary search for adding a word.
+  useEffect(() => {
+    const trimmed = dictQuery.trim();
+    if (!trimmed || status !== "ready" || !client) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      client
+        .search(buildSearchRequest({ query: trimmed, limit: 6 }))
+        .then((env) => {
+          if (!active) return;
+          setDictHits(env.ok ? env.result.hits : []);
+        })
+        .catch(() => {
+          if (active) setDictHits([]);
+        });
+    }, 150);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [dictQuery, status, client]);
+
+  // Live dictionary search for "Try here instead".
+  useEffect(() => {
+    const trimmed = replaceQuery.trim();
+    if (!replacingItemId || !trimmed || status !== "ready" || !client) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      client
+        .search(buildSearchRequest({ query: trimmed, limit: 5 }))
+        .then((env) => {
+          if (!active) return;
+          setReplaceHits(env.ok ? env.result.hits : []);
+        })
+        .catch(() => {
+          if (active) setReplaceHits([]);
+        });
+    }, 150);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [replacingItemId, replaceQuery, status, client]);
+
+  // Compute runes and stave for every item in the active draft.
+  const itemsSignature = useMemo(
+    () => activeDraft.items.map((item) => `${item.id}:${draftItemText(item)}`).join("|"),
+    [activeDraft.items],
+  );
+
+  useEffect(() => {
+    if (status !== "ready" || !client || activeDraft.items.length === 0) return;
+    let active = true;
+
+    async function computeItems() {
+      const updates: Record<string, ItemEnrichment> = {};
+      await Promise.all(
+        activeDraft.items.map(async (item) => {
+          const text = draftItemText(item);
+          const key = `${item.id}:${text}`;
+          let runes: string | null = null;
+          let stave: StaveInfo | null = null;
+          try {
+            const wEnv = await client!.write(
+              buildWriteRequest({
+                textOrId: text,
+                pairing,
+                separator: "none",
+                trace: false,
+                maxAlternatives: 0,
+              }),
+            );
+            if (wEnv.ok) {
+              runes = wEnv.result.text;
+            }
+          } catch {
+            runes = null;
+          }
+          try {
+            const aEnv = await client!.alliterate(buildAlliterateRequest({ word: text, limit: 1 }));
+            if (aEnv.ok) {
+              stave = aEnv.result.stave;
+            }
+          } catch {
+            stave = null;
+          }
+          updates[key] = {
+            runes,
+            runeCount: runes ? countRunesWithoutSeparators(runes) : 0,
+            stave,
+          };
+        }),
+      );
+      if (active) {
+        setItemInfo((prev) => ({ ...prev, ...updates }));
+      }
+    }
+
+    void computeItems();
+    return () => {
+      active = false;
+    };
+  }, [status, client, pairing, activeDraft.items, itemsSignature]);
+
+  // Fetch entry detail, paradigm forms, and accepted attestations for dictionary items.
+  const uniqueEntryIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of activeDraft.items) {
+      if (item.kind === "entry") set.add(item.entryId);
+    }
+    return Array.from(set);
+  }, [activeDraft.items]);
+
+  useEffect(() => {
+    if (status !== "ready" || !client || uniqueEntryIds.length === 0) return;
+    let active = true;
+
+    async function loadEntries() {
+      const missing = uniqueEntryIds.filter((id) => !(id in entryMeta));
+      if (missing.length === 0) return;
+      const updates: Record<string, EntryMeta> = {};
+      await Promise.all(
+        missing.map(async (entryId) => {
+          try {
+            const [entryEnv, parEnv, attEnv] = await Promise.all([
+              client!.entry(buildEntryRequest({ idOrLemma: entryId, withRunes: false })),
+              client!.paradigm(buildParadigmRequest(entryId)),
+              client!.attestations(entryId),
+            ]);
+            if (entryEnv.ok && "found" in entryEnv.result) {
+              updates[entryId] = {
+                detail: entryEnv.result.found,
+                paradigm: parEnv.ok ? parEnv.result : null,
+                attestations: attEnv.ok ? attEnv.result : null,
+              };
+            }
+          } catch {
+            // Skip failed lookups cleanly.
+          }
+        }),
+      );
+      if (active && Object.keys(updates).length > 0) {
+        setEntryMeta((prev) => ({ ...prev, ...updates }));
+      }
+    }
+
+    void loadEntries();
+    return () => {
+      active = false;
+    };
+  }, [status, client, uniqueEntryIds, entryMeta]);
+
+  async function handleAddFreeWord(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = freeText.trim();
+    if (!trimmed || !client || status !== "ready") return;
+    setFreeError(null);
+    try {
+      const env = await client.write(
+        buildWriteRequest({
+          textOrId: trimmed,
+          pairing,
+          separator: "none",
+          trace: false,
+          maxAlternatives: 0,
+        }),
+      );
+      if (!env.ok) {
+        setFreeError(env.error.message);
+        return;
+      }
+      addFreeItem(trimmed);
+      setFreeText("");
+      setFeedback(`Added "${trimmed}" (not in the dictionary).`);
+    } catch (err) {
+      setFreeError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function handleReplaceWithFree(itemId: string) {
+    const trimmed = replaceQuery.trim();
+    if (!trimmed || !client || status !== "ready") return;
+    setReplaceError(null);
+    try {
+      const env = await client.write(
+        buildWriteRequest({
+          textOrId: trimmed,
+          pairing,
+          separator: "none",
+          trace: false,
+          maxAlternatives: 0,
+        }),
+      );
+      if (!env.ok) {
+        setReplaceError(env.error.message);
+        return;
+      }
+      replaceItemWithFree(itemId, trimmed);
+      setReplacingItemId(null);
+      setReplaceQuery("");
+      setReplaceHits([]);
+    } catch (err) {
+      setReplaceError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  function handleSaveDraft() {
+    saveCurrentDraft();
+    setFeedback("Draft saved in this browser.");
+  }
+
+  function handleNewDraft() {
+    startNewDraft("");
+    setSearchParams({}, { replace: true });
+    setPendingDelete(false);
+    setFeedback("Started a new empty draft.");
+  }
+
+  function handleOpenDraft(id: string) {
+    if (!id) return;
+    selectDraft(id);
+    setSearchParams({ id }, { replace: true });
+    setPendingDelete(false);
+  }
+
+  function handleConfirmDelete() {
+    const removed = deleteDraft(activeDraft.id);
+    setPendingDelete(false);
+    if (removed) {
+      setDeletedUndo(removed);
+      setSearchParams({}, { replace: true });
+      setFeedback(`Deleted "${removed.name.trim() || "Untitled draft"}".`);
+    }
+  }
+
+  function handleUndoDelete() {
+    if (!deletedUndo) return;
+    restoreDraft(deletedUndo);
+    setSearchParams({ id: deletedUndo.id }, { replace: true });
+    setDeletedUndo(null);
+    setFeedback("Draft restored.");
+  }
+
+  const lines = useMemo(() => groupDraftIntoLines(activeDraft.items), [activeDraft.items]);
+  const sepChar = draftSeparatorChar(activeDraft.separator);
+
+  const renderedRuneLines = useMemo(
+    () =>
+      lines.map((line) =>
+        line
+          .map((item) => itemInfo[`${item.id}:${draftItemText(item)}`]?.runes ?? "")
+          .filter(Boolean)
+          .join(sepChar),
+      ),
+    [lines, itemInfo, sepChar],
+  );
+
+  const allRunesText = renderedRuneLines.join("\n");
+  const translitText = useMemo(
+    () => formatDraftTransliteration(activeDraft.items),
+    [activeDraft.items],
+  );
+  const totalRunes = useMemo(
+    () =>
+      activeDraft.items.reduce(
+        (sum, item) => sum + (itemInfo[`${item.id}:${draftItemText(item)}`]?.runeCount ?? 0),
+        0,
+      ),
+    [activeDraft.items, itemInfo],
+  );
+
+  const staveMap = useMemo(() => {
+    const map = new Map<string, StaveInfo>();
+    for (const item of activeDraft.items) {
+      const info = itemInfo[`${item.id}:${draftItemText(item)}`];
+      if (info?.stave) {
+        map.set(item.id, info.stave);
+      }
+    }
+    return map;
+  }, [activeDraft.items, itemInfo]);
+
+  const staveGroups = useMemo(
+    () => buildDraftStaveGroups(activeDraft.items, staveMap),
+    [activeDraft.items, staveMap],
+  );
+
+  const sharedInscriptions = useMemo(() => {
+    const byEntry = new Map<
+      string,
+      { label: string; attestations: readonly { inscription_id: string; signum: string }[] }
+    >();
+    for (const entryId of uniqueEntryIds) {
+      const loaded = entryMeta[entryId];
+      if (!loaded?.attestations) continue;
+      byEntry.set(entryId, {
+        label: renderLemma(loaded.detail.lemma, loaded.detail.label),
+        attestations: loaded.attestations.attestations,
+      });
+    }
+    return findSharedInscriptions(byEntry);
+  }, [uniqueEntryIds, entryMeta]);
+
+  const inscriptionsSource = useMemo(() => {
+    for (const entryId of uniqueEntryIds) {
+      const src = entryMeta[entryId]?.attestations?.source;
+      if (src) return src;
+    }
+    return meta?.info.inscriptions_pack?.source ?? null;
+  }, [uniqueEntryIds, entryMeta, meta]);
+
+  function getParadigmOptions(item: DraftItem) {
+    if (item.kind !== "entry") return [];
+    const loaded = entryMeta[item.entryId];
+    const options: { value: string; form: string; slot: string | null; label: string }[] = [];
+    const seen = new Set<string>();
+    if (loaded?.detail) {
+      const head = loaded.detail.lemma;
+      seen.add(head);
+      options.push({
+        value: `${head}\0`,
+        form: head,
+        slot: null,
+        label: `${normalizeLemmaForDisplay(head)} (headword)`,
+      });
+    }
+    if (loaded?.paradigm) {
+      for (const row of loaded.paradigm.rows) {
+        for (const f of row.forms) {
+          if (seen.has(f.form)) continue;
+          seen.add(f.form);
+          options.push({
+            value: `${f.form}\0${row.slot}`,
+            form: f.form,
+            slot: row.slot,
+            label: `${normalizeLemmaForDisplay(f.form)} (${row.slot})`,
+          });
+        }
+      }
+    }
+    if (!seen.has(item.form)) {
+      options.unshift({
+        value: `${item.form}\0${item.slot ?? ""}`,
+        form: item.form,
+        slot: item.slot,
+        label: normalizeLemmaForDisplay(item.form),
+      });
+    }
+    return options;
+  }
+
+  return (
+    <div className="draft-page">
+      <div className="draft-header">
+        <div className="draft-header-top">
+          <div>
+            <h1 className="draft-title">Draft inscription</h1>
+            <p className="draft-sub">
+              Compose a draft in Elder Futhark runes. Every draft is labeled reconstructed and stays
+              in this browser.
+            </p>
+          </div>
+          <div className="draft-toolbar">
+            {drafts.length > 0 && (
+              <select
+                className="draft-select"
+                aria-label="Open saved draft"
+                value={drafts.some((d) => d.id === activeDraft.id) ? activeDraft.id : ""}
+                onChange={(e) => handleOpenDraft(e.target.value)}
+              >
+                <option value="">Open saved draft...</option>
+                {drafts.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name.trim() || "Untitled draft"} ({d.items.length})
+                  </option>
+                ))}
+              </select>
+            )}
+            <button type="button" className="draft-btn" onClick={handleNewDraft}>
+              New draft
+            </button>
+            <button type="button" className="draft-btn draft-btn-primary" onClick={handleSaveDraft}>
+              Save draft
+            </button>
+            {drafts.some((d) => d.id === activeDraft.id) && !pendingDelete && (
+              <button
+                type="button"
+                className="draft-btn draft-btn-danger"
+                onClick={() => setPendingDelete(true)}
+              >
+                Delete draft
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="draft-toolbar">
+          <input
+            type="text"
+            className="draft-name-input"
+            aria-label="Draft name"
+            placeholder="Name this draft (optional)"
+            value={activeDraft.name}
+            onChange={(e) => renameDraft(e.target.value)}
+          />
+          {activeDraft.items.length > 0 && (
+            <>
+              <CopyButton label="Copy runes" ariaLabel="Copy runes" text={allRunesText} />
+              <CopyButton
+                label="Copy transliteration"
+                ariaLabel="Copy transliteration"
+                text={translitText}
+              />
+            </>
+          )}
+        </div>
+      </div>
+
+      {pendingDelete && (
+        <div className="draft-status-banner draft-status-error" role="alert">
+          <span>
+            Delete &ldquo;{activeDraft.name.trim() || "Untitled draft"}&rdquo;?
+          </span>
+          <div className="draft-toolbar">
+            <button
+              type="button"
+              className="draft-btn draft-btn-primary"
+              onClick={handleConfirmDelete}
+            >
+              Confirm delete
+            </button>
+            <button type="button" className="draft-btn" onClick={() => setPendingDelete(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {(feedback || deletedUndo) && (
+        <div className="draft-status-banner" role="status" aria-live="polite">
+          <span>{feedback}</span>
+          {deletedUndo && (
+            <button type="button" className="draft-btn" onClick={handleUndoDelete}>
+              Undo delete
+            </button>
+          )}
+        </div>
+      )}
+
+      <section className="rune-panel draft-preview-panel" aria-label="Draft preview">
+        <div className="draft-sep-group" role="group" aria-label="Word separator">
+          <span className="draft-sep-label">Separator</span>
+          {DRAFT_SEPARATORS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={activeDraft.separator === opt.value}
+              className={
+                activeDraft.separator === opt.value ? "draft-btn draft-btn-active" : "draft-btn"
+              }
+              onClick={() => setSeparator(opt.value)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {activeDraft.items.length === 0 ? (
+          <p className="draft-muted">
+            Add words from the dictionary below, from an entry page, from the Compare page, or type
+            a name or word not in the dictionary.
+          </p>
+        ) : (
+          <div className="draft-preview-lines">
+            <div className="draft-preview-runes runes" aria-label="Draft runes">
+              {renderedRuneLines.map((line, idx) => (
+                <div key={idx}>{line || "…"}</div>
+              ))}
+            </div>
+            <div className="draft-preview-translit" aria-label="Draft transliteration">
+              {translitText}
+            </div>
+          </div>
+        )}
+
+        <div className="draft-preview-meta">
+          <span className="pill pill-reconstructed">reconstructed</span>
+          <span aria-label="Rune count">
+            {totalRunes} {totalRunes === 1 ? "rune" : "runes"} (without separators)
+          </span>
+        </div>
+      </section>
+
+      <section className="draft-add-grid" aria-label="Add words to draft">
+        <div className="card draft-add-panel">
+          <h2 className="section-heading">Add dictionary word</h2>
+          <input
+            type="text"
+            className="draft-text-input"
+            aria-label="Search dictionary word to add"
+            placeholder="Search a lemma or meaning..."
+            value={dictQuery}
+            onChange={(e) => {
+              setDictQuery(e.target.value);
+              if (!e.target.value.trim()) setDictHits([]);
+            }}
+          />
+          {dictQuery.trim() && dictHits.length > 0 && (
+            <ul className="draft-suggestions" aria-label="Dictionary matches">
+              {dictHits.map((hit) => {
+                const display = renderLemma(hit.lemma, hit.label);
+                return (
+                  <li key={hit.entry_id} className="draft-suggestion-row">
+                    <div>
+                      <span className="lemma">{display}</span>{" "}
+                      <LabelPill label={hit.label} showInscriptions={false} />
+                    </div>
+                    <button
+                      type="button"
+                      className="draft-btn"
+                      onClick={() => {
+                        addEntryItem({ entryId: hit.entry_id, form: hit.lemma, slot: null });
+                        setDictQuery("");
+                        setDictHits([]);
+                      }}
+                    >
+                      Add
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="card draft-add-panel">
+          <h2 className="section-heading">Add word not in dictionary</h2>
+          <form
+            className="draft-add-form"
+            onSubmit={(e) => {
+              void handleAddFreeWord(e);
+            }}
+          >
+            <input
+              type="text"
+              className="draft-text-input"
+              aria-label="Name or word not in dictionary"
+              placeholder="e.g. hlewagastiz"
+              value={freeText}
+              onChange={(e) => {
+                setFreeText(e.target.value);
+                if (freeError) setFreeError(null);
+              }}
+            />
+            <button
+              type="submit"
+              className="draft-btn draft-btn-primary"
+              disabled={!freeText.trim() || status !== "ready"}
+            >
+              Add word
+            </button>
+          </form>
+          {freeError && (
+            <div className="draft-status-banner draft-status-error" role="alert">
+              {freeError}
+            </div>
+          )}
+          <p className="draft-muted">
+            Marked &ldquo;not in the dictionary&rdquo;. Uses the engine spelling rules without a
+            meaning or attested label.
+          </p>
+        </div>
+      </section>
+
+      <section className="card" aria-label="Draft words">
+        <h2 className="section-heading">Words ({activeDraft.items.length})</h2>
+        {activeDraft.items.length === 0 ? (
+          <p className="draft-muted">No words in this draft yet.</p>
+        ) : (
+          <ol className="draft-cards">
+            {activeDraft.items.map((item, idx) => {
+              const text = draftItemText(item);
+              const info = itemInfo[`${item.id}:${text}`];
+              const entry = item.kind === "entry" ? entryMeta[item.entryId] : undefined;
+              const options = getParadigmOptions(item);
+              const staveLabel = info?.stave
+                ? info.stave.kind === "vowel"
+                  ? "vowel"
+                  : info.stave.value
+                : null;
+
+              return (
+                <li key={item.id} className="draft-word-card">
+                  <div className="draft-word-card-head">
+                    <div className="draft-word-card-title">
+                      <span className="draft-word-form">
+                        {normalizeLemmaForDisplay(text)}
+                      </span>
+                      {item.kind === "entry" ? (
+                        entry ? (
+                          <LabelPill label={entry.detail.label} showInscriptions={false} />
+                        ) : null
+                      ) : (
+                        <span className="pill pill-mixed">not in the dictionary</span>
+                      )}
+                      {info?.runes && <span className="runes">{info.runes}</span>}
+                    </div>
+
+                    <div className="draft-word-controls">
+                      <button
+                        type="button"
+                        className="draft-btn"
+                        aria-label={`Move ${normalizeLemmaForDisplay(text)} earlier`}
+                        disabled={idx === 0}
+                        onClick={() => moveItem(item.id, -1)}
+                      >
+                        Up
+                      </button>
+                      <button
+                        type="button"
+                        className="draft-btn"
+                        aria-label={`Move ${normalizeLemmaForDisplay(text)} later`}
+                        disabled={idx === activeDraft.items.length - 1}
+                        onClick={() => moveItem(item.id, 1)}
+                      >
+                        Down
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={item.lineBreakAfter}
+                        className={item.lineBreakAfter ? "draft-btn draft-btn-active" : "draft-btn"}
+                        onClick={() => toggleLineBreak(item.id)}
+                      >
+                        New line after
+                      </button>
+                      <button
+                        type="button"
+                        className="draft-btn"
+                        onClick={() => {
+                          if (replacingItemId === item.id) {
+                            setReplacingItemId(null);
+                            setReplaceQuery("");
+                            setReplaceHits([]);
+                            setReplaceError(null);
+                          } else {
+                            setReplacingItemId(item.id);
+                            setReplaceQuery("");
+                            setReplaceHits([]);
+                            setReplaceError(null);
+                          }
+                        }}
+                      >
+                        Try here instead
+                      </button>
+                      <button
+                        type="button"
+                        className="draft-btn draft-btn-danger"
+                        aria-label={`Remove ${normalizeLemmaForDisplay(text)}`}
+                        onClick={() => removeItem(item.id)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="draft-word-meta">
+                    {item.kind === "entry" && entry && (
+                      <>
+                        <span>{entry.detail.senses[0]?.glosses[0]?.text ?? ""}</span>
+                        <Link to={entryHref(item.entryId)}>
+                          {renderLemma(entry.detail.lemma, entry.detail.label)}
+                        </Link>
+                      </>
+                    )}
+                    {info && (
+                      <span>
+                        {info.runeCount} {info.runeCount === 1 ? "rune" : "runes"}
+                      </span>
+                    )}
+                    {staveLabel && <span>stave: {staveLabel}</span>}
+                    {item.kind === "entry" && options.length > 0 && (
+                      <select
+                        className="draft-select"
+                        aria-label={`Form for ${normalizeLemmaForDisplay(text)}`}
+                        value={`${item.form}\0${item.slot ?? ""}`}
+                        onChange={(e) => {
+                          const picked = options.find((opt) => opt.value === e.target.value);
+                          if (picked) {
+                            updateItemForm(item.id, picked.form, picked.slot);
+                          }
+                        }}
+                      >
+                        {options.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
+                  {replacingItemId === item.id && (
+                    <div className="draft-replace-box">
+                      <div className="draft-add-form">
+                        <input
+                          type="text"
+                          className="draft-text-input"
+                          aria-label="Replacement word"
+                          placeholder="Search dictionary or type a word..."
+                          value={replaceQuery}
+                          onChange={(e) => {
+                            setReplaceQuery(e.target.value);
+                            if (replaceError) setReplaceError(null);
+                            if (!e.target.value.trim()) setReplaceHits([]);
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="draft-btn"
+                          disabled={!replaceQuery.trim()}
+                          onClick={() => {
+                            void handleReplaceWithFree(item.id);
+                          }}
+                        >
+                          Use as typed
+                        </button>
+                      </div>
+                      {replaceError && (
+                        <div className="draft-status-banner draft-status-error" role="alert">
+                          {replaceError}
+                        </div>
+                      )}
+                      {replaceQuery.trim() && replaceHits.length > 0 && (
+                        <ul className="draft-suggestions">
+                          {replaceHits.map((hit) => {
+                            const display = renderLemma(hit.lemma, hit.label);
+                            return (
+                              <li key={hit.entry_id} className="draft-suggestion-row">
+                                <span className="lemma">{display}</span>
+                                <button
+                                  type="button"
+                                  className="draft-btn"
+                                  onClick={() => {
+                                    replaceItemWithEntry(item.id, {
+                                      entryId: hit.entry_id,
+                                      form: hit.lemma,
+                                      slot: null,
+                                    });
+                                    setReplacingItemId(null);
+                                    setReplaceQuery("");
+                                    setReplaceHits([]);
+                                  }}
+                                >
+                                  Use
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+
+      <section className="card" aria-label="Sound">
+        <h2 className="section-heading">Sound</h2>
+        {staveGroups.length === 0 ? (
+          <p className="draft-muted">
+            No two words in this draft share an alliterative stave yet.
+          </p>
+        ) : (
+          <ul className="draft-list">
+            {staveGroups.map((group) => (
+              <li key={group.key}>
+                Alliterate together on <strong>{group.label}</strong>:{" "}
+                {group.items.map((x) => normalizeLemmaForDisplay(x.text)).join(", ")}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="card" aria-label="Real inscriptions that share these words">
+        <h2 className="section-heading">Real inscriptions that share these words</h2>
+        {sharedInscriptions.length === 0 ? (
+          <p className="draft-muted">
+            No inscription in the loaded pack attests two or more words from this draft.
+          </p>
+        ) : (
+          <ul className="draft-list">
+            {sharedInscriptions.map((match) => (
+              <li key={match.inscriptionId}>
+                <Link to={inscriptionHref(match.inscriptionId)}>{match.signum}</Link>: shares{" "}
+                {match.matchedWords.join(", ")}
+              </li>
+            ))}
+          </ul>
+        )}
+        {sharedInscriptions.length > 0 && (
+          <RundataAttribution source={inscriptionsSource} />
+        )}
+      </section>
+    </div>
+  );
+}

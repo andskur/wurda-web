@@ -75,6 +75,35 @@ export function replaceCompareWord(
   return next.slice(0, MAX_COMPARE_WORDS);
 }
 
+function humanClass(cls: string | null): string | null {
+  if (!cls) return null;
+  if (cls.startsWith("noun.")) {
+    const rest = cls.slice("noun.".length);
+    if (rest.startsWith("root.")) {
+      return `root-${rest.slice("root.".length)} stem`;
+    }
+    if (rest === "root") return "root stem";
+    const stem = rest.replace(/\.(m|f|n)$/, "");
+    return `${stem}-stem`;
+  }
+  if (cls.startsWith("adj.")) {
+    return `${cls.slice("adj.".length)}-stem`;
+  }
+  if (cls.startsWith("verb.")) {
+    const rest = cls.slice("verb.".length);
+    if (rest.startsWith("st.")) return `strong class ${rest.slice("st.".length)}`;
+    if (rest.startsWith("st-j.") && rest.length > "st-j.".length) {
+      return `strong class ${rest.slice("st-j.".length)}, j-present`;
+    }
+    if (rest.startsWith("wk.")) return `weak class ${rest.slice("wk.".length)}`;
+    if (rest === "pp") return "preterite-present";
+    if (rest === "irreg") return "irregular";
+    return rest;
+  }
+  if (cls === "pron") return null;
+  return cls.startsWith("pron.") ? cls.slice("pron.".length) : cls;
+}
+
 function formatGender(gender: CompareWord["gender"]): string | null {
   if (!gender) return null;
   if (gender === "masc") return "masculine";
@@ -86,8 +115,9 @@ function formatGender(gender: CompareWord["gender"]): string | null {
 export function formatCompareClass(word: Pick<CompareWord, "pos" | "gender" | "class">): string {
   const parts: string[] = [];
   const genderLabel = formatGender(word.gender);
+  const classLabel = humanClass(word.class);
   if (genderLabel) parts.push(genderLabel);
-  if (word.class) parts.push(word.class);
+  if (classLabel) parts.push(classLabel);
   if (parts.length > 0) return parts.join(", ");
   return word.pos;
 }
