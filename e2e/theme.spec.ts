@@ -206,6 +206,17 @@ const VIEWS: ViewSpec[] = [
     },
   },
   {
+    name: "draft",
+    open: async (page) => {
+      await page.goto("/draft");
+      await waitForPackReady(page);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Draft inscription");
+      await page.getByLabel("Name or word not in dictionary").fill("harjaz");
+      await page.getByRole("button", { name: "Add word" }).click();
+      await expect(page.getByLabel("Draft words")).toContainText("harjaz");
+    },
+  },
+  {
     name: "about",
     open: async (page) => {
       await page.goto("/about");

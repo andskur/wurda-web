@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -16,7 +17,12 @@ import {
   serializeExport,
   type ImportResult,
 } from "../lib/exportImport";
-import { readStoredData, writeStoredData, type SavedWordRecord } from "../lib/storage";
+import {
+  readStoredData,
+  subscribeStoredData,
+  writeStoredData,
+  type SavedWordRecord,
+} from "../lib/storage";
 
 interface SavedContextValue {
   savedWords: SavedWordRecord[];
@@ -43,6 +49,12 @@ export function SavedProvider({ children }: { children: ReactNode }) {
   const refreshFromStorage = useCallback(() => {
     const data = readStoredData();
     setSnapshot({ savedWords: data.savedWords, drafts: data.drafts });
+  }, []);
+
+  useEffect(() => {
+    return subscribeStoredData((data) => {
+      setSnapshot({ savedWords: data.savedWords, drafts: data.drafts });
+    });
   }, []);
 
   const savedIdSet = useMemo(

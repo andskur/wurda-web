@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 import { normalizeLemmaForDisplay } from "../lib/format";
 
+import { useDraft } from "../context/DraftContext";
 import { useWurda } from "../context/WurdaContext";
 import {
   buildParadigmView,
@@ -25,11 +26,17 @@ function FormCell({
   showRunes,
   pairing,
   runeCache,
+  entryId,
+  slotLabel,
+  onAddForm,
 }: {
   forms: ParadigmForm[];
   showRunes: boolean;
   pairing?: string;
   runeCache: Record<string, CachedRune>;
+  entryId?: string;
+  slotLabel?: string;
+  onAddForm?: (entryId: string, form: string, slot: string | null) => void;
 }) {
   if (forms.length === 0) return <span className="muted-dash">–</span>;
 
@@ -43,17 +50,31 @@ function FormCell({
   return (
     <div className="form-cell">
       <div className="form-line">
-        {forms.map((f, idx) => (
-          <Fragment key={`${f.form}\0${idx}`}>
-            {idx > 0 && ", "}
-            <span className="form-word lemma" title={`Origin: ${f.origin}`}>
-              {normalizeLemmaForDisplay(f.form)}
-            </span>
-            {f.label.kind === "attested" && (
-              <span className="pill pill-attested form-attested-tag">attested</span>
-            )}
-          </Fragment>
-        ))}
+        {forms.map((f, idx) => {
+          const display = normalizeLemmaForDisplay(f.form);
+          return (
+            <Fragment key={`${f.form}\0${idx}`}>
+              {idx > 0 && ", "}
+              <span className="form-word lemma" title={`Origin: ${f.origin}`}>
+                {display}
+              </span>
+              {entryId && onAddForm && (
+                <button
+                  type="button"
+                  className="draft-add-btn"
+                  aria-label={`Add ${display} to draft`}
+                  title={`Add ${display} to draft`}
+                  onClick={() => onAddForm(entryId, f.form, slotLabel ?? null)}
+                >
+                  +
+                </button>
+              )}
+              {f.label.kind === "attested" && (
+                <span className="pill pill-attested form-attested-tag">attested</span>
+              )}
+            </Fragment>
+          );
+        })}
       </div>
       {entries !== null && (
         <div className="form-runes runes">
@@ -79,8 +100,12 @@ function TableLabelBadge({ kind }: { kind: "reconstructed" | "attested" | null }
   return <span className={`pill pill-${kind}`}>{kind}</span>;
 }
 
-export function ParadigmTable({ rows }: { rows: ParadigmRow[] }) {
+export function ParadigmTable({ rows, entryId }: { rows: ParadigmRow[]; entryId?: string }) {
   const { client, meta } = useWurda();
+  const { addEntryItem } = useDraft();
+  const handleAddForm = (id: string, form: string, slot: string | null) => {
+    addEntryItem({ entryId: id, form, slot });
+  };
   const pairing = meta?.pairings[0]?.id;
   const [showRunes, setShowRunes] = useState(false);
   const [runeCache, setRuneCache] = useState<Record<string, CachedRune>>({});
@@ -226,6 +251,9 @@ export function ParadigmTable({ rows }: { rows: ParadigmRow[] }) {
                   showRunes={showRunes}
                   pairing={pairing}
                   runeCache={runeCache}
+                  entryId={entryId}
+                  slotLabel={item.label}
+                  onAddForm={handleAddForm}
                 />
               </dd>
             </div>
@@ -270,6 +298,9 @@ export function ParadigmTable({ rows }: { rows: ParadigmRow[] }) {
                             showRunes={showRunes}
                             pairing={pairing}
                             runeCache={runeCache}
+                            entryId={entryId}
+                            slotLabel={`${block.title ? `${block.title} · ` : ""}${row.label} ${block.columns[colIdx]}`}
+                            onAddForm={handleAddForm}
                           />
                         </td>
                       ))}
@@ -313,6 +344,9 @@ export function ParadigmTable({ rows }: { rows: ParadigmRow[] }) {
                         showRunes={showRunes}
                         pairing={pairing}
                         runeCache={runeCache}
+                        entryId={entryId}
+                        slotLabel={row.slot}
+                        onAddForm={handleAddForm}
                       />
                     </td>
                   </tr>

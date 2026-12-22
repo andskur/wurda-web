@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 
+import { useDraft } from "../context/DraftContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
+import { DraftBar } from "./DraftBar";
 import { ErrorBanner } from "./ErrorBanner";
 import { TabStrip } from "./TabStrip";
 
@@ -19,14 +21,17 @@ const NAV_ITEMS = [
 ] as const;
 
 export function Layout({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
   const { status, error, meta } = useWurda();
   const { storageWarning } = useTabs();
   const { totalCount } = useSaved();
+  const { activeDraft } = useDraft();
   const primaryPack = meta?.info.packs[0] ?? null;
   const totalEntries = meta?.info.packs.reduce((sum, p) => sum + p.counts.entries, 0) ?? 0;
+  const showDraftBar = pathname !== "/draft" && activeDraft.items.length > 0;
 
   return (
-    <div className="app-shell">
+    <div className={showDraftBar ? "app-shell app-shell-with-draft-bar" : "app-shell"}>
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
@@ -107,6 +112,8 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </footer>
+
+      <DraftBar />
     </div>
   );
 }

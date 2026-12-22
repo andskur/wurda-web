@@ -69,11 +69,11 @@ describe("compare helpers", () => {
   });
 
   it("formats class, rime, attestations, and shared stave groups", () => {
-    const w1 = makeWord({ entry_id: "gem-pro/harjaz-1", lemma: "harjaz" });
+    const w1 = makeWord({ entry_id: "gem-pro/harjaz-1", lemma: "harjaz", class: "noun.ja.m" });
     const w2 = makeWord({
       entry_id: "gem-pro/hrabnaz-1",
       lemma: "hrabnaz",
-      class: "a-stem",
+      class: "noun.a.m",
       rime: { nucleus: "a", coda: "bn", total: 6 },
     });
     const w3 = makeWord({

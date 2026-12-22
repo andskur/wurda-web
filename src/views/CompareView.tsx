@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { RundataAttribution } from "../components/RundataAttribution";
+import { useDraft } from "../context/DraftContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
@@ -49,6 +50,7 @@ export function CompareView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { status, client, meta } = useWurda();
   const { savedWords } = useSaved();
+  const { addEntryItem } = useDraft();
   const { setActiveTabTitle } = useTabs();
 
   const wordsParam = searchParams.get("words");
@@ -570,14 +572,30 @@ export function CompareView() {
                       }
                       return (
                         <td key={word.entry_id}>
-                          {forms.map((form, idx) => (
-                            <Fragment key={`${form}\0${idx}`}>
-                              {idx > 0 && ", "}
-                              <span className="compare-form-item lemma">
-                                {normalizeLemmaForDisplay(form)}
-                              </span>
-                            </Fragment>
-                          ))}
+                          {forms.map((form, idx) => {
+                            const display = normalizeLemmaForDisplay(form);
+                            return (
+                              <Fragment key={`${form}\0${idx}`}>
+                                {idx > 0 && ", "}
+                                <span className="compare-form-item lemma">{display}</span>
+                                <button
+                                  type="button"
+                                  className="draft-add-btn"
+                                  aria-label={`Add ${display} to draft`}
+                                  title={`Add ${display} to draft`}
+                                  onClick={() =>
+                                    addEntryItem({
+                                      entryId: word.entry_id,
+                                      form,
+                                      slot: row.label,
+                                    })
+                                  }
+                                >
+                                  +
+                                </button>
+                              </Fragment>
+                            );
+                          })}
                         </td>
                       );
                     })}

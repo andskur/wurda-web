@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   EXPORT_FORMAT,
   EXPORT_VERSION,
+  MAX_IMPORT_BYTES,
+  MAX_IMPORT_WORDS,
   formatImportSummary,
   parseAndMergeImport,
   serializeExport,
@@ -125,6 +127,21 @@ describe("exportImport", () => {
           format: EXPORT_FORMAT,
           version: EXPORT_VERSION,
           savedWords: [{ entryId: "", savedAt: "2026-12-22T00:00:00Z" }],
+          drafts: [],
+        }),
+        base,
+      ).ok,
+    ).toBe(false);
+    expect(parseAndMergeImport(" ".repeat(MAX_IMPORT_BYTES + 1), base).ok).toBe(false);
+    expect(
+      parseAndMergeImport(
+        JSON.stringify({
+          format: EXPORT_FORMAT,
+          version: EXPORT_VERSION,
+          savedWords: Array.from({ length: MAX_IMPORT_WORDS + 1 }, (_, i) => ({
+            entryId: `gem-pro/w-${i}`,
+            savedAt: "2026-12-22T00:00:00Z",
+          })),
           drafts: [],
         }),
         base,
