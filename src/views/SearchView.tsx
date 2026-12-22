@@ -6,8 +6,28 @@ import { LabelPill } from "../components/LabelPill";
 import { RundataAttribution } from "../components/RundataAttribution";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
-import { entryHref, formatPosLine, formatSlotChips, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
-import { buildAnalyseRequest, buildSearchRequest } from "../lib/requests";
+import { BY_MEANING_GROUPS, CARVED_IN_RUNES, SEARCH_TRY_CHIPS } from "../lib/featured";
+import {
+  entryHref,
+  formatPosLine,
+  formatSlotChips,
+  normalizeLemmaForDisplay,
+  renderLemma,
+  scriptFontClass,
+} from "../lib/format";
+import { formatDatingEn, inscriptionHref, splitBySpan } from "../lib/inscriptionsFormat";
+import { buildAnalyseRequest, buildEntryRequest, buildSearchRequest } from "../lib/requests";
+import {
+  extractCarvedEvidence,
+  filterDefined,
+  filterWordOfTheDayPool,
+  findShorterPrefixHits,
+  pickLivingDescendants,
+  pickWordOfTheDay,
+  type CarvedEvidence,
+  type ShorterPrefixResult,
+  type SimpleDescendant,
+} from "../lib/searchEmpty";
 import {
   formatMatchReason,
   getAvailableLanguages,
@@ -15,10 +35,11 @@ import {
   toSearchParams,
   type SearchQueryState,
 } from "../lib/searchHelpers";
+import { indexLetterForLemma } from "../lib/wordIndex";
 import "../styles/search.css";
 import type {
   AnalyseResult,
-  SearchHit,
+  EntryDetail,
   SearchMode,
   SearchResult,
 } from "../wasm/pkg/web/types";
@@ -31,19 +52,48 @@ interface QueryOutcome {
   error: { code: string; message: string } | null;
 }
 
+interface WordOfTheDayData {
+  entry: EntryDetail;
+  evidence: CarvedEvidence;
+  descendants: SimpleDescendant[];
+}
+
+interface CarvedCardData {
+  entry: EntryDetail;
+  evidence: CarvedEvidence;
+}
+
+interface MeaningGroupData {
+  name: string;
+  entries: EntryDetail[];
+}
+
+interface EmptyScreenData {
+  wordOfTheDay: WordOfTheDayData | null;
+  carved: CarvedCardData[];
+  meaningGroups: MeaningGroupData[];
+}
+
+interface CloseHitsState {
+  key: string;
+  result: ShorterPrefixResult | null;
+}
+
+function primaryGloss(entry: EntryDetail): string {
+  return entry.senses[0]?.glosses[0]?.text ?? "";
+}
+
 function SearchForm({
   initial,
   languages,
   disabled,
   hasInscriptions,
-  examples,
   onSubmit,
 }: {
   initial: SearchQueryState;
   languages: string[];
   disabled: boolean;
   hasInscriptions: boolean;
-  examples: SearchHit[];
   onSubmit: (next: SearchQueryState) => void;
 }) {
   const [inputQ, setInputQ] = useState(initial.q);
@@ -129,23 +179,60 @@ function SearchForm({
           </label>
         </div>
 
-        {examples.length > 0 && (
-          <div className="example-links">
-            <span>Examples from pack:</span>
-            {examples.map((hit) => (
-              <Link
-                key={hit.entry_id}
-                to={`/?${toSearchParams({ q: hit.lemma, mode: "auto", lang, typos, attestedOnly }).toString()}`}
-                className="example-btn"
-                draggable={false}
-              >
-                {renderLemma(hit.lemma, hit.label)}
-              </Link>
-            ))}
-          </div>
-        )}
+        <div className="example-links" aria-label="Try searches">
+          <span>Try:</span>
+          {SEARCH_TRY_CHIPS.map((chip) => (
+            <Link
+              key={chip.query}
+              to={`/?${toSearchParams({ q: chip.query, mode: "auto", lang, typos, attestedOnly: false }).toString()}`}
+              className="example-btn"
+              title={`Search by ${chip.hint}`}
+              draggable={false}
+            >
+              {chip.label}
+            </Link>
+          ))}
+        </div>
       </div>
     </form>
+  );
+}
+
+function RunicEvidencePanel({ evidence }: { evidence: CarvedEvidence }) {
+  const runeParts = evidence.runes ? splitBySpan(evidence.runes, evidence.tokenRunesSpan) : null;
+  const translitParts = evidence.transliteration
+    ? splitBySpan(evidence.transliteration, evidence.tokenSpan)
+    : null;
+
+  return (
+    <div className="rune-panel search-wotd-runes">
+      {evidence.runes && (
+        <div className="search-wotd-runic-line">
+          {runeParts ? (
+            <>
+              {runeParts.before}
+              <mark className="inscription-highlight">{runeParts.match}</mark>
+              {runeParts.after}
+            </>
+          ) : (
+            evidence.runes
+          )}
+        </div>
+      )}
+      {evidence.transliteration && (
+        <div className="search-wotd-translit">
+          {translitParts ? (
+            <>
+              {translitParts.before}
+              <mark className="inscription-highlight">{translitParts.match}</mark>
+              {translitParts.after}
+            </>
+          ) : (
+            evidence.transliteration
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -160,30 +247,94 @@ export function SearchView() {
   const shouldSearch = Boolean(trimmedQuery) || activeQuery.attestedOnly;
   const queryKey = `${trimmedQuery}\0${activeQuery.mode}\0${activeQuery.lang}\0${activeQuery.typos}\0${activeQuery.attestedOnly}`;
 
-  const [examples, setExamples] = useState<SearchHit[]>([]);
+  const [emptyData, setEmptyData] = useState<EmptyScreenData | null>(null);
   const [outcome, setOutcome] = useState<QueryOutcome | null>(null);
+  const [closeHitsState, setCloseHitsState] = useState<CloseHitsState | null>(null);
   const languages = getAvailableLanguages(meta?.info ?? null);
 
   useEffect(() => {
-    if (status !== "ready" || !client) return;
+    if (shouldSearch || status !== "ready" || !client) return;
     let active = true;
-    void client.search(buildSearchRequest({ query: "a", mode: "headword", limit: 20 })).then((env) => {
-      if (active && env.ok) {
-        const seen = new Set<string>();
-        const unique: SearchHit[] = [];
-        for (const hit of env.result.hits) {
-          if (hit.lemma.length < 3 || seen.has(hit.lemma)) continue;
-          seen.add(hit.lemma);
-          unique.push(hit);
-          if (unique.length >= 4) break;
-        }
-        setExamples(unique);
-      }
-    });
+
+    async function loadEmptyScreen() {
+      if (!client) return;
+
+      const wotdPromise = hasInscriptions
+        ? client
+            .search(buildSearchRequest({ query: "", attestedOnly: true, limit: 100 }))
+            .then(async (env): Promise<WordOfTheDayData | null> => {
+              if (!env.ok) return null;
+              const pool = filterWordOfTheDayPool(env.result.hits);
+              const picked = pickWordOfTheDay(pool);
+              if (!picked) return null;
+              const entryEnv = await client.entry(buildEntryRequest({ idOrLemma: picked.entry_id }));
+              if (!entryEnv.ok || !("found" in entryEnv.result)) return null;
+              const detail = entryEnv.result.found;
+              const firstAtt = detail.attestations?.[0];
+              if (!firstAtt) return null;
+              const insEnv = await client.inscription(firstAtt.inscription_id);
+              if (!insEnv.ok) return null;
+              return {
+                entry: detail,
+                evidence: extractCarvedEvidence(detail, insEnv.result),
+                descendants: pickLivingDescendants(detail.etymology.descendants, 5),
+              };
+            })
+            .catch(() => null)
+        : Promise.resolve(null);
+
+      const carvedPromise = hasInscriptions
+        ? Promise.all(
+            CARVED_IN_RUNES.map(async (item): Promise<CarvedCardData | null> => {
+              try {
+                const [entryEnv, insEnv] = await Promise.all([
+                  client.entry(buildEntryRequest({ idOrLemma: item.entryId })),
+                  client.inscription(item.signum),
+                ]);
+                if (!entryEnv.ok || !("found" in entryEnv.result) || !insEnv.ok) return null;
+                return {
+                  entry: entryEnv.result.found,
+                  evidence: extractCarvedEvidence(entryEnv.result.found, insEnv.result),
+                };
+              } catch {
+                return null;
+              }
+            }),
+          ).then(filterDefined)
+        : Promise.resolve([]);
+
+      const groupsPromise = Promise.all(
+        BY_MEANING_GROUPS.map(async (group): Promise<MeaningGroupData | null> => {
+          const resolved = await Promise.all(
+            group.entryIds.map(async (id): Promise<EntryDetail | null> => {
+              try {
+                const env = await client.entry(buildEntryRequest({ idOrLemma: id }));
+                if (!env.ok || !("found" in env.result)) return null;
+                return env.result.found;
+              } catch {
+                return null;
+              }
+            }),
+          );
+          const entries = filterDefined(resolved);
+          return entries.length > 0 ? { name: group.name, entries } : null;
+        }),
+      ).then(filterDefined);
+
+      const [wordOfTheDay, carved, meaningGroups] = await Promise.all([
+        wotdPromise,
+        carvedPromise,
+        groupsPromise,
+      ]);
+      if (!active) return;
+      setEmptyData({ wordOfTheDay, carved, meaningGroups });
+    }
+
+    void loadEmptyScreen();
     return () => {
       active = false;
     };
-  }, [status, client]);
+  }, [shouldSearch, status, client, hasInscriptions]);
 
   useEffect(() => {
     if (!shouldSearch || status !== "ready" || !client) return;
@@ -252,8 +403,45 @@ export function SearchView() {
 
   const current = shouldSearch && outcome?.key === queryKey ? outcome : null;
   const searching = shouldSearch && status === "ready" && !current;
+  const noResultsWithQuery = Boolean(
+    current?.result && current.result.hits.length === 0 && trimmedQuery,
+  );
+
+  useEffect(() => {
+    if (!noResultsWithQuery || status !== "ready" || !client) return;
+    let active = true;
+    void findShorterPrefixHits(trimmedQuery, async (prefix) => {
+      const env = await client.search(
+        buildSearchRequest({
+          query: prefix,
+          language: activeQuery.lang || undefined,
+          mode: "headword",
+          typos: false,
+          limit: 5,
+          attestedOnly: activeQuery.attestedOnly,
+        }),
+      );
+      return env.ok ? env.result.hits : [];
+    })
+      .then((res) => {
+        if (active) setCloseHitsState({ key: queryKey, result: res });
+      })
+      .catch(() => {
+        if (active) setCloseHitsState({ key: queryKey, result: null });
+      });
+    return () => {
+      active = false;
+    };
+  }, [noResultsWithQuery, status, client, queryKey, trimmedQuery, activeQuery.lang, activeQuery.attestedOnly]);
+
+  const closeHits =
+    noResultsWithQuery && closeHitsState?.key === queryKey ? closeHitsState.result : null;
   const hasAttestedHit = Boolean(current?.result?.hits.some((h) => h.label.kind === "attested"));
-  const showRundataCredit = Boolean(inscriptionsPack && (activeQuery.attestedOnly || hasAttestedHit));
+  const hasAttestedCloseHit = Boolean(closeHits?.hits.some((h) => h.label.kind === "attested"));
+  const showRundataCredit = Boolean(
+    inscriptionsPack && (activeQuery.attestedOnly || hasAttestedHit || hasAttestedCloseHit),
+  );
+  const browseLetter = trimmedQuery ? indexLetterForLemma(trimmedQuery) : "";
 
   return (
     <div className="search-page">
@@ -265,9 +453,166 @@ export function SearchView() {
         languages={languages}
         disabled={status !== "ready"}
         hasInscriptions={hasInscriptions}
-        examples={examples}
         onSubmit={(next) => setSearchParams(toSearchParams(next))}
       />
+
+      {!shouldSearch && emptyData && (
+        <div className="search-discover">
+          {emptyData.wordOfTheDay && (
+            <section className="card search-wotd-card" aria-label="Word of the day">
+              <div className="search-wotd-head">
+                <div className="search-wotd-title-wrap">
+                  <h2 className="section-heading">Word of the day</h2>
+                  <div className="search-wotd-lemma-row">
+                    <Link
+                      to={entryHref(emptyData.wordOfTheDay.entry.id)}
+                      className="search-wotd-lemma"
+                      draggable={false}
+                    >
+                      {renderLemma(
+                        emptyData.wordOfTheDay.entry.lemma,
+                        emptyData.wordOfTheDay.entry.label,
+                      )}
+                    </Link>
+                    <LabelPill label={emptyData.wordOfTheDay.entry.label} showInscriptions={false} />
+                  </div>
+                  <p className="search-wotd-gloss">{primaryGloss(emptyData.wordOfTheDay.entry)}</p>
+                  <p className="search-hit-meta">
+                    {formatPosLine(
+                      emptyData.wordOfTheDay.entry.pos,
+                      emptyData.wordOfTheDay.entry.gender,
+                      emptyData.wordOfTheDay.entry.class,
+                    )}
+                  </p>
+                </div>
+                <Link
+                  to={entryHref(emptyData.wordOfTheDay.entry.id)}
+                  className="search-open-entry-link"
+                >
+                  Open entry →
+                </Link>
+              </div>
+
+              <div className="search-wotd-inscription">
+                <RunicEvidencePanel evidence={emptyData.wordOfTheDay.evidence} />
+                <div className="search-wotd-ins-meta">
+                  <Link
+                    to={inscriptionHref(emptyData.wordOfTheDay.evidence.inscriptionId)}
+                    className="search-carved-signum"
+                  >
+                    {emptyData.wordOfTheDay.evidence.signum}
+                  </Link>
+                  <span>
+                    {[
+                      emptyData.wordOfTheDay.evidence.objectType,
+                      emptyData.wordOfTheDay.evidence.place,
+                      formatDatingEn(emptyData.wordOfTheDay.evidence.dating),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </div>
+                {emptyData.wordOfTheDay.evidence.translation && (
+                  <p className="search-wotd-translation">
+                    {emptyData.wordOfTheDay.evidence.translation}
+                  </p>
+                )}
+              </div>
+
+              {emptyData.wordOfTheDay.descendants.length > 0 && (
+                <div className="search-wotd-desc">
+                  <span className="search-wotd-desc-label">Living descendants:</span>
+                  <ul className="search-desc-chips">
+                    {emptyData.wordOfTheDay.descendants.map((d) => (
+                      <li key={`${d.lang}-${d.term}`} className="search-desc-chip">
+                        <span className="search-desc-lang">{d.lang}</span>{" "}
+                        <span className={scriptFontClass(d.lang)}>
+                          {normalizeLemmaForDisplay(d.term)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {inscriptionsPack && <RundataAttribution source={inscriptionsPack.source} />}
+            </section>
+          )}
+
+          {emptyData.carved.length > 0 && (
+            <section className="card" aria-label="Carved in runes">
+              <h2 className="section-heading">Carved in runes</h2>
+              <div className="search-carved-grid">
+                {emptyData.carved.map((item) => (
+                  <article key={item.entry.id} className="search-carved-item">
+                    <div className="search-carved-runes" lang="und-Runr">
+                      {item.evidence.runes ?? item.evidence.transliteration}
+                    </div>
+                    <div className="search-carved-reading">{item.evidence.transliteration}</div>
+                    <div className="search-carved-lemma-row">
+                      <Link
+                        to={entryHref(item.entry.id)}
+                        className="search-carved-lemma"
+                        draggable={false}
+                      >
+                        {renderLemma(item.entry.lemma, item.entry.label)}
+                      </Link>
+                      <LabelPill label={item.entry.label} showInscriptions={false} />
+                    </div>
+                    {primaryGloss(item.entry) && (
+                      <p className="search-carved-gloss">{primaryGloss(item.entry)}</p>
+                    )}
+                    <div className="search-carved-meta">
+                      <Link
+                        to={inscriptionHref(item.evidence.inscriptionId)}
+                        className="search-carved-signum"
+                      >
+                        {item.evidence.signum}
+                      </Link>
+                      {item.evidence.place && <span> · {item.evidence.place}</span>}
+                    </div>
+                  </article>
+                ))}
+              </div>
+              {inscriptionsPack && <RundataAttribution source={inscriptionsPack.source} />}
+            </section>
+          )}
+
+          {emptyData.meaningGroups.length > 0 && (
+            <section className="card" aria-label="By meaning">
+              <h2 className="section-heading">By meaning</h2>
+              <div className="search-meaning-grid">
+                {emptyData.meaningGroups.map((group) => (
+                  <div key={group.name} className="search-meaning-group">
+                    <h3 className="search-meaning-title">{group.name}</h3>
+                    <ul className="search-meaning-list">
+                      {group.entries.map((entry) => (
+                        <li key={entry.id} className="search-meaning-item">
+                          <div className="search-meaning-head">
+                            <Link
+                              to={entryHref(entry.id)}
+                              className="search-meaning-lemma"
+                              draggable={false}
+                            >
+                              {renderLemma(entry.lemma, entry.label)}
+                            </Link>
+                            {entry.label.kind === "attested" && (
+                              <LabelPill label={entry.label} showInscriptions={false} />
+                            )}
+                          </div>
+                          {primaryGloss(entry) && (
+                            <span className="search-meaning-gloss">{primaryGloss(entry)}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
 
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
@@ -304,7 +649,7 @@ export function SearchView() {
           </p>
 
           {current.result.hits.length === 0 ? (
-            <section className="card">
+            <section className="card search-empty-card" aria-label="No results">
               <p className="search-empty">
                 {!trimmedQuery && activeQuery.attestedOnly
                   ? hasInscriptions
@@ -312,6 +657,73 @@ export function SearchView() {
                     : "No inscriptions pack is loaded."
                   : `No matching entries for “${trimmedQuery}”.`}
               </p>
+
+              {closeHits && closeHits.hits.length > 0 && (
+                <div className="search-close-section" aria-label="Close words">
+                  <h2 className="section-heading">
+                    Close words starting with “{closeHits.prefix}”
+                  </h2>
+                  <ul className="search-hit-list search-close-list">
+                    {closeHits.hits.map((hit) => (
+                      <li key={hit.entry_id} className="search-hit-row search-close-row">
+                        <div className="search-hit-main">
+                          <Link
+                            to={entryHref(hit.entry_id)}
+                            className="search-hit-lemma"
+                            draggable={false}
+                          >
+                            {renderLemma(hit.lemma, hit.label)}
+                          </Link>
+                          {hit.gloss_preview && (
+                            <span className="search-hit-gloss">{hit.gloss_preview}</span>
+                          )}
+                          <span className="search-hit-meta">
+                            {formatPosLine(hit.pos, hit.gender, hit.class)}
+                          </span>
+                        </div>
+                        <div className="search-hit-right">
+                          <LabelPill label={hit.label} showInscriptions={false} />
+                          <button
+                            type="button"
+                            className="open-in-tab-btn"
+                            aria-label={`Open ${renderLemma(hit.lemma, hit.label)} in new tab`}
+                            onClick={() =>
+                              openInNewTab(entryHref(hit.entry_id), renderLemma(hit.lemma, hit.label))
+                            }
+                          >
+                            Open in new tab
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {trimmedQuery && (
+                <div className="search-tips-section">
+                  <h2 className="section-heading">Tips</h2>
+                  <ul className="search-tips-list">
+                    <li>Check the spelling or keep Allow typos turned on.</li>
+                    <li>You do not need macrons or special letters (try th for þ or a for ą).</li>
+                    <li>Try a shorter root, or switch between Auto, Headword, and Gloss.</li>
+                    {activeQuery.attestedOnly && (
+                      <li>Clear Attested only to include reconstructed entries.</li>
+                    )}
+                  </ul>
+                  <p className="search-index-link-row">
+                    <Link
+                      to={`/entry?letter=${encodeURIComponent(browseLetter)}`}
+                      className="search-index-link"
+                    >
+                      {browseLetter === "-"
+                        ? "Browse suffixes in the word index →"
+                        : `Browse words starting with “${browseLetter}” in the word index →`}
+                    </Link>
+                  </p>
+                </div>
+              )}
+
               {showRundataCredit && <RundataAttribution source={inscriptionsPack?.source} />}
             </section>
           ) : (
