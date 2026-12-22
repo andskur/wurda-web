@@ -1,18 +1,17 @@
 import { defineConfig, devices } from "@playwright/test";
 
-function resolvePort(): number {
+function resolveE2ePort(): number {
   const raw = process.env.WURDA_E2E_PORT;
   if (!raw) return 4173;
-  const parsed = Number(raw);
-  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
-    throw new Error(`Invalid WURDA_E2E_PORT=${raw}: expected integer 1..65535`);
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`Invalid WURDA_E2E_PORT: "${raw}" (expected an integer from 1 to 65535).`);
   }
-  return parsed;
+  return port;
 }
 
-const PORT = resolvePort();
-const BASE_URL = `http://127.0.0.1:${PORT}`;
-const HAS_CUSTOM_PORT = Boolean(process.env.WURDA_E2E_PORT);
+const e2ePort = resolveE2ePort();
+const baseURL = `http://127.0.0.1:${e2ePort}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -22,7 +21,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: "list",
   use: {
-    baseURL: BASE_URL,
+    baseURL,
     trace: "on-first-retry",
   },
   projects: [
@@ -32,9 +31,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run preview -- --host 127.0.0.1 --port ${PORT}`,
-    url: BASE_URL,
-    reuseExistingServer: !process.env.CI && !HAS_CUSTOM_PORT,
+    command: `npm run preview -- --host 127.0.0.1 --port ${e2ePort}`,
+    url: baseURL,
+    reuseExistingServer: !process.env.CI && !process.env.WURDA_E2E_PORT,
     timeout: 60_000,
   },
 });

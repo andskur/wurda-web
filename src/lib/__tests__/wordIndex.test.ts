@@ -1,0 +1,276 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  indexLetterForLemma as walkIndexLetter,
+  walkWordIndex,
+  type RawWordIndexHit,
+} from "../../../scripts/word-index-walk.mjs";
+import type { InfoResult } from "../../wasm/pkg/web/types";
+import {
+  indexLetterForLemma,
+  loadWordIndex,
+  parseAndValidateWordIndex,
+  resetWordIndexCache,
+} from "../wordIndex";
+
+function foldMock(input: string): string {
+  return input
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[-*₀-₉]/g, "")
+    .toLowerCase()
+    .replace(/þ/g, "th")
+    .replace(/ƕ/g, "hw")
+    .replace(/æ/g, "ae")
+    .replace(/ǫ/g, "o");
+}
+
+function makeMockSearch(entries: RawWordIndexHit[]) {
+  return (query: string, limit: number) => {
+    const folded = foldMock(query);
+    if (!folded) {
+      return { hits: [], truncated: false };
+    }
+    const exact: RawWordIndexHit[] = [];
+    const prefix: RawWordIndexHit[] = [];
+    for (const entry of entries) {
+      const key = foldMock(entry.lemma);
+      if (key === folded) {
+        exact.push(entry);
+      } else if (key.startsWith(folded)) {
+        prefix.push(entry);
+      }
+    }
+    exact.sort((a, b) => a.entry_id.localeCompare(b.entry_id));
+    prefix.sort((a, b) => a.lemma.length - b.lemma.length || a.entry_id.localeCompare(b.entry_id));
+    const all = [...exact, ...prefix];
+    const truncated = all.length > limit;
+    return {
+      hits: all.slice(0, limit),
+      truncated,
+    };
+  };
+}
+
+function makeInfo(lexiconVersion: string, inscriptionsVersion: string | null): InfoResult {
+  return {
+    sdk_version: "0.4.0",
+    alphabet_version: "0.1.0",
+    morphology_version: "0.1.0",
+    prosody_version: "0.1.0",
+    lexicon_version: "0.1.0",
+    alphabet_rule_pack_version: "1",
+    morphology_table_pack_version: "1",
+    prosody_rule_pack_version: "1",
+    packs: [
+      {
+        data_version: lexiconVersion,
+        format_major: 2,
+        format_minor: 1,
+        languages: ["gem-pro"],
+        licence: "CC-BY-SA-4.0",
+        attribution: "Wiktionary",
+        builder_version: "0.1.0",
+        alphabet_rule_pack: null,
+        morphology_table_pack: null,
+        orthography_majors: {},
+        counts: {
+          entries: 2,
+          senses: 2,
+          forms: 2,
+          names: 0,
+          redirects: 0,
+          etymology_links: 0,
+          descendants: 0,
+        },
+        sources: [],
+      },
+    ],
+    inscriptions_pack: inscriptionsVersion
+      ? {
+          data_version: inscriptionsVersion,
+          format_major: 1,
+          format_minor: 0,
+          lexicon_version: lexiconVersion,
+          alphabet_rule_pack: "1",
+          builder_version: "0.1.0",
+          source: {
+            database: "Rundata",
+            version: "1",
+            archive: "a",
+            sha256: "0",
+            downloaded: "2026-12-20",
+            url: "https://example.com",
+            licence: "ODbL",
+            attribution: "Rundata",
+          },
+          counts: {
+            inscriptions: 1,
+            tokens: 1,
+            accepted_direct: 1,
+            accepted_compound: 0,
+            attested_entries: 1,
+          },
+        }
+      : null,
+    warnings: [],
+    licences: [],
+    attribution: [],
+  };
+}
+
+describe("walkWordIndex", () => {
+  it("retains a whole-word prefix that returns the full limit and collects all children", () => {
+    const entries: RawWordIndexHit[] = [
+      { entry_id: "gem-pro/an-1", lemma: "an", pos: "adp", gloss_preview: "on", label: { kind: "reconstructed" } },
+      { entry_id: "gem-pro/ana-1", lemma: "ana", pos: "adv", gloss_preview: "onto", label: { kind: "reconstructed" } },
+      { entry_id: "gem-pro/anb-1", lemma: "anbō", pos: "noun", gloss_preview: "b", label: { kind: "reconstructed" } },
+      { entry_id: "gem-pro/anc-1", lemma: "ancą", pos: "noun", gloss_preview: "c", label: { kind: "reconstructed" } },
+      { entry_id: "gem-pro/and-1", lemma: "andaz", pos: "noun", gloss_preview: "end", label: { kind: "attested" } },
+      { entry_id: "gem-pro/anf-1", lemma: "anfō", pos: "noun", gloss_preview: "f", label: { kind: "reconstructed" } },
+      { entry_id: "gem-pro/ang-1", lemma: "angulaz", pos: "noun", gloss_preview: "hook", label: { kind: "reconstructed" } },
+      { entry_id: "gem-pro/az-1", lemma: "-az", pos: "suffix", gloss_preview: "noun suffix", label: { kind: "reconstructed" } },
+    ];
+
+    const result = walkWordIndex(makeMockSearch(entries), entries.length, { limit: 3 });
+    expect(result.entries).toHaveLength(entries.length);
+    expect(result.entries.map((e) => e.id)).toContain("gem-pro/an-1");
+    expect(result.entries.map((e) => e.id)).toContain("gem-pro/ang-1");
+    expect(result.entries.map((e) => e.id)).toContain("gem-pro/az-1");
+    expect(result.entries.find((e) => e.id === "gem-pro/and-1")?.attested).toBe(true);
+    expect(result.entries.find((e) => e.id === "gem-pro/an-1")?.attested).toBe(false);
+    // Suffixes sort after all letters.
+    expect(result.entries[result.entries.length - 1]?.id).toBe("gem-pro/az-1");
+  });
+
+  it("drops duplicates and terminates with folded diacritics and thorn", () => {
+    const entries: RawWordIndexHit[] = [
+      { entry_id: "gem-pro/a-1", lemma: "ā", pos: "noun", gloss_preview: "long a", label: { kind: "reconstructed" } },
+      { entry_id: "gem-pro/a-2", lemma: "ą̄", pos: "noun", gloss_preview: "nasal a", label: { kind: "reconstructed" } },
+      { entry_id: "gem-pro/a-3", lemma: "anō", pos: "noun", gloss_preview: "a3", label: { kind: "reconstructed" } },
+      { entry_id: "gem-pro/a-4", lemma: "apō", pos: "noun", gloss_preview: "a4", label: { kind: "reconstructed" } },
+      { entry_id: "gem-pro/th-1", lemma: "þurisaz", pos: "noun", gloss_preview: "giant", label: { kind: "reconstructed" } },
+      { entry_id: "gem-pro/th-2", lemma: "þeudanaz", pos: "noun", gloss_preview: "king", label: { kind: "reconstructed" } },
+      { entry_id: "gem-pro/hw-1", lemma: "ƕaz", pos: "pron", gloss_preview: "who", label: { kind: "reconstructed" } },
+    ];
+
+    const result = walkWordIndex(makeMockSearch(entries), entries.length, { limit: 2 });
+    expect(result.entries).toHaveLength(entries.length);
+    const ids = new Set(result.entries.map((e) => e.id));
+    expect(ids.size).toBe(entries.length);
+  });
+
+  it("throws when collected count differs from expected pack count", () => {
+    const entries: RawWordIndexHit[] = [
+      { entry_id: "gem-pro/wulfaz-1", lemma: "wulfaz", pos: "noun", gloss_preview: "wolf", label: { kind: "reconstructed" } },
+    ];
+    expect(() => walkWordIndex(makeMockSearch(entries), 2, { limit: 100 })).toThrow(
+      /found 1 unique entries, expected 2/,
+    );
+  });
+});
+
+describe("indexLetterForLemma", () => {
+  it("matches between node walker and browser loader", () => {
+    const cases: Array<[string, string]> = [
+      ["*wulfaz", "w"],
+      ["-az", "-"],
+      ["*-az", "-"],
+      ["ā", "a"],
+      ["ǫ", "o"],
+      ["þurisaz", "þ"],
+      ["ƕaz", "h"],
+      ["ǣr", "a"],
+      ["hurną", "h"],
+      ["", "-"],
+    ];
+    for (const [input, expected] of cases) {
+      expect(walkIndexLetter(input)).toBe(expected);
+      expect(indexLetterForLemma(input)).toBe(expected);
+    }
+  });
+});
+
+describe("parseAndValidateWordIndex and loadWordIndex", () => {
+  afterEach(() => {
+    resetWordIndexCache();
+    vi.restoreAllMocks();
+  });
+
+  const validPayload = {
+    format: 1,
+    lexiconRelease: "2026.10.01-2",
+    inscriptionsRelease: "2026.12.20-1",
+    count: 2,
+    fields: ["id", "lemma", "pos", "class", "gloss", "attested"],
+    entries: [
+      ["gem-pro/harjaz-1", "harjaz", "noun", "ja-stem", "army", true],
+      ["gem-pro/wulfaz-1", "wulfaz", "noun", "a-stem", "wolf", false],
+    ],
+  };
+
+  it("accepts matching lexicon and inscriptions releases", () => {
+    const info = makeInfo("2026.10.01-2", "2026.12.20-1");
+    const res = parseAndValidateWordIndex(validPayload, info);
+    expect(res.status).toBe("ready");
+    if (res.status === "ready") {
+      expect(res.data.count).toBe(2);
+      expect(res.data.entries[0]).toEqual({
+        id: "gem-pro/harjaz-1",
+        lemma: "harjaz",
+        pos: "noun",
+        class: "ja-stem",
+        gloss: "army",
+        attested: true,
+      });
+    }
+  });
+
+  it("accepts when both inscriptions releases are null", () => {
+    const info = makeInfo("2026.10.01-2", null);
+    const res = parseAndValidateWordIndex({ ...validPayload, inscriptionsRelease: null }, info);
+    expect(res.status).toBe("ready");
+  });
+
+  it("rejects mismatched lexicon release", () => {
+    const info = makeInfo("2026.10.01-3", "2026.12.20-1");
+    const res = parseAndValidateWordIndex(validPayload, info);
+    expect(res.status).toBe("unavailable");
+    if (res.status === "unavailable") {
+      expect(res.reason).toBe("stale");
+      expect(res.message).toMatch(/npm run setup/);
+    }
+  });
+
+  it("rejects mismatched inscriptions release", () => {
+    const info = makeInfo("2026.10.01-2", null);
+    const res = parseAndValidateWordIndex(validPayload, info);
+    expect(res.status).toBe("unavailable");
+    if (res.status === "unavailable") {
+      expect(res.reason).toBe("stale");
+    }
+  });
+
+  it("reports missing when fetch returns 404", async () => {
+    const info = makeInfo("2026.10.01-2", "2026.12.20-1");
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue({
+      ok: false,
+      status: 404,
+    } as Response);
+    const res = await loadWordIndex(info, fetchMock);
+    expect(res.status).toBe("unavailable");
+    if (res.status === "unavailable") {
+      expect(res.reason).toBe("missing");
+      expect(res.message).toMatch(/npm run setup/);
+    }
+  });
+
+  it("reports invalid when payload shape is malformed", () => {
+    const info = makeInfo("2026.10.01-2", "2026.12.20-1");
+    const res = parseAndValidateWordIndex({ format: 99, entries: "bad" }, info);
+    expect(res.status).toBe("unavailable");
+    if (res.status === "unavailable") {
+      expect(res.reason).toBe("invalid");
+    }
+  });
+});
