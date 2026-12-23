@@ -340,12 +340,6 @@
   color: var(--wurda-color-text-primary);
 }
 
-.metre-summary-sub {
-  display: block;
-  font-size: 12px;
-  color: var(--wurda-color-text-secondary);
-}
-
 .metre-summary-action-col {
   text-align: right;
   white-space: nowrap;
@@ -426,19 +420,6 @@
   color: var(--wurda-color-text-primary);
   border-color: var(--wurda-color-text-secondary);
   border-style: dotted;
-}
-
-.metre-review-banner {
-  padding: var(--wurda-space-3) var(--wurda-space-4);
-  border: 1px solid var(--wurda-color-label-reconstructed-fg);
-  border-radius: var(--wurda-radius-control);
-  background: var(--wurda-color-label-reconstructed-bg);
-  color: var(--wurda-color-label-reconstructed-fg);
-  font-size: 13px;
-}
-
-.metre-review-banner strong {
-  font-weight: var(--wurda-font-weight-semibold);
 }
 
 .metre-notes-box {

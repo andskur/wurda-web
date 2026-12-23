@@ -84,9 +84,6 @@ function MetreCard({
           <h3 className="metre-result-title">{item.metre_name}</h3>
           <div className="metre-result-tags">
             {item.fragment && <span className="pill pill-mixed">Incomplete stanza</span>}
-            {item.review === "pending" && !isOpen && (
-              <span className="pill pill-reconstructed">Rules under review</span>
-            )}
             {item.division === "chosen_by_wurda" && (
               <span className="pill pill-mixed">Line breaks chosen by Wurda</span>
             )}
@@ -116,14 +113,6 @@ function MetreCard({
       {isOpen && (
         <div id={panelId} className="metre-result-body">
           {item.usage_note && <p className="metre-banner-note">{item.usage_note}</p>}
-
-          {item.review === "pending" && (
-            <div className="metre-review-banner" role="note">
-              <strong>Rules under review:</strong>{" "}
-              {item.review_note ??
-                "These rules have not yet been checked against all standard references."}
-            </div>
-          )}
 
           {notes.length > 0 && (
             <div className="metre-notes-box" aria-label="Notes and assumptions">
@@ -684,7 +673,7 @@ export function MetreView() {
                 <option value="">Any metre</option>
                 {metreOptions.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.review === "pending" ? `${m.name} (rules under review)` : m.name}
+                    {m.name}
                   </option>
                 ))}
               </select>
@@ -852,9 +841,6 @@ export function MetreView() {
                         <tr key={item.metre_id} data-summary-metre-id={item.metre_id}>
                           <td>
                             <span className="metre-summary-name">{item.metre_name}</span>
-                            {item.review === "pending" && (
-                              <span className="metre-summary-sub">Rules under review</span>
-                            )}
                           </td>
                           <td>
                             <span className={`metre-verdict metre-verdict-${item.verdict}`}>
@@ -889,9 +875,6 @@ export function MetreView() {
                         <tr key={item.metre_id} data-summary-metre-id={item.metre_id}>
                           <td>
                             <span className="metre-summary-name">{item.metre_name}</span>
-                            {item.review === "pending" && (
-                              <span className="metre-summary-sub">Rules under review</span>
-                            )}
                           </td>
                           <td>
                             <span className={`metre-verdict metre-verdict-${item.verdict}`}>
