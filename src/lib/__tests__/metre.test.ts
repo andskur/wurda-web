@@ -270,8 +270,6 @@ describe("metre helpers", () => {
       metre_name: id,
       usage,
       usage_note: usage === "modern_use" ? "modern use of a later Norse metre" : null,
-      review: "checked",
-      review_note: null,
       verdict,
       fragment: true,
       division: "given",

@@ -64,7 +64,7 @@ test("examples keep source labels until edited, and checks show plain text witho
   await expect(results).toContainText("Your composition");
   await expect(page.getByLabel("Example source")).toHaveCount(0);
 
-  // Clear and open Karlevi stanza to verify source label, pending review banner, and resolution count.
+  // Clear and open Karlevi stanza to verify source label, no review banner, and resolution count.
   await page.getByRole("button", { name: "Clear" }).click();
   await page.getByLabel("Example texts").getByRole("button", { name: /Karlevi stanza/i }).click();
   await expect(page.getByLabel("Example source")).toContainText("Karlevi stanza");
@@ -72,8 +72,8 @@ test("examples keep source labels until edited, and checks show plain text witho
   await expect(results).not.toContainText("Your composition");
   const dkCard = page.locator('[data-metre-id="drottkvaett"]');
   await expect(dkCard.locator(".metre-verdict")).toHaveText("Fits");
-  await expect(dkCard.locator(".metre-review-banner")).toContainText("Rules under review");
-  await expect(dkCard.locator(".metre-review-banner")).toContainText(/Gade/i);
+  await expect(page.locator(".metre-review-banner")).toHaveCount(0);
+  await expect(results).not.toContainText("Rules under review");
   await expect(dkCard).toContainText("7 raw -> 6 resolved");
   await expect(dkCard.locator(".metre-mark-rhyme").first()).toBeVisible();
   await assertNoInternalCodes(page);
@@ -91,6 +91,8 @@ test("shows summary table first, collapsible metres, short-text wording, and mis
   const results = page.getByLabel("Metre results");
   await expect(page.getByLabel("Example source")).toContainText("Gallehus horn");
   await expect(page.getByLabel("Example source")).toContainText("DR 12");
+  await expect(page.getByLabel("Example source")).toContainText("pp. 74-75");
+  await expect(page.getByLabel("Example source")).toContainText("Scandinavian Runic-text Database");
   await expect(results).not.toContainText("Your composition");
 
   const summary = page.getByRole("region", { name: "Metre summary" });

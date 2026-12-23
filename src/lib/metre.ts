@@ -39,7 +39,8 @@ export const METRE_EXAMPLES: readonly MetreExample[] = [
     subtitle: "Germanic long line (DR 12)",
     language: "gem-pro",
     metre: "",
-    source: "Normalised reading of DR 12 (Marold 2011)",
+    source:
+      "Normalised reading of DR 12 from the Scandinavian Runic-text Database, Uppsala University (ODbL); line division per Marold (2011, pp. 74-75)",
     text: "ek hlewagastiz holtijaz\nhorna tawido",
   },
   {
