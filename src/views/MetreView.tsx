@@ -14,13 +14,19 @@ import {
   annotateLineWords,
   draftToMetreWords,
   extractInscriptionSections,
+  formatAssumptionLabel,
   formatLineRole,
   formatRhymeTag,
+  formatRuleBadge,
+  formatRuleCategory,
+  formatRuleReasonLabel,
   formatStaveTag,
   formatSyllableCount,
-  formatVerdictWord,
+  formatVerdictLabel,
   groupMetreAssumptions,
+  matchActiveExample,
   normalizeSectionParam,
+  shouldOpenMetreByDefault,
   splitMetreResults,
   type MetreExample,
 } from "../lib/metre";
@@ -47,21 +53,40 @@ interface MetreErrorState {
   candidates?: string[] | null;
 }
 
-function MetreCard({ item }: { item: MetreCheckItem }) {
+function MetreCard({
+  item,
+  isOpen,
+  collapsible,
+  onToggle,
+  stanzaLinesById,
+}: {
+  item: MetreCheckItem;
+  isOpen: boolean;
+  collapsible: boolean;
+  onToggle: () => void;
+  stanzaLinesById: ReadonlyMap<string, number>;
+}) {
   const notes = useMemo(() => groupMetreAssumptions(item.assumptions), [item.assumptions]);
-  const verdictText = formatVerdictWord(item.verdict);
+  const verdictText = formatVerdictLabel(item, stanzaLinesById);
+  const panelId = `metre-panel-${item.metre_id}`;
+  const cardClass = isOpen ? "card metre-result-card" : "card metre-result-card metre-result-card-closed";
 
   return (
     <article
-      className="card metre-result-card"
+      id={`metre-card-${item.metre_id}`}
+      className={cardClass}
       aria-label={`${item.metre_name}: ${verdictText}`}
       data-metre-id={item.metre_id}
+      data-open={isOpen ? "true" : "false"}
     >
       <div className="metre-result-head">
         <div className="metre-result-title-wrap">
           <h3 className="metre-result-title">{item.metre_name}</h3>
           <div className="metre-result-tags">
             {item.fragment && <span className="pill pill-mixed">Incomplete stanza</span>}
+            {item.review === "pending" && !isOpen && (
+              <span className="pill pill-reconstructed">Rules under review</span>
+            )}
             {item.division === "chosen_by_wurda" && (
               <span className="pill pill-mixed">Line breaks chosen by Wurda</span>
             )}
@@ -72,108 +97,127 @@ function MetreCard({ item }: { item: MetreCheckItem }) {
             )}
           </div>
         </div>
-        <span className={`metre-verdict metre-verdict-${item.verdict}`}>{verdictText}</span>
+        <div className="metre-result-head-right">
+          <span className={`metre-verdict metre-verdict-${item.verdict}`}>{verdictText}</span>
+          {collapsible && (
+            <button
+              type="button"
+              className="metre-toggle-btn"
+              aria-expanded={isOpen}
+              aria-controls={panelId}
+              onClick={onToggle}
+            >
+              {isOpen ? "Hide details" : "Show details"}
+            </button>
+          )}
+        </div>
       </div>
 
-      {item.usage_note && <p className="metre-banner-note">{item.usage_note}</p>}
+      {isOpen && (
+        <div id={panelId} className="metre-result-body">
+          {item.usage_note && <p className="metre-banner-note">{item.usage_note}</p>}
 
-      {item.review === "pending" && (
-        <div className="metre-review-banner" role="note">
-          <strong>Rules under review:</strong>{" "}
-          {item.review_note ??
-            "These rules have not yet been checked against all standard references."}
-        </div>
-      )}
+          {item.review === "pending" && (
+            <div className="metre-review-banner" role="note">
+              <strong>Rules under review:</strong>{" "}
+              {item.review_note ??
+                "These rules have not yet been checked against all standard references."}
+            </div>
+          )}
 
-      {notes.length > 0 && (
-        <div className="metre-notes-box" aria-label="Notes and assumptions">
-          <h4 className="metre-notes-heading">Notes and assumptions</h4>
-          <ul className="metre-notes-list">
-            {notes.map((n, idx) => (
-              <li key={`${n.code}-${n.lineIndex ?? "all"}-${idx}`}>
-                <strong>{n.code}</strong>
-                {n.lineIndex !== null ? ` (line ${n.lineIndex + 1})` : ""}: {n.detail}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+          {notes.length > 0 && (
+            <div className="metre-notes-box" aria-label="Notes and assumptions">
+              <h4 className="metre-notes-heading">Notes and assumptions</h4>
+              <ul className="metre-notes-list">
+                {notes.map((n, idx) => (
+                  <li key={`${n.code}-${n.lineIndex ?? "all"}-${idx}`}>
+                    <strong>{formatAssumptionLabel(n.code)}</strong>
+                    {n.lineIndex !== null ? ` (line ${n.lineIndex + 1})` : ""}: {n.detail}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-      <ol className="metre-lines-list" aria-label={`Lines for ${item.metre_name}`}>
-        {item.lines.map((line) => {
-          const annotated = annotateLineWords(line);
-          return (
-            <li key={line.index} className="metre-line-row">
-              <div className="metre-line-meta">
-                <span className="metre-line-label">
-                  Line {line.index + 1} ({formatLineRole(line.role)})
-                </span>
-                <span className="metre-syllables">
-                  {formatSyllableCount(line.raw_syllables, line.resolved_syllables)}
-                </span>
-              </div>
+          <ol className="metre-lines-list" aria-label={`Lines for ${item.metre_name}`}>
+            {item.lines.map((line) => {
+              const annotated = annotateLineWords(line);
+              return (
+                <li key={line.index} className="metre-line-row">
+                  <div className="metre-line-meta">
+                    <span className="metre-line-label">
+                      Line {line.index + 1} ({formatLineRole(line.role)})
+                    </span>
+                    <span className="metre-syllables">
+                      {formatSyllableCount(line.raw_syllables, line.resolved_syllables)}
+                    </span>
+                  </div>
 
-              <div className="metre-words">
-                {annotated.map((entry) => {
-                  const wordClasses = ["metre-word"];
-                  if (entry.stave?.is_head_stave) {
-                    wordClasses.push("metre-word-head-stave");
-                  } else if (entry.stave) {
-                    wordClasses.push("metre-word-stave");
-                  }
-                  if (entry.rhymes.length > 0) {
-                    wordClasses.push("metre-word-rhyme");
-                  }
+                  <div className="metre-words">
+                    {annotated.map((entry) => {
+                      const wordClasses = ["metre-word"];
+                      if (entry.stave?.is_head_stave) {
+                        wordClasses.push("metre-word-head-stave");
+                      } else if (entry.stave) {
+                        wordClasses.push("metre-word-stave");
+                      }
+                      if (entry.rhymes.length > 0) {
+                        wordClasses.push("metre-word-rhyme");
+                      }
 
-                  return (
-                    <span key={entry.index} className="metre-word-unit">
-                      <span className={wordClasses.join(" ")}>{entry.word}</span>
-                      {(entry.stave || entry.rhymes.length > 0) && (
-                        <span className="metre-word-badges">
-                          {entry.stave && (
-                            <span className="metre-mark-tag metre-mark-stave">
-                              {formatStaveTag(entry.stave)}
+                      return (
+                        <span key={entry.index} className="metre-word-unit">
+                          <span className={wordClasses.join(" ")}>{entry.word}</span>
+                          {(entry.stave || entry.rhymes.length > 0) && (
+                            <span className="metre-word-badges">
+                              {entry.stave && (
+                                <span className="metre-mark-tag metre-mark-stave">
+                                  {formatStaveTag(entry.stave)}
+                                </span>
+                              )}
+                              {entry.rhymes.map((r, rIdx) => (
+                                <span
+                                  key={`${entry.index}-${r.kind}-${rIdx}`}
+                                  className="metre-mark-tag metre-mark-rhyme"
+                                >
+                                  {formatRhymeTag(r)}
+                                </span>
+                              ))}
                             </span>
                           )}
-                          {entry.rhymes.map((r, rIdx) => (
-                            <span
-                              key={`${entry.index}-${r.kind}-${rIdx}`}
-                              className="metre-mark-tag metre-mark-rhyme"
-                            >
-                              {formatRhymeTag(r)}
-                            </span>
-                          ))}
                         </span>
-                      )}
-                    </span>
-                  );
-                })}
-              </div>
+                      );
+                    })}
+                  </div>
 
-              {line.rules.length > 0 && (
-                <ul className="metre-rules-list">
-                  {line.rules.map((r, rIdx) => (
-                    <li
-                      key={`${r.rule}-${r.reason_code}-${rIdx}`}
-                      className={
-                        r.status === "miss" ? "metre-rule-row metre-rule-miss" : "metre-rule-row"
-                      }
-                    >
-                      <span className={`metre-rule-badge metre-rule-badge-${r.status}`}>
-                        {r.status === "pass" ? "Pass" : r.status === "miss" ? "Miss" : "Unknown"}
-                      </span>
-                      <strong>{r.rule}</strong>
-                      <span>({r.reason_code}):</span>
-                      <span>{r.detail}</span>
-                      {r.source && <span className="metre-rule-source">[{r.source}]</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+                  {line.rules.length > 0 && (
+                    <ul className="metre-rules-list">
+                      {line.rules.map((r, rIdx) => {
+                        const badge = formatRuleBadge(r);
+                        const rowClass =
+                          badge.variant === "miss"
+                            ? "metre-rule-row metre-rule-miss"
+                            : "metre-rule-row";
+                        return (
+                          <li key={`${r.rule}-${r.reason_code}-${rIdx}`} className={rowClass}>
+                            <span className={`metre-rule-badge metre-rule-badge-${badge.variant}`}>
+                              {badge.label}
+                            </span>
+                            <strong>{formatRuleCategory(r.rule)}</strong>
+                            <span>({formatRuleReasonLabel(r.reason_code)}):</span>
+                            <span>{r.detail}</span>
+                            {r.source && <span className="metre-rule-source">[{r.source}]</span>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
     </article>
   );
 }
@@ -199,6 +243,8 @@ export function MetreView() {
 
   const [draftWords, setDraftWords] = useState<MetreWordInput[] | null>(null);
   const [draftName, setDraftName] = useState<string>("");
+  const [activeExample, setActiveExample] = useState<MetreExample | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
 
   const [insDetail, setInsDetail] = useState<InscriptionResult | null>(null);
   const [result, setResult] = useState<MetreResult | null>(null);
@@ -206,6 +252,29 @@ export function MetreView() {
   const [loading, setLoading] = useState(false);
 
   const lastAutoKeyRef = useRef<string>("");
+
+  const applyResult = useCallback((next: MetreResult | null) => {
+    setResult(next);
+    if (!next) {
+      setExpandedIds(new Set());
+      return;
+    }
+    const open = new Set<string>();
+    for (const item of next.metres) {
+      if (shouldOpenMetreByDefault(item, next.metres.length)) {
+        open.add(item.metre_id);
+      }
+    }
+    setExpandedIds(open);
+  }, []);
+
+  const stanzaLinesById = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const opt of metreOptions) {
+      map.set(opt.id, opt.stanza_lines);
+    }
+    return map;
+  }, [metreOptions]);
 
   useEffect(() => {
     setActiveTabTitle(insParam ? `Metre: ${insParam}` : "Metre");
@@ -254,10 +323,10 @@ export function MetreView() {
         const env = await client.metre(req);
         if (reqId !== requestSeqRef.current) return;
         if (env.ok) {
-          setResult(env.result);
+          applyResult(env.result);
           setError(null);
         } else {
-          setResult(null);
+          applyResult(null);
           setError({
             code: env.error.code,
             message: env.error.message,
@@ -267,7 +336,7 @@ export function MetreView() {
         }
       } catch (err: unknown) {
         if (reqId !== requestSeqRef.current) return;
-        setResult(null);
+        applyResult(null);
         setError({
           code: "worker_error",
           message: err instanceof Error ? err.message : String(err),
@@ -278,7 +347,7 @@ export function MetreView() {
         }
       }
     },
-    [client, status],
+    [client, status, applyResult],
   );
 
   // Auto-run when arriving from an inscription page or draft page.
@@ -294,6 +363,7 @@ export function MetreView() {
       let active = true;
       const c = client;
       const runIns = async () => {
+        setActiveExample(null);
         setDraftWords(null);
         setDraftName("");
         setText("");
@@ -315,10 +385,10 @@ export function MetreView() {
           if (!active || reqId !== requestSeqRef.current) return;
           setInsDetail(insEnv && insEnv.ok ? insEnv.result : null);
           if (metreEnv.ok) {
-            setResult(metreEnv.result);
+            applyResult(metreEnv.result);
             setError(null);
           } else {
-            setResult(null);
+            applyResult(null);
             setError({
               code: metreEnv.error.code,
               message: metreEnv.error.message,
@@ -328,7 +398,7 @@ export function MetreView() {
           }
         } catch (err: unknown) {
           if (!active || reqId !== requestSeqRef.current) return;
-          setResult(null);
+          applyResult(null);
           setError({
             code: "worker_error",
             message: err instanceof Error ? err.message : String(err),
@@ -366,6 +436,7 @@ export function MetreView() {
       let active = true;
       const c = client;
       const runDraft = async () => {
+        setActiveExample(null);
         setInsDetail(null);
         setDraftWords(incomingWords);
         setDraftName(incomingName);
@@ -384,10 +455,10 @@ export function MetreView() {
           );
           if (!active || reqId !== requestSeqRef.current) return;
           if (env.ok) {
-            setResult(env.result);
+            applyResult(env.result);
             setError(null);
           } else {
-            setResult(null);
+            applyResult(null);
             setError({
               code: env.error.code,
               message: env.error.message,
@@ -397,7 +468,7 @@ export function MetreView() {
           }
         } catch (err: unknown) {
           if (!active || reqId !== requestSeqRef.current) return;
-          setResult(null);
+          applyResult(null);
           setError({
             code: "worker_error",
             message: err instanceof Error ? err.message : String(err),
@@ -418,7 +489,7 @@ export function MetreView() {
     }
 
     lastAutoKeyRef.current = "";
-  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft]);
+  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, applyResult]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -437,7 +508,7 @@ export function MetreView() {
     }
     if (!text.trim()) {
       requestSeqRef.current += 1;
-      setResult(null);
+      applyResult(null);
       setError(null);
       return;
     }
@@ -453,10 +524,11 @@ export function MetreView() {
     requestSeqRef.current += 1;
     lastAutoKeyRef.current = "";
     setText("");
+    setActiveExample(null);
     setDraftWords(null);
     setDraftName("");
     setInsDetail(null);
-    setResult(null);
+    applyResult(null);
     setError(null);
     setLoading(false);
     if (insParam || sectionParam || sourceParam) {
@@ -466,6 +538,7 @@ export function MetreView() {
 
   function handleExample(ex: MetreExample) {
     lastAutoKeyRef.current = "";
+    setActiveExample(ex);
     setDraftWords(null);
     setDraftName("");
     setInsDetail(null);
@@ -476,6 +549,28 @@ export function MetreView() {
       setSearchParams({}, { replace: true });
     }
     void runCheck({ language: ex.language, metre: ex.metre, text: ex.text });
+  }
+
+  function toggleMetre(metreId: string, scrollIntoView = false) {
+    let willOpen = false;
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(metreId)) {
+        next.delete(metreId);
+      } else {
+        next.add(metreId);
+        willOpen = true;
+      }
+      return next;
+    });
+    if (scrollIntoView && willOpen) {
+      requestAnimationFrame(() => {
+        document.getElementById(`metre-card-${metreId}`)?.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+        });
+      });
+    }
   }
 
   function handlePickSection(candidate: string) {
@@ -504,6 +599,11 @@ export function MetreView() {
     () => (result ? splitMetreResults(result.language, result.metres) : { primary: [], modern: [] }),
     [result],
   );
+  const displayedExample = useMemo(
+    () => matchActiveExample(activeExample, text),
+    [activeExample, text],
+  );
+  const collapsible = Boolean(result && result.metres.length > 1);
 
   const inscriptionsSource = meta?.info.inscriptions_pack?.source ?? null;
   const showEmptyExamples = !text.trim() && !insParam && !draftWords && !result && !error && !loading;
@@ -532,7 +632,11 @@ export function MetreView() {
               placeholder="Enter one verse line per line..."
               value={text}
               onChange={(e) => {
-                setText(e.target.value);
+                const nextText = e.target.value;
+                setText(nextText);
+                if (activeExample && nextText !== activeExample.text) {
+                  setActiveExample(null);
+                }
                 if (draftWords) {
                   setDraftWords(null);
                   setDraftName("");
@@ -681,14 +785,25 @@ export function MetreView() {
       {result && (
         <div className="metre-results-stack" aria-label="Metre results">
           {result.source.kind === "composition" ? (
-            <div className="metre-banner" aria-label="Source label">
-              <div className="metre-banner-row">
-                <span className="pill pill-reconstructed">Your composition</span>
+            displayedExample ? (
+              <div className="metre-banner" aria-label="Example source">
+                <div className="metre-banner-row">
+                  <span className="pill pill-mixed">Example text</span>
+                  <strong>{displayedExample.title}</strong>
+                </div>
+                <p className="metre-banner-note">{displayedExample.source}</p>
               </div>
-              <p className="metre-banner-note">
-                This text is labelled as your own composition, never as an attested historical text.
-              </p>
-            </div>
+            ) : (
+              <div className="metre-banner" aria-label="Source label">
+                <div className="metre-banner-row">
+                  <span className="pill pill-reconstructed">Your composition</span>
+                </div>
+                <p className="metre-banner-note">
+                  This text is labelled as your own composition, never as an attested historical
+                  text.
+                </p>
+              </div>
+            )
           ) : (
             <div className="metre-banner" aria-label="Inscription source">
               <div className="metre-banner-row">
@@ -716,8 +831,103 @@ export function MetreView() {
             </p>
           )}
 
+          {collapsible && (
+            <section className="card metre-summary-card" aria-label="Metre summary">
+              <h2 className="section-heading">Summary</h2>
+              <div className="metre-summary-wrap">
+                <table className="metre-summary-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Metre</th>
+                      <th scope="col">Answer</th>
+                      <th scope="col" className="metre-summary-action-col">
+                        Details
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {splitResults.primary.map((item) => {
+                      const isOpen = expandedIds.has(item.metre_id);
+                      return (
+                        <tr key={item.metre_id} data-summary-metre-id={item.metre_id}>
+                          <td>
+                            <span className="metre-summary-name">{item.metre_name}</span>
+                            {item.review === "pending" && (
+                              <span className="metre-summary-sub">Rules under review</span>
+                            )}
+                          </td>
+                          <td>
+                            <span className={`metre-verdict metre-verdict-${item.verdict}`}>
+                              {formatVerdictLabel(item, stanzaLinesById)}
+                            </span>
+                          </td>
+                          <td className="metre-summary-action-col">
+                            <button
+                              type="button"
+                              className="metre-toggle-btn"
+                              aria-expanded={isOpen}
+                              aria-controls={`metre-panel-${item.metre_id}`}
+                              aria-label={`${isOpen ? "Hide" : "Open"} details for ${item.metre_name}`}
+                              onClick={() => toggleMetre(item.metre_id, true)}
+                            >
+                              {isOpen ? "Hide" : "Open"}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {splitResults.modern.length > 0 && (
+                      <tr className="metre-summary-group-row">
+                        <th colSpan={3} scope="colgroup">
+                          Modern use of a later Norse metre
+                        </th>
+                      </tr>
+                    )}
+                    {splitResults.modern.map((item) => {
+                      const isOpen = expandedIds.has(item.metre_id);
+                      return (
+                        <tr key={item.metre_id} data-summary-metre-id={item.metre_id}>
+                          <td>
+                            <span className="metre-summary-name">{item.metre_name}</span>
+                            {item.review === "pending" && (
+                              <span className="metre-summary-sub">Rules under review</span>
+                            )}
+                          </td>
+                          <td>
+                            <span className={`metre-verdict metre-verdict-${item.verdict}`}>
+                              {formatVerdictLabel(item, stanzaLinesById)}
+                            </span>
+                          </td>
+                          <td className="metre-summary-action-col">
+                            <button
+                              type="button"
+                              className="metre-toggle-btn"
+                              aria-expanded={isOpen}
+                              aria-controls={`metre-panel-${item.metre_id}`}
+                              aria-label={`${isOpen ? "Hide" : "Open"} details for ${item.metre_name}`}
+                              onClick={() => toggleMetre(item.metre_id, true)}
+                            >
+                              {isOpen ? "Hide" : "Open"}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
           {splitResults.primary.map((item) => (
-            <MetreCard key={item.metre_id} item={item} />
+            <MetreCard
+              key={item.metre_id}
+              item={item}
+              isOpen={!collapsible || expandedIds.has(item.metre_id)}
+              collapsible={collapsible}
+              onToggle={() => toggleMetre(item.metre_id)}
+              stanzaLinesById={stanzaLinesById}
+            />
           ))}
 
           {splitResults.modern.length > 0 && (
@@ -727,7 +937,14 @@ export function MetreView() {
             >
               <h2 className="metre-group-heading">Modern use of a later Norse metre</h2>
               {splitResults.modern.map((item) => (
-                <MetreCard key={item.metre_id} item={item} />
+                <MetreCard
+                  key={item.metre_id}
+                  item={item}
+                  isOpen={!collapsible || expandedIds.has(item.metre_id)}
+                  collapsible={collapsible}
+                  onToggle={() => toggleMetre(item.metre_id)}
+                  stanzaLinesById={stanzaLinesById}
+                />
               ))}
             </section>
           )}

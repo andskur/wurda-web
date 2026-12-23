@@ -8,6 +8,7 @@ import type {
   MetreLine,
   MetreLineRole,
   MetreRhyme,
+  MetreRuleOutcome,
   MetreStave,
   MetreVerdict,
   MetreWordInput,
@@ -95,6 +96,23 @@ export const METRE_EXAMPLES: readonly MetreExample[] = [
   },
 ];
 
+export function matchActiveExample(
+  example: MetreExample | null,
+  currentText: string,
+): MetreExample | null {
+  if (example === null) return null;
+  return currentText === example.text ? example : null;
+}
+
+export const DEFAULT_STANZA_LINES: Readonly<Record<string, number>> = {
+  germanic_long_line: 2,
+  fornyrdislag: 8,
+  malahattr: 8,
+  ljodahattr: 6,
+  galdralag: 7,
+  drottkvaett: 8,
+};
+
 export function formatVerdictWord(verdict: MetreVerdict): string {
   switch (verdict) {
     case "fits":
@@ -105,6 +123,132 @@ export function formatVerdictWord(verdict: MetreVerdict): string {
       return "Does not fit";
     case "cannot_tell":
       return "Cannot tell";
+  }
+}
+
+export function formatVerdictLabel(
+  item: Pick<MetreCheckItem, "metre_id" | "verdict" | "fragment" | "lines">,
+  stanzaLinesById?: ReadonlyMap<string, number>,
+): string {
+  if (item.fragment && (item.verdict === "fits" || item.verdict === "close")) {
+    const prefix = item.verdict === "fits" ? "Fits so far" : "Close so far";
+    const expected = stanzaLinesById?.get(item.metre_id) ?? DEFAULT_STANZA_LINES[item.metre_id];
+    if (expected !== undefined && item.lines.length > 0) {
+      return `${prefix} (${item.lines.length} of ${expected} lines)`;
+    }
+    return `${prefix} (incomplete)`;
+  }
+  return formatVerdictWord(item.verdict);
+}
+
+const VERDICT_ORDER: Readonly<Record<MetreVerdict, number>> = {
+  fits: 0,
+  close: 1,
+  cannot_tell: 2,
+  does_not_fit: 3,
+};
+
+export function sortMetreResults(metres: readonly MetreCheckItem[]): MetreCheckItem[] {
+  return [...metres].sort((a, b) => VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict]);
+}
+
+export function shouldOpenMetreByDefault(
+  item: Pick<MetreCheckItem, "verdict">,
+  totalMetres: number,
+): boolean {
+  if (totalMetres <= 1) return true;
+  return item.verdict === "fits" || item.verdict === "close";
+}
+
+function humanizeCode(code: string): string {
+  const spaced = code.replaceAll("_", " ").trim();
+  if (!spaced) return "Note";
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+const ASSUMPTION_LABELS: Readonly<Record<string, string>> = {
+  rhythm_not_judged: "Rhythm not judged",
+  assumed_stressed: "Assumed stressed",
+  unstressed_word_clash: "Taken as unstressed",
+  incomplete_stanza: "Incomplete stanza",
+  division_not_given: "Line breaks not given",
+  division_search_budget_exhausted: "Too many possible line breaks",
+  multiple_equal_divisions: "Tied line divisions",
+  unmatched_text: "Unmatched text",
+  no_valid_division: "No valid line division",
+  empty_input: "No text entered",
+  too_few_words: "Too few words",
+  galdralag_extra_full_line_missing: "Missing extra full line",
+  stanza_ambiguous_fornyrdislag_malahattr: "Matches both metres",
+  stanza_rhythm_mismatch: "Stanza rhythm mismatch",
+  pronoun_or_particle_carries_stave: "Small word carries stave",
+  verb_carries_stave: "Verb carries stave",
+  rhyme_vowel_equivalence: "Early vowel rhyme",
+  merged_words: "Merged words",
+};
+
+export function formatAssumptionLabel(code: string): string {
+  return ASSUMPTION_LABELS[code] ?? humanizeCode(code);
+}
+
+const RULE_CATEGORY_LABELS: Readonly<Record<string, string>> = {
+  alliteration: "Alliteration",
+  positions: "Syllable count",
+  stresses: "Stresses",
+  cadence: "Line ending",
+  rhyme: "Internal rhyme",
+};
+
+export function formatRuleCategory(rule: string): string {
+  return RULE_CATEGORY_LABELS[rule] ?? humanizeCode(rule);
+}
+
+const RULE_REASON_LABELS: Readonly<Record<string, string>> = {
+  staves_match: "Staves match",
+  head_stave_matched: "Head stave matched",
+  missing_matching_stave: "No matching stave",
+  head_stave_unmatched: "Head stave unmatched",
+  full_line_alliterates: "Self-alliterates",
+  full_line_missing_alliteration: "Missing internal alliteration",
+  unpaired_half_line: "Unpaired half-line",
+  rhythm_not_judged: "Not judged",
+  positions_in_range: "In range",
+  position_count_near: "Close to range",
+  positions_out_of_range: "Out of range",
+  stresses_out_of_range: "Stress count out of range",
+  trochaic_cadence: "Trochaic ending",
+  missing_trochaic_cadence: "Not a trochaic ending",
+  bugge_cadence_ok: "Ending fits",
+  bugge_heavy_trochee_ending: "Heavy two-syllable ending",
+  adalhending_found: "Full rhyme found",
+  skothending_found: "Half rhyme found",
+  second_rhyme_not_penultimate: "Second rhyme misplaced",
+  missing_odd_line_rhyme: "Missing half rhyme (allowed)",
+  missing_required_rhyme: "Missing full rhyme",
+};
+
+export function formatRuleReasonLabel(reasonCode: string): string {
+  return RULE_REASON_LABELS[reasonCode] ?? humanizeCode(reasonCode);
+}
+
+export interface RuleBadge {
+  label: string;
+  variant: "pass" | "miss" | "unknown" | "allowed";
+}
+
+export function formatRuleBadge(
+  rule: Pick<MetreRuleOutcome, "status" | "reason_code">,
+): RuleBadge {
+  if (rule.reason_code === "missing_odd_line_rhyme") {
+    return { label: "Allowed (missing)", variant: "allowed" };
+  }
+  switch (rule.status) {
+    case "pass":
+      return { label: "Pass", variant: "pass" };
+    case "miss":
+      return { label: "Miss", variant: "miss" };
+    case "unknown":
+      return { label: "Not judged", variant: "unknown" };
   }
 }
 
@@ -188,12 +332,12 @@ export function splitMetreResults(
 ): SplitMetreResults {
   if (language === "gem-pro") {
     return {
-      primary: metres.filter((m) => m.usage === "period_form"),
-      modern: metres.filter((m) => m.usage === "modern_use"),
+      primary: sortMetreResults(metres.filter((m) => m.usage === "period_form")),
+      modern: sortMetreResults(metres.filter((m) => m.usage === "modern_use")),
     };
   }
   return {
-    primary: [...metres],
+    primary: sortMetreResults(metres),
     modern: [],
   };
 }

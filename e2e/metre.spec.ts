@@ -7,7 +7,15 @@ async function waitForPackReady(page: Page) {
   await expect(page.locator(".footer-meta")).toContainText(/entries/, { timeout: 30_000 });
 }
 
-test("shows cleared empty-state examples, checks Vǫluspá 3 and Karlevi, and keeps forms plain text", async ({
+const INTERNAL_CODE_RE = /\b[a-z]+_[a-z_]+\b/;
+
+async function assertNoInternalCodes(page: Page) {
+  const text = (await page.getByLabel("Metre results").innerText()).trim();
+  const matches = text.match(new RegExp(INTERNAL_CODE_RE.source, "g")) ?? [];
+  expect(matches, `unexpected internal codes in Metre results:\n${matches.join(", ")}`).toEqual([]);
+}
+
+test("examples keep source labels until edited, and checks show plain text without internal codes", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -29,57 +37,140 @@ test("shows cleared empty-state examples, checks Vǫluspá 3 and Karlevi, and ke
   await expect(examples).toContainText("Hávamál 77");
   await expect(examples).toContainText("Karlevi stanza");
 
-  // Click Vǫluspá 3 example.
+  // Click Vǫluspá 3 example: keeps its title and source, NOT "Your composition".
   await examples.getByRole("button", { name: /Vǫluspá 3/i }).click();
   await expect(page.getByLabel("Language")).toHaveValue("non");
   await expect(metreSelect).toHaveValue("fornyrdislag");
 
   const results = page.getByLabel("Metre results");
-  await expect(results).toContainText("Your composition");
+  const exampleBanner = page.getByLabel("Example source");
+  await expect(exampleBanner).toContainText("Vǫluspá 3");
+  await expect(exampleBanner).toContainText("Sophus Bugge");
+  await expect(results).not.toContainText("Your composition");
   await expect(results.locator(".pill-attested")).toHaveCount(0);
   const fornyCard = results.locator('[data-metre-id="fornyrdislag"]');
   await expect(fornyCard.locator(".metre-verdict")).toHaveText("Fits");
+  await assertNoInternalCodes(page);
 
   // Word forms stay plain selectable <span> text, never <button>.
   const firstWord = fornyCard.locator(".metre-word").first();
   expect(await firstWord.evaluate((el) => el.tagName)).toBe("SPAN");
   await expect(fornyCard.locator(".metre-mark-stave").first()).toBeVisible();
 
-  // Clear and open Karlevi stanza to verify pending review banner + resolution count.
+  // Editing an example immediately switches label to "Your composition".
+  const textarea = page.getByLabel("Verse lines (one line per verse line)");
+  const current = await textarea.inputValue();
+  await textarea.fill(`${current} `);
+  await expect(results).toContainText("Your composition");
+  await expect(page.getByLabel("Example source")).toHaveCount(0);
+
+  // Clear and open Karlevi stanza to verify source label, pending review banner, and resolution count.
   await page.getByRole("button", { name: "Clear" }).click();
   await page.getByLabel("Example texts").getByRole("button", { name: /Karlevi stanza/i }).click();
+  await expect(page.getByLabel("Example source")).toContainText("Karlevi stanza");
+  await expect(page.getByLabel("Example source")).toContainText("O'Donoghue");
+  await expect(results).not.toContainText("Your composition");
   const dkCard = page.locator('[data-metre-id="drottkvaett"]');
   await expect(dkCard.locator(".metre-verdict")).toHaveText("Fits");
   await expect(dkCard.locator(".metre-review-banner")).toContainText("Rules under review");
   await expect(dkCard.locator(".metre-review-banner")).toContainText(/Gade/i);
   await expect(dkCard).toContainText("7 raw -> 6 resolved");
   await expect(dkCard.locator(".metre-mark-rhyme").first()).toBeVisible();
+  await assertNoInternalCodes(page);
 });
 
-test("shows Does not fit with reason, Cannot tell without line breaks, and modern use heading", async ({
+test("shows summary table first, collapsible metres, short-text wording, and missing odd-line rhyme", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/metre");
   await waitForPackReady(page);
 
-  // 1. Gallehus example with "Any metre" shows Germanic long line first, then modern use heading.
+  // 1. Gallehus example with "Any metre": summary table at top, long line first, modern use grouped.
   await page.getByLabel("Example texts").getByRole("button", { name: /Gallehus horn/i }).click();
   const results = page.getByLabel("Metre results");
-  await expect(results.locator('[data-metre-id="germanic_long_line"] .metre-verdict')).toHaveText(
-    "Fits",
-  );
+  await expect(page.getByLabel("Example source")).toContainText("Gallehus horn");
+  await expect(page.getByLabel("Example source")).toContainText("DR 12");
+  await expect(results).not.toContainText("Your composition");
+
+  const summary = page.getByRole("region", { name: "Metre summary" });
+  await expect(summary).toBeVisible();
+  const summaryRows = summary.locator("tbody tr[data-summary-metre-id]");
+  expect(await summaryRows.count()).toBe(6);
+  const firstSummaryId = await summaryRows.first().getAttribute("data-summary-metre-id");
+  expect(firstSummaryId).toBe("germanic_long_line");
+  await expect(summary).toContainText("Modern use of a later Norse metre");
+
+  // Long line is open by default; Does not fit metres are closed by default and open in one click.
+  const longLineCard = results.locator('[data-metre-id="germanic_long_line"]');
+  await expect(longLineCard).toHaveAttribute("data-open", "true");
+  await expect(longLineCard.locator(".metre-verdict")).toHaveText("Fits");
+  await expect(longLineCard.locator(".metre-notes-box")).toBeVisible();
+
   const modernSection = page.getByRole("region", { name: "Modern use of a later Norse metre" });
   await expect(modernSection).toBeVisible();
   await expect(
     modernSection.getByRole("heading", { name: "Modern use of a later Norse metre" }),
   ).toBeVisible();
-  await expect(modernSection.locator('[data-metre-id="fornyrdislag"]')).toBeVisible();
-  await expect(
-    results.locator('[data-metre-id="germanic_long_line"] .metre-notes-box'),
-  ).toBeVisible();
 
-  // 2. Non-fitting couplet shows Does not fit and reason.
+  // Check summary ordering inside modern group: fits -> close -> cannot_tell -> does_not_fit.
+  const modernCardOrder = await modernSection
+    .locator("article[data-metre-id]")
+    .evaluateAll((els) =>
+      els.map((el) => ({
+        id: el.getAttribute("data-metre-id") ?? "",
+        open: el.getAttribute("data-open") ?? "",
+        verdict: el.querySelector(".metre-verdict")?.textContent?.trim() ?? "",
+      })),
+    );
+  const rank = (v: string) => {
+    if (v.startsWith("Fits")) return 0;
+    if (v.startsWith("Close")) return 1;
+    if (v.startsWith("Cannot tell")) return 2;
+    return 3;
+  };
+  for (let i = 1; i < modernCardOrder.length; i += 1) {
+    expect(rank(modernCardOrder[i].verdict)).toBeGreaterThanOrEqual(
+      rank(modernCardOrder[i - 1].verdict),
+    );
+  }
+  const closedItem = modernCardOrder.find((m) => m.open === "false");
+  expect(closedItem).toBeTruthy();
+  const closedCard = results.locator(`[data-metre-id="${closedItem!.id}"]`);
+  await expect(closedCard.locator(".metre-lines-list")).toHaveCount(0);
+  await summary
+    .locator(`tr[data-summary-metre-id="${closedItem!.id}"]`)
+    .getByRole("button", { name: /Open/i })
+    .click();
+  await expect(closedCard).toHaveAttribute("data-open", "true");
+  await expect(closedCard.locator(".metre-lines-list")).toBeVisible();
+  await assertNoInternalCodes(page);
+
+  // 2. Short text (2 of 6 lines) in ljóðaháttr says "Fits so far (2 of 6 lines)".
+  await page.getByLabel("Verse lines (one line per verse line)").fill("Deyr fé\ndeyja frændr");
+  await page.getByLabel("Language", { exact: true }).selectOption("non");
+  await page.getByLabel("Metre", { exact: true }).selectOption("ljodahattr");
+  await page.getByRole("button", { name: "Check metre" }).click();
+  const shortCard = results.locator('[data-metre-id="ljodahattr"]');
+  await expect(shortCard.locator(".metre-verdict")).toHaveText("Fits so far (2 of 6 lines)");
+  await expect(results).toContainText("Your composition");
+  await assertNoInternalCodes(page);
+
+  // 3. Odd dróttkvætt line with no half rhyme shows "Allowed (missing)", never "Pass".
+  await page
+    .getByLabel("Verse lines (one line per verse line)")
+    .fill("Folginn kom hinns fólki\nflestr vissi þat mestar");
+  await page.getByLabel("Language", { exact: true }).selectOption("non");
+  await page.getByLabel("Metre", { exact: true }).selectOption("drottkvaett");
+  await page.getByRole("button", { name: "Check metre" }).click();
+  const dkShort = results.locator('[data-metre-id="drottkvaett"]');
+  await expect(dkShort.locator(".metre-verdict")).toContainText("Close so far (2 of 8 lines)");
+  const oddRhymeRow = dkShort.locator(".metre-rule-row", { hasText: "Missing half rhyme" });
+  await expect(oddRhymeRow).toBeVisible();
+  await expect(oddRhymeRow.locator(".metre-rule-badge")).toHaveText("Allowed (missing)");
+  await assertNoInternalCodes(page);
+
+  // 4. Non-fitting couplet shows Does not fit and reason without internal codes.
   await page.getByLabel("Verse lines (one line per verse line)").fill("dagaz swerdą\nwulfaz hurną");
   await page.getByLabel("Language", { exact: true }).selectOption("gem-pro");
   await page.getByLabel("Metre", { exact: true }).selectOption("germanic_long_line");
@@ -87,9 +178,10 @@ test("shows Does not fit with reason, Cannot tell without line breaks, and moder
   const badCard = results.locator('[data-metre-id="germanic_long_line"]');
   await expect(badCard.locator(".metre-verdict")).toHaveText("Does not fit");
   await expect(badCard).toContainText("Miss");
-  await expect(badCard).toContainText("alliteration");
+  await expect(badCard).toContainText("Alliteration");
+  await assertNoInternalCodes(page);
 
-  // 3. No line breaks answers Cannot tell with division_not_given reason.
+  // 5. No line breaks answers Cannot tell with plain wording.
   await page
     .getByLabel("Verse lines (one line per verse line)")
     .fill("ek hlewagastiz holtijaz horna tawido");
@@ -99,6 +191,7 @@ test("shows Does not fit with reason, Cannot tell without line breaks, and moder
   await expect(badCard).toContainText(
     "alliterates if divided like this; add line breaks to check it",
   );
+  await assertNoInternalCodes(page);
 });
 
 test("Check metre button works from Draft page and ignores visual separator", async ({ page }) => {
