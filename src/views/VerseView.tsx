@@ -3,9 +3,13 @@ import { Link } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
+import { LanguageBadge } from "../components/LanguageBadge";
 import { RundataAttribution } from "../components/RundataAttribution";
+import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import {
+  NON_VERSE_EASY_TO_RHYME_IDS,
+  NON_VERSE_EXAMPLE_ENTRY_ID,
   VERSE_EASY_TO_RHYME_IDS,
   VERSE_EXAMPLE_ENTRY_ID,
   VERSE_EXAMPLE_SIGNUM,
@@ -16,6 +20,7 @@ import {
   formatSummaryFindPlace,
   inscriptionHref,
 } from "../lib/inscriptionsFormat";
+import { languageLabel } from "../lib/pairings";
 import { buildAlliterateRequest, buildEntryRequest, buildRhymeRequest } from "../lib/requests";
 import { filterDefined } from "../lib/searchEmpty";
 import { getAvailableLanguages } from "../lib/searchHelpers";
@@ -85,7 +90,7 @@ function VerseLemma({ hit }: { hit: ProsodyHit }) {
   );
 }
 
-function HitList({ hits }: { hits: ProsodyHit[] }) {
+function HitList({ hits, showLanguage = false }: { hits: ProsodyHit[]; showLanguage?: boolean }) {
   if (hits.length === 0) {
     return <p className="verse-empty">No matching entries.</p>;
   }
@@ -97,6 +102,7 @@ function HitList({ hits }: { hits: ProsodyHit[] }) {
             <Link to={entryHref(hit.entry_id)} className="verse-lemma-link" draggable={false}>
               <VerseLemma hit={hit} />
             </Link>
+            {showLanguage && <LanguageBadge language={hit.language} compact />}{" "}
             <span className="verse-meta">
               {hit.gloss_preview ? `${hit.gloss_preview} · ` : ""}
               {formatPosLine(hit.pos, hit.gender, hit.class)}
@@ -144,6 +150,7 @@ function StaveMarkedText({ text, staveChars }: { text: string; staveChars: reado
 export function VerseView() {
   usePageTitle(formatPageTitle("Verse"));
   const { status, client, meta } = useWurda();
+  const { languageChoice, oldNorsePack } = useLanguage();
   const languages = getAvailableLanguages(meta?.info ?? null);
   const inscriptionsPack = meta?.info.inscriptions_pack ?? null;
   const hasInscriptions = Boolean(inscriptionsPack);
@@ -151,6 +158,8 @@ export function VerseView() {
 
   const [word, setWord] = useState("");
   const [lang, setLang] = useState("");
+  const effectiveLang = lang || (languageChoice === "non" ? "non" : "gem-pro");
+  const isOldNorseMode = effectiveLang === "non";
   const [pos, setPos] = useState<Pos | "">("");
   const [limit, setLimit] = useState(25);
   const [prefixSkip, setPrefixSkip] = useState(true);
@@ -169,26 +178,46 @@ export function VerseView() {
 
   useEffect(() => {
     if (status !== "ready" || !client) return;
+    if (isOldNorseMode && !oldNorsePack.loaded) return;
     let active = true;
 
     async function loadExamples() {
       if (!client) return;
 
-      const insPromise = hasInscriptions
-        ? client
-            .inscription(VERSE_EXAMPLE_SIGNUM)
-            .then((env) => (env.ok ? env.result : null))
-            .catch(() => null)
-        : Promise.resolve(null);
+      const insPromise =
+        !isOldNorseMode && hasInscriptions
+          ? client
+              .inscription(VERSE_EXAMPLE_SIGNUM)
+              .then((env) => (env.ok ? env.result : null))
+              .catch(() => null)
+          : Promise.resolve(null);
+
+      const workedId = isOldNorseMode ? NON_VERSE_EXAMPLE_ENTRY_ID : VERSE_EXAMPLE_ENTRY_ID;
+      const easyIds = isOldNorseMode ? NON_VERSE_EASY_TO_RHYME_IDS : VERSE_EASY_TO_RHYME_IDS;
+      const exLang = isOldNorseMode ? "non" : undefined;
 
       const workedPromise = client
-        .entry(buildEntryRequest({ idOrLemma: VERSE_EXAMPLE_ENTRY_ID }))
+        .entry(buildEntryRequest({ idOrLemma: workedId }))
         .then(async (env): Promise<WorkedExampleData | null> => {
           if (!env.ok || !("found" in env.result)) return null;
           const entry = env.result.found;
           const [aEnv, rEnv] = await Promise.all([
-            client.alliterate(buildAlliterateRequest({ word: entry.lemma, limit: 6, prefixSkip: true })),
-            client.rhyme(buildRhymeRequest({ word: entry.lemma, limit: 6, prefixSkip: true })),
+            client.alliterate(
+              buildAlliterateRequest({
+                word: entry.lemma,
+                language: exLang,
+                limit: 6,
+                prefixSkip: true,
+              }),
+            ),
+            client.rhyme(
+              buildRhymeRequest({
+                word: entry.lemma,
+                language: exLang,
+                limit: 6,
+                prefixSkip: true,
+              }),
+            ),
           ]);
           if (!aEnv.ok || !rEnv.ok) return null;
           return { entry, allit: aEnv.result, rhyme: rEnv.result };
@@ -196,14 +225,28 @@ export function VerseView() {
         .catch(() => null);
 
       const easyPromise = Promise.all(
-        VERSE_EASY_TO_RHYME_IDS.map(async (id): Promise<EasyRhymeItem | null> => {
+        easyIds.map(async (id): Promise<EasyRhymeItem | null> => {
           try {
             const env = await client.entry(buildEntryRequest({ idOrLemma: id }));
             if (!env.ok || !("found" in env.result)) return null;
             const entry = env.result.found;
             const [aEnv, rEnv] = await Promise.all([
-              client.alliterate(buildAlliterateRequest({ word: entry.lemma, limit: 1, prefixSkip: true })),
-              client.rhyme(buildRhymeRequest({ word: entry.lemma, limit: 1, prefixSkip: true })),
+              client.alliterate(
+                buildAlliterateRequest({
+                  word: entry.lemma,
+                  language: exLang,
+                  limit: 1,
+                  prefixSkip: true,
+                }),
+              ),
+              client.rhyme(
+                buildRhymeRequest({
+                  word: entry.lemma,
+                  language: exLang,
+                  limit: 1,
+                  prefixSkip: true,
+                }),
+              ),
             ]);
             if (!aEnv.ok || !rEnv.ok) return null;
             return { entry, allitTotal: aEnv.result.total, rhymeTotal: rEnv.result.total };
@@ -226,7 +269,7 @@ export function VerseView() {
     return () => {
       active = false;
     };
-  }, [status, client, hasInscriptions]);
+  }, [status, client, hasInscriptions, isOldNorseMode, oldNorsePack.loaded]);
 
   function clearResults() {
     requestSeqRef.current += 1;
@@ -249,7 +292,7 @@ export function VerseView() {
         client.alliterate(
           buildAlliterateRequest({
             word: targetWord,
-            language: lang || undefined,
+            language: lang || (languageChoice === "non" ? "non" : undefined),
             pos: posList,
             limit: effectiveLimit,
             prefixSkip,
@@ -261,7 +304,7 @@ export function VerseView() {
         client.rhyme(
           buildRhymeRequest({
             word: targetWord,
-            language: lang || undefined,
+            language: lang || (languageChoice === "non" ? "non" : undefined),
             pos: posList,
             limit: effectiveLimit,
             prefixSkip,
@@ -326,7 +369,7 @@ export function VerseView() {
 
   return (
     <div className="verse-page">
-      <h1 className="section-heading">Verse — Alliteration &amp; Rhyme</h1>
+      <h1 className="section-heading">Verse: Alliteration &amp; Rhyme</h1>
 
       <form className="verse-form" onSubmit={handleSubmit}>
         <div className="verse-bar">
@@ -334,7 +377,9 @@ export function VerseView() {
             className="verse-input"
             type="text"
             aria-label="Word for alliteration and rhyme"
-            placeholder="Enter a Proto-Germanic word…"
+            placeholder={
+              isOldNorseMode ? "Enter an Old Norse word…" : "Enter a Proto-Germanic word…"
+            }
             value={word}
             onChange={(e) => {
               const next = e.target.value;
@@ -351,10 +396,10 @@ export function VerseView() {
             value={lang}
             onChange={(e) => setLang(e.target.value)}
           >
-            <option value="">Default language</option>
+            <option value="">Default ({languageLabel(effectiveLang)})</option>
             {languages.map((code) => (
               <option key={code} value={code}>
-                {code}
+                {languageLabel(code)}
               </option>
             ))}
           </select>

@@ -64,7 +64,33 @@ describe("wordBrowse", () => {
     expect(chunkEntries([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
     expect(formatLetterHeading("-")).toBe("Suffixes (-)");
     expect(formatLetterHeading("þ")).toBe("Þ");
+    expect(formatLetterHeading("ð")).toBe("Ð");
+    expect(formatLetterHeading("ǫ")).toBe("Ǫ");
     expect(formatLetterHeading("a")).toBe("A");
+  });
+
+  it("orders Old Norse browse buckets with á, ð, þ, æ, ø, ǫ, and suffixes", () => {
+    const nonEntries: WordIndexEntry[] = [
+      { id: "non/ol-1", lemma: "ǫl", pos: "noun", class: null, gloss: "ale", attested: true },
+      { id: "non/ox-1", lemma: "øx", pos: "noun", class: null, gloss: "axe", attested: true },
+      { id: "non/aevi-1", lemma: "ævi", pos: "noun", class: null, gloss: "lifetime", attested: true },
+      { id: "non/thegn-1", lemma: "þegn", pos: "noun", class: null, gloss: "thane", attested: true },
+      { id: "non/a-1", lemma: "á", pos: "noun", class: null, gloss: "river", attested: true },
+      { id: "non/dagr-1", lemma: "dagr", pos: "noun", class: null, gloss: "day", attested: true },
+      { id: "non/ar-1", lemma: "arfr", pos: "noun", class: null, gloss: "inheritance", attested: true },
+      { id: "non/suf-1", lemma: "-r", pos: "x", class: null, gloss: "suffix", attested: false },
+    ];
+    const grouped = groupEntriesByLetter(nonEntries, null, "non");
+    expect(grouped.sections.map((s) => s.letter)).toEqual([
+      "a",
+      "á",
+      "d",
+      "þ",
+      "æ",
+      "ø",
+      "ǫ",
+      "-",
+    ]);
   });
 });
 
