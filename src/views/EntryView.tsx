@@ -324,8 +324,7 @@ export function EntryView() {
     fetchedVariant?.transliteration ??
     baseRunes?.transliteration ??
     "";
-  const rawWarnings = fetchedVariant?.warnings ?? baseRunes?.warnings ?? [];
-  const activeRunesWarnings = rawWarnings.filter((w) => w.kind !== "font_required");
+  const activeRunesWarnings = fetchedVariant?.warnings ?? baseRunes?.warnings ?? [];
   const activeRunesLabel = fetchedVariant?.label ?? baseRunes?.label ?? null;
   const activeRunesBasis = fetchedVariant?.basis ?? baseRunes?.basis ?? null;
   const isStaveless = isStavelessPairing(activePairing);
