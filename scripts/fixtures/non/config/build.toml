@@ -1,0 +1,29 @@
+# Fixture Old Norse (non) build config for CI and offline E2E runs.
+# Uses a tiny verbatim Wiktionary subset (scripts/fixtures/non/non-subset.jsonl).
+
+[source]
+name = "English Wiktionary via kaikki.org (wiktextract)"
+dump_date = "2026-10-01"
+extracted = "2026-10-30"
+wiktextract_commit = "19f9a30"
+extract = "non-subset.jsonl.zst"
+extract_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+extract_content_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+
+[language.non]
+pairings = ["non.younger-futhark.long-branch"]
+disambiguate_duplicate_keys = true
+skip_form_of = true
+dictionary_attested = true
+shared_rune_key_family = "younger-futhark"
+head_templates = ["non-noun", "non-proper noun", "non-prop"]
+
+[language.non.slug_replacements]
+"ð" = "d"
+"ø" = "oe"
+"œ" = "oe"
+"ǫ" = "o"
+
+[release]
+min_sdk = "0.1.0"
+fail_on_unexplained_form_differences = false

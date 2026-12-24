@@ -24,6 +24,9 @@ export interface WalkedWordIndexEntry {
 export interface WalkWordIndexOptions {
   limit?: number;
   maxDepth?: number;
+  language?: string;
+  initialPrefixes?: string[];
+  childChars?: string[];
 }
 
 export interface WalkWordIndexResult {
@@ -34,9 +37,14 @@ export interface WalkWordIndexResult {
 export const INITIAL_PREFIXES: string[];
 export const CHILD_CHARS: string[];
 export const INDEX_LETTER_ORDER: string[];
+export const NON_INDEX_LETTER_ORDER: string[];
 
 export function indexLetterForLemma(lemma: string): string;
-export function sortWordIndexEntries(entries: WalkedWordIndexEntry[]): WalkedWordIndexEntry[];
+export function nonIndexLetterForLemma(lemma: string): string;
+export function sortWordIndexEntries(
+  entries: Iterable<WalkedWordIndexEntry>,
+  options?: { language?: string },
+): WalkedWordIndexEntry[];
 export function walkWordIndex(
   searchHeadwords: (query: string, limit: number) => RawWordIndexSearchResult,
   expectedCount: number,

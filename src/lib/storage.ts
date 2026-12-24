@@ -40,6 +40,9 @@ export interface SavedWordRecord {
   savedAt: string;
 }
 
+export type StoredLanguageChoice = "gem-pro" | "non" | "both";
+export type StoredYoungerFutharkVariant = "long-branch" | "short-twig" | "staveless";
+
 export interface StoredData {
   version: typeof STORAGE_VERSION;
   windows: Record<string, StoredWindowState>;
@@ -48,6 +51,8 @@ export interface StoredData {
   drafts: DraftRecord[];
   activeDraftId: string | null;
   recentEntries: RecentEntryRecord[];
+  languageChoice?: StoredLanguageChoice;
+  youngerFutharkVariant?: StoredYoungerFutharkVariant;
 }
 
 export type StorageWarningListener = (warning: string | null) => void;
@@ -167,6 +172,13 @@ export function isDraftItemValid(value: unknown): boolean {
 
 const VALID_SEPARATORS = new Set(["none", "space", "single-dot", "double-dot", "cross"]);
 
+const VALID_LANGUAGE_CHOICES = new Set<StoredLanguageChoice>(["gem-pro", "non", "both"]);
+const VALID_YF_VARIANTS = new Set<StoredYoungerFutharkVariant>([
+  "long-branch",
+  "short-twig",
+  "staveless",
+]);
+
 export function isDraftRecordValid(value: unknown): value is DraftRecord {
   return (
     isObject(value) &&
@@ -175,6 +187,7 @@ export function isDraftRecordValid(value: unknown): value is DraftRecord {
     typeof value.name === "string" &&
     typeof value.separator === "string" &&
     VALID_SEPARATORS.has(value.separator) &&
+    (value.pairing === undefined || typeof value.pairing === "string") &&
     Array.isArray(value.items) &&
     value.items.every(isDraftItemValid) &&
     typeof value.createdAt === "string" &&
@@ -249,7 +262,19 @@ export function validateStoredData(raw: unknown): StoredData | null {
     }
   }
 
-  return {
+  const languageChoice =
+    typeof raw.languageChoice === "string" &&
+    VALID_LANGUAGE_CHOICES.has(raw.languageChoice as StoredLanguageChoice)
+      ? (raw.languageChoice as StoredLanguageChoice)
+      : undefined;
+
+  const youngerFutharkVariant =
+    typeof raw.youngerFutharkVariant === "string" &&
+    VALID_YF_VARIANTS.has(raw.youngerFutharkVariant as StoredYoungerFutharkVariant)
+      ? (raw.youngerFutharkVariant as StoredYoungerFutharkVariant)
+      : undefined;
+
+  const out: StoredData = {
     version: STORAGE_VERSION,
     windows,
     lastActiveWindowId,
@@ -258,6 +283,9 @@ export function validateStoredData(raw: unknown): StoredData | null {
     activeDraftId,
     recentEntries,
   };
+  if (languageChoice !== undefined) out.languageChoice = languageChoice;
+  if (youngerFutharkVariant !== undefined) out.youngerFutharkVariant = youngerFutharkVariant;
+  return out;
 }
 
 function getLocalStorage(): Storage | null {

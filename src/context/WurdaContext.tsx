@@ -3,6 +3,8 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -14,6 +16,17 @@ import type {
   WorkerReadyPayload,
 } from "../worker/protocol";
 
+export interface LanguageLoadState {
+  status: "idle" | "loading" | "ready" | "error";
+  progress: WorkerProgress | null;
+  error: string | null;
+  errorCode: WorkerInitErrorCode | null;
+  devError: string | null;
+  openMs: number | null;
+  verifyMs: number | null;
+  totalLoadMs: number | null;
+}
+
 export interface WurdaContextValue {
   status: "loading" | "ready" | "error";
   error: string | null;
@@ -22,6 +35,9 @@ export interface WurdaContextValue {
   progress: WorkerProgress | null;
   client: WurdaClient | null;
   meta: WorkerReadyPayload | null;
+  loadedLanguages: readonly string[];
+  languageStates: Record<string, LanguageLoadState>;
+  ensureLanguage: (language: string, options?: { forceReload?: boolean }) => Promise<boolean>;
   retry: () => void;
 }
 
@@ -33,12 +49,20 @@ const WurdaContext = createContext<WurdaContextValue>({
   progress: null,
   client: null,
   meta: null,
+  loadedLanguages: [],
+  languageStates: {},
+  ensureLanguage: async () => false,
   retry: () => {},
 });
 
 export function WurdaProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<Omit<WurdaContextValue, "retry">>({
+  const [state, setState] = useState<
+    Pick<
+      WurdaContextValue,
+      "status" | "error" | "errorCode" | "devError" | "progress" | "client" | "meta" | "languageStates"
+    >
+  >({
     status: "loading",
     error: null,
     errorCode: null,
@@ -46,9 +70,14 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
     progress: null,
     client: null,
     meta: null,
+    languageStates: {},
   });
 
+  const clientRef = useRef<WurdaClient | null>(null);
+  const inflightRef = useRef<Map<string, Promise<boolean>>>(new Map());
+
   const retry = useCallback(() => {
+    inflightRef.current.clear();
     setState({
       status: "loading",
       error: null,
@@ -57,13 +86,16 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
       progress: null,
       client: null,
       meta: null,
+      languageStates: {},
     });
     setAttempt((n) => n + 1);
   }, []);
 
   useEffect(() => {
     let active = true;
+    const inflight = inflightRef.current;
     const client = new WurdaClient();
+    clientRef.current = client;
 
     client
       .init({
@@ -78,6 +110,21 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
           client.dispose();
           return;
         }
+        const initialLangs: Record<string, LanguageLoadState> = {};
+        for (const pack of meta.info.packs) {
+          for (const lang of pack.languages) {
+            initialLangs[lang] = {
+              status: "ready",
+              progress: null,
+              error: null,
+              errorCode: null,
+              devError: null,
+              openMs: meta.openMs,
+              verifyMs: meta.verifyMs,
+              totalLoadMs: null,
+            };
+          }
+        }
         setState({
           status: "ready",
           error: null,
@@ -86,6 +133,7 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
           progress: null,
           client,
           meta,
+          languageStates: initialLangs,
         });
       })
       .catch((err: unknown) => {
@@ -102,17 +150,150 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
           progress: null,
           client: null,
           meta: null,
+          languageStates: {},
         });
       });
 
     return () => {
       active = false;
+      clientRef.current = null;
+      inflight.clear();
       client.dispose();
     };
   }, [attempt]);
 
+  const ensureLanguage = useCallback(
+    (language: string, options?: { forceReload?: boolean }): Promise<boolean> => {
+      const client = clientRef.current;
+      if (!client) {
+        return Promise.resolve(false);
+      }
+      const existing = inflightRef.current.get(language);
+      if (existing && !options?.forceReload) {
+        return existing;
+      }
+
+      const tStart = performance.now();
+      setState((prev) => ({
+        ...prev,
+        languageStates: {
+          ...prev.languageStates,
+          [language]: {
+            status: "loading",
+            progress: prev.languageStates[language]?.progress ?? null,
+            error: null,
+            errorCode: null,
+            devError: null,
+            openMs: null,
+            verifyMs: null,
+            totalLoadMs: null,
+          },
+        },
+      }));
+
+      const promise = client
+        .loadLanguage(language, {
+          forceReload: options?.forceReload,
+          onProgress: (progress) => {
+            if (clientRef.current !== client) return;
+            setState((prev) => ({
+              ...prev,
+              languageStates: {
+                ...prev.languageStates,
+                [language]: {
+                  ...(prev.languageStates[language] ?? {
+                    status: "loading",
+                    progress: null,
+                    error: null,
+                    errorCode: null,
+                    devError: null,
+                    openMs: null,
+                    verifyMs: null,
+                    totalLoadMs: null,
+                  }),
+                  status: "loading",
+                  progress,
+                },
+              },
+            }));
+          },
+        })
+        .then((payload) => {
+          inflightRef.current.delete(language);
+          if (clientRef.current !== client) return false;
+          const totalLoadMs = Math.round((performance.now() - tStart) * 10) / 10;
+          setState((prev) => {
+            const nextStates = { ...prev.languageStates };
+            for (const pack of payload.info.packs) {
+              for (const lang of pack.languages) {
+                nextStates[lang] = {
+                  status: "ready",
+                  progress: null,
+                  error: null,
+                  errorCode: null,
+                  devError: null,
+                  openMs: lang === language ? payload.openMs : (nextStates[lang]?.openMs ?? null),
+                  verifyMs:
+                    lang === language ? payload.verifyMs : (nextStates[lang]?.verifyMs ?? null),
+                  totalLoadMs:
+                    lang === language ? totalLoadMs : (nextStates[lang]?.totalLoadMs ?? null),
+                };
+              }
+            }
+            return {
+              ...prev,
+              meta: prev.meta ? { ...prev.meta, info: payload.info } : prev.meta,
+              languageStates: nextStates,
+            };
+          });
+          return true;
+        })
+        .catch((err: unknown) => {
+          inflightRef.current.delete(language);
+          if (clientRef.current !== client) return false;
+          const message = err instanceof Error ? err.message : String(err);
+          const errorCode: WorkerInitErrorCode =
+            err instanceof WurdaInitError ? err.code : "load_failed";
+          const devError = err instanceof WurdaInitError ? err.devMessage ?? null : null;
+          setState((prev) => ({
+            ...prev,
+            languageStates: {
+              ...prev.languageStates,
+              [language]: {
+                status: "error",
+                progress: null,
+                error: message,
+                errorCode,
+                devError,
+                openMs: null,
+                verifyMs: null,
+                totalLoadMs: null,
+              },
+            },
+          }));
+          return false;
+        });
+
+      inflightRef.current.set(language, promise);
+      return promise;
+    },
+    [],
+  );
+
+  const loadedLanguages = useMemo(() => {
+    const out = new Set<string>();
+    for (const pack of state.meta?.info.packs ?? []) {
+      for (const lang of pack.languages) {
+        out.add(lang);
+      }
+    }
+    return Array.from(out).sort();
+  }, [state.meta]);
+
   return (
-    <WurdaContext.Provider value={{ ...state, retry }}>{children}</WurdaContext.Provider>
+    <WurdaContext.Provider value={{ ...state, loadedLanguages, ensureLanguage, retry }}>
+      {children}
+    </WurdaContext.Provider>
   );
 }
 

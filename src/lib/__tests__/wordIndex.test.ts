@@ -2,13 +2,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   indexLetterForLemma as walkIndexLetter,
+  nonIndexLetterForLemma as walkNonIndexLetter,
+  sortWordIndexEntries,
   walkWordIndex,
   type RawWordIndexHit,
 } from "../../../scripts/word-index-walk.mjs";
 import type { InfoResult } from "../../wasm/pkg/web/types";
 import {
+  NON_INDEX_LETTER_ORDER,
   indexLetterForLemma,
   loadWordIndex,
+  nonIndexLetterForLemma,
   parseAndValidateWordIndex,
   resetWordIndexCache,
 } from "../wordIndex";
@@ -188,6 +192,42 @@ describe("indexLetterForLemma", () => {
       expect(walkIndexLetter(input)).toBe(expected);
       expect(indexLetterForLemma(input)).toBe(expected);
     }
+  });
+
+  it("sorts Old Norse letters in traditional order with þ, æ, ø, ǫ at the end", () => {
+    const cases: Array<[string, string]> = [
+      ["armr", "a"],
+      ["á", "á"],
+      ["dagr", "d"],
+      ["ð", "ð"],
+      ["eldr", "e"],
+      ["þegn", "þ"],
+      ["ævi", "æ"],
+      ["øx", "ø"],
+      ["œx", "ø"],
+      ["ǫl", "ǫ"],
+      ["öx", "ǫ"],
+      ["-ligr", "-"],
+    ];
+    for (const [input, expected] of cases) {
+      expect(walkNonIndexLetter(input)).toBe(expected);
+      expect(nonIndexLetterForLemma(input)).toBe(expected);
+    }
+    expect(NON_INDEX_LETTER_ORDER.slice(-5)).toEqual(["þ", "æ", "ø", "ǫ", "-"]);
+
+    const sorted = sortWordIndexEntries(
+      [
+        { id: "non/ol-1", lemma: "ǫl", pos: "noun", class: null, gloss: "ale", attested: true },
+        { id: "non/ox-1", lemma: "øx", pos: "noun", class: null, gloss: "axe", attested: true },
+        { id: "non/aevi-1", lemma: "ævi", pos: "noun", class: null, gloss: "life", attested: true },
+        { id: "non/thegn-1", lemma: "þegn", pos: "noun", class: null, gloss: "thane", attested: true },
+        { id: "non/a-1", lemma: "á", pos: "noun", class: null, gloss: "river", attested: true },
+        { id: "non/armr-1", lemma: "armr", pos: "noun", class: null, gloss: "arm", attested: true },
+        { id: "non/ligr-1", lemma: "-ligr", pos: "suffix", class: null, gloss: "-ly", attested: true },
+      ],
+      { language: "non" },
+    );
+    expect(sorted.map((e) => e.lemma)).toEqual(["armr", "á", "þegn", "ævi", "øx", "ǫl", "-ligr"]);
   });
 });
 
