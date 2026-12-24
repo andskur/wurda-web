@@ -67,6 +67,12 @@
   cursor: pointer;
   display: inline-flex;
   align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.tab-button .lang-badge {
+  flex-shrink: 0;
 }
 
 .tab-item-active .tab-button {
@@ -77,6 +83,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .tab-close {

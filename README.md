@@ -1,6 +1,6 @@
 # wurda-web
 
-Proto-Germanic dictionary web app running the Wurda engines as WebAssembly in a browser Web Worker against the signed `2026.10.01-2` lexicon data release and the optional signed `2026.12.20-1` inscriptions pack. No server, no API, no analytics, and no cookies.
+Proto-Germanic and Old Norse dictionary web app running the Wurda engines as WebAssembly in a browser Web Worker against the signed `2026.10.01-3` Proto-Germanic lexicon release, the optional signed `2026.12.20-1` inscriptions pack, and (on demand) the Old Norse lexicon pack. No server, no API, no analytics, and no cookies.
 
 Live site: **https://app.wurda.net** (published from `main` to GitHub Pages via GitHub Actions).
 
@@ -57,7 +57,8 @@ The production build injects a strict own-origin Content Security Policy `<meta>
 
 ## Discovery and Browse Views
 
-- **Search**: before typing, shows a local-date word of the day from the attested entries (with its inscription, living descendants, and Rundata credit), six carved-in-runes words, six curated meaning groups, and Try chips (`wolf`, `hurną`, `gastimaz`). When a finished search returns no hits, the No results card shows up to five close words from shorter prefixes, search tips, and a link into the word index.
+- **Old Norse (optional pack)**: defaults to Proto-Germanic so first-time visitors download nothing extra. Choosing **Old Norse** or **Both**, accepting the search offer, or opening an `/entry/non%2F...` link loads the Old Norse pack (4,946,554 B preview pack `2026.12.24-1`, 30,761 entries) and caches it in the browser. Examples from a release build of `old-norse` with both packs: `non/ulfr-1` (`ulfr`, `ᚢᛚᚠᛦ`) links to `gem-pro/wulfaz-1` and back; `non/konungr-1` writes `ᚴᚢᚾᚢᚴᛦ` (long-branch), `ᚴᚢᚿᚢᚴᛧ` (short-twig), and `ᚴᚢᚿᚢᚴᛦ` (staveless, rendered with the bundled BabelStone Runic Staveless v3.002 font).
+- **Search**: before typing, shows a local-date word of the day from the attested entries (with its inscription, living descendants, and Rundata credit), six carved-in-runes words, six curated meaning groups, and Try chips (`wolf`, `hurną`, `gastimaz`). When Old Norse is selected, Try chips (`wolf`, `konungr`, `hǫnd`) and meaning groups use Old Norse entries. When a finished search returns no hits, the No results card shows up to five close words from shorter prefixes, search tips, and a link into the word index.
 - **Entry (no word open)**: loads `public/packs/word-index.json` lazily to browse all words with a side alphabet jump bar and counts, kind filters, and recently opened entries kept in this browser.
 - **Verse (no query)**: shows the Gallehus horn (`DR 12`) alliteration example with Rundata credit, a worked example for `hurną`, and six easy-to-rhyme starter words with computed counts.
 - **Metre (`/metre`)**: checks Proto-Germanic or Old Norse verse lines against the loaded metres (`Wurda.metre` and `Wurda.metres`), with cleared empty-state examples (Gallehus horn, Vǫluspá 3, Hávamál 77, Karlevi stanza), non-colour stave and rhyme markings, raw and resolved syllable counts, visible notes and assumptions, and **Check metre** links from both Draft and Inscription pages.
@@ -85,4 +86,4 @@ Lexicon and inscriptions `.wpk` packs, manifests, `.minisig` files, `public/pack
 
 ## Licence
 
-The code is under the MIT License, see [LICENSE](LICENSE). The bundled fonts keep their own SIL Open Font License 1.1, the Wurda engines are under MPL-2.0, and the dictionary and inscription packs keep their own licences (CC BY-SA 4.0 and ODbL 1.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the in-app `/licences` page.
+The code is under the MIT License, see [LICENSE](LICENSE). The bundled fonts (Inter, Source Serif 4, Noto Sans Runic, Noto Sans Gothic, and BabelStone Runic Staveless v3.002) keep their own SIL Open Font License 1.1, the Wurda engines are under MPL-2.0, and the dictionary and inscription sources keep their own licences: English Wiktionary via kaikki.org (CC BY-SA 4.0), Geir T. Zoëga's *A Concise Dictionary of Old Icelandic* (1910, public domain), and the Scandinavian Runic-text Database / Rundata 3.1 (ODbL 1.0 and DbCL 1.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the in-app `/licences` page.

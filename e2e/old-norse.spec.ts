@@ -1,0 +1,162 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
+
+test.describe("Old Norse full-pack checks", () => {
+  test.skip(!FULL_PACK, "Set WURDA_FULL_PACK=1 with both full packs staged.");
+
+  for (const scheme of ["light", "dark"] as const) {
+    for (const vp of [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ]) {
+      test(`search, cross-links, tables, variants, and axe at ${vp.width}px (${scheme})`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize(vp);
+
+        // First visit defaults to Proto-Germanic and searches wolf + sword.
+        await page.goto("/?q=wolf");
+        const results = page.getByLabel("Search results");
+        await expect(results).toContainText("wulfaz", { timeout: 20_000 });
+
+        await page.goto("/?q=sword");
+        await expect(results).toContainText("swerdą");
+
+        // Switch to Old Norse and measure load-to-first-result time.
+        const t0 = Date.now();
+        await page.getByRole("radio", { name: /Old Norse/i }).click();
+        await expect(results).toContainText("sverð", { timeout: 30_000 });
+        const nonLoadMs = Date.now() - t0;
+        console.log(`OLD_NORSE_FIRST_RESULT_MS=${nonLoadMs} (${vp.width}px ${scheme})`);
+
+        // Search wolf in Old Norse and Both.
+        await page.getByRole("searchbox").fill("wolf");
+        await page.getByRole("button", { name: "Search", exact: true }).click();
+        await expect(results).toContainText("ulfr");
+
+        await page.getByRole("radio", { name: "Both" }).click();
+        await expect(results).toContainText("wulfaz");
+        await expect(results).toContainText("ulfr");
+
+        // Bidirectional navigation: ulfr -> *wulfaz -> ulfr (via cross-links and family tree).
+        await page.goto("/entry/non%2Fulfr-1");
+        await expect(page.getByRole("heading", { level: 1 })).toContainText("ulfr", {
+          timeout: 20_000,
+        });
+        await expect(page.getByLabel("Related entries")).toContainText("*wulfaz");
+        await page.getByLabel("Related entries").getByRole("link", { name: /\*wulfaz/ }).click();
+        await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfaz");
+        await expect(page.getByLabel("Related entries")).toContainText("ulfr");
+
+        // Family tree descendant link for Old Norse ulfr inside *wulfaz.
+        const treeLink = page.locator(".desc-list a", { hasText: "ulfr" }).first();
+        await expect(treeLink).toHaveAttribute("href", "/entry/non%2Fulfr-1");
+        await treeLink.click();
+        await expect(page.getByRole("heading", { level: 1 })).toContainText("ulfr");
+
+        // Axe check on the page content (wcag2a + wcag2aa).
+        // Scoped to `main` because the pre-existing TabStrip places close/new buttons inside role="tablist".
+        const entryAxe = await new AxeBuilder({ page })
+          .include("main")
+          .withTags(["wcag2a", "wcag2aa"])
+          .analyze();
+        expect(entryAxe.violations).toEqual([]);
+
+        // Verify zero horizontal page overflow.
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth,
+        );
+        expect(overflow).toBe(false);
+      });
+    }
+  }
+
+  test("tables, Zoëga truncation, konungr variants, staveless font, draft prompt, and offline", async ({
+    page,
+    context,
+  }) => {
+    // Direct deep link to non/ulfr-1.
+    await page.goto("/entry/non%2Fulfr-1");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("ulfr", {
+      timeout: 20_000,
+    });
+    await expect(page.getByLabel("Zoëga (1910)")).toContainText("wolf");
+
+    // dagr: definite table + long Zoëga gloss with Show all toggle.
+    await page.goto("/entry/non%2Fdagr-1");
+    await expect(page.locator(".paradigm-table--definite")).toContainText("dagrinn");
+    const zoega = page.getByLabel("Zoëga (1910)");
+    await expect(zoega).toBeVisible();
+    const showAllBtn = zoega.getByRole("button", { name: "Show all" }).first();
+    await expect(showAllBtn).toBeVisible();
+    await showAllBtn.click();
+    await expect(zoega.getByRole("button", { name: "Show less" }).first()).toBeVisible();
+
+    // kona, bera (-sk), kaldr, stubbr (no table).
+    await page.goto("/entry/non%2Fkona-1");
+    await expect(page.locator(".paradigm-table--definite")).toContainText("konan");
+
+    await page.goto("/entry/non%2Fbera-2");
+    const mid = page.locator(".paradigm-mid-details");
+    await mid.locator("summary").click();
+    await expect(mid).toContainText("berask");
+
+    await page.goto("/entry/non%2Fkaldr-1");
+    await expect(page.locator(".paradigm-block-title")).toHaveText(["Strong", "Weak"]);
+
+    await page.goto("/entry/non%2Fstubbr-1");
+    await expect(page.locator(".paradigm-no-table")).toContainText("No inflection table:");
+    await expect(page.locator(".paradigm-table")).toHaveCount(0);
+
+    // konungr in all three Younger Futhark variants with bundled staveless font.
+    await page.goto("/entry/non%2Fkonungr-1");
+    const panel = page.getByLabel("Runic spelling");
+    await expect(panel.locator(".entry-runes-large")).toHaveText("ᚴᚢᚾᚢᚴᛦ");
+    await panel.getByRole("radio", { name: "Short-twig" }).click();
+    await expect(panel.locator(".entry-runes-large")).toHaveText("ᚴᚢᚿᚢᚴᛧ");
+    await panel.getByRole("radio", { name: "Staveless" }).click();
+    await expect(panel.locator(".entry-runes-large")).toHaveText("ᚴᚢᚿᚢᚴᛦ");
+    await expect(panel.locator(".entry-runes-large")).toHaveClass(/runes-staveless/);
+    const loadedStaveless = await page.evaluate(async () => {
+      await document.fonts.ready;
+      return Array.from(document.fonts).some(
+        (f) => f.family.includes("BabelStone Runic Staveless") && f.status === "loaded",
+      );
+    });
+    expect(loadedStaveless).toBe(true);
+
+    // Draft cross-language confirmation prompt.
+    await page.getByRole("button", { name: "Add to draft" }).click();
+    await page.goto("/entry/gem-pro%2Fwulfaz-1");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfaz");
+    await page.getByRole("button", { name: "Add to draft" }).click();
+    const dlg = page.getByRole("alertdialog", { name: "Start new draft" });
+    await expect(dlg).toBeVisible();
+    await dlg.getByRole("button", { name: "Cancel" }).click();
+
+    // Offline navigation and pack cache verification after first visit.
+    const cachedKeys = await page.evaluate(async () => {
+      const cache = await caches.open("wurda-packs-v1");
+      const reqs = await cache.keys();
+      return reqs.map((r) => new URL(r.url).pathname);
+    });
+    expect(cachedKeys.some((k) => k.includes("non") && k.endsWith(".wpk"))).toBe(true);
+
+    await context.setOffline(true);
+    try {
+      await page.getByRole("link", { name: "Search", exact: true }).click();
+      await page.getByRole("radio", { name: "Both" }).click();
+      await page.getByRole("searchbox").fill("wolf");
+      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await expect(page.getByLabel("Search results")).toContainText("ulfr");
+      await expect(page.getByLabel("Search results")).toContainText("wulfaz");
+      await page.getByRole("link", { name: "Runes", exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Runes");
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+});
