@@ -8,6 +8,8 @@ import { useWurda } from "../context/WurdaContext";
 import type { WorkerProgress } from "../worker/protocol";
 import { DraftBar } from "./DraftBar";
 import { ErrorBanner } from "./ErrorBanner";
+import { LanguageChoiceBar } from "./LanguageChoiceBar";
+import { OldNorseLoadBanner } from "./OldNorseLoadBanner";
 import { TabStrip } from "./TabStrip";
 
 const NAV_ITEMS = [
@@ -145,6 +147,8 @@ export function Layout({ children }: { children: ReactNode }) {
       <TabStrip />
 
       <main id="main-content" className="main-container">
+        <LanguageChoiceBar />
+        <OldNorseLoadBanner />
         {storageWarning && (
           <div className="storage-warning-banner" role="status" aria-live="polite">
             {storageWarning}

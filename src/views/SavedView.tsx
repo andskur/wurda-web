@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { LabelPill } from "../components/LabelPill";
+import { LanguageBadge } from "../components/LanguageBadge";
 import { RundataAttribution } from "../components/RundataAttribution";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
@@ -217,6 +218,7 @@ export function SavedView() {
                         <Link to={href} className="saved-word-link">
                           {display}
                         </Link>
+                        <LanguageBadge language={detail.language} compact />
                         <LabelPill label={detail.label} showInscriptions={false} />
                       </div>
                       <span className="saved-row-meta">

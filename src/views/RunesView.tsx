@@ -7,6 +7,7 @@ import { LabelPill } from "../components/LabelPill";
 import { useWurda } from "../context/WurdaContext";
 import { RUNES_WRITE_EXAMPLE_ID } from "../lib/featured";
 import { entryHref, renderLemma } from "../lib/format";
+import { PGMC_PAIRING, PGMC_SCRIPT } from "../lib/pairings";
 import {
   buildEntryRequest,
   buildReadRequest,
@@ -52,9 +53,9 @@ export function RunesView() {
 
   const pairings = meta?.pairings ?? [];
   const scripts = meta?.scripts ?? [];
-  const primaryScript = meta?.scripts[0];
-  const defaultPairing = pairings[0]?.id ?? "";
-  const defaultScript = scripts[0]?.id ?? "";
+  const defaultPairing = pairings.find((p) => p.id === PGMC_PAIRING)?.id ?? PGMC_PAIRING;
+  const defaultScript = scripts.find((s) => s.id === PGMC_SCRIPT)?.id ?? PGMC_SCRIPT;
+  const primaryScript = scripts.find((s) => s.id === defaultScript);
   const paletteLetters = useMemo(() => orderRunesByKylver(primaryScript), [primaryScript]);
 
   const [writeInput, setWriteInput] = useState(initialWrite);

@@ -8,14 +8,16 @@ import {
   draftItemText,
   draftSeparatorChar,
 } from "../lib/draft";
+import { isStavelessPairing, PGMC_PAIRING } from "../lib/pairings";
 import { buildWriteRequest } from "../lib/requests";
 import "../styles/draft.css";
 
 export function DraftBar() {
   const { pathname } = useLocation();
   const { activeDraft } = useDraft();
-  const { status, client, meta } = useWurda();
-  const pairing = meta?.pairings[0]?.id;
+  const { status, client } = useWurda();
+  const pairing = activeDraft.pairing ?? PGMC_PAIRING;
+  const staveless = isStavelessPairing(pairing);
 
   const isVisible = pathname !== "/draft" && activeDraft.items.length > 0;
   const cacheKey = useMemo(
@@ -69,7 +71,9 @@ export function DraftBar() {
     <aside className="draft-bar" aria-label="Current draft inscription">
       <div className="draft-bar-inner">
         <div className="draft-bar-content">
-          <span className="draft-bar-runes runes">{displayRunes}</span>
+          <span className={staveless ? "draft-bar-runes runes runes-staveless" : "draft-bar-runes runes"}>
+            {displayRunes}
+          </span>
           <span className="pill pill-reconstructed">reconstructed</span>
           <span className="draft-bar-meta">
             {current

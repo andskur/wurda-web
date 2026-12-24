@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { entryHref, renderLemma } from "../lib/format";
 import type { EtymologyResult } from "../wasm/pkg/web/types";
 import { LabelPill } from "./LabelPill";
+import { LanguageBadge } from "./LanguageBadge";
 
 export function EtymologyTree({
   etym,
@@ -45,7 +46,8 @@ export function EtymologyTree({
             >
               <Link to={entryHref(step.entry.id)} className="lemma">
                 {renderLemma(step.entry.lemma, step.entry.label)}
-              </Link>
+              </Link>{" "}
+              <LanguageBadge language={step.entry.language} compact />
               {step.via_relation && <span className="entry-muted"> ({step.via_relation})</span>}
               {step.entry.gloss_preview && (
                 <span className="entry-muted"> — {step.entry.gloss_preview}</span>
