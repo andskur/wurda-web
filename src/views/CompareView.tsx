@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
+import { LanguageBadge } from "../components/LanguageBadge";
 import { RundataAttribution } from "../components/RundataAttribution";
 import { useDraft } from "../context/DraftContext";
 import { useSaved } from "../context/SavedContext";
@@ -302,6 +303,7 @@ export function CompareView() {
                 <li key={hit.entry_id} className="compare-suggestion-row">
                   <div className="compare-suggestion-meta">
                     <span className="compare-suggestion-lemma">{display}</span>
+                    <LanguageBadge language={hit.language} compact />
                     <LabelPill label={hit.label} showInscriptions={false} />
                     {hit.gloss_preview && (
                       <span className="compare-suggestion-gloss">{hit.gloss_preview}</span>
@@ -406,6 +408,7 @@ export function CompareView() {
                 <li key={candidate.id} className="compare-ambiguous-item">
                   <div className="compare-suggestion-meta">
                     <span className="compare-suggestion-lemma">{display}</span>
+                    <LanguageBadge language={candidate.language} compact />
                     <LabelPill label={candidate.label} showInscriptions={false} />
                     <span className="compare-suggestion-gloss">
                       {candidate.pos}
@@ -461,6 +464,14 @@ export function CompareView() {
                 </tr>
               </thead>
               <tbody>
+                <tr>
+                  <th scope="row">language</th>
+                  {payload.words.map((word) => (
+                    <td key={word.entry_id}>
+                      <LanguageBadge language={word.language} compact />
+                    </td>
+                  ))}
+                </tr>
                 <tr>
                   <th scope="row">label</th>
                   {payload.words.map((word) => (

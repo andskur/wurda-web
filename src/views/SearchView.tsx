@@ -1,9 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
+import { LanguageBadge } from "../components/LanguageBadge";
 import { RundataAttribution } from "../components/RundataAttribution";
+import { SpecialCharBar } from "../components/SpecialCharBar";
+import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { BY_MEANING_GROUPS, CARVED_IN_RUNES, SEARCH_TRY_CHIPS } from "../lib/featured";
@@ -16,6 +19,12 @@ import {
   scriptFontClass,
 } from "../lib/format";
 import { formatDatingEn, inscriptionHref, splitBySpan } from "../lib/inscriptionsFormat";
+import {
+  formatBytesMb,
+  languageForEntryId,
+  languageLabel,
+  type LanguageChoice,
+} from "../lib/pairings";
 import { buildAnalyseRequest, buildEntryRequest, buildSearchRequest } from "../lib/requests";
 import {
   extractCarvedEvidence,
@@ -29,8 +38,11 @@ import {
   type SimpleDescendant,
 } from "../lib/searchEmpty";
 import {
+  choiceFromLangParam,
   formatMatchReason,
   getAvailableLanguages,
+  langParamForChoice,
+  oppositeLanguage,
   parseSearchParams,
   toSearchParams,
   type SearchQueryState,
@@ -89,14 +101,17 @@ function SearchForm({
   languages,
   disabled,
   hasInscriptions,
+  showSpecialChars,
   onSubmit,
 }: {
   initial: SearchQueryState;
   languages: string[];
   disabled: boolean;
   hasInscriptions: boolean;
+  showSpecialChars: boolean;
   onSubmit: (next: SearchQueryState) => void;
 }) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const [inputQ, setInputQ] = useState(initial.q);
   const [mode, setMode] = useState<SearchMode>(initial.mode);
   const [lang, setLang] = useState(initial.lang);
@@ -112,6 +127,7 @@ function SearchForm({
     <form className="search-form" onSubmit={handleSubmit} role="search">
       <div className="search-bar-row">
         <input
+          ref={inputRef}
           className="search-input"
           type="search"
           name="q"
@@ -136,12 +152,16 @@ function SearchForm({
           className="search-select"
           aria-label="Language"
           value={lang}
-          onChange={(e) => setLang(e.target.value)}
+          onChange={(e) => {
+            const nextLang = e.target.value;
+            setLang(nextLang);
+            onSubmit({ q: inputQ, mode, lang: nextLang, typos, attestedOnly });
+          }}
         >
-          <option value="">All languages</option>
+          <option value="">Both languages</option>
           {languages.map((code) => (
             <option key={code} value={code}>
-              {code}
+              {languageLabel(code)}
             </option>
           ))}
         </select>
@@ -150,6 +170,15 @@ function SearchForm({
           Search
         </button>
       </div>
+
+      {showSpecialChars && (
+        <SpecialCharBar
+          inputRef={inputRef}
+          value={inputQ}
+          onChange={setInputQ}
+          label="Insert Old Norse letter into search"
+        />
+      )}
 
       <div className="search-options-row">
         <div className="search-toggles">
@@ -238,21 +267,43 @@ function RunicEvidencePanel({ evidence }: { evidence: CarvedEvidence }) {
 }
 
 export function SearchView() {
-  const { status, client, meta } = useWurda();
+  const { status, client, meta, loadedLanguages } = useWurda();
+  const { languageChoice, setLanguageChoice, oldNorsePack, loadOldNorse } = useLanguage();
   const { openInNewTab } = useTabs();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeQuery = parseSearchParams(searchParams);
+  const parsed = parseSearchParams(searchParams);
+  const hasExplicitLang = searchParams.has("lang");
+  const effectiveLang = hasExplicitLang ? parsed.lang : langParamForChoice(languageChoice);
+  const activeQuery: SearchQueryState = { ...parsed, lang: effectiveLang };
   const trimmedQuery = activeQuery.q.trim();
   usePageTitle(trimmedQuery ? formatPageTitle(`Search: ${trimmedQuery}`) : DEFAULT_PAGE_TITLE);
   const inscriptionsPack = meta?.info.inscriptions_pack ?? null;
   const hasInscriptions = Boolean(inscriptionsPack);
   const shouldSearch = Boolean(trimmedQuery) || activeQuery.attestedOnly;
-  const queryKey = `${trimmedQuery}\0${activeQuery.mode}\0${activeQuery.lang}\0${activeQuery.typos}\0${activeQuery.attestedOnly}`;
+  const needsNon = effectiveLang === "non" || effectiveLang === "";
+  const nonReady = loadedLanguages.includes("non");
+  const queryKey = `${trimmedQuery}\0${activeQuery.mode}\0${activeQuery.lang}\0${activeQuery.typos}\0${activeQuery.attestedOnly}\0${nonReady ? "non" : "pg"}`;
 
   const [emptyData, setEmptyData] = useState<EmptyScreenData | null>(null);
   const [outcome, setOutcome] = useState<QueryOutcome | null>(null);
   const [closeHitsState, setCloseHitsState] = useState<CloseHitsState | null>(null);
-  const languages = getAvailableLanguages(meta?.info ?? null);
+  const [otherLangState, setOtherLangState] = useState<{
+    key: string;
+    language: "gem-pro" | "non";
+    count: number;
+  } | null>(null);
+  const availableLoaded = getAvailableLanguages(meta?.info ?? null);
+  const languages = oldNorsePack.available
+    ? Array.from(new Set([...availableLoaded, "gem-pro", "non"])).sort()
+    : availableLoaded;
+
+  // Ensure Old Norse loads when a URL directly requests ?lang=non or ?lang=
+  useEffect(() => {
+    if (status !== "ready" || !hasExplicitLang || !needsNon || nonReady || !oldNorsePack.available) {
+      return;
+    }
+    void loadOldNorse();
+  }, [status, hasExplicitLang, needsNon, nonReady, oldNorsePack.available, loadOldNorse]);
 
   useEffect(() => {
     if (shouldSearch || status !== "ready" || !client) return;
@@ -401,13 +452,65 @@ export function SearchView() {
     activeQuery.mode,
     activeQuery.typos,
     activeQuery.attestedOnly,
+    nonReady,
   ]);
 
   const current = shouldSearch && outcome?.key === queryKey ? outcome : null;
-  const searching = shouldSearch && status === "ready" && !current;
+  const searching = shouldSearch && status === "ready" && (!current || (needsNon && !nonReady && oldNorsePack.available));
   const noResultsWithQuery = Boolean(
     current?.result && current.result.hits.length === 0 && trimmedQuery,
   );
+  const otherLang = oppositeLanguage(activeQuery.lang);
+  const canCheckOtherLang = Boolean(
+    noResultsWithQuery && otherLang && loadedLanguages.includes(otherLang),
+  );
+
+  useEffect(() => {
+    if (!canCheckOtherLang || !otherLang || status !== "ready" || !client) return;
+    let active = true;
+    void client
+      .search(
+        buildSearchRequest({
+          query: trimmedQuery,
+          language: otherLang,
+          mode: activeQuery.mode,
+          typos: activeQuery.typos,
+          limit: 50,
+          attestedOnly: activeQuery.attestedOnly,
+        }),
+      )
+      .then((env) => {
+        if (!active) return;
+        if (env.ok && env.result.hits.length > 0) {
+          setOtherLangState({
+            key: queryKey,
+            language: otherLang,
+            count: env.result.hits.length,
+          });
+        } else {
+          setOtherLangState(null);
+        }
+      })
+      .catch(() => {
+        if (active) setOtherLangState(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    canCheckOtherLang,
+    otherLang,
+    status,
+    client,
+    queryKey,
+    trimmedQuery,
+    activeQuery.mode,
+    activeQuery.typos,
+    activeQuery.attestedOnly,
+  ]);
+
+  const otherLangHits =
+    noResultsWithQuery && otherLangState?.key === queryKey ? otherLangState : null;
 
   useEffect(() => {
     if (!noResultsWithQuery || status !== "ready" || !client) return;
@@ -455,8 +558,37 @@ export function SearchView() {
         languages={languages}
         disabled={status !== "ready"}
         hasInscriptions={hasInscriptions}
-        onSubmit={(next) => setSearchParams(toSearchParams(next))}
+        showSpecialChars={activeQuery.lang === "non" || activeQuery.lang === ""}
+        onSubmit={(next) => {
+          const nextChoice: LanguageChoice = choiceFromLangParam(next.lang);
+          if (nextChoice !== languageChoice) {
+            setLanguageChoice(nextChoice);
+          }
+          setSearchParams(toSearchParams(next));
+        }}
       />
+
+      {oldNorsePack.available && !oldNorsePack.loaded && activeQuery.lang === "gem-pro" && !shouldSearch && (
+        <section className="card old-norse-offer-card" aria-label="Old Norse dictionary available">
+          <div className="old-norse-offer-text">
+            <strong>Old Norse is also available</strong>
+            <span>
+              {oldNorsePack.entryCount
+                ? `${oldNorsePack.entryCount.toLocaleString()} words`
+                : "Full Old Norse dictionary"}
+              {oldNorsePack.sizeBytes ? ` · ${formatBytesMb(oldNorsePack.sizeBytes)} download` : ""}
+              {" · Younger Futhark in three variants"}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn-primary old-norse-offer-btn"
+            onClick={() => setLanguageChoice("both")}
+          >
+            Enable Old Norse
+          </button>
+        </section>
+      )}
 
       {!shouldSearch && emptyData && (
         <div className="search-discover">
@@ -660,6 +792,53 @@ export function SearchView() {
                   : `No matching entries for “${trimmedQuery}”.`}
               </p>
 
+              {otherLangHits && (
+                <div className="search-other-lang-banner" role="status">
+                  <span>
+                    Not found in {languageLabel(activeQuery.lang)}. Found{" "}
+                    <strong>{otherLangHits.count}</strong>{" "}
+                    {otherLangHits.count === 1 ? "entry" : "entries"} in{" "}
+                    {languageLabel(otherLangHits.language)}.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-primary search-other-lang-btn"
+                    onClick={() => {
+                      const nextChoice: LanguageChoice = otherLangHits.language;
+                      setLanguageChoice(nextChoice);
+                      setSearchParams(
+                        toSearchParams({ ...activeQuery, lang: otherLangHits.language }),
+                      );
+                    }}
+                  >
+                    View {languageLabel(otherLangHits.language)} results
+                  </button>
+                </div>
+              )}
+
+              {!otherLangHits &&
+                trimmedQuery &&
+                activeQuery.lang === "gem-pro" &&
+                oldNorsePack.available &&
+                !oldNorsePack.loaded && (
+                  <div className="search-other-lang-banner" role="status">
+                    <span>
+                      Old Norse is not downloaded yet
+                      {oldNorsePack.sizeBytes ? ` (${formatBytesMb(oldNorsePack.sizeBytes)} once)` : ""}.
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-primary search-other-lang-btn"
+                      onClick={() => {
+                        setLanguageChoice("non");
+                        setSearchParams(toSearchParams({ ...activeQuery, lang: "non" }));
+                      }}
+                    >
+                      Search Old Norse for “{trimmedQuery}”
+                    </button>
+                  </div>
+                )}
+
               {closeHits && closeHits.hits.length > 0 && (
                 <div className="search-close-section" aria-label="Close words">
                   <h2 className="section-heading">
@@ -684,6 +863,7 @@ export function SearchView() {
                           </span>
                         </div>
                         <div className="search-hit-right">
+                          <LanguageBadge language={hit.language} compact />
                           <LabelPill label={hit.label} showInscriptions={false} />
                           <button
                             type="button"
@@ -748,6 +928,7 @@ export function SearchView() {
                       </span>
                     </div>
                     <div className="search-hit-right">
+                      <LanguageBadge language={hit.language} compact />
                       <LabelPill label={hit.label} showInscriptions={false} />
                       <button
                         type="button"
@@ -791,7 +972,10 @@ export function SearchView() {
                         <span className="lemma">{lemmaText}</span>
                       )}
                     </span>
-                    <LabelPill label={hit.label} showInscriptions={false} />
+                    <span className="analyser-badges">
+                      <LanguageBadge language={languageForEntryId(hit.entry_id) ?? activeQuery.lang} compact />
+                      <LabelPill label={hit.label} showInscriptions={false} />
+                    </span>
                   </div>
                   <div className="slot-chips">
                     {chips.map((chip, cidx) => (

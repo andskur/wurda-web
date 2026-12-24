@@ -7,6 +7,7 @@ import { RundataAttribution } from "../components/RundataAttribution";
 import { useDraft } from "../context/DraftContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
+import { PGMC_PAIRING } from "../lib/pairings";
 import {
   DRAFT_SEPARATORS,
   buildDraftStaveGroups,
@@ -58,7 +59,6 @@ export function DraftView() {
   const requestedId = searchParams.get("id");
   const { status, client, meta } = useWurda();
   const { setActiveTabTitle } = useTabs();
-  const pairing = meta?.pairings[0]?.id;
 
   const {
     drafts,
@@ -79,6 +79,8 @@ export function DraftView() {
     deleteDraft,
     restoreDraft,
   } = useDraft();
+
+  const pairing = activeDraft.pairing ?? PGMC_PAIRING;
 
   const [dictQuery, setDictQuery] = useState("");
   const [dictHits, setDictHits] = useState<SearchHit[]>([]);

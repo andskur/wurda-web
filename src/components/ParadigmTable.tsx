@@ -3,7 +3,13 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { normalizeLemmaForDisplay } from "../lib/format";
 
 import { useDraft } from "../context/DraftContext";
+import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
+import {
+  isStavelessPairing,
+  languageForEntryId,
+  pairingForLanguage,
+} from "../lib/pairings";
 import {
   buildParadigmView,
   formatLeftoverAsTsv,
@@ -39,6 +45,8 @@ function FormCell({
 }) {
   if (forms.length === 0) return <span className="muted-dash">–</span>;
 
+  const staveless = isStavelessPairing(pairing);
+
   const entries = showRunes && pairing
     ? forms.map((f) => runeCache[`${pairing}\0${f.form}`] ?? null)
     : null;
@@ -73,7 +81,7 @@ function FormCell({
         })}
       </div>
       {entries !== null && (
-        <div className="form-runes runes">
+        <div className={staveless ? "form-runes runes runes-staveless" : "form-runes runes"}>
           {entries.map((e) => e?.text ?? "…").join(", ")}
           {cellWarnings.length > 0 && (
             <span
@@ -91,13 +99,25 @@ function FormCell({
   );
 }
 
-export function ParadigmTable({ rows, entryId }: { rows: ParadigmRow[]; entryId?: string }) {
-  const { client, meta } = useWurda();
+export function ParadigmTable({
+  rows,
+  entryId,
+  language,
+  pairingOverride,
+}: {
+  rows: ParadigmRow[];
+  entryId?: string;
+  language?: string;
+  pairingOverride?: string;
+}) {
+  const { client } = useWurda();
+  const { yfVariant } = useLanguage();
   const { addEntryItem } = useDraft();
   const handleAddForm = (id: string, form: string, slot: string | null) => {
     addEntryItem({ entryId: id, form, slot });
   };
-  const pairing = meta?.pairings[0]?.id;
+  const resolvedLang = language ?? languageForEntryId(entryId);
+  const pairing = pairingOverride ?? pairingForLanguage(resolvedLang, yfVariant);
   const [showRunes, setShowRunes] = useState(false);
   const [runeCache, setRuneCache] = useState<Record<string, CachedRune>>({});
   const cacheRef = useRef<Record<string, CachedRune>>({});
