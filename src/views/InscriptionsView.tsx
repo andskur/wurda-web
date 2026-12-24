@@ -87,11 +87,20 @@ export function InscriptionsView() {
     };
   }, [status, client, hasPack]);
 
+  const availableCorpora = useMemo(() => {
+    if (!data) return [];
+    const set = new Set<string>();
+    for (const ins of data.inscriptions) {
+      set.add(recordCorpus(ins));
+    }
+    return Array.from(set);
+  }, [data]);
+
   const corpusScoped = useMemo(() => {
     if (!data) return [];
-    if (corpus === "all") return data.inscriptions;
+    if (corpus === "all" || availableCorpora.length <= 1) return data.inscriptions;
     return data.inscriptions.filter((ins) => recordCorpus(ins) === corpus);
-  }, [data, corpus]);
+  }, [data, corpus, availableCorpora.length]);
 
   const countries = useMemo(() => {
     const codes = new Set<string>();
@@ -198,32 +207,34 @@ export function InscriptionsView() {
       )}
 
       <section className="card inscriptions-controls" aria-label="Filter inscriptions">
-        <div className="inscriptions-corpus-tabs" role="group" aria-label="Region">
-          {(
-            [
-              ["all", "All"],
-              ["scandinavia", "Scandinavia"],
-              ["continental", "Germany and neighbours"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className={
-                corpus === value
-                  ? "inscriptions-corpus-btn active"
-                  : "inscriptions-corpus-btn"
-              }
-              aria-pressed={corpus === value}
-              onClick={() => {
-                setCorpus(value);
-                setCountry("");
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {availableCorpora.length > 1 && (
+          <div className="inscriptions-corpus-tabs" role="group" aria-label="Region">
+            {(
+              [
+                ["all", "All"],
+                ["scandinavia", "Scandinavia"],
+                ["continental", "Germany and neighbours"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={
+                  corpus === value
+                    ? "inscriptions-corpus-btn active"
+                    : "inscriptions-corpus-btn"
+                }
+                aria-pressed={corpus === value}
+                onClick={() => {
+                  setCorpus(value);
+                  setCountry("");
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="inscriptions-filter-row">
           <label className="inscriptions-field inscriptions-field-grow">
