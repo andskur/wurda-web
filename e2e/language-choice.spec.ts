@@ -1,4 +1,15 @@
+import fs from "node:fs";
+import path from "node:path";
+
 import { expect, test } from "@playwright/test";
+
+function loadNonPackFile(): string {
+  const metaPath = path.resolve(process.cwd(), "public/packs/pack-meta.json");
+  const meta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as {
+    optionalPacks?: { non?: { file?: string } };
+  };
+  return meta.optionalPacks?.non?.file ?? "fixture-non.wpk";
+}
 
 test("language choice defaults to Proto-Germanic, offers Old Norse, and searches both", async ({
   page,
@@ -39,8 +50,9 @@ test("language choice defaults to Proto-Germanic, offers Old Norse, and searches
 test("failed Old Norse download keeps Proto-Germanic working and offers Try again", async ({
   page,
 }) => {
+  const nonPackFile = loadNonPackFile();
   let block = true;
-  await page.route(/\/packs\/fixture-non\.wpk$/, async (route) => {
+  await page.route((url) => url.pathname.endsWith(`/packs/${nonPackFile}`), async (route) => {
     if (block) {
       await route.abort("failed");
     } else {
