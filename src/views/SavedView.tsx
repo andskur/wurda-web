@@ -9,6 +9,7 @@ import { useWurda } from "../context/WurdaContext";
 import { formatImportSummary } from "../lib/exportImport";
 import { entryHref, formatPosLine, renderLemma } from "../lib/format";
 import { buildEntryRequest } from "../lib/requests";
+import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/saved.css";
 import type { EntryDetail } from "../wasm/pkg/web/types";
 
@@ -17,6 +18,7 @@ type ResolvedEntry =
   | { status: "missing" };
 
 export function SavedView() {
+  usePageTitle(formatPageTitle("Saved words"));
   const { status, client, meta } = useWurda();
   const { savedWords, drafts, removeWord, removeDraft, exportJson, importJson } = useSaved();
   const { openInNewTab } = useTabs();

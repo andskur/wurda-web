@@ -10,6 +10,7 @@ import {
   formatSummaryFindPlace,
   inscriptionHref,
 } from "../lib/inscriptionsFormat";
+import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/inscriptions.css";
 import type { InscriptionsListResult, InscriptionSummary } from "../wasm/pkg/web/types";
 
@@ -28,6 +29,7 @@ function compareByDating(a: InscriptionSummary, b: InscriptionSummary): number {
 }
 
 export function InscriptionsView() {
+  usePageTitle(formatPageTitle("Inscriptions"));
   const { status, client, meta, retry } = useWurda();
   const hasPack = Boolean(meta?.info.inscriptions_pack);
 

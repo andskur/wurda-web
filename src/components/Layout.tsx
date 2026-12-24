@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 
 import { useDraft } from "../context/DraftContext";
@@ -51,6 +51,37 @@ export function Layout({ children }: { children: ReactNode }) {
   const { storageWarning } = useTabs();
   const { totalCount } = useSaved();
   const { activeDraft } = useDraft();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPath, setMenuPath] = useState(pathname);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const menuBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  if (menuPath !== pathname) {
+    setMenuPath(pathname);
+    if (menuOpen) setMenuOpen(false);
+  }
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuBtnRef.current?.focus();
+      }
+    };
+    const onPointerDown = (event: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("mousedown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [menuOpen]);
+
   const primaryPack = meta?.info.packs[0] ?? null;
   const totalEntries = meta?.info.packs.reduce((sum, p) => sum + p.counts.entries, 0) ?? 0;
   const showDraftBar = pathname !== "/draft" && activeDraft.items.length > 0;
@@ -65,7 +96,7 @@ export function Layout({ children }: { children: ReactNode }) {
         Skip to content
       </a>
 
-      <header className="site-header">
+      <header ref={headerRef} className="site-header">
         <div className="header-inner">
           <Link to="/" className="brand">
             <span className="brand-runes" aria-hidden="true">
@@ -75,12 +106,28 @@ export function Layout({ children }: { children: ReactNode }) {
             <span className="brand-sub">Proto-Germanic dictionary</span>
           </Link>
 
-          <nav className="nav-pills" aria-label="Primary">
+          <button
+            ref={menuBtnRef}
+            type="button"
+            className="mobile-menu-btn"
+            aria-expanded={menuOpen}
+            aria-controls="site-nav-menu"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? "Close" : "Menu"}
+          </button>
+
+          <nav
+            id="site-nav-menu"
+            className={menuOpen ? "nav-pills nav-pills-open" : "nav-pills"}
+            aria-label="Primary"
+          >
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
+                onClick={() => setMenuOpen(false)}
                 className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}
               >
                 {item.label}

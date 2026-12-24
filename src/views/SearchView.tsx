@@ -35,6 +35,7 @@ import {
   toSearchParams,
   type SearchQueryState,
 } from "../lib/searchHelpers";
+import { DEFAULT_PAGE_TITLE, formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import { indexLetterForLemma } from "../lib/wordIndex";
 import "../styles/search.css";
 import type {
@@ -242,6 +243,7 @@ export function SearchView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeQuery = parseSearchParams(searchParams);
   const trimmedQuery = activeQuery.q.trim();
+  usePageTitle(trimmedQuery ? formatPageTitle(`Search: ${trimmedQuery}`) : DEFAULT_PAGE_TITLE);
   const inscriptionsPack = meta?.info.inscriptions_pack ?? null;
   const hasInscriptions = Boolean(inscriptionsPack);
   const shouldSearch = Boolean(trimmedQuery) || activeQuery.attestedOnly;

@@ -23,6 +23,7 @@ import {
 } from "../lib/inscriptionsFormat";
 import { recordRecentEntry } from "../lib/recentEntries";
 import { buildEntryRequest, buildEtymologyRequest, buildParadigmRequest } from "../lib/requests";
+import { formatEntryPageTitle, formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/entry.css";
 import type {
   EntryDetail,
@@ -158,6 +159,14 @@ export function EntryView() {
   const current = entryState?.key === stateKey ? entryState : null;
   const foundId = current?.found?.id ?? null;
   const etymKey = foundId ? `${foundId}\0${depth}` : "";
+
+  usePageTitle(
+    !targetId
+      ? formatPageTitle("All words")
+      : current?.found
+        ? formatEntryPageTitle(current.found)
+        : formatPageTitle(targetId),
+  );
 
   useEffect(() => {
     if (!foundId || status !== "ready" || !client) return;

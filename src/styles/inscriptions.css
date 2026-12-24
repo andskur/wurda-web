@@ -61,6 +61,7 @@
 .inscriptions-input,
 .inscriptions-select {
   height: 40px;
+  min-height: 40px;
   padding: 0 12px;
   border: 1px solid var(--wurda-color-border);
   border-radius: 8px;

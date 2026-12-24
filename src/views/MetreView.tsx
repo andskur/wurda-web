@@ -31,6 +31,7 @@ import {
   type MetreExample,
 } from "../lib/metre";
 import { buildMetreRequest } from "../lib/requests";
+import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/metre.css";
 import type {
   InscriptionResult,
@@ -212,6 +213,7 @@ function MetreCard({
 }
 
 export function MetreView() {
+  usePageTitle(formatPageTitle("Metre"));
   const { status, client, meta } = useWurda();
   const { setActiveTabTitle } = useTabs();
   const { activeDraft } = useDraft();

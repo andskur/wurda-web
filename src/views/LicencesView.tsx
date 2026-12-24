@@ -1,4 +1,5 @@
 import notices from "../generated/notices.json";
+import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/licences.css";
 
 interface TextRef {
@@ -19,6 +20,7 @@ function findTexts(refs: TextRef[], texts: TextEntry[]): Array<{ file: string; t
 }
 
 export function LicencesView() {
+  usePageTitle(formatPageTitle("Licences"));
   return (
     <div className="licences-page">
       <header className="licences-header">

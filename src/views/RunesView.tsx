@@ -16,6 +16,7 @@ import {
 } from "../lib/requests";
 import { extractRuneNameMap, NO_RUNE_NAME_TEXT, orderRunesByKylver } from "../lib/runeNames";
 import { filterDefined } from "../lib/searchEmpty";
+import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/runes.css";
 import type {
   Direction,
@@ -44,6 +45,7 @@ function primaryGloss(entry: EntryDetail): string {
 }
 
 export function RunesView() {
+  usePageTitle(formatPageTitle("Runes"));
   const { status, client, meta } = useWurda();
   const [searchParams] = useSearchParams();
   const initialWrite = searchParams.get("write") ?? "";

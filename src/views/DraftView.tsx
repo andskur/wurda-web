@@ -29,6 +29,7 @@ import {
   buildSearchRequest,
   buildWriteRequest,
 } from "../lib/requests";
+import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/draft.css";
 import type {
   AttestsResult,
@@ -51,6 +52,7 @@ interface EntryMeta {
 }
 
 export function DraftView() {
+  usePageTitle(formatPageTitle("Draft inscription"));
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedId = searchParams.get("id");

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 
 import config from "../../wurda.config.json";
 import { useWurda } from "../context/WurdaContext";
+import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/about.css";
 
 const REPO_URL = "https://github.com/andskur/wurda-web";
@@ -12,6 +13,7 @@ const LEXICON_RELEASE_URL = `https://github.com/${config.dataRelease.repo}/relea
 const INSCRIPTIONS_RELEASE_URL = `https://github.com/${config.inscriptionsRelease.repo}/releases/tag/${config.inscriptionsRelease.tag}`;
 
 export function AboutView() {
+  usePageTitle(formatPageTitle("About"));
   const { status, meta } = useWurda();
 
   const info = meta?.info ?? null;
