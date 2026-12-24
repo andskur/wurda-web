@@ -49,7 +49,8 @@ function escapeHtml(s) {
 }
 
 function formatLemma(entry) {
-  return entry.lemma.startsWith("*") ? entry.lemma : `*${entry.lemma}`;
+  const bare = entry.lemma.replace(/^\*+/, "");
+  return entry.label.kind === "attested" ? bare : `*${bare}`;
 }
 
 let wulfaz;
