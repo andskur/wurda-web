@@ -16,11 +16,20 @@ function validateDeployPacks(fixtureBuild: boolean): void {
   if (!fs.existsSync(metaPath)) {
     throw new Error("Deploy build requires public/packs/pack-meta.json. Run npm run fetch-pack first.");
   }
+  const config = JSON.parse(fs.readFileSync(path.join(rootDir, "wurda.config.json"), "utf8")) as {
+    inscriptionsRelease?: unknown;
+  };
   const meta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as {
     file?: string;
     packSig?: string;
     manifest?: string;
     manifestSig?: string;
+    inscriptions?: {
+      file?: string;
+      packSig?: string;
+      manifest?: string;
+      manifestSig?: string;
+    } | null;
   };
   if (!meta.file || !meta.packSig || !meta.manifest || !meta.manifestSig) {
     throw new Error(
@@ -33,6 +42,22 @@ function validateDeployPacks(fixtureBuild: boolean): void {
   for (const name of [meta.file, meta.packSig, meta.manifest, meta.manifestSig]) {
     if (!fs.existsSync(path.join(packsDir, name))) {
       throw new Error(`Deploy build is missing required pack asset: public/packs/${name}`);
+    }
+  }
+  if (config.inscriptionsRelease || meta.inscriptions) {
+    const ins = meta.inscriptions;
+    if (!ins?.file || !ins.packSig || !ins.manifest || !ins.manifestSig) {
+      throw new Error(
+        "Deploy build requires signed inscriptions assets (file, packSig, manifest, manifestSig) in public/packs/pack-meta.json.",
+      );
+    }
+    if (/fixture/i.test(ins.file)) {
+      throw new Error(`Deploy build refuses fixture inscriptions pack "${ins.file}".`);
+    }
+    for (const name of [ins.file, ins.packSig, ins.manifest, ins.manifestSig]) {
+      if (!fs.existsSync(path.join(packsDir, name))) {
+        throw new Error(`Deploy build is missing required inscriptions asset: public/packs/${name}`);
+      }
     }
   }
 }
