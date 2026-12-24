@@ -110,14 +110,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Wurda Engines (MPL-2.0)
 
-The WebAssembly build compiles the following Wurda crates (source pin `41b0417a47872363edc28512dc429cf6136dbf3f`), each licensed under the Mozilla Public License, Version 2.0:
+The WebAssembly build compiles the following Wurda crates (source pin `83abd6529979baee8bf9f6c77362c7b31c23f4de`), each licensed under the Mozilla Public License, Version 2.0:
 
-- **wurda** `0.5.0` (MPL-2.0): https://github.com/andskur/wurda/tree/41b0417a47872363edc28512dc429cf6136dbf3f
+- **wurda** `0.6.0` (MPL-2.0): https://github.com/andskur/wurda/tree/83abd6529979baee8bf9f6c77362c7b31c23f4de
 - **wurda-alphabet** `0.1.0` (MPL-2.0): https://github.com/andskur/wurda-alphabet/tree/v0.1.0
-- **wurda-lexicon** `0.2.0` (MPL-2.0): https://github.com/andskur/wurda-lexicon/tree/v0.2.0
+- **wurda-lexicon** `0.3.0` (MPL-2.0): https://github.com/andskur/wurda-lexicon/tree/v0.3.0
 - **wurda-morphology** `0.2.0` (MPL-2.0): https://github.com/andskur/wurda-morphology/tree/v0.2.0
 - **wurda-prosody** `0.2.0` (MPL-2.0): https://github.com/andskur/wurda-prosody/tree/v0.2.0
-- **wurda-wasm** `0.1.0` (MPL-2.0): https://github.com/andskur/wurda/tree/41b0417a47872363edc28512dc429cf6136dbf3f/wasm
+- **wurda-wasm** `0.1.0` (MPL-2.0): https://github.com/andskur/wurda/tree/83abd6529979baee8bf9f6c77362c7b31c23f4de/wasm
 
 ```text
 Mozilla Public License Version 2.0
@@ -524,7 +524,7 @@ The following 34 third-party crates are normal dependencies of `wurda-wasm` on `
 - **serde_json** `1.0.157` (MIT OR Apache-2.0): https://github.com/serde-rs/json [texts: LICENSE-APACHE (lic-18), LICENSE-MIT (lic-19)]
 - **sha2** `0.11.3` (MIT OR Apache-2.0): https://github.com/RustCrypto/hashes [texts: LICENSE-APACHE (lic-1), LICENSE-MIT (lic-24)]
 - **slab** `0.4.12` (MIT): https://github.com/tokio-rs/slab [texts: LICENSE (lic-25)]
-- **thiserror** `2.0.21` (MIT OR Apache-2.0): https://github.com/dtolnay/thiserror [texts: LICENSE-APACHE (lic-18), LICENSE-MIT (lic-19)]
+- **thiserror** `2.0.24` (MIT OR Apache-2.0): https://github.com/dtolnay/thiserror [texts: LICENSE-APACHE (lic-18), LICENSE-MIT (lic-19)]
 - **tinyvec** `1.13.3` (Zlib OR Apache-2.0 OR MIT): https://github.com/Lokathor/tinyvec [texts: LICENSE-APACHE.md (lic-26), LICENSE-MIT.md (lic-27), LICENSE-ZLIB.md (lic-28)]
 - **twox-hash** `2.1.5` (MIT): https://github.com/shepmaster/twox-hash [texts: LICENSE.txt (lic-29)]
 - **typenum** `1.20.1` (MIT OR Apache-2.0): https://github.com/paholg/typenum [texts: LICENSE (lic-30), LICENSE-APACHE (lic-31), LICENSE-MIT (lic-32)]

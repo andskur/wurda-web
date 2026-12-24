@@ -46,6 +46,18 @@ export interface InscriptionsPackMeta {
   size?: number;
 }
 
+export interface OptionalPackMeta {
+  language: string;
+  file: string;
+  packSig?: string;
+  manifest?: string;
+  manifestSig?: string;
+  wordIndex?: string;
+  version?: string;
+  size?: number;
+  entryCount?: number;
+}
+
 export interface PackMeta {
   file: string;
   packSig?: string;
@@ -55,6 +67,7 @@ export interface PackMeta {
   version?: string;
   size?: number;
   inscriptions?: InscriptionsPackMeta | null;
+  optionalPacks?: Record<string, OptionalPackMeta>;
 }
 
 export type WorkerProgressPhase = "downloading" | "verifying" | "opening";
@@ -79,6 +92,14 @@ export interface WorkerReadyPayload {
   scripts: ScriptSummary[];
   pairings: PairingSummary[];
   profiles: ProfilesResult;
+}
+
+export interface LanguageReadyPayload {
+  language: string;
+  openMs: number;
+  verifyMs: number | null;
+  verification: VerifyReleaseResult | null;
+  info: InfoResult;
 }
 
 export interface WorkerMethodMap {
@@ -110,6 +131,7 @@ export type WorkerMethod = keyof WorkerMethodMap;
 
 export type WorkerRequestMessage =
   | { type: "init"; forceReload?: boolean }
+  | { type: "load-language"; language: string; forceReload?: boolean }
   | { type: "call"; id: number; method: WorkerMethod; arg?: unknown };
 
 export type WorkerResponseMessage =
@@ -117,6 +139,15 @@ export type WorkerResponseMessage =
   | { type: "ready"; payload: WorkerReadyPayload }
   | {
       type: "init-error";
+      code: WorkerInitErrorCode;
+      message: string;
+      devMessage?: string;
+    }
+  | { type: "language-progress"; language: string; progress: WorkerProgress }
+  | { type: "language-ready"; language: string; payload: LanguageReadyPayload }
+  | {
+      type: "language-error";
+      language: string;
       code: WorkerInitErrorCode;
       message: string;
       devMessage?: string;

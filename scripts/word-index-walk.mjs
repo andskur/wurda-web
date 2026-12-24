@@ -1,15 +1,45 @@
-// Pure prefix-walk helper for building the compact word index from headword search.
+// Pure prefix-walk helper for building compact word indexes from headword search.
 // Kept dependency-free so both Node scripts and Vitest unit tests can import it.
 
 export const INITIAL_PREFIXES = [
   ...Array.from("abcdefghijklmnopqrstuvwxyz"),
   "þ",
+  "ø",
+  "œ",
   "-",
 ];
 
-// Base ASCII letters and space only. Accented characters fold to base letters
-// in the lexicon engine, so splitting on them would never terminate.
-export const CHILD_CHARS = Array.from("abcdefghijklmnopqrstuvwxyz ");
+// Additional headword-initial characters present in Old Norse Wiktionary dumps
+// (runic glyphs, small-capital ʀ, scribal abbreviations ꝥ/ꝧ, and apostrophe -'s).
+// Kept out of CHILD_CHARS so saturated Latin prefixes do not branch unnecessarily.
+export const NON_EXTRA_INITIAL_PREFIXES = [
+  "ʀ",
+  "ꝥ",
+  "ꝧ",
+  "'",
+  "ᚠ",
+  "ᚢ",
+  "ᚦ",
+  "ᚬ",
+  "ᚭ",
+  "ᚱ",
+  "ᚴ",
+  "ᛁ",
+  "ᛅ",
+  "ᛆ",
+  "ᛋ",
+  "ᛏ",
+  "ᛐ",
+  "ᛒ",
+  "ᛘ",
+  "ᛚ",
+  "ᛦ",
+];
+
+// Base ASCII letters, un-folded Nordic letters (ø, œ), and space.
+// Accented letters fold to base letters in the lexicon engine, so splitting on
+// them would never terminate.
+export const CHILD_CHARS = Array.from("abcdefghijklmnopqrstuvwxyzøœ ");
 
 export const INDEX_LETTER_ORDER = [
   ...Array.from("abcdefghijklmnopqrst"),
@@ -18,10 +48,52 @@ export const INDEX_LETTER_ORDER = [
   "-",
 ];
 
+export const NON_INDEX_LETTER_ORDER = [
+  "a",
+  "á",
+  "b",
+  "c",
+  "d",
+  "ð",
+  "e",
+  "é",
+  "f",
+  "g",
+  "h",
+  "i",
+  "í",
+  "j",
+  "k",
+  "l",
+  "m",
+  "n",
+  "o",
+  "ó",
+  "p",
+  "q",
+  "r",
+  "s",
+  "t",
+  "u",
+  "ú",
+  "v",
+  "w",
+  "x",
+  "y",
+  "ý",
+  "z",
+  "þ",
+  "æ",
+  "ø",
+  "ǫ",
+  "-",
+];
+
 const LETTER_RANK = new Map(INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
+const NON_LETTER_RANK = new Map(NON_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
 
 /**
- * Maps a headword lemma to its index bucket letter ("a".."z", "þ", or "-" for suffixes).
+ * Maps a Proto-Germanic headword lemma to its index bucket letter ("a".."z", "þ", or "-").
  */
 export function indexLetterForLemma(lemma) {
   const cleaned = String(lemma).trim().replace(/^\*+/, "");
@@ -36,6 +108,32 @@ export function indexLetterForLemma(lemma) {
   const base = Array.from(decomposed)[0] ?? first;
   if (base === "æ") return "a";
   if (base === "ǫ") return "o";
+  return base || "-";
+}
+
+/**
+ * Maps an Old Norse headword lemma to its index bucket letter in traditional
+ * Old Norse order: a, á, b, c, d, ð, e, é, f, ..., þ, æ, ø, ǫ, -.
+ */
+export function nonIndexLetterForLemma(lemma) {
+  const cleaned = String(lemma).trim().replace(/^\*+/, "").normalize("NFC");
+  if (!cleaned || cleaned.startsWith("-")) {
+    return "-";
+  }
+  const first = Array.from(cleaned)[0].toLowerCase();
+  if (first === "þ" || first === "ð") return first;
+  if (first === "á" || first === "é" || first === "í" || first === "ó" || first === "ú" || first === "ý") {
+    return first;
+  }
+  if (first === "æ" || first === "ǽ" || first === "ǣ") return "æ";
+  if (first === "ø" || first === "ǿ" || first === "œ") return "ø";
+  if (first === "ǫ" || first === "ǭ" || first === "ö") return "ǫ";
+  const decomposed = first.normalize("NFD").replace(/\p{M}/gu, "");
+  const base = Array.from(decomposed)[0] ?? first;
+  if (base === "æ") return "æ";
+  if (base === "ø" || base === "œ") return "ø";
+  if (base === "ǫ") return "ǫ";
+  if (NON_LETTER_RANK.has(base)) return base;
   return base || "-";
 }
 
@@ -60,21 +158,54 @@ function sortKey(lemma) {
   return out;
 }
 
+function nonCharRank(ch) {
+  const idx = NON_LETTER_RANK.get(ch);
+  if (idx !== undefined) return String(idx).padStart(2, "0");
+  return `99${ch}`;
+}
+
+function nonSortKey(lemma) {
+  const cleaned = String(lemma).trim().replace(/^\*+/, "").replace(/^-+/, "").normalize("NFC");
+  let out = "";
+  for (const ch of Array.from(cleaned)) {
+    const lower = ch.toLowerCase();
+    if (lower === "ǽ" || lower === "ǣ") {
+      out += nonCharRank("æ");
+    } else if (lower === "ǿ" || lower === "œ") {
+      out += nonCharRank("ø");
+    } else if (lower === "ǭ" || lower === "ö") {
+      out += nonCharRank("ǫ");
+    } else if (NON_LETTER_RANK.has(lower)) {
+      out += nonCharRank(lower);
+    } else {
+      const base = Array.from(lower.normalize("NFD").replace(/\p{M}/gu, ""))[0] ?? lower;
+      out += nonCharRank(base);
+    }
+  }
+  return out;
+}
+
 /**
- * Deterministically sorts index entries by bucket letter (a..t, þ, u..z, -),
- * folded lemma, raw lemma, and entry id.
+ * Deterministically sorts index entries. Uses Proto-Germanic ordering by default,
+ * or traditional Old Norse ordering when `options.language === "non"`.
  */
-export function sortWordIndexEntries(entries) {
+export function sortWordIndexEntries(entries, options = {}) {
+  const isNon = options.language === "non";
+  const bucketFn = isNon ? nonIndexLetterForLemma : indexLetterForLemma;
+  const rankMap = isNon ? NON_LETTER_RANK : LETTER_RANK;
+  const orderLen = isNon ? NON_INDEX_LETTER_ORDER.length : INDEX_LETTER_ORDER.length;
+  const keyFn = isNon ? nonSortKey : sortKey;
+
   return [...entries].sort((a, b) => {
-    const la = indexLetterForLemma(a.lemma);
-    const lb = indexLetterForLemma(b.lemma);
-    const ra = LETTER_RANK.get(la) ?? INDEX_LETTER_ORDER.length - 1;
-    const rb = LETTER_RANK.get(lb) ?? INDEX_LETTER_ORDER.length - 1;
+    const la = bucketFn(a.lemma);
+    const lb = bucketFn(b.lemma);
+    const ra = rankMap.get(la) ?? orderLen - 1;
+    const rb = rankMap.get(lb) ?? orderLen - 1;
     if (ra !== rb) return ra - rb;
     if (la !== lb) return la < lb ? -1 : 1;
 
-    const ka = sortKey(a.lemma);
-    const kb = sortKey(b.lemma);
+    const ka = keyFn(a.lemma);
+    const kb = keyFn(b.lemma);
     if (ka !== kb) return ka < kb ? -1 : 1;
 
     if (a.lemma !== b.lemma) return a.lemma < b.lemma ? -1 : 1;
@@ -93,7 +224,12 @@ export function walkWordIndex(searchHeadwords, expectedCount, options = {}) {
   const limit = options.limit ?? 100;
   const maxDepth = options.maxDepth ?? 24;
   const visited = new Set();
-  const queue = [...INITIAL_PREFIXES];
+  const defaultInitials =
+    options.language === "non"
+      ? [...INITIAL_PREFIXES, ...NON_EXTRA_INITIAL_PREFIXES]
+      : INITIAL_PREFIXES;
+  const queue = [...(options.initialPrefixes ?? defaultInitials)];
+  const childChars = options.childChars ?? CHILD_CHARS;
   const entriesById = new Map();
   let queries = 0;
 
@@ -119,7 +255,7 @@ export function walkWordIndex(searchHeadwords, expectedCount, options = {}) {
     }
 
     if ((res.truncated || res.hits.length >= limit) && prefix.length < maxDepth) {
-      for (const ch of CHILD_CHARS) {
+      for (const ch of childChars) {
         const next = prefix + ch;
         if (!visited.has(next)) {
           queue.push(next);
@@ -135,7 +271,7 @@ export function walkWordIndex(searchHeadwords, expectedCount, options = {}) {
   }
 
   return {
-    entries: sortWordIndexEntries(entriesById.values()),
+    entries: sortWordIndexEntries(entriesById.values(), { language: options.language }),
     queries,
   };
 }

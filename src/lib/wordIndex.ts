@@ -11,6 +11,7 @@ export interface WordIndexEntry {
 
 export interface WordIndexData {
   format: 1;
+  language?: string;
   lexiconRelease: string | null;
   inscriptionsRelease: string | null;
   count: number;
@@ -52,12 +53,57 @@ export const INDEX_LETTER_ORDER = [
   "-",
 ] as const;
 
+export const NON_INDEX_LETTER_ORDER = [
+  "a",
+  "á",
+  "b",
+  "c",
+  "d",
+  "ð",
+  "e",
+  "é",
+  "f",
+  "g",
+  "h",
+  "i",
+  "í",
+  "j",
+  "k",
+  "l",
+  "m",
+  "n",
+  "o",
+  "ó",
+  "p",
+  "q",
+  "r",
+  "s",
+  "t",
+  "u",
+  "ú",
+  "v",
+  "w",
+  "x",
+  "y",
+  "ý",
+  "z",
+  "þ",
+  "æ",
+  "ø",
+  "ǫ",
+  "-",
+] as const;
+
 const LETTER_RANK = new Map<string, number>(INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
+const NON_LETTER_RANK = new Map<string, number>(NON_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
 
 /**
  * Maps a headword lemma to its index bucket letter ("a".."z", "þ", or "-" for suffixes).
  */
-export function indexLetterForLemma(lemma: string): string {
+export function indexLetterForLemma(lemma: string, language?: string): string {
+  if (language === "non") {
+    return nonIndexLetterForLemma(lemma);
+  }
   const cleaned = lemma.trim().replace(/^\*+/, "");
   if (!cleaned || cleaned.startsWith("-")) {
     return "-";
@@ -73,9 +119,36 @@ export function indexLetterForLemma(lemma: string): string {
   return base || "-";
 }
 
-export function compareIndexLetters(a: string, b: string): number {
-  const ra = LETTER_RANK.get(a) ?? INDEX_LETTER_ORDER.length - 1;
-  const rb = LETTER_RANK.get(b) ?? INDEX_LETTER_ORDER.length - 1;
+/**
+ * Maps an Old Norse headword lemma to its index bucket letter in traditional
+ * Old Norse order: a, á, b, c, d, ð, e, é, f, ..., þ, æ, ø, ǫ, -.
+ */
+export function nonIndexLetterForLemma(lemma: string): string {
+  const cleaned = lemma.trim().replace(/^\*+/, "").normalize("NFC");
+  if (!cleaned || cleaned.startsWith("-")) {
+    return "-";
+  }
+  const first = Array.from(cleaned)[0]?.toLowerCase() ?? "";
+  if (first === "þ" || first === "ð") return first;
+  if (first === "á" || first === "é" || first === "í" || first === "ó" || first === "ú" || first === "ý") {
+    return first;
+  }
+  if (first === "æ" || first === "ǽ" || first === "ǣ") return "æ";
+  if (first === "ø" || first === "ǿ" || first === "œ") return "ø";
+  if (first === "ǫ" || first === "ǭ" || first === "ö") return "ǫ";
+  const decomposed = first.normalize("NFD").replace(/\p{M}/gu, "");
+  const base = Array.from(decomposed)[0] ?? first;
+  if (base === "æ") return "æ";
+  if (base === "ø" || base === "œ") return "ø";
+  if (base === "ǫ") return "ǫ";
+  return base || "-";
+}
+
+export function compareIndexLetters(a: string, b: string, language?: string): number {
+  const rankMap = language === "non" ? NON_LETTER_RANK : LETTER_RANK;
+  const fallbackLen = language === "non" ? NON_INDEX_LETTER_ORDER.length : INDEX_LETTER_ORDER.length;
+  const ra = rankMap.get(a) ?? fallbackLen - 1;
+  const rb = rankMap.get(b) ?? fallbackLen - 1;
   if (ra !== rb) return ra - rb;
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -118,14 +191,22 @@ function defaultIsDev(): boolean {
   return Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
 }
 
+function expectedPackForLanguage(info: InfoResult, language?: string) {
+  if (language) {
+    return info.packs.find((p) => p.languages.includes(language)) ?? null;
+  }
+  return info.packs[0] ?? null;
+}
+
 /**
- * Validates raw parsed JSON from /packs/word-index.json against the currently
- * open lexicon and inscriptions releases.
+ * Validates raw parsed JSON from a word-index file against the currently
+ * open lexicon (for the requested language, or the primary pack) and inscriptions releases.
  */
 export function parseAndValidateWordIndex(
   raw: unknown,
   info: InfoResult,
   isDev: boolean = defaultIsDev(),
+  language?: string,
 ): WordIndexLoadResult {
   if (!raw || typeof raw !== "object") {
     return {
@@ -150,8 +231,10 @@ export function parseAndValidateWordIndex(
     };
   }
 
-  const expectedLexicon = info.packs[0]?.data_version ?? null;
-  const expectedInscriptions = info.inscriptions_pack?.data_version ?? null;
+  const targetPack = expectedPackForLanguage(info, language);
+  const expectedLexicon = targetPack?.data_version ?? null;
+  const expectedInscriptions =
+    language && language !== "gem-pro" ? null : (info.inscriptions_pack?.data_version ?? null);
 
   if (obj.lexiconRelease !== expectedLexicon || obj.inscriptionsRelease !== expectedInscriptions) {
     return {
@@ -192,6 +275,7 @@ export function parseAndValidateWordIndex(
     status: "ready",
     data: {
       format: 1,
+      language: typeof obj.language === "string" ? obj.language : language,
       lexiconRelease: obj.lexiconRelease,
       inscriptionsRelease: obj.inscriptionsRelease,
       count: entries.length,
@@ -200,37 +284,70 @@ export function parseAndValidateWordIndex(
   };
 }
 
-let cachedKey: string | null = null;
-let cachedPromise: Promise<WordIndexLoadResult> | null = null;
+const PACK_CACHE_NAME = "wurda-packs-v1";
+
+async function readIndexCache(url: string): Promise<unknown | null> {
+  try {
+    if (typeof caches === "undefined") return null;
+    const cache = await caches.open(PACK_CACHE_NAME);
+    const hit = await cache.match(url);
+    if (!hit) return null;
+    return (await hit.json()) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+async function writeIndexCache(url: string, rawText: string): Promise<void> {
+  try {
+    if (typeof caches === "undefined") return;
+    const cache = await caches.open(PACK_CACHE_NAME);
+    await cache.put(
+      url,
+      new Response(rawText, {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+  } catch {
+    // Ignore Cache Storage errors in restricted contexts.
+  }
+}
+
+const cachedByKey = new Map<string, Promise<WordIndexLoadResult>>();
 
 export function resetWordIndexCache(): void {
-  cachedKey = null;
-  cachedPromise = null;
+  cachedByKey.clear();
 }
 
 /**
- * Lazily fetches and validates /packs/word-index.json. Views that need the
+ * Lazily fetches and validates a word-index JSON file. Views that need the
  * full word list call this on demand so initial page load is unaffected.
  */
 export function loadWordIndex(
   info: InfoResult,
   fetchImpl: typeof fetch = fetch,
-  options?: { file?: string; forceReload?: boolean; isDev?: boolean },
+  options?: { file?: string; language?: string; forceReload?: boolean; isDev?: boolean },
 ): Promise<WordIndexLoadResult> {
   const isDev = options?.isDev ?? defaultIsDev();
+  const language = options?.language;
+  const targetPack = expectedPackForLanguage(info, language);
+  const expectedIns =
+    language && language !== "gem-pro" ? "" : (info.inscriptions_pack?.data_version ?? "");
   const fileName = options?.file?.trim() || "word-index.json";
-  const key = `${info.packs[0]?.data_version ?? ""}\0${info.inscriptions_pack?.data_version ?? ""}\0${fileName}`;
-  if (!options?.forceReload && cachedKey === key && cachedPromise) {
-    return cachedPromise;
+  const url = `/packs/${fileName}`;
+  const key = `${language ?? ""}\0${targetPack?.data_version ?? ""}\0${expectedIns}\0${fileName}`;
+  const existing = cachedByKey.get(key);
+  if (!options?.forceReload && existing) {
+    return existing;
   }
 
-  cachedKey = key;
   const requestInit: RequestInit = {
     cache: options?.forceReload ? "reload" : "no-cache",
   };
-  cachedPromise = (async (): Promise<WordIndexLoadResult> => {
+  const promise = (async (): Promise<WordIndexLoadResult> => {
     try {
-      const res = await fetchImpl(`/packs/${fileName}`, requestInit);
+      const res = await fetchImpl(url, requestInit);
       if (!res.ok) {
         return {
           status: "unavailable",
@@ -238,9 +355,29 @@ export function loadWordIndex(
           message: unavailableMessage("missing", isDev),
         };
       }
-      const raw: unknown = await res.json();
-      return parseAndValidateWordIndex(raw, info, isDev);
+      let raw: unknown;
+      let rawText: string | null = null;
+      if (typeof res.text === "function") {
+        rawText = await res.text();
+        raw = JSON.parse(rawText) as unknown;
+      } else {
+        raw = (await res.json()) as unknown;
+      }
+      const parsed = parseAndValidateWordIndex(raw, info, isDev, language);
+      if (parsed.status === "ready" && rawText !== null) {
+        void writeIndexCache(url, rawText);
+      }
+      return parsed;
     } catch {
+      if (!options?.forceReload) {
+        const cachedRaw = await readIndexCache(url);
+        if (cachedRaw !== null) {
+          const parsed = parseAndValidateWordIndex(cachedRaw, info, isDev, language);
+          if (parsed.status === "ready") {
+            return parsed;
+          }
+        }
+      }
       return {
         status: "unavailable",
         reason: "invalid",
@@ -249,5 +386,6 @@ export function loadWordIndex(
     }
   })();
 
-  return cachedPromise;
+  cachedByKey.set(key, promise);
+  return promise;
 }

@@ -39,6 +39,7 @@ export interface DraftRecord {
   id: string;
   name: string;
   separator: DraftSeparator;
+  pairing?: string;
   items: DraftItem[];
   createdAt: string;
   updatedAt: string;

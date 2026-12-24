@@ -31,6 +31,15 @@ function validateDeployPacks(fixtureBuild: boolean): void {
   }
   const config = JSON.parse(fs.readFileSync(path.join(rootDir, "wurda.config.json"), "utf8")) as {
     inscriptionsRelease?: unknown;
+    oldNorseDataRelease?: {
+      repo?: string;
+      tag?: string;
+      baseUrl?: string;
+      manifest?: string;
+      manifestSig?: string;
+      pack?: string;
+      packSig?: string;
+    } | null;
   };
   const meta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as {
     file?: string;
@@ -44,6 +53,17 @@ function validateDeployPacks(fixtureBuild: boolean): void {
       manifest?: string;
       manifestSig?: string;
     } | null;
+    optionalPacks?: Record<
+      string,
+      {
+        language?: string;
+        file?: string;
+        packSig?: string;
+        manifest?: string;
+        manifestSig?: string;
+        wordIndex?: string;
+      }
+    >;
   };
   if (!meta.file || !meta.packSig || !meta.manifest || !meta.manifestSig) {
     throw new Error(
@@ -81,6 +101,40 @@ function validateDeployPacks(fixtureBuild: boolean): void {
         throw new Error(`Deploy build is missing required inscriptions asset: public/packs/${name}`);
       }
     }
+  }
+  const nonRel = config.oldNorseDataRelease;
+  const nonMeta = meta.optionalPacks?.non;
+  if (
+    !nonRel ||
+    !nonRel.pack ||
+    !nonRel.packSig ||
+    !nonRel.manifest ||
+    !nonRel.manifestSig ||
+    !nonMeta ||
+    !nonMeta.file ||
+    !nonMeta.packSig ||
+    !nonMeta.manifest ||
+    !nonMeta.manifestSig
+  ) {
+    throw new Error(
+      "Deploy build requires a signed and pinned Old Norse release in wurda.config.json and public/packs/pack-meta.json.",
+    );
+  }
+  if (/fixture|preview/i.test(nonMeta.file)) {
+    throw new Error(`Deploy build refuses non-release Old Norse pack "${nonMeta.file}".`);
+  }
+  for (const name of [nonMeta.file, nonMeta.packSig, nonMeta.manifest, nonMeta.manifestSig]) {
+    if (!fs.existsSync(path.join(packsDir, name))) {
+      throw new Error(`Deploy build is missing required Old Norse pack asset: public/packs/${name}`);
+    }
+  }
+  if (!nonMeta.wordIndex || !fs.existsSync(path.join(packsDir, nonMeta.wordIndex))) {
+    throw new Error(
+      "Deploy build requires a built Old Norse wordIndex file referenced by public/packs/pack-meta.json.",
+    );
+  }
+  if (/fixture|preview/i.test(nonMeta.wordIndex)) {
+    throw new Error(`Deploy build refuses non-release Old Norse word index "${nonMeta.wordIndex}".`);
   }
 }
 

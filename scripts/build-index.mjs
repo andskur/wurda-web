@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Builds a versioned word-index JSON file in public/packs/ from the loaded
-// lexicon pack (and optional inscriptions pack) using the built Node wasm
-// bindings, records its filename as `wordIndex` in pack-meta.json, and fails
-// if the collected entry count does not match the pack header count.
+// Builds versioned word-index JSON files in public/packs/:
+// - Primary Proto-Germanic index saved as `packMeta.wordIndex`
+// - Optional language indexes (e.g. Old Norse) saved separately as
+//   `packMeta.optionalPacks.<lang>.wordIndex` so Proto-Germanic-only visitors
+//   never download the Old Norse word list.
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -23,7 +24,9 @@ if (!fs.existsSync(nodePkg)) {
   process.exit(1);
 }
 if (!fs.existsSync(metaPath)) {
-  console.error("Missing public/packs/pack-meta.json; run `npm run fetch-pack` or `npm run fixture-pack` first.");
+  console.error(
+    "Missing public/packs/pack-meta.json; run `npm run fetch-pack` or `npm run fixture-pack` first.",
+  );
   process.exit(1);
 }
 
@@ -42,8 +45,6 @@ const { Wurda } = require(nodePkg);
 const lexBytes = new Uint8Array(fs.readFileSync(lexPath));
 const insBytes = hasIns ? new Uint8Array(fs.readFileSync(insPath)) : null;
 
-const core = insBytes ? Wurda.withInscriptions([lexBytes], insBytes) : new Wurda([lexBytes]);
-
 function writeAtomic(dest, data) {
   const tmp = `${dest}.tmp.${process.pid}`;
   fs.writeFileSync(tmp, data);
@@ -54,7 +55,14 @@ function safeSlug(value) {
   return String(value).replace(/[^A-Za-z0-9._-]/g, "_");
 }
 
-function wordIndexFileName(packFile, lexiconRelease, inscriptionsRelease) {
+function wordIndexFileName(packFile, language, lexiconRelease, inscriptionsRelease) {
+  if (language) {
+    if (/fixture/i.test(packFile)) {
+      return `word-index-${safeSlug(language)}-fixture.json`;
+    }
+    const lexPart = safeSlug(lexiconRelease ?? "unknown");
+    return `word-index-${safeSlug(language)}-${lexPart}.json`;
+  }
   if (/^fixture\.wpk$/i.test(packFile)) {
     return "word-index-fixture.json";
   }
@@ -63,57 +71,104 @@ function wordIndexFileName(packFile, lexiconRelease, inscriptionsRelease) {
   return `word-index-${lexPart}${insPart}.json`;
 }
 
-const t0 = performance.now();
-try {
-  const infoEnv = core.info();
-  if (!infoEnv.ok) {
-    throw new Error(`info failed (${infoEnv.error.code}): ${infoEnv.error.message}`);
-  }
-  const info = infoEnv.result;
-  const expectedCount = info.packs.reduce((sum, p) => sum + p.counts.entries, 0);
-  const lexiconRelease = info.packs[0]?.data_version ?? null;
-  const inscriptionsRelease = info.inscriptions_pack?.data_version ?? null;
-
-  const { entries, queries } = walkWordIndex((query, limit) => {
-    const res = core.search({ query, mode: "headword", limit, typos: false });
-    if (!res.ok) {
-      throw new Error(`search("${query}") failed (${res.error.code}): ${res.error.message}`);
+function buildPackIndex(bytes, extraInsBytes, options) {
+  const core = extraInsBytes ? Wurda.withInscriptions([bytes], extraInsBytes) : new Wurda([bytes]);
+  const t0 = performance.now();
+  try {
+    const infoEnv = core.info();
+    if (!infoEnv.ok) {
+      throw new Error(`info failed (${infoEnv.error.code}): ${infoEnv.error.message}`);
     }
-    return res.result;
-  }, expectedCount);
+    const info = infoEnv.result;
+    const expectedCount = info.packs.reduce((sum, p) => sum + p.counts.entries, 0);
+    const lexiconRelease = info.packs[0]?.data_version ?? null;
+    const inscriptionsRelease = info.inscriptions_pack?.data_version ?? null;
 
-  const payload = {
-    format: 1,
-    lexiconRelease,
-    inscriptionsRelease,
-    count: entries.length,
-    fields: ["id", "lemma", "pos", "class", "gloss", "attested"],
-    entries: entries.map((e) => [e.id, e.lemma, e.pos, e.class, e.gloss, e.attested]),
-  };
+    const { entries, queries } = walkWordIndex(
+      (query, limit) => {
+        const res = core.search({ query, mode: "headword", limit, typos: false });
+        if (!res.ok) {
+          throw new Error(`search("${query}") failed (${res.error.code}): ${res.error.message}`);
+        }
+        return res.result;
+      },
+      expectedCount,
+      { language: options.language },
+    );
 
-  const json = JSON.stringify(payload);
-  const outName = wordIndexFileName(packMeta.file, lexiconRelease, inscriptionsRelease);
-  const outPath = path.join(packsDir, outName);
+    const payload = {
+      format: 1,
+      language: options.language ?? info.packs[0]?.languages[0] ?? "gem-pro",
+      lexiconRelease,
+      inscriptionsRelease,
+      count: entries.length,
+      fields: ["id", "lemma", "pos", "class", "gloss", "attested"],
+      entries: entries.map((e) => [e.id, e.lemma, e.pos, e.class, e.gloss, e.attested]),
+    };
 
-  for (const name of fs.readdirSync(packsDir)) {
-    if (/^word-index.*\.json$/i.test(name) && name !== outName) {
-      fs.unlinkSync(path.join(packsDir, name));
-    }
+    const json = JSON.stringify(payload);
+    const outName = wordIndexFileName(
+      options.packFile,
+      options.optional ? options.language : null,
+      lexiconRelease,
+      inscriptionsRelease,
+    );
+    const outPath = path.join(packsDir, outName);
+    writeAtomic(outPath, json);
+
+    const elapsedMs = Math.round(performance.now() - t0);
+    const rawBytes = Buffer.byteLength(json, "utf8");
+    const gzBytes = zlib.gzipSync(json).length;
+    console.log(
+      `Wrote public/packs/${outName}: ${entries.length} entries (${queries} queries, ${elapsedMs} ms, ${(rawBytes / 1024).toFixed(1)} KB raw, ${(gzBytes / 1024).toFixed(1)} KB gzip)`,
+    );
+    return { outName, count: entries.length, lexiconRelease, inscriptionsRelease };
+  } finally {
+    core.free();
   }
-  writeAtomic(outPath, json);
-
-  const updatedMeta = { ...packMeta, wordIndex: outName };
-  writeAtomic(metaPath, JSON.stringify(updatedMeta, null, 2) + "\n");
-
-  const elapsedMs = Math.round(performance.now() - t0);
-  const rawBytes = Buffer.byteLength(json, "utf8");
-  const gzBytes = zlib.gzipSync(json).length;
-  console.log(
-    `Wrote public/packs/${outName}: ${entries.length} entries (${queries} queries, ${elapsedMs} ms, ${(rawBytes / 1024).toFixed(1)} KB raw, ${(gzBytes / 1024).toFixed(1)} KB gzip)`,
-  );
-  console.log(
-    `Releases: lexicon=${lexiconRelease ?? "none"}, inscriptions=${inscriptionsRelease ?? "none"}`,
-  );
-} finally {
-  core.free();
 }
+
+const keepFiles = new Set();
+
+const primary = buildPackIndex(lexBytes, insBytes, {
+  packFile: packMeta.file,
+  language: "gem-pro",
+  optional: false,
+});
+keepFiles.add(primary.outName);
+console.log(
+  `Primary releases: lexicon=${primary.lexiconRelease ?? "none"}, inscriptions=${primary.inscriptionsRelease ?? "none"}`,
+);
+
+const updatedMeta = { ...packMeta, wordIndex: primary.outName };
+if (packMeta.optionalPacks && typeof packMeta.optionalPacks === "object") {
+  updatedMeta.optionalPacks = { ...packMeta.optionalPacks };
+  for (const [lang, optMeta] of Object.entries(packMeta.optionalPacks)) {
+    if (!optMeta?.file) continue;
+    const optPath = path.join(packsDir, optMeta.file);
+    if (!fs.existsSync(optPath)) {
+      throw new Error(`Missing optional pack for ${lang} at ${optPath}.`);
+    }
+    const optBytes = new Uint8Array(fs.readFileSync(optPath));
+    const built = buildPackIndex(optBytes, null, {
+      packFile: optMeta.file,
+      language: lang,
+      optional: true,
+    });
+    keepFiles.add(built.outName);
+    updatedMeta.optionalPacks[lang] = {
+      ...optMeta,
+      wordIndex: built.outName,
+      entryCount: built.count,
+      version: optMeta.version ?? built.lexiconRelease ?? undefined,
+    };
+  }
+}
+
+for (const name of fs.readdirSync(packsDir)) {
+  if (/^word-index.*\.json$/i.test(name) && !keepFiles.has(name)) {
+    fs.unlinkSync(path.join(packsDir, name));
+  }
+}
+
+writeAtomic(metaPath, JSON.stringify(updatedMeta, null, 2) + "\n");
