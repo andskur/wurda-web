@@ -62,9 +62,30 @@ function validateDeployPacks(fixtureBuild: boolean): void {
   }
 }
 
+function loadSiteUrl(): string {
+  const config = JSON.parse(fs.readFileSync(path.join(rootDir, "wurda.config.json"), "utf8")) as {
+    siteUrl?: string;
+  };
+  const raw = config.siteUrl?.trim();
+  if (!raw) {
+    throw new Error("wurda.config.json must define siteUrl.");
+  }
+  return raw.replace(/\/+$/, "");
+}
+
+function siteUrlPlugin(siteUrl: string) {
+  return {
+    name: "wurda-site-url",
+    transformIndexHtml(html: string): string {
+      return html.replaceAll("%WURDA_SITE_URL%", siteUrl);
+    },
+  };
+}
+
 export default defineConfig(({ command }) => {
   const fixtureBuild = process.env.WURDA_FIXTURE_BUILD === "1";
   const deployBuild = process.env.WURDA_DEPLOY_BUILD === "1";
+  const siteUrl = loadSiteUrl();
 
   if (deployBuild && fixtureBuild) {
     throw new Error("Refusing to create a deploy build with WURDA_FIXTURE_BUILD=1.");
@@ -74,7 +95,7 @@ export default defineConfig(({ command }) => {
   }
 
   return {
-    plugins: [react()],
+    plugins: [react(), siteUrlPlugin(siteUrl)],
     define: {
       __WURDA_FIXTURE_BUILD__: JSON.stringify(fixtureBuild),
     },

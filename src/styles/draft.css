@@ -140,6 +140,7 @@
 .draft-select,
 .draft-text-input {
   min-width: 0;
+  min-height: 38px;
   padding: 6px 10px;
   border: 1px solid var(--wurda-color-border);
   border-radius: var(--wurda-radius-card);

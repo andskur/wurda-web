@@ -16,6 +16,7 @@ import {
   splitByLinkedSpans,
 } from "../lib/inscriptionsFormat";
 import { buildEntryRequest } from "../lib/requests";
+import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/inscription.css";
 import type { EntryDetail, InscriptionResult } from "../wasm/pkg/web/types";
 
@@ -45,6 +46,14 @@ export function InscriptionView() {
   }
 
   const [state, setState] = useState<InscriptionState | null>(null);
+  const loadedSignum = state?.key === target ? state.detail?.signum : null;
+  usePageTitle(
+    loadedSignum
+      ? formatPageTitle(loadedSignum)
+      : target
+        ? formatPageTitle(target.toUpperCase())
+        : formatPageTitle("Inscription"),
+  );
 
   useEffect(() => {
     if (!target || status !== "ready" || !client) return;

@@ -20,6 +20,7 @@ import { buildAlliterateRequest, buildEntryRequest, buildRhymeRequest } from "..
 import { filterDefined } from "../lib/searchEmpty";
 import { getAvailableLanguages } from "../lib/searchHelpers";
 import { markStaveWords } from "../lib/verseEmpty";
+import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/verse.css";
 import type {
   AlliterateResult,
@@ -141,6 +142,7 @@ function StaveMarkedText({ text, staveChars }: { text: string; staveChars: reado
 }
 
 export function VerseView() {
+  usePageTitle(formatPageTitle("Verse"));
   const { status, client, meta } = useWurda();
   const languages = getAvailableLanguages(meta?.info ?? null);
   const inscriptionsPack = meta?.info.inscriptions_pack ?? null;

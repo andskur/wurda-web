@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Wurda">
+  <rect width="100" height="100" rx="22" fill="#1e1d1a"/>
+  <rect x="22" y="84" width="56" height="5" rx="2.5" fill="#9a3324"/>
+  <!-- Rune ᚹ (U+16B9) extracted from bundled Noto Sans Runic v2.002 -->
+  <path
+    d="M9.70 71.40 L9.70 0.00 L18.70 0.00 L40.40 19.40 L40.40 27.80 L18.70 48.60 L18.70 71.40 Z M18.70 37.80 L33.00 23.50 L18.70 10.00 Z"
+    transform="translate(26.5 11.5) scale(0.94)"
+    fill="#f6f4ef"
+    fill-rule="evenodd"
+  />
+</svg>

@@ -25,6 +25,7 @@ import {
 import { entryHref, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
 import { buildCompareRequest, buildEntryRequest, buildSearchRequest } from "../lib/requests";
+import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/compare.css";
 import type {
   CompareAmbiguous,
@@ -47,6 +48,7 @@ const CASE_ROWS = [
 ] as const;
 
 export function CompareView() {
+  usePageTitle(formatPageTitle("Compare"));
   const [searchParams, setSearchParams] = useSearchParams();
   const { status, client, meta } = useWurda();
   const { savedWords } = useSaved();

@@ -1,6 +1,9 @@
 import { Link } from "react-router-dom";
 
+import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
+
 export function NotFoundView() {
+  usePageTitle(formatPageTitle("Page not found"));
   return (
     <section className="card not-found-card" aria-label="Page not found">
       <h1 className="not-found-title">Page not found</h1>

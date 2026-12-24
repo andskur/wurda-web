@@ -109,6 +109,26 @@ a:hover {
   flex-wrap: wrap;
 }
 
+.mobile-menu-btn {
+  display: none;
+  appearance: none;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-nav-pill);
+  background: var(--wurda-color-bg-card);
+  color: var(--wurda-color-text-primary);
+  font-family: var(--wurda-font-family-ui);
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 36px;
+  min-width: 64px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.mobile-menu-btn:hover {
+  background: var(--wurda-color-bg-hover);
+}
+
 .nav-pill {
   padding: 7px 14px;
   border-radius: 999px;
@@ -451,9 +471,66 @@ a:hover {
     --wurda-layout-gutter: 16px;
   }
 
+  .site-header {
+    position: relative;
+    z-index: 30;
+  }
+
   .header-inner {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px var(--wurda-layout-gutter);
+    gap: 12px;
+    flex-wrap: nowrap;
+  }
+
+  .brand {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .brand-runes {
+    font-size: 18px;
+  }
+
+  .brand-name {
+    font-size: 18px;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .nav-pills {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--wurda-color-bg-surface);
+    border-bottom: 1px solid var(--wurda-color-border);
+    padding: 10px var(--wurda-layout-gutter) 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .nav-pills-open {
+    display: grid;
+  }
+
+  .nav-pill {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
   }
 
   .card {

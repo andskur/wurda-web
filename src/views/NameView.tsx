@@ -8,6 +8,7 @@ import { RundataAttribution } from "../components/RundataAttribution";
 import { useWurda } from "../context/WurdaContext";
 import { normalizeLemmaForDisplay } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
+import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/name.css";
 import type {
   ErrorDetails,
@@ -55,6 +56,7 @@ function originText(part: NameElementPartInfo, isFirst: boolean): string {
 }
 
 export function NameView() {
+  usePageTitle(formatPageTitle("Name builder"));
   const { status, client } = useWurda();
   const [searchParams, setSearchParams] = useSearchParams();
 

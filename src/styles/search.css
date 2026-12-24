@@ -20,6 +20,7 @@
   flex: 1;
   min-width: 0;
   height: 52px;
+  min-height: 52px;
   padding: 0 16px;
   border: 1.5px solid var(--wurda-color-text-primary);
   border-radius: 10px;
@@ -257,6 +258,16 @@
 @media (max-width: 720px) {
   .search-bar-row {
     flex-direction: column;
+  }
+
+  .search-input {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .search-select,
+  .search-submit {
+    width: 100%;
   }
 
   .search-hit-row {
