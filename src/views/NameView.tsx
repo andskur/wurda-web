@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { ParadigmTable } from "../components/ParadigmTable";
-import { RundataAttribution } from "../components/RundataAttribution";
+import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useWurda } from "../context/WurdaContext";
 import { normalizeLemmaForDisplay } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
@@ -392,7 +392,7 @@ export function NameView() {
                   </div>
                 ))}
               </div>
-              <RundataAttribution />
+              <InscriptionAttribution attributionText={result.inscriptions_attribution} />
             </div>
           )}
 
@@ -503,7 +503,9 @@ export function NameView() {
               </div>
             </div>
           </div>
-          {elements.inscriptions_attribution && <RundataAttribution />}
+          {elements.inscriptions_attribution && (
+            <InscriptionAttribution attributionText={elements.inscriptions_attribution} />
+          )}
         </section>
       )}
     </div>

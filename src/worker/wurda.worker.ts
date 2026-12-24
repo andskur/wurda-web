@@ -1,6 +1,8 @@
 import init, { verifyRelease, Wurda } from "../wasm/pkg/web/wurda_wasm.js";
 import type { VerifyReleaseResult } from "../wasm/pkg/web/types";
 import type {
+  InscriptionsPackMeta,
+  InscriptionsPackVerification,
   PackMeta,
   WorkerInitErrorCode,
   WorkerMethod,
@@ -116,36 +118,71 @@ async function fetchBytesWithProgress(
 }
 
 interface DownloadedRelease {
+  meta: InscriptionsPackMeta;
   packBytes: Uint8Array;
   manifestBytes: Uint8Array | null;
   manifestSigBytes: Uint8Array | null;
   packSigBytes: Uint8Array | null;
 }
 
-async function downloadInscriptionsRelease(
-  packMeta: PackMeta,
+function listConfiguredInscriptionsPacks(packMeta: PackMeta): InscriptionsPackMeta[] {
+  if (Array.isArray(packMeta.inscriptionsPacks) && packMeta.inscriptionsPacks.length > 0) {
+    return packMeta.inscriptionsPacks;
+  }
+  if (packMeta.inscriptions?.file) {
+    return [packMeta.inscriptions];
+  }
+  return [];
+}
+
+function inscriptionsPackLabel(meta: InscriptionsPackMeta): string {
+  if (meta.label) return meta.label;
+  if (meta.corpus === "continental") return "Germany and neighbours";
+  if (meta.corpus === "scandinavia") return "Scandinavia";
+  return meta.file;
+}
+
+function formatMissingInscriptionsWarning(
+  missing: ReadonlyArray<{ label: string; reason: "load" | "verify" | "mismatch" }>,
+  loadedCount: number,
+): string | null {
+  if (missing.length === 0) return null;
+  const names = missing.map((m) => m.label).join(", ");
+  const hasLoadFail = missing.some((m) => m.reason === "load");
+  const hasMismatch = missing.some((m) => m.reason === "mismatch");
+  const verb =
+    hasLoadFail
+      ? "could not be loaded"
+      : hasMismatch
+        ? "did not match this release"
+        : "could not be verified";
+  if (loadedCount === 0) {
+    return `The inscriptions data ${verb}, so the dictionary opened without inscriptions.`;
+  }
+  return `The ${names} inscriptions pack ${verb}, so those inscriptions are not shown.`;
+}
+
+async function downloadOneInscriptionsRelease(
+  ins: InscriptionsPackMeta,
+  keyPrefix: string,
   tracker: ProgressTracker,
   requireSignatures: boolean,
   fetchInit?: RequestInit,
 ): Promise<{
   downloaded: DownloadedRelease | null;
-  warning: string | null;
+  missing: { label: string; reason: "load" | "verify" | "mismatch" } | null;
 }> {
-  const ins = packMeta.inscriptions;
-  if (!ins?.file) {
-    return { downloaded: null, warning: null };
+  const label = inscriptionsPackLabel(ins);
+  if (!ins.file) {
+    return { downloaded: null, missing: { label, reason: "load" } };
   }
   if (requireSignatures && (!ins.manifest || !ins.manifestSig || !ins.packSig)) {
-    return {
-      downloaded: null,
-      warning:
-        "The inscriptions data could not be verified, so the dictionary opened without inscriptions.",
-    };
+    return { downloaded: null, missing: { label, reason: "verify" } };
   }
   try {
     const packPromise = fetchBytesWithProgress(
       `/packs/${ins.file}`,
-      "ins-pack",
+      `${keyPrefix}-pack`,
       tracker,
       fetchInit,
     );
@@ -153,30 +190,42 @@ async function downloadInscriptionsRelease(
       const packBytes = await packPromise;
       return {
         downloaded: {
+          meta: ins,
           packBytes,
           manifestBytes: null,
           manifestSigBytes: null,
           packSigBytes: null,
         },
-        warning: null,
+        missing: null,
       };
     }
     const [packBytes, manifestBytes, manifestSigBytes, packSigBytes] = await Promise.all([
       packPromise,
-      fetchBytesWithProgress(`/packs/${ins.manifest!}`, "ins-manifest", tracker, fetchInit),
-      fetchBytesWithProgress(`/packs/${ins.manifestSig!}`, "ins-manifest-sig", tracker, fetchInit),
-      fetchBytesWithProgress(`/packs/${ins.packSig!}`, "ins-pack-sig", tracker, fetchInit),
+      fetchBytesWithProgress(
+        `/packs/${ins.manifest!}`,
+        `${keyPrefix}-manifest`,
+        tracker,
+        fetchInit,
+      ),
+      fetchBytesWithProgress(
+        `/packs/${ins.manifestSig!}`,
+        `${keyPrefix}-manifest-sig`,
+        tracker,
+        fetchInit,
+      ),
+      fetchBytesWithProgress(
+        `/packs/${ins.packSig!}`,
+        `${keyPrefix}-pack-sig`,
+        tracker,
+        fetchInit,
+      ),
     ]);
     return {
-      downloaded: { packBytes, manifestBytes, manifestSigBytes, packSigBytes },
-      warning: null,
+      downloaded: { meta: ins, packBytes, manifestBytes, manifestSigBytes, packSigBytes },
+      missing: null,
     };
   } catch {
-    return {
-      downloaded: null,
-      warning:
-        "The inscriptions data could not be loaded, so the dictionary opened without inscriptions.",
-    };
+    return { downloaded: null, missing: { label, reason: "load" } };
   }
 }
 
@@ -227,16 +276,19 @@ async function handleInit(forceReload = false): Promise<void> {
       return;
     }
 
+    const configuredInsPacks = listConfiguredInscriptionsPacks(packMeta);
     const expectedTotal =
       (typeof packMeta.size === "number" ? packMeta.size : 0) +
-      (typeof packMeta.inscriptions?.size === "number" ? packMeta.inscriptions.size : 0);
+      configuredInsPacks.reduce((sum, p) => sum + (typeof p.size === "number" ? p.size : 0), 0);
     const tracker = new ProgressTracker(expectedTotal);
     if (typeof packMeta.size === "number" && packMeta.size > 0) {
       tracker.setTotal("lex-pack", packMeta.size);
     }
-    if (typeof packMeta.inscriptions?.size === "number" && packMeta.inscriptions.size > 0) {
-      tracker.setTotal("ins-pack", packMeta.inscriptions.size);
-    }
+    configuredInsPacks.forEach((p, idx) => {
+      if (typeof p.size === "number" && p.size > 0) {
+        tracker.setTotal(`ins-${idx}-pack`, p.size);
+      }
+    });
     tracker.emit("downloading");
 
     const lexPackPromise = fetchBytesWithProgress(
@@ -266,20 +318,27 @@ async function handleInit(forceReload = false): Promise<void> {
     let lexManifestBytes: Uint8Array | null;
     let lexManifestSigBytes: Uint8Array | null;
     let lexPackSigBytes: Uint8Array | null;
-    let insDownload: { downloaded: DownloadedRelease | null; warning: string | null };
+    let insDownloads: Array<{
+      downloaded: DownloadedRelease | null;
+      missing: { label: string; reason: "load" | "verify" | "mismatch" } | null;
+    }>;
 
     try {
-      const [packBytes, [manifestBytes, manifestSigBytes, packSigBytes], insResult] =
+      const [packBytes, [manifestBytes, manifestSigBytes, packSigBytes], insResults] =
         await Promise.all([
           lexPackPromise,
           lexMetaPromise,
-          downloadInscriptionsRelease(packMeta, tracker, !fixtureBuild, assetInit),
+          Promise.all(
+            configuredInsPacks.map((ins, idx) =>
+              downloadOneInscriptionsRelease(ins, `ins-${idx}`, tracker, !fixtureBuild, assetInit),
+            ),
+          ),
         ]);
       lexPackBytes = packBytes;
       lexManifestBytes = manifestBytes;
       lexManifestSigBytes = manifestSigBytes;
       lexPackSigBytes = packSigBytes;
-      insDownload = insResult;
+      insDownloads = insResults;
     } catch (err) {
       postInitError(
         "load_failed",
@@ -293,9 +352,10 @@ async function handleInit(forceReload = false): Promise<void> {
 
     let verifyMs: number | null = null;
     let lexiconVerification: VerifyReleaseResult | null = null;
-    let inscriptionsVerification: VerifyReleaseResult | null = null;
-    let inscriptionsBytes: Uint8Array | null = insDownload.downloaded?.packBytes ?? null;
-    let inscriptionsWarning: string | null = insDownload.warning;
+    const missingIns: Array<{ label: string; reason: "load" | "verify" | "mismatch" }> = [];
+    const verifiedInsMetas: InscriptionsPackMeta[] = [];
+    const verifiedInsBytes: Uint8Array[] = [];
+    const inscriptionsVerifications: InscriptionsPackVerification[] = [];
 
     if (!fixtureBuild) {
       tracker.emit("verifying");
@@ -337,49 +397,64 @@ async function handleInit(forceReload = false): Promise<void> {
         return;
       }
 
-      if (insDownload.downloaded) {
+      for (const item of insDownloads) {
+        if (item.missing) {
+          missingIns.push(item.missing);
+          continue;
+        }
+        const dl = item.downloaded;
+        if (!dl) continue;
+        const label = inscriptionsPackLabel(dl.meta);
         try {
-          const insManifestSig = decoder.decode(insDownload.downloaded.manifestSigBytes!);
-          const insPackSig = decoder.decode(insDownload.downloaded.packSigBytes!);
+          const insManifestSig = decoder.decode(dl.manifestSigBytes!);
+          const insPackSig = decoder.decode(dl.packSigBytes!);
           const insEnv = verifyRelease(
-            insDownload.downloaded.manifestBytes!,
+            dl.manifestBytes!,
             insManifestSig,
-            insDownload.downloaded.packBytes,
+            dl.packBytes,
             insPackSig,
           );
           if (!insEnv.ok) {
-            inscriptionsBytes = null;
-            inscriptionsVerification = null;
-            inscriptionsWarning =
-              "The inscriptions data could not be verified, so the dictionary opened without inscriptions.";
-          } else if (
-            packMeta.inscriptions?.version &&
-            insEnv.result.data_version !== packMeta.inscriptions.version
-          ) {
-            inscriptionsBytes = null;
-            inscriptionsVerification = null;
-            inscriptionsWarning =
-              "The inscriptions data did not match this release, so the dictionary opened without inscriptions.";
+            missingIns.push({ label, reason: "verify" });
+          } else if (dl.meta.version && insEnv.result.data_version !== dl.meta.version) {
+            missingIns.push({ label, reason: "mismatch" });
           } else {
-            inscriptionsVerification = insEnv.result;
+            verifiedInsMetas.push(dl.meta);
+            verifiedInsBytes.push(dl.packBytes);
+            inscriptionsVerifications.push({
+              corpus: dl.meta.corpus ?? "scandinavia",
+              label,
+              file: dl.meta.file,
+              verification: insEnv.result,
+            });
           }
         } catch {
-          inscriptionsBytes = null;
-          inscriptionsVerification = null;
-          inscriptionsWarning =
-            "The inscriptions data could not be verified, so the dictionary opened without inscriptions.";
+          missingIns.push({ label, reason: "verify" });
         }
       }
 
       verifyMs = Math.round((performance.now() - tVerify0) * 10) / 10;
+    } else {
+      for (const item of insDownloads) {
+        if (item.missing) {
+          missingIns.push(item.missing);
+          continue;
+        }
+        if (item.downloaded) {
+          verifiedInsMetas.push(item.downloaded.meta);
+          verifiedInsBytes.push(item.downloaded.packBytes);
+        }
+      }
     }
 
     tracker.emit("opening");
     const t0 = performance.now();
     engine?.free();
-    engine = inscriptionsBytes
-      ? Wurda.withInscriptions([lexPackBytes], inscriptionsBytes)
-      : new Wurda([lexPackBytes]);
+    if (verifiedInsBytes.length > 0) {
+      engine = Wurda.withInscriptionsPacks([lexPackBytes], verifiedInsBytes);
+    } else {
+      engine = new Wurda([lexPackBytes]);
+    }
     const openMs = Math.round((performance.now() - t0) * 10) / 10;
 
     const infoEnv = engine.info();
@@ -391,9 +466,12 @@ async function handleInit(forceReload = false): Promise<void> {
     if (!pairingsEnv.ok) throw new Error(`${pairingsEnv.error.code}: ${pairingsEnv.error.message}`);
     if (!profilesEnv.ok) throw new Error(`${profilesEnv.error.code}: ${profilesEnv.error.message}`);
 
-    const effectiveMeta: PackMeta = inscriptionsBytes
-      ? packMeta
-      : { ...packMeta, inscriptions: null };
+    const inscriptionsWarning = formatMissingInscriptionsWarning(missingIns, verifiedInsBytes.length);
+    const effectiveMeta: PackMeta = {
+      ...packMeta,
+      inscriptions: verifiedInsMetas[0] ?? null,
+      inscriptionsPacks: verifiedInsMetas,
+    };
 
     post({
       type: "ready",
@@ -403,7 +481,8 @@ async function handleInit(forceReload = false): Promise<void> {
         verifyMs,
         fixtureBuild,
         lexiconVerification,
-        inscriptionsVerification,
+        inscriptionsVerification: inscriptionsVerifications[0]?.verification ?? null,
+        inscriptionsVerifications,
         inscriptionsWarning,
         info: infoEnv.result,
         scripts: scriptsEnv.result,

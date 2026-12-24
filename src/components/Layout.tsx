@@ -213,7 +213,7 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 CC BY-SA 4.0
               </a>
-              ) · Inscriptions based on{" "}
+              ) · Scandinavian inscriptions based on{" "}
               <a
                 href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
                 target="_blank"
@@ -228,6 +228,22 @@ export function Layout({ children }: { children: ReactNode }) {
                 rel="noreferrer"
               >
                 ODbL
+              </a>
+              ) · Continental inscriptions based on{" "}
+              <a
+                href="https://zenodo.org/records/17531311"
+                target="_blank"
+                rel="noreferrer"
+              >
+                RunesDB.de
+              </a>
+              , G&ouml;ttingen Academy of Sciences and Humanities in Lower Saxony / RuneS (
+              <a
+                href="https://creativecommons.org/licenses/by-sa/4.0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CC BY-SA 4.0
               </a>
               )
             </div>

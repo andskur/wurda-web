@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Link } from "react-router-dom";
 
 import { LabelPill } from "../components/LabelPill";
-import { RundataAttribution } from "../components/RundataAttribution";
+import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
@@ -280,7 +280,17 @@ export function SavedView() {
             })}
           </ul>
         )}
-        {hasAttested && <RundataAttribution source={meta?.info.inscriptions_pack?.source} />}
+        {hasAttested && (
+          <InscriptionAttribution
+            sources={
+              meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
+                ? meta.info.inscriptions_packs.map((p) => p.source)
+                : meta?.info.inscriptions_pack?.source
+                  ? [meta.info.inscriptions_pack.source]
+                  : []
+            }
+          />
+        )}
       </section>
     </div>
   );

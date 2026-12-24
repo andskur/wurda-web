@@ -26,7 +26,7 @@ import {
 import { loadWordIndex, type WordIndexLoadResult } from "../lib/wordIndex";
 import type { Label } from "../wasm/pkg/web/types";
 import { LabelPill } from "./LabelPill";
-import { RundataAttribution } from "./RundataAttribution";
+import { InscriptionAttribution } from "./InscriptionAttribution";
 
 const CHUNK_SIZE = 50;
 const ESTIMATED_ROW_HEIGHT = 44;
@@ -494,7 +494,12 @@ export function WordBrowseView({
     );
   }
 
-  const inscriptionsSource = meta?.info.inscriptions_pack?.source;
+  const inscriptionsSources =
+    meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
+      ? meta.info.inscriptions_packs.map((p) => p.source)
+      : meta?.info.inscriptions_pack?.source
+        ? [meta.info.inscriptions_pack.source]
+        : [];
   const stickyStyle = {
     "--word-browse-sticky-top": `${stickyOffset}px`,
   } as CSSProperties;
@@ -617,9 +622,9 @@ export function WordBrowseView({
               })
             )}
 
-            {inscriptionsSource && hasAttested && (
+            {inscriptionsSources.length > 0 && hasAttested && (
               <div className="word-list-attribution">
-                <RundataAttribution source={inscriptionsSource} />
+                <InscriptionAttribution sources={inscriptionsSources} />
               </div>
             )}
           </div>

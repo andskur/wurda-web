@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
-import { RundataAttribution } from "../components/RundataAttribution";
+import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useWurda } from "../context/WurdaContext";
 import {
   countryName,
@@ -15,6 +15,7 @@ import "../styles/inscriptions.css";
 import type { InscriptionsListResult, InscriptionSummary } from "../wasm/pkg/web/types";
 
 type SortMode = "signature" | "dating";
+type CorpusFilter = "all" | "scandinavia" | "continental";
 
 const NATURAL_COLLATOR = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
@@ -28,14 +29,30 @@ function compareByDating(a: InscriptionSummary, b: InscriptionSummary): number {
   return NATURAL_COLLATOR.compare(a.signum, b.signum);
 }
 
+function recordCorpus(ins: InscriptionSummary): "scandinavia" | "continental" | string {
+  if (ins.corpus) return ins.corpus;
+  const db = ins.source?.database?.toLowerCase() ?? "";
+  if (db.includes("runesdb")) return "continental";
+  return "scandinavia";
+}
+
+function formatRowPlace(ins: InscriptionSummary): string {
+  const place = formatSummaryFindPlace(ins.signum, ins.find_place);
+  if (place) return place;
+  if (ins.find_place.unknown_provenance) return "Unknown find place";
+  return "—";
+}
+
 export function InscriptionsView() {
   usePageTitle(formatPageTitle("Inscriptions"));
   const { status, client, meta, retry } = useWurda();
-  const hasPack = Boolean(meta?.info.inscriptions_pack);
+  const hasPack =
+    (meta?.info.inscriptions_packs?.length ?? 0) > 0 || Boolean(meta?.info.inscriptions_pack);
 
   const [data, setData] = useState<InscriptionsListResult | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
 
+  const [corpus, setCorpus] = useState<CorpusFilter>("all");
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("");
   const [objectType, setObjectType] = useState("");
@@ -70,30 +87,33 @@ export function InscriptionsView() {
     };
   }, [status, client, hasPack]);
 
-  const countries = useMemo(() => {
+  const corpusScoped = useMemo(() => {
     if (!data) return [];
+    if (corpus === "all") return data.inscriptions;
+    return data.inscriptions.filter((ins) => recordCorpus(ins) === corpus);
+  }, [data, corpus]);
+
+  const countries = useMemo(() => {
     const codes = new Set<string>();
-    for (const ins of data.inscriptions) {
+    for (const ins of corpusScoped) {
       if (ins.find_place.country) codes.add(ins.find_place.country);
     }
     return Array.from(codes).sort((a, b) =>
       NATURAL_COLLATOR.compare(countryName(a), countryName(b)),
     );
-  }, [data]);
+  }, [corpusScoped]);
 
   const objectTypes = useMemo(() => {
-    if (!data) return [];
     const types = new Set<string>();
-    for (const ins of data.inscriptions) {
+    for (const ins of corpusScoped) {
       if (ins.object_type_en) types.add(ins.object_type_en);
     }
     return Array.from(types).sort((a, b) => NATURAL_COLLATOR.compare(a, b));
-  }, [data]);
+  }, [corpusScoped]);
 
   const filtered = useMemo(() => {
-    if (!data) return [];
     const q = query.trim().toLowerCase();
-    const list = data.inscriptions.filter((ins) => {
+    const list = corpusScoped.filter((ins) => {
       if (onlyAttesting && ins.attests_count === 0) return false;
       if (country && ins.find_place.country !== country) return false;
       if (objectType && ins.object_type_en !== objectType) return false;
@@ -104,6 +124,9 @@ export function InscriptionsView() {
           ins.find_place.parish,
           ins.find_place.district,
           ins.find_place.municipality,
+          ins.title_en,
+          ins.title_de,
+          ins.region_label,
         ]
           .filter(Boolean)
           .join(" ")
@@ -120,7 +143,15 @@ export function InscriptionsView() {
       sorted.sort((a, b) => NATURAL_COLLATOR.compare(a.signum, b.signum));
     }
     return sorted;
-  }, [data, query, country, objectType, sort, onlyAttesting]);
+  }, [corpusScoped, query, country, objectType, sort, onlyAttesting]);
+
+  const visibleSources = useMemo(() => {
+    if (!data) return [];
+    const perRow = filtered.map((ins) => ins.source).filter((s): s is NonNullable<typeof s> => Boolean(s));
+    if (perRow.length > 0) return perRow;
+    if (filtered.length === 0) return [];
+    return data.sources ?? (data.source ? [data.source] : []);
+  }, [data, filtered]);
 
   if (status === "ready" && (!hasPack || error?.code === "not_available")) {
     return (
@@ -128,7 +159,7 @@ export function InscriptionsView() {
         <header className="inscriptions-header">
           <h1 className="inscriptions-title">Inscriptions</h1>
           <p className="inscriptions-sub">
-            Browse Proto-Norse runic inscriptions linked to the dictionary.
+            Browse early runic inscriptions from Scandinavia, Germany, and neighbouring regions.
           </p>
         </header>
         <section className="card" aria-label="Inscriptions pack not loaded">
@@ -140,7 +171,7 @@ export function InscriptionsView() {
           {import.meta.env.DEV && (
             <p className="inscriptions-empty-copy inscriptions-dev-copy">
               Developer note: run <code>npm run fetch-pack</code> to download the signed inscriptions
-              release and its <code>.minisig</code> files.
+              releases and their <code>.minisig</code> files.
             </p>
           )}
           <div className="error-actions">
@@ -158,7 +189,7 @@ export function InscriptionsView() {
       <header className="inscriptions-header">
         <h1 className="inscriptions-title">Inscriptions</h1>
         <p className="inscriptions-sub">
-          Browse Proto-Norse runic inscriptions from the loaded inscriptions pack.
+          Browse early runic inscriptions from Scandinavia, Germany, and neighbouring regions.
         </p>
       </header>
 
@@ -167,33 +198,62 @@ export function InscriptionsView() {
       )}
 
       <section className="card inscriptions-controls" aria-label="Filter inscriptions">
+        <div className="inscriptions-corpus-tabs" role="group" aria-label="Region">
+          {(
+            [
+              ["all", "All"],
+              ["scandinavia", "Scandinavia"],
+              ["continental", "Germany and neighbours"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={
+                corpus === value
+                  ? "inscriptions-corpus-btn active"
+                  : "inscriptions-corpus-btn"
+              }
+              aria-pressed={corpus === value}
+              onClick={() => {
+                setCorpus(value);
+                setCountry("");
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         <div className="inscriptions-filter-row">
           <label className="inscriptions-field inscriptions-field-grow">
             <span className="inscriptions-field-label">Filter</span>
             <input
               type="search"
               className="inscriptions-input"
-              placeholder="Signature, find place, or word in transliteration…"
+              placeholder="Signature, find place, title, or word in reading..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
 
-          <label className="inscriptions-field">
-            <span className="inscriptions-field-label">Country</span>
-            <select
-              className="inscriptions-select"
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
-            >
-              <option value="">All countries</option>
-              {countries.map((code) => (
-                <option key={code} value={code}>
-                  {countryName(code)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {countries.length > 0 && (
+            <label className="inscriptions-field">
+              <span className="inscriptions-field-label">Country</span>
+              <select
+                className="inscriptions-select"
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+              >
+                <option value="">All countries</option>
+                {countries.map((code) => (
+                  <option key={code} value={code}>
+                    {countryName(code)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <label className="inscriptions-field">
             <span className="inscriptions-field-label">Object type</span>
@@ -244,7 +304,7 @@ export function InscriptionsView() {
       <section className="card" aria-label="Inscriptions list">
         {loading && !data && (
           <p className="inscriptions-muted" role="status">
-            Loading inscriptions…
+            Loading inscriptions...
           </p>
         )}
 
@@ -272,8 +332,9 @@ export function InscriptionsView() {
                       <Link to={inscriptionHref(ins.id)} className="inscription-row-signum">
                         {ins.signum}
                       </Link>
+                      {ins.title_en && <div className="inscription-row-title">{ins.title_en}</div>}
                     </td>
-                    <td>{formatSummaryFindPlace(ins.signum, ins.find_place) || "—"}</td>
+                    <td>{formatRowPlace(ins)}</td>
                     <td>{ins.object_type_en ?? "—"}</td>
                     <td>{formatDatingEn(ins.dating.text)}</td>
                     <td className="runes inscription-row-runes">{ins.runes ?? "—"}</td>
@@ -285,7 +346,7 @@ export function InscriptionsView() {
           </div>
         )}
 
-        {data && <RundataAttribution source={data.source} />}
+        {data && <InscriptionAttribution sources={visibleSources} />}
       </section>
     </div>
   );

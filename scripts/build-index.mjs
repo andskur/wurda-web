@@ -34,15 +34,24 @@ if (!fs.existsSync(lexPath)) {
   process.exit(1);
 }
 
-const insFile = packMeta.inscriptions?.file ?? null;
-const insPath = insFile ? path.join(packsDir, insFile) : null;
-const hasIns = Boolean(insPath && fs.existsSync(insPath));
+const insMetas =
+  Array.isArray(packMeta.inscriptionsPacks) && packMeta.inscriptionsPacks.length > 0
+    ? packMeta.inscriptionsPacks
+    : packMeta.inscriptions?.file
+      ? [packMeta.inscriptions]
+      : [];
+const insBytesList = insMetas
+  .map((m) => path.join(packsDir, m.file))
+  .filter((p) => fs.existsSync(p))
+  .map((p) => new Uint8Array(fs.readFileSync(p)));
 
 const { Wurda } = require(nodePkg);
 const lexBytes = new Uint8Array(fs.readFileSync(lexPath));
-const insBytes = hasIns ? new Uint8Array(fs.readFileSync(insPath)) : null;
 
-const core = insBytes ? Wurda.withInscriptions([lexBytes], insBytes) : new Wurda([lexBytes]);
+const core =
+  insBytesList.length > 0
+    ? Wurda.withInscriptionsPacks([lexBytes], insBytesList)
+    : new Wurda([lexBytes]);
 
 function writeAtomic(dest, data) {
   const tmp = `${dest}.tmp.${process.pid}`;
@@ -72,7 +81,14 @@ try {
   const info = infoEnv.result;
   const expectedCount = info.packs.reduce((sum, p) => sum + p.counts.entries, 0);
   const lexiconRelease = info.packs[0]?.data_version ?? null;
-  const inscriptionsRelease = info.inscriptions_pack?.data_version ?? null;
+  const inscriptionsVersions =
+    Array.isArray(info.inscriptions_packs) && info.inscriptions_packs.length > 0
+      ? info.inscriptions_packs.map((p) => p.data_version)
+      : info.inscriptions_pack?.data_version
+        ? [info.inscriptions_pack.data_version]
+        : [];
+  const inscriptionsRelease =
+    inscriptionsVersions.length > 0 ? inscriptionsVersions.join("+") : null;
 
   const { entries, queries } = walkWordIndex((query, limit) => {
     const res = core.search({ query, mode: "headword", limit, typos: false });
