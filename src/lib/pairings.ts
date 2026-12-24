@@ -134,5 +134,13 @@ export function yfVariantFromPairing(
 }
 
 export function formatBytesMb(bytes: number): string {
+  if (bytes < 51_200) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function formatDictionarySource(source: string): string {
+  if (source === "Zoega (1910)" || source === "zoega-1910") return "Zoëga (1910)";
+  return source;
 }

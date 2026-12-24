@@ -50,6 +50,135 @@
   color: var(--wurda-color-text-muted);
 }
 
+.entry-label-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.entry-copy-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--wurda-color-text-muted);
+}
+
+.entry-variant-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  align-self: flex-start;
+}
+
+.entry-variant-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-family: var(--wurda-font-family-ui);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--wurda-color-rune-panel-meta);
+  background: transparent;
+  cursor: pointer;
+}
+
+.entry-variant-btn:hover {
+  color: var(--wurda-color-rune-panel-fg);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.entry-variant-btn.active {
+  color: var(--wurda-color-rune-panel-fg);
+  border-color: var(--wurda-color-rune-panel-link);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.zoega-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--wurda-color-border);
+}
+
+.zoega-heading {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--wurda-color-text-primary);
+}
+
+.zoega-source-note {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--wurda-color-text-muted);
+}
+
+.gloss-toggle-btn {
+  margin-top: 0;
+  display: inline;
+}
+
+.cross-links-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cross-link-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+  font-size: 14px;
+}
+
+.paradigm-mid-details {
+  border: 1px solid var(--wurda-color-border);
+  border-radius: 8px;
+  background: var(--wurda-color-bg-surface);
+  padding: 10px 14px;
+}
+
+.paradigm-mid-summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--wurda-color-text-primary);
+}
+
+.paradigm-mid-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.paradigm-no-table {
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  .paradigm-table--definite th,
+  .paradigm-table--definite td {
+    padding: 6px 7px;
+    font-size: 13px;
+  }
+
+  .paradigm-table--definite thead th:first-child,
+  .paradigm-table--definite tbody th {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--wurda-color-bg-card);
+  }
+}
+
 .entry-rune-panel {
   min-width: 260px;
   max-width: 380px;

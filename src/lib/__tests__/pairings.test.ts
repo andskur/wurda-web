@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   PGMC_PAIRING,
+  formatBytesMb,
+  formatDictionarySource,
   isStavelessPairing,
   languageForEntryId,
   languageForPairing,
@@ -36,5 +38,9 @@ describe("pairings", () => {
     expect(yfVariantFromPairing(PGMC_PAIRING)).toBeNull();
     expect(languageLabel("non")).toBe("Old Norse");
     expect(languageLabel("gem-pro")).toBe("Proto-Germanic");
+    expect(formatBytesMb(20_480)).toBe("20 KB");
+    expect(formatBytesMb(4_946_554)).toBe("4.7 MB");
+    expect(formatDictionarySource("Zoega (1910)")).toBe("Zoëga (1910)");
+    expect(formatDictionarySource("English Wiktionary")).toBe("English Wiktionary");
   });
 });
