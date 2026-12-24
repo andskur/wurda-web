@@ -201,11 +201,10 @@ export function Layout({ children }: { children: ReactNode }) {
 
           <div className="footer-attr">
             <div>
-              Dictionary data from{" "}
               <a href="https://en.wiktionary.org/" target="_blank" rel="noreferrer">
                 Wiktionary
               </a>{" "}
-              via kaikki.org (
+              (
               <a
                 href="https://creativecommons.org/licenses/by-sa/4.0/"
                 target="_blank"
@@ -213,15 +212,15 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 CC BY-SA 4.0
               </a>
-              ) · Scandinavian inscriptions based on{" "}
+              ) ·{" "}
               <a
                 href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
                 target="_blank"
                 rel="noreferrer"
               >
                 Rundata 3.1
-              </a>
-              , Uppsala University (
+              </a>{" "}
+              (
               <a
                 href="https://opendatacommons.org/licenses/odbl/1-0/"
                 target="_blank"
@@ -229,15 +228,15 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 ODbL
               </a>
-              ) · Continental inscriptions based on{" "}
+              ) ·{" "}
               <a
                 href="https://zenodo.org/records/17531311"
                 target="_blank"
                 rel="noreferrer"
               >
                 RunesDB.de
-              </a>
-              , G&ouml;ttingen Academy of Sciences and Humanities in Lower Saxony / RuneS (
+              </a>{" "}
+              (RuneS,{" "}
               <a
                 href="https://creativecommons.org/licenses/by-sa/4.0/"
                 target="_blank"
