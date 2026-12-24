@@ -49,7 +49,11 @@ Open the localhost URL printed by Vite.
 
 ## Publishing
 
-Merges to `main` build the wasm module, fetch and verify the signed data releases, build the word index and production site, run `e2e:full` against that build, and deploy `dist/` to GitHub Pages at `https://app.wurda.net` using GitHub Actions. Pull requests never deploy.
+Merges to `main` build the wasm module, check generated notices, fetch and verify the signed data releases, build the versioned word index and production site, run `e2e:full` against that build (served by `scripts/serve-pages.mjs` to match GitHub Pages routing), and deploy `dist/` to GitHub Pages at `https://app.wurda.net` using GitHub Actions. Pull requests never deploy.
+
+Fixed pages (`/entry`, `/inscriptions`, `/runes`, `/compare`, `/draft`, `/about`, `/licences`, and so on) receive their own `index.html` copy and answer with HTTP 200. Dynamic deep links such as `/entry/gem-pro%2Fwulfaz-1` and `/inscription/dr-207` are served from `404.html`: GitHub Pages responds with HTTP status 404 while the browser renders the full page normally. Unknown addresses also show the Page not found view with a link to search.
+
+The production build injects a strict own-origin Content Security Policy `<meta>` tag (allowing `'wasm-unsafe-eval'` for WebAssembly) and never loads scripts, styles, fonts, or images from another host.
 
 ## Discovery and Browse Views
 

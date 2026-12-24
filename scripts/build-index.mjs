@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Builds public/packs/word-index.json from the loaded lexicon pack (and optional
-// inscriptions pack) using the built Node wasm bindings. Fails if the collected
-// entry count does not match the pack header count.
+// Builds a versioned word-index JSON file in public/packs/ from the loaded
+// lexicon pack (and optional inscriptions pack) using the built Node wasm
+// bindings, records its filename as `wordIndex` in pack-meta.json, and fails
+// if the collected entry count does not match the pack header count.
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -49,6 +50,19 @@ function writeAtomic(dest, data) {
   fs.renameSync(tmp, dest);
 }
 
+function safeSlug(value) {
+  return String(value).replace(/[^A-Za-z0-9._-]/g, "_");
+}
+
+function wordIndexFileName(packFile, lexiconRelease, inscriptionsRelease) {
+  if (/^fixture\.wpk$/i.test(packFile)) {
+    return "word-index-fixture.json";
+  }
+  const lexPart = safeSlug(lexiconRelease ?? "unknown");
+  const insPart = inscriptionsRelease ? `--${safeSlug(inscriptionsRelease)}` : "--none";
+  return `word-index-${lexPart}${insPart}.json`;
+}
+
 const t0 = performance.now();
 try {
   const infoEnv = core.info();
@@ -78,14 +92,24 @@ try {
   };
 
   const json = JSON.stringify(payload);
-  const outPath = path.join(packsDir, "word-index.json");
+  const outName = wordIndexFileName(packMeta.file, lexiconRelease, inscriptionsRelease);
+  const outPath = path.join(packsDir, outName);
+
+  for (const name of fs.readdirSync(packsDir)) {
+    if (/^word-index.*\.json$/i.test(name) && name !== outName) {
+      fs.unlinkSync(path.join(packsDir, name));
+    }
+  }
   writeAtomic(outPath, json);
+
+  const updatedMeta = { ...packMeta, wordIndex: outName };
+  writeAtomic(metaPath, JSON.stringify(updatedMeta, null, 2) + "\n");
 
   const elapsedMs = Math.round(performance.now() - t0);
   const rawBytes = Buffer.byteLength(json, "utf8");
   const gzBytes = zlib.gzipSync(json).length;
   console.log(
-    `Wrote public/packs/word-index.json: ${entries.length} entries (${queries} queries, ${elapsedMs} ms, ${(rawBytes / 1024).toFixed(1)} KB raw, ${(gzBytes / 1024).toFixed(1)} KB gzip)`,
+    `Wrote public/packs/${outName}: ${entries.length} entries (${queries} queries, ${elapsedMs} ms, ${(rawBytes / 1024).toFixed(1)} KB raw, ${(gzBytes / 1024).toFixed(1)} KB gzip)`,
   );
   console.log(
     `Releases: lexicon=${lexiconRelease ?? "none"}, inscriptions=${inscriptionsRelease ?? "none"}`,

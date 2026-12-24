@@ -215,21 +215,22 @@ export function resetWordIndexCache(): void {
 export function loadWordIndex(
   info: InfoResult,
   fetchImpl: typeof fetch = fetch,
-  options?: { forceReload?: boolean; isDev?: boolean },
+  options?: { file?: string; forceReload?: boolean; isDev?: boolean },
 ): Promise<WordIndexLoadResult> {
   const isDev = options?.isDev ?? defaultIsDev();
-  const key = `${info.packs[0]?.data_version ?? ""}\0${info.inscriptions_pack?.data_version ?? ""}`;
+  const fileName = options?.file?.trim() || "word-index.json";
+  const key = `${info.packs[0]?.data_version ?? ""}\0${info.inscriptions_pack?.data_version ?? ""}\0${fileName}`;
   if (!options?.forceReload && cachedKey === key && cachedPromise) {
     return cachedPromise;
   }
 
   cachedKey = key;
-  const requestInit: RequestInit | undefined = options?.forceReload
-    ? { cache: "reload" }
-    : undefined;
+  const requestInit: RequestInit = {
+    cache: options?.forceReload ? "reload" : "no-cache",
+  };
   cachedPromise = (async (): Promise<WordIndexLoadResult> => {
     try {
-      const res = await fetchImpl("/packs/word-index.json", requestInit);
+      const res = await fetchImpl(`/packs/${fileName}`, requestInit);
       if (!res.ok) {
         return {
           status: "unavailable",

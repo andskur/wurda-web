@@ -21,16 +21,22 @@ export function normalizeTabPath(path: string): string {
   return path;
 }
 
+function stripTrailingSlash(pathname: string): string {
+  const clean = pathname.replace(/\/+$/, "");
+  return clean || "/";
+}
+
 export function titleFromPath(path: string): string {
-  const [pathname, rawSearch = ""] = path.split("?");
-  if (pathname === "/" || pathname === "") {
+  const [rawPathname, rawSearch = ""] = path.split("?");
+  const pathname = stripTrailingSlash(rawPathname);
+  if (pathname === "/") {
     const params = new URLSearchParams(rawSearch);
     const q = params.get("q")?.trim();
     if (q) return `Search: ${q}`;
     if (params.get("attested") === "1") return "Attested";
     return "Search";
   }
-  if (pathname === "/entry" || pathname === "/entry/") return "Entry";
+  if (pathname === "/entry") return "Entry";
   if (pathname.startsWith("/entry/")) {
     const raw = pathname.slice("/entry/".length);
     try {
@@ -88,7 +94,8 @@ export function openOrFocusRouteTab(
   pathname: string,
   defaultPath = pathname,
 ): { state: TabsState; tab: StoredTab } {
-  const existing = state.tabs.find((t) => t.path.split("?")[0] === pathname);
+  const normalizedTarget = stripTrailingSlash(pathname);
+  const existing = state.tabs.find((t) => stripTrailingSlash(t.path.split("?")[0]) === normalizedTarget);
   if (existing) {
     return {
       tab: existing,

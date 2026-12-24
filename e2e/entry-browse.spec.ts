@@ -262,7 +262,10 @@ async function runAllLettersJumpCheck(page: Page, expectedCount: number) {
 }
 
 async function buildGeneratedIndexBody(page: Page): Promise<string> {
-  const resp = await page.request.get("/packs/word-index.json");
+  const metaResp = await page.request.get("/packs/pack-meta.json");
+  expect(metaResp.ok()).toBe(true);
+  const meta = (await metaResp.json()) as { wordIndex?: string };
+  const resp = await page.request.get(`/packs/${meta.wordIndex ?? "word-index.json"}`);
   expect(resp.ok()).toBe(true);
   const real = (await resp.json()) as {
     lexiconRelease: string | null;
@@ -509,7 +512,7 @@ test("Entry browse supports alphabet jump, scroll-spy, kind filter, Back, and re
 
   await page.goBack();
   await waitForBrowseReady(page);
-  await expect(page).toHaveURL(/\/entry\?.*kind=noun/);
+  await expect(page).toHaveURL(/\/entry\/?\?.*kind=noun/);
   const recentCard = page.getByRole("region", { name: "Recently opened" });
   await expect(recentCard).toBeVisible();
   await expect(recentCard).toContainText(openedLemma);
@@ -538,7 +541,7 @@ test("Entry browse works at 390 px phone width with no sideways scroll", async (
 });
 
 test("Entry browse handles missing and stale word-index.json gracefully", async ({ page }) => {
-  await page.route("**/packs/word-index.json", (route) =>
+  await page.route("**/packs/word-index*.json", (route) =>
     route.fulfill({ status: 404, body: "Not found" }),
   );
   await page.goto("/entry");
@@ -556,8 +559,8 @@ test("Entry browse handles missing and stale word-index.json gracefully", async 
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(lookupTarget);
 
-  await page.unroute("**/packs/word-index.json");
-  await page.route("**/packs/word-index.json", (route) =>
+  await page.unroute("**/packs/word-index*.json");
+  await page.route("**/packs/word-index*.json", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -626,7 +629,7 @@ test("Full pack: direct ?letter= link, Back from entry, cancel on input, and sec
 
   await page.goBack();
   await waitForBrowseReady(page);
-  await expect(page).toHaveURL(/\/entry\?letter=s/);
+  await expect(page).toHaveURL(/\/entry\/?\?letter=s/);
   await assertLandedOnLetter(page, "s");
 
   // User input cancels pending jump correction and second click wins.
@@ -641,7 +644,7 @@ for (const cfg of [
   test(`Generated rows: all 22 letters land at section start (${cfg.label})`, async ({ page }) => {
     test.setTimeout(120_000);
     const body = await buildGeneratedIndexBody(page);
-    await page.route("**/packs/word-index.json", (route) =>
+    await page.route("**/packs/word-index*.json", (route) =>
       route.fulfill({
         status: 200,
         contentType: "application/json",

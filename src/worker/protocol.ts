@@ -51,6 +51,7 @@ export interface PackMeta {
   packSig?: string;
   manifest?: string;
   manifestSig?: string;
+  wordIndex?: string;
   version?: string;
   size?: number;
   inscriptions?: InscriptionsPackMeta | null;
