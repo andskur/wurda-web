@@ -60,20 +60,23 @@ execFileSync(
   [path.join(wurdaDir, "wasm/tests/build-fixture.mjs"), cliBin, outV20Wpk],
   { stdio: "inherit" },
 );
+const lexSize = fs.statSync(outWpk).size;
+const insSize = fs.statSync(outInsWpk).size;
+// Fixture mode is controlled exclusively at build time via WURDA_FIXTURE_BUILD=1,
+// never by a field in pack-meta.json.
 fs.writeFileSync(
   path.join(outDir, "pack-meta.json"),
   JSON.stringify(
     {
       file: "fixture.wpk",
-      fixture: true,
-      verification: null,
+      size: lexSize,
       inscriptions: {
         file: "fixture-inscriptions.wpk",
-        verification: null,
+        size: insSize,
       },
     },
     null,
     2,
   ) + "\n",
 );
-console.log("Wrote public/packs/pack-meta.json (fixture mode with inscriptions).");
+console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions).");

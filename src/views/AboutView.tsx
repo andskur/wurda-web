@@ -1,252 +1,327 @@
+import { Link } from "react-router-dom";
+
+import config from "../../wurda.config.json";
 import { useWurda } from "../context/WurdaContext";
 import "../styles/about.css";
+
+const REPO_URL = "https://github.com/andskur/wurda-web";
+const ENGINE_URL = `https://github.com/andskur/wurda/tree/${config.wurdaSha}`;
+const DOCS_URL = "https://andskur.com/wurda/";
+const ISSUES_URL = "https://github.com/andskur/wurda-web/issues";
+const LEXICON_RELEASE_URL = `https://github.com/${config.dataRelease.repo}/releases/tag/${config.dataRelease.tag}`;
+const INSCRIPTIONS_RELEASE_URL = `https://github.com/${config.inscriptionsRelease.repo}/releases/tag/${config.inscriptionsRelease.tag}`;
 
 export function AboutView() {
   const { status, meta } = useWurda();
 
-  if (status === "loading" || !meta) {
-    return (
-      <div className="about-page">
-        <h1 className="section-heading">About</h1>
-        <section className="card">
-          <p className="about-muted">Engine details will appear once the lexicon pack finishes loading.</p>
-        </section>
-      </div>
-    );
-  }
-
-  const { info, packMeta, openMs } = meta;
-  const insPack = info.inscriptions_pack ?? null;
-  const insMeta = packMeta.inscriptions ?? null;
+  const info = meta?.info ?? null;
+  const packMeta = meta?.packMeta ?? null;
+  const insPack = info?.inscriptions_pack ?? null;
+  const insMeta = packMeta?.inscriptions ?? null;
 
   return (
     <div className="about-page">
       <h1 className="section-heading">About</h1>
 
-      <div className="about-grid">
-        <section className="card" aria-label="Engine versions">
-          <h2 className="section-heading">Engine versions</h2>
-          <dl className="about-dl">
-            <dt>Wurda SDK</dt>
-            <dd>{info.sdk_version}</dd>
-            <dt>Alphabet engine</dt>
-            <dd>
-              {info.alphabet_version} (rules {info.alphabet_rule_pack_version})
-            </dd>
-            <dt>Morphology engine</dt>
-            <dd>
-              {info.morphology_version} (tables {info.morphology_table_pack_version})
-            </dd>
-            <dt>Prosody engine</dt>
-            <dd>
-              {info.prosody_version} (rules {info.prosody_rule_pack_version})
-            </dd>
-            <dt>Lexicon engine</dt>
-            <dd>{info.lexicon_version}</dd>
-            <dt>Open time (browser)</dt>
-            <dd data-testid="open-ms" data-open-ms={openMs}>
-              {openMs} ms
-            </dd>
-          </dl>
-        </section>
-
-        <section className="card" aria-label="Signature verification">
-          <h2 className="section-heading">Pack verification</h2>
-          {packMeta.verification ? (
-            <dl className="about-dl">
-              <dt>Lexicon status</dt>
-              <dd>Verified at fetch time (Ed25519)</dd>
-              <dt>Data version</dt>
-              <dd>{packMeta.verification.data_version}</dd>
-              <dt>Pack name</dt>
-              <dd>{packMeta.verification.pack_name}</dd>
-              <dt>Size</dt>
-              <dd>{packMeta.verification.size.toLocaleString()} bytes</dd>
-              <dt>SHA-256</dt>
-              <dd>{packMeta.verification.sha256}</dd>
-              <dt>Min SDK</dt>
-              <dd>{packMeta.verification.min_sdk}</dd>
-            </dl>
-          ) : (
-            <p className="about-muted">
-              {packMeta.fixture
-                ? "Unsigned test fixture lexicon pack (fixture.wpk). Run npm run fetch-pack to download and verify the signed releases."
-                : "No fetch-time signature verification record found for the lexicon pack."}
-            </p>
-          )}
-
-          {insMeta?.verification ? (
-            <dl className="about-dl" style={{ marginTop: "14px", paddingTop: "14px", borderTop: "1px solid var(--wurda-color-border)" }}>
-              <dt>Inscriptions status</dt>
-              <dd>Verified at fetch time (Ed25519)</dd>
-              <dt>Data version</dt>
-              <dd>{insMeta.verification.data_version}</dd>
-              <dt>Pack name</dt>
-              <dd>{insMeta.verification.pack_name}</dd>
-              <dt>Size</dt>
-              <dd>{insMeta.verification.size.toLocaleString()} bytes</dd>
-              <dt>SHA-256</dt>
-              <dd>{insMeta.verification.sha256}</dd>
-              <dt>Min SDK</dt>
-              <dd>{insMeta.verification.min_sdk}</dd>
-            </dl>
-          ) : insPack ? (
-            <p className="about-muted" style={{ marginTop: "12px" }}>
-              {packMeta.fixture
-                ? "Unsigned test fixture inscriptions pack (fixture-inscriptions.wpk). Run npm run fetch-pack for the signed release."
-                : "No fetch-time signature verification record found for the inscriptions pack."}
-            </p>
-          ) : (
-            <p className="about-muted" style={{ marginTop: "12px" }}>
-              No inscriptions pack is loaded. Attestations and inscription pages are unavailable.
-            </p>
-          )}
-        </section>
-      </div>
-
-      {info.packs.map((pack, idx) => (
-        <section key={`${pack.data_version}-${idx}`} className="card" aria-label="Loaded pack">
-          <h2 className="section-heading">
-            Loaded lexicon pack: {packMeta.file} ({pack.data_version})
-          </h2>
-          <dl className="about-dl">
-            <dt>Format</dt>
-            <dd>
-              {pack.format_major}.{pack.format_minor}
-            </dd>
-            <dt>Languages</dt>
-            <dd>{pack.languages.join(", ")}</dd>
-            <dt>Builder version</dt>
-            <dd>{pack.builder_version}</dd>
-            <dt>Licence</dt>
-            <dd>{pack.licence}</dd>
-          </dl>
-
-          <table className="counts-table">
-            <tbody>
-              <tr>
-                <th scope="row">Entries</th>
-                <td>{pack.counts.entries.toLocaleString()}</td>
-              </tr>
-              <tr>
-                <th scope="row">Senses</th>
-                <td>{pack.counts.senses.toLocaleString()}</td>
-              </tr>
-              <tr>
-                <th scope="row">Forms</th>
-                <td>{pack.counts.forms.toLocaleString()}</td>
-              </tr>
-              <tr>
-                <th scope="row">Names</th>
-                <td>{pack.counts.names.toLocaleString()}</td>
-              </tr>
-              <tr>
-                <th scope="row">Redirects</th>
-                <td>{pack.counts.redirects.toLocaleString()}</td>
-              </tr>
-              <tr>
-                <th scope="row">Etymology links</th>
-                <td>{pack.counts.etymology_links.toLocaleString()}</td>
-              </tr>
-              <tr>
-                <th scope="row">Descendants</th>
-                <td>{pack.counts.descendants.toLocaleString()}</td>
-              </tr>
-            </tbody>
-          </table>
-
-          {pack.sources.length > 0 && (
-            <>
-              <h3 className="section-heading" style={{ marginTop: "16px" }}>
-                Sources
-              </h3>
-              <ul className="about-list">
-                {pack.sources.map((src) => (
-                  <li key={src.id}>
-                    <a href={src.url} target="_blank" rel="noreferrer">
-                      {src.name}
-                    </a>{" "}
-                    ({src.licence}): {src.attribution}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-      ))}
-
-      {insPack && (
-        <section className="card" aria-label="Loaded inscriptions pack">
-          <h2 className="section-heading">
-            Loaded inscriptions pack: {insMeta?.file ?? "inscriptions"} ({insPack.data_version})
-          </h2>
-          <dl className="about-dl">
-            <dt>Format</dt>
-            <dd>
-              {insPack.format_major}.{insPack.format_minor}
-            </dd>
-            <dt>Lexicon version</dt>
-            <dd>{insPack.lexicon_version}</dd>
-            <dt>Builder version</dt>
-            <dd>{insPack.builder_version}</dd>
-            <dt>Licence</dt>
-            <dd>{insPack.source.licence}</dd>
-          </dl>
-
-          <table className="counts-table">
-            <tbody>
-              <tr>
-                <th scope="row">Inscriptions</th>
-                <td>{insPack.counts.inscriptions.toLocaleString()}</td>
-              </tr>
-              <tr>
-                <th scope="row">Tokens</th>
-                <td>{insPack.counts.tokens.toLocaleString()}</td>
-              </tr>
-              <tr>
-                <th scope="row">Direct links</th>
-                <td>{insPack.counts.accepted_direct.toLocaleString()}</td>
-              </tr>
-              <tr>
-                <th scope="row">Compound links</th>
-                <td>{insPack.counts.accepted_compound.toLocaleString()}</td>
-              </tr>
-              <tr>
-                <th scope="row">Attested entries</th>
-                <td>{insPack.counts.attested_entries.toLocaleString()}</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <h3 className="section-heading" style={{ marginTop: "16px" }}>
-            Source
-          </h3>
-          <p style={{ margin: "0", fontSize: "14px", color: "var(--wurda-color-text-secondary)" }}>
-            Based on the Scandinavian Runic-text Database ({insPack.source.version},{" "}
-            {insPack.source.licence}), Uppsala University:{" "}
-            <a href={insPack.source.url} target="_blank" rel="noreferrer">
-              {insPack.source.url}
-            </a>
-          </p>
-        </section>
-      )}
-
-      <section className="card" aria-label="Licence and attribution">
-        <h2 className="section-heading">Licence &amp; attribution</h2>
-        <p style={{ margin: "0 0 8px", fontSize: "14px" }}>
-          Data licences: {info.licences.join(" · ") || "None listed"}
-        </p>
-        {info.attribution.map((line, idx) => (
-          <p key={idx} style={{ margin: "0 0 6px", fontSize: "14px", color: "var(--wurda-color-text-secondary)" }}>
-            {line}
-          </p>
-        ))}
-        <p className="about-muted">
-          This web app runs entirely in your browser using WebAssembly inside a Web Worker. No
-          dictionary queries leave your machine. Release signature verification runs at fetch time
-          in scripts/fetch-pack.mjs; the browser trusts same-origin files in /packs/.
+      <section className="card" aria-label="Privacy">
+        <h2 className="section-heading">Privacy</h2>
+        <p className="about-copy">
+          Searches and all dictionary tools run directly in your browser. Your saved words and
+          draft inscriptions stay in this browser and are never uploaded. There are no analytics
+          and no cookies. GitHub hosts this site and receives visitors&apos; IP addresses as for
+          any website.
         </p>
       </section>
+
+      <section className="card" aria-label="Source and links">
+        <h2 className="section-heading">Source and links</h2>
+        <ul className="about-list">
+          <li>
+            Web app source:{" "}
+            <a href={REPO_URL} target="_blank" rel="noreferrer">
+              github.com/andskur/wurda-web
+            </a>
+          </li>
+          <li>
+            Wurda engine source (pinned):{" "}
+            <a href={ENGINE_URL} target="_blank" rel="noreferrer">
+              github.com/andskur/wurda
+            </a>
+          </li>
+          <li>
+            Documentation:{" "}
+            <a href={DOCS_URL} target="_blank" rel="noreferrer">
+              andskur.com/wurda
+            </a>
+          </li>
+          <li>
+            Lexicon data release ({config.dataRelease.tag}):{" "}
+            <a href={LEXICON_RELEASE_URL} target="_blank" rel="noreferrer">
+              {config.dataRelease.repo}
+            </a>
+          </li>
+          <li>
+            Inscriptions data release ({config.inscriptionsRelease.tag}):{" "}
+            <a href={INSCRIPTIONS_RELEASE_URL} target="_blank" rel="noreferrer">
+              {config.inscriptionsRelease.repo}
+            </a>
+          </li>
+          <li>
+            Report a mistake or issue:{" "}
+            <a href={ISSUES_URL} target="_blank" rel="noreferrer">
+              GitHub issues
+            </a>
+          </li>
+          <li>
+            Open-source licences and data credits:{" "}
+            <Link to="/licences">Licences and third-party notices</Link>
+          </li>
+        </ul>
+      </section>
+
+      {status === "loading" || !meta || !info || !packMeta ? (
+        <section className="card">
+          <p className="about-muted">
+            Engine versions, pack verification details, and entry counts will appear once the
+            dictionary finishes loading.
+          </p>
+        </section>
+      ) : (
+        <>
+          <div className="about-grid">
+            <section className="card" aria-label="Engine versions">
+              <h2 className="section-heading">Engine versions</h2>
+              <dl className="about-dl">
+                <dt>Wurda SDK</dt>
+                <dd>{info.sdk_version}</dd>
+                <dt>Alphabet engine</dt>
+                <dd>
+                  {info.alphabet_version} (rules {info.alphabet_rule_pack_version})
+                </dd>
+                <dt>Morphology engine</dt>
+                <dd>
+                  {info.morphology_version} (tables {info.morphology_table_pack_version})
+                </dd>
+                <dt>Prosody engine</dt>
+                <dd>
+                  {info.prosody_version} (rules {info.prosody_rule_pack_version})
+                </dd>
+                <dt>Lexicon engine</dt>
+                <dd>{info.lexicon_version}</dd>
+                {meta.verifyMs !== null && (
+                  <>
+                    <dt>Verification time (browser)</dt>
+                    <dd data-testid="verify-ms" data-verify-ms={meta.verifyMs}>
+                      {meta.verifyMs} ms
+                    </dd>
+                  </>
+                )}
+                <dt>Open time (browser)</dt>
+                <dd data-testid="open-ms" data-open-ms={meta.openMs}>
+                  {meta.openMs} ms
+                </dd>
+              </dl>
+            </section>
+
+            <section className="card" aria-label="Signature verification">
+              <h2 className="section-heading">Pack verification</h2>
+              {meta.lexiconVerification ? (
+                <dl className="about-dl">
+                  <dt>Lexicon status</dt>
+                  <dd>Verified in this browser (Ed25519)</dd>
+                  <dt>Data version</dt>
+                  <dd>{meta.lexiconVerification.data_version}</dd>
+                  <dt>Pack name</dt>
+                  <dd>{meta.lexiconVerification.pack_name}</dd>
+                  <dt>Size</dt>
+                  <dd>{meta.lexiconVerification.size.toLocaleString()} bytes</dd>
+                  <dt>SHA-256</dt>
+                  <dd>{meta.lexiconVerification.sha256}</dd>
+                  <dt>Min SDK</dt>
+                  <dd>{meta.lexiconVerification.min_sdk}</dd>
+                </dl>
+              ) : (
+                <p className="about-muted">
+                  {meta.fixtureBuild
+                    ? import.meta.env.DEV
+                      ? "Unsigned test fixture lexicon pack. Build without WURDA_FIXTURE_BUILD=1 after running npm run fetch-pack to verify signed releases."
+                      : "Unsigned test fixture lexicon pack."
+                    : "The lexicon pack signature was not verified."}
+                </p>
+              )}
+
+              {meta.inscriptionsVerification ? (
+                <dl className="about-dl about-dl-divided">
+                  <dt>Inscriptions status</dt>
+                  <dd>Verified in this browser (Ed25519)</dd>
+                  <dt>Data version</dt>
+                  <dd>{meta.inscriptionsVerification.data_version}</dd>
+                  <dt>Pack name</dt>
+                  <dd>{meta.inscriptionsVerification.pack_name}</dd>
+                  <dt>Size</dt>
+                  <dd>{meta.inscriptionsVerification.size.toLocaleString()} bytes</dd>
+                  <dt>SHA-256</dt>
+                  <dd>{meta.inscriptionsVerification.sha256}</dd>
+                  <dt>Min SDK</dt>
+                  <dd>{meta.inscriptionsVerification.min_sdk}</dd>
+                </dl>
+              ) : insPack ? (
+                <p className="about-muted">
+                  {meta.fixtureBuild
+                    ? "Unsigned test fixture inscriptions pack."
+                    : "The inscriptions pack signature was not verified."}
+                </p>
+              ) : (
+                <p className="about-muted">
+                  {meta.inscriptionsWarning ??
+                    "No inscriptions pack is loaded. Attestations and inscription pages are unavailable."}
+                </p>
+              )}
+            </section>
+          </div>
+
+          {info.packs.map((pack, idx) => (
+            <section key={`${pack.data_version}-${idx}`} className="card" aria-label="Loaded pack">
+              <h2 className="section-heading">
+                Loaded lexicon pack: {packMeta.file} ({pack.data_version})
+              </h2>
+              <dl className="about-dl">
+                <dt>Format</dt>
+                <dd>
+                  {pack.format_major}.{pack.format_minor}
+                </dd>
+                <dt>Languages</dt>
+                <dd>{pack.languages.join(", ")}</dd>
+                <dt>Builder version</dt>
+                <dd>{pack.builder_version}</dd>
+                <dt>Licence</dt>
+                <dd>{pack.licence}</dd>
+              </dl>
+
+              <table className="counts-table">
+                <tbody>
+                  <tr>
+                    <th scope="row">Entries</th>
+                    <td>{pack.counts.entries.toLocaleString()}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Senses</th>
+                    <td>{pack.counts.senses.toLocaleString()}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Forms</th>
+                    <td>{pack.counts.forms.toLocaleString()}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Names</th>
+                    <td>{pack.counts.names.toLocaleString()}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Redirects</th>
+                    <td>{pack.counts.redirects.toLocaleString()}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Etymology links</th>
+                    <td>{pack.counts.etymology_links.toLocaleString()}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Descendants</th>
+                    <td>{pack.counts.descendants.toLocaleString()}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              {pack.sources.length > 0 && (
+                <>
+                  <h3 className="section-heading about-subsection">Sources</h3>
+                  <ul className="about-list">
+                    {pack.sources.map((src) => (
+                      <li key={src.id}>
+                        <a href={src.url} target="_blank" rel="noreferrer">
+                          {src.name}
+                        </a>{" "}
+                        ({src.licence}): {src.attribution}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+          ))}
+
+          {insPack && (
+            <section className="card" aria-label="Loaded inscriptions pack">
+              <h2 className="section-heading">
+                Loaded inscriptions pack: {insMeta?.file ?? "inscriptions"} ({insPack.data_version})
+              </h2>
+              <dl className="about-dl">
+                <dt>Format</dt>
+                <dd>
+                  {insPack.format_major}.{insPack.format_minor}
+                </dd>
+                <dt>Lexicon version</dt>
+                <dd>{insPack.lexicon_version}</dd>
+                <dt>Builder version</dt>
+                <dd>{insPack.builder_version}</dd>
+                <dt>Licence</dt>
+                <dd>{insPack.source.licence}</dd>
+              </dl>
+
+              <table className="counts-table">
+                <tbody>
+                  <tr>
+                    <th scope="row">Inscriptions</th>
+                    <td>{insPack.counts.inscriptions.toLocaleString()}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Tokens</th>
+                    <td>{insPack.counts.tokens.toLocaleString()}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Direct links</th>
+                    <td>{insPack.counts.accepted_direct.toLocaleString()}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Compound links</th>
+                    <td>{insPack.counts.accepted_compound.toLocaleString()}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Attested entries</th>
+                    <td>{insPack.counts.attested_entries.toLocaleString()}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <h3 className="section-heading about-subsection">Source</h3>
+              <p className="about-source-copy">
+                Based on the Scandinavian Runic-text Database ({insPack.source.version},{" "}
+                {insPack.source.licence}), Uppsala University:{" "}
+                <a href={insPack.source.url} target="_blank" rel="noreferrer">
+                  {insPack.source.url}
+                </a>
+              </p>
+            </section>
+          )}
+
+          <section className="card" aria-label="Licence and attribution">
+            <h2 className="section-heading">Licence and attribution</h2>
+            <p className="about-copy-spaced">
+              Data licences: {info.licences.join(" · ") || "None listed"}
+            </p>
+            {info.attribution.map((line, idx) => (
+              <p key={idx} className="about-source-copy">
+                {line}
+              </p>
+            ))}
+            <p className="about-muted">
+              Signatures for released data packs are checked inside this browser with WebAssembly
+              before the dictionary opens. See{" "}
+              <Link to="/licences">Licences and third-party notices</Link> for full code, engine,
+              font, and data licences.
+            </p>
+          </section>
+        </>
+      )}
     </div>
   );
 }

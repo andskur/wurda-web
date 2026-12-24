@@ -114,6 +114,7 @@ export function WordBrowseView({
   const { status, meta } = useWurda();
   const [searchParams, setSearchParams] = useSearchParams();
   const [indexState, setIndexState] = useState<WordIndexLoadResult | null>(null);
+  const [indexAttempt, setIndexAttempt] = useState(0);
   const [recentEntries] = useState<RecentEntry[]>(() => readRecentEntries());
   const [stickyOffset, setStickyOffset] = useState<number>(() => getStickyOffset());
 
@@ -148,13 +149,13 @@ export function WordBrowseView({
   useEffect(() => {
     if (status !== "ready" || !meta) return;
     let active = true;
-    void loadWordIndex(meta.info).then((result) => {
+    void loadWordIndex(meta.info, fetch, { forceReload: indexAttempt > 0 }).then((result) => {
       if (active) setIndexState(result);
     });
     return () => {
       active = false;
     };
-  }, [status, meta]);
+  }, [status, meta, indexAttempt]);
 
   const data = indexState?.status === "ready" ? indexState.data : null;
 
@@ -460,7 +461,9 @@ export function WordBrowseView({
     const message =
       indexState?.status === "unavailable"
         ? indexState.message
-        : "The word index is unavailable. Run npm run setup to build it.";
+        : import.meta.env.DEV
+          ? "The word index is unavailable. Run npm run setup to build it."
+          : "The word list could not be loaded right now. Please try again.";
     return (
       <div className="entry-page">
         <h1 className="section-heading">Entry lookup</h1>
@@ -471,6 +474,18 @@ export function WordBrowseView({
         />
         <section className="card" aria-label="Word index unavailable">
           <p className="entry-muted">{message}</p>
+          <div className="error-actions">
+            <button
+              type="button"
+              className="btn-primary error-retry-btn"
+              onClick={() => {
+                setIndexState(null);
+                setIndexAttempt((n) => n + 1);
+              }}
+            >
+              Try again
+            </button>
+          </div>
         </section>
       </div>
     );

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Downloads the published signed lexicon and inscriptions data release assets,
 // verifies them in-memory using the built wasm bindings' verifyRelease function
-// plus binary magic header checks, and refuses to write either pack on failure.
+// plus binary magic header checks, saves the packs, manifests, and .minisig
+// files under non-colliding versioned names into public/packs/, and refuses to
+// write anything on failure.
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -48,6 +50,14 @@ function writeAtomic(dest, data) {
   fs.renameSync(tmp, dest);
 }
 
+function manifestFileNames(packFile) {
+  const stem = packFile.replace(/\.wpk$/i, "");
+  return {
+    manifest: `${stem}.manifest.json`,
+    manifestSig: `${stem}.manifest.json.minisig`,
+  };
+}
+
 async function fetchAndVerify(label, release, expectedMagic) {
   const [manifestBytes, manifestSigBytes, packBytes, packSigBytes] = await Promise.all([
     downloadBytes(release.baseUrl, release.manifest),
@@ -73,7 +83,25 @@ async function fetchAndVerify(label, release, expectedMagic) {
     process.exit(1);
   }
 
-  return { file: release.pack, bytes: packBytes, verification: verification.result };
+  const manifestNames = manifestFileNames(release.pack);
+  return {
+    file: release.pack,
+    packSigFile: release.packSig,
+    manifestFile: manifestNames.manifest,
+    manifestSigFile: manifestNames.manifestSig,
+    bytes: packBytes,
+    packSigBytes,
+    manifestBytes,
+    manifestSigBytes,
+    verification: verification.result,
+  };
+}
+
+function saveReleaseAssets(outDir, rel) {
+  writeAtomic(path.join(outDir, rel.file), rel.bytes);
+  writeAtomic(path.join(outDir, rel.packSigFile), rel.packSigBytes);
+  writeAtomic(path.join(outDir, rel.manifestFile), rel.manifestBytes);
+  writeAtomic(path.join(outDir, rel.manifestSigFile), rel.manifestSigBytes);
 }
 
 const lexicon = await fetchAndVerify("Lexicon", config.dataRelease, LEXICON_MAGIC);
@@ -83,29 +111,39 @@ const inscriptions = config.inscriptionsRelease
 
 const outDir = path.join(rootDir, "public/packs");
 fs.mkdirSync(outDir, { recursive: true });
-writeAtomic(path.join(outDir, lexicon.file), lexicon.bytes);
+saveReleaseAssets(outDir, lexicon);
 if (inscriptions) {
-  writeAtomic(path.join(outDir, inscriptions.file), inscriptions.bytes);
+  saveReleaseAssets(outDir, inscriptions);
 }
 
+// pack-meta.json lists versioned filenames and byte sizes only.
+// Signature verification is always performed in the browser worker (unless
+// explicitly built with WURDA_FIXTURE_BUILD=1 for offline fixture tests).
 const meta = {
   file: lexicon.file,
-  fixture: false,
-  verification: lexicon.verification,
+  packSig: lexicon.packSigFile,
+  manifest: lexicon.manifestFile,
+  manifestSig: lexicon.manifestSigFile,
+  version: lexicon.verification.data_version,
+  size: lexicon.bytes.byteLength,
   inscriptions: inscriptions
     ? {
         file: inscriptions.file,
-        verification: inscriptions.verification,
+        packSig: inscriptions.packSigFile,
+        manifest: inscriptions.manifestFile,
+        manifestSig: inscriptions.manifestSigFile,
+        version: inscriptions.verification.data_version,
+        size: inscriptions.bytes.byteLength,
       }
     : null,
 };
 writeAtomic(path.join(outDir, "pack-meta.json"), JSON.stringify(meta, null, 2) + "\n");
 
 console.log(
-  `Verified and saved ${lexicon.file} (${lexicon.verification.data_version}, ${lexicon.verification.size} bytes, sha256 ${lexicon.verification.sha256})`,
+  `Verified and saved ${lexicon.file} + manifest + signatures (${lexicon.verification.data_version}, ${lexicon.bytes.byteLength} bytes, sha256 ${lexicon.verification.sha256})`,
 );
 if (inscriptions) {
   console.log(
-    `Verified and saved ${inscriptions.file} (${inscriptions.verification.data_version}, ${inscriptions.verification.size} bytes, sha256 ${inscriptions.verification.sha256})`,
+    `Verified and saved ${inscriptions.file} + manifest + signatures (${inscriptions.verification.data_version}, ${inscriptions.bytes.byteLength} bytes, sha256 ${inscriptions.verification.sha256})`,
   );
 }

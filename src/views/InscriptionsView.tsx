@@ -28,7 +28,7 @@ function compareByDating(a: InscriptionSummary, b: InscriptionSummary): number {
 }
 
 export function InscriptionsView() {
-  const { status, client, meta } = useWurda();
+  const { status, client, meta, retry } = useWurda();
   const hasPack = Boolean(meta?.info.inscriptions_pack);
 
   const [data, setData] = useState<InscriptionsListResult | null>(null);
@@ -130,21 +130,22 @@ export function InscriptionsView() {
           </p>
         </header>
         <section className="card" aria-label="Inscriptions pack not loaded">
-          <h2 className="section-heading">Inscriptions pack not loaded</h2>
+          <h2 className="section-heading">Inscriptions unavailable</h2>
           <p className="inscriptions-empty-copy">
-            No inscriptions pack is currently loaded in this browser session. To enable inscription
-            browsing and dictionary attestations, run <code>npm run fetch-pack</code> in{" "}
-            <code>wurda-web</code> (or download the signed pack and its <code>.minisig</code> file
-            from the{" "}
-            <a
-              href="https://github.com/andskur/wurda-inscriptions/releases"
-              target="_blank"
-              rel="noreferrer"
-            >
-              wurda-inscriptions releases
-            </a>{" "}
-            page) and reload.
+            {meta?.inscriptionsWarning ??
+              "The inscriptions data is not available right now, so inscription browsing and dictionary attestations cannot be shown."}
           </p>
+          {import.meta.env.DEV && (
+            <p className="inscriptions-empty-copy inscriptions-dev-copy">
+              Developer note: run <code>npm run fetch-pack</code> to download the signed inscriptions
+              release and its <code>.minisig</code> files.
+            </p>
+          )}
+          <div className="error-actions">
+            <button type="button" className="btn-primary error-retry-btn" onClick={retry}>
+              Try again
+            </button>
+          </div>
         </section>
       </div>
     );

@@ -58,7 +58,8 @@ export function titleFromPath(path: string): string {
   if (pathname === "/verse") return "Verse";
   if (pathname === "/metre") return "Metre";
   if (pathname === "/about") return "About";
-  return "Wurda";
+  if (pathname === "/licences") return "Licences";
+  return "Not found";
 }
 
 export function createInitialTabsState(initialPath: string): TabsState {

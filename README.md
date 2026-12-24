@@ -1,6 +1,8 @@
 # wurda-web
 
-Local Proto-Germanic dictionary web app running the Wurda engines as WebAssembly in a browser Web Worker against the signed `2026.10.01-2` lexicon data release and the optional signed `2026.12.20-1` inscriptions pack. No server, no API, and no deployment.
+Proto-Germanic dictionary web app running the Wurda engines as WebAssembly in a browser Web Worker against the signed `2026.10.01-2` lexicon data release and the optional signed `2026.12.20-1` inscriptions pack. No server, no API, no analytics, and no cookies.
+
+Live site: **https://app.wurda.net** (published from `main` to GitHub Pages via GitHub Actions).
 
 ## Prerequisites
 
@@ -17,31 +19,37 @@ cargo install --locked wasm-bindgen-cli --version 0.2.130
 ## Quick Start
 
 ```sh
-npm install
+npm ci --allow-git=root   # on npm 12 (on npm 10/11, `npm ci` works as-is)
 npm run setup
 npm run dev
 ```
 
 Open the localhost URL printed by Vite.
 
-- `npm run setup` checks prerequisites, builds `wurda/wasm` from the commit SHA pinned in `wurda.config.json` into gitignored `src/wasm/pkg/`, downloads plus cryptographically verifies both signed packs (`wurda-lexicon-gem-pro-2026.10.01-2.wpk` and `wurda-inscriptions-2026.12.20-1.wpk`) into gitignored `public/packs/`, and builds the gitignored `public/packs/word-index.json` used when browsing all words on the Entry page.
+- `npm run setup` checks prerequisites, builds `wurda/wasm` from the commit SHA pinned in `wurda.config.json` into gitignored `src/wasm/pkg/`, downloads and verifies both signed packs, manifests, and `.minisig` files into gitignored `public/packs/`, and builds the gitignored `public/packs/word-index.json` used when browsing all words on the Entry page.
 - Set `WURDA_DIR=../wurda` to build `wurda/wasm` (or the fixture packs) from a local checkout instead of cloning the pinned SHA into `.cache/wurda`.
 
 ## Scripts
 
 - `npm run check-prereqs`: check Node, Rust, `wasm32-unknown-unknown`, and `wasm-bindgen-cli`
 - `npm run wasm`: compile `wurda/wasm` for `web` and `nodejs` into `src/wasm/pkg/`
-- `npm run fetch-pack`: download and verify both the signed `2026.10.01-2` lexicon pack and the signed `2026.12.20-1` inscriptions pack into `public/packs/`
+- `npm run fetch-pack`: download and verify both the signed `2026.10.01-2` lexicon release and the signed `2026.12.20-1` inscriptions release (packs, manifests, and `.minisig` files) into `public/packs/`
 - `npm run build-index`: build the gitignored `public/packs/word-index.json` from the open packs in `public/packs/` by walking base headword prefixes with the Node wasm build (fails if the entry count does not match the pack)
 - `npm run fixture-pack`: build the offline test fixture lexicon pack (`fixture.wpk`), inscriptions pack (`fixture-inscriptions.wpk`), and matching `word-index.json` into `public/packs/`
+- `npm run generate-notices`: regenerate `THIRD_PARTY_NOTICES.md` and `src/generated/notices.json` from the Cargo and npm lockfiles
+- `npm run check-notices`: fail if `THIRD_PARTY_NOTICES.md` or `src/generated/notices.json` is out of date
 - `npm run setup`: run `check-prereqs`, `wasm`, `fetch-pack`, and `build-index`
 - `npm run dev`: start the local Vite dev server
 - `npm run lint`: run ESLint
 - `npm run typecheck`: run `tsc --noEmit`
 - `npm test`: run Vitest unit tests
-- `npm run build`: typecheck and build production assets into `dist/`
+- `npm run build`: typecheck and build production assets into `dist/` (pass `WURDA_FIXTURE_BUILD=1` only for offline fixture E2E builds; `WURDA_DEPLOY_BUILD=1` rejects fixture builds)
 - `npm run e2e`: run Playwright tests against the built app and current packs in `public/packs/` (set `WURDA_E2E_PORT=<port>` to use a dedicated local preview port instead of `4173`)
 - `npm run e2e:full`: run Playwright tests with `WURDA_FULL_PACK=1` against the real `2026.10.01-2` and `2026.12.20-1` packs
+
+## Publishing
+
+Merges to `main` build the wasm module, fetch and verify the signed data releases, build the word index and production site, run `e2e:full` against that build, and deploy `dist/` to GitHub Pages at `https://app.wurda.net` using GitHub Actions. Pull requests never deploy.
 
 ## Discovery and Browse Views
 
@@ -50,6 +58,7 @@ Open the localhost URL printed by Vite.
 - **Verse (no query)**: shows the Gallehus horn (`DR 12`) alliteration example with Rundata credit, a worked example for `hurną`, and six easy-to-rhyme starter words with computed counts.
 - **Metre (`/metre`)**: checks Proto-Germanic or Old Norse verse lines against the loaded metres (`Wurda.metre` and `Wurda.metres`), with cleared empty-state examples (Gallehus horn, Vǫluspá 3, Hávamál 77, Karlevi stanza), non-colour stave and rhyme markings, raw and resolved syllable counts, visible notes and assumptions, and **Check metre** links from both Draft and Inscription pages.
 - **Runes (no query)**: shows a written example in the Write card and the 24 Elder Futhark runes in Kylver stone (`G 88`) order in the Read card. Clicking a rune appends it to the Read box. Names come only from pack entries whose gloss names the rune; `ᚢ`, `ᚲ`, and `ᛈ` show `no entry names it`.
+- **Licences (`/licences`)**: serves the full third-party notices for data sources, fonts, the web app, the Wurda engines, Rust crates compiled into WebAssembly, and bundled npm packages.
 
 ## Tabs and Browser Storage
 
@@ -57,19 +66,19 @@ Open the localhost URL printed by Vite.
 - Each tab keeps its page, query, and scroll position while open, and Back/Forward moves across tabs via history state.
 - Browser storage is kept under a single versioned key (`wurda.web.v1`). Each browser window stores its own window ID in `sessionStorage` and updates only its own tab slice in `localStorage`, so two open windows never overwrite each other's tabs. A newly opened window seeds its tabs from the last active window so open tabs return after closing and reopening the browser.
 - **Saved words and drafts** stay in the browser (entry IDs and user draft text only, never dictionary data). Use **Save** / **Saved** on any entry page and manage your list on **Saved**. **Export JSON** writes a versioned file; **Import JSON** validates the file, adds new items without duplicates, and never deletes existing data.
-- **Compare (`/compare?words=...`)** uses `Wurda.compare` from the wasm build (pinned to `wurda v0.4.2`) to compare 2 to 8 words side by side with runes, meaning, class, shared-stave highlights, rhymes, accepted attestations with Rundata credit, and singular case forms (word-level labels only).
+- **Compare (`/compare?words=...`)** uses `Wurda.compare` from the wasm build to compare 2 to 8 words side by side with runes, meaning, class, shared-stave highlights, rhymes, accepted attestations with Rundata credit, and singular case forms (word-level labels only).
 - **Draft inscription builder (`/draft`)** composes multi-line Elder Futhark drafts from dictionary headwords, paradigm/compare forms (via the small `+` button beside each plain selectable form), and free-text names or words not in the dictionary (validated via the engine's `write` rules and marked `not in the dictionary`). Drafts support engine separators (`none`, `space`, `single-dot`, `double-dot`, `cross`), keyboard reordering, `Try here instead`, `New line after`, copy runes/transliteration, delete confirmation with undo, shared-stave grouping (`alliterate`), and real inscriptions sharing two or more draft words with Rundata credit. A bottom draft bar appears on every other page once a draft has a word.
 
 ## Data and Privacy
 
-Lexicon and inscriptions `.wpk` packs, `public/packs/word-index.json`, and compiled wasm outputs are never committed to this repository; both `public/packs/` and `src/wasm/pkg/` are gitignored. The word index is generated locally from the verified packs and is ignored by the app if its release tags do not match the open packs (in which case re-run `npm run setup` or `npm run build-index`). Lexicon data comes from the signed `wurda-lexicon-data` release (CC BY-SA 4.0). Inscription data comes from the signed `wurda-inscriptions` release (ODbL-1.0 AND DbCL-1.0), based on the Scandinavian Runic-text Database, Uppsala University. If the inscriptions pack is absent from `public/packs/`, the app still loads the lexicon pack and shows no attestations (and the About page reports that no inscriptions pack is loaded).
+Lexicon and inscriptions `.wpk` packs, manifests, `.minisig` files, `public/packs/word-index.json`, and compiled wasm outputs are never committed to this repository; both `public/packs/` and `src/wasm/pkg/` are gitignored. The word index is generated from the verified packs and is rejected if its release tags do not match the open packs. Lexicon data comes from the signed `wurda-lexicon-data` release (CC BY-SA 4.0). Inscription data comes from the signed `wurda-inscriptions` release (ODbL-1.0 AND DbCL-1.0), based on the Scandinavian Runic-text Database, Uppsala University. Searches run in the browser, saved words and drafts stay in this browser, and there are no analytics or cookies. GitHub, as the host, sees visitors' IP addresses as for any website.
 
 ## Trust Model
 
-- Release signature verification (`verifyRelease` against the built-in Ed25519 release public key for the manifest, pack, and both `.minisig` files) happens once at download time in `scripts/fetch-pack.mjs` for both releases. The script also checks the binary magic header (`WURDAPK\0` for lexicon, `WURDAIP\0` for inscriptions) and refuses to write either pack on failure.
-- In the local browser app, the Web Worker trusts same-origin files served from `/packs/` and passes the pack bytes to `Wurda.withInscriptions([lexiconBytes], inscriptionsBytes)` (or `new Wurda([lexiconBytes])` when the inscriptions pack is absent), which checks internal pack format and integrity via `Core::open(..., true)` rather than release `.minisig` signatures. The `verification` objects in `public/packs/pack-meta.json` record the fetch-time Node checks.
-- If this app is ever adapted for a hosted deployment, also serve the manifests and `.minisig` files and run `verifyRelease` inside the worker before opening the packs.
+- `scripts/fetch-pack.mjs` verifies both releases at fetch time and saves the `.wpk` packs alongside their versioned manifests and `.minisig` files in `public/packs/`.
+- In the browser, the Web Worker runs `verifyRelease` against the built-in Ed25519 release public key before opening each release. If the lexicon signature fails, nothing opens and the visitor sees a plain error with a **Try again** button. If the inscriptions signature fails, the app opens without inscriptions and displays a notice.
+- Skipping signature verification is permitted only in builds created explicitly with `WURDA_FIXTURE_BUILD=1` for offline fixture packs. Never trust a flag in `pack-meta.json`. Deploy builds (`WURDA_DEPLOY_BUILD=1`) fail if `WURDA_FIXTURE_BUILD=1` is set or if signed lexicon files are missing.
 
 ## Licence
 
-The code is under the MIT License, see [LICENSE](LICENSE). The bundled fonts keep their own SIL Open Font License 1.1, and the dictionary and inscription packs fetched at setup keep their own licences (CC BY-SA 4.0 and ODbL 1.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The code is under the MIT License, see [LICENSE](LICENSE). The bundled fonts keep their own SIL Open Font License 1.1, the Wurda engines are under MPL-2.0, and the dictionary and inscription packs keep their own licences (CC BY-SA 4.0 and ODbL 1.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the in-app `/licences` page.

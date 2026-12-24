@@ -47,6 +47,9 @@ jobs:
       - name: Build wurda-wasm bindings
         run: npm run wasm
 
+      - name: Check generated notices
+        run: npm run check-notices
+
       - name: Lint, typecheck, test, and build
         run: |
           npm run lint
@@ -94,5 +97,5 @@ jobs:
 
       - name: Build app and run E2E suite
         run: |
-          npm run build
+          WURDA_FIXTURE_BUILD=1 npm run build
           npm run e2e

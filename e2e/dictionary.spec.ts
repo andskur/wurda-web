@@ -7,7 +7,7 @@ const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 const SCREENSHOTS_DIR = process.env.WURDA_SCREENSHOTS_DIR;
 
 async function waitForPackReady(page: import("@playwright/test").Page) {
-  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/);
+  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
   await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
 }
 

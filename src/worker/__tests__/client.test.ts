@@ -36,8 +36,13 @@ class FakeWorker implements WorkerLike {
 }
 
 const sampleReady: WorkerReadyPayload = {
-  packMeta: { file: "fixture.wpk", fixture: true, verification: null },
+  packMeta: { file: "fixture.wpk" },
   openMs: 12.3,
+  verifyMs: null,
+  fixtureBuild: true,
+  lexiconVerification: null,
+  inscriptionsVerification: null,
+  inscriptionsWarning: null,
   info: {
     sdk_version: "0.1.0",
     alphabet_version: "0.1.0",
@@ -69,7 +74,7 @@ describe("WurdaClient", () => {
     const client = new WurdaClient(worker);
 
     const readyPromise = client.init();
-    expect(worker.sent).toEqual([{ type: "init" }]);
+    expect(worker.sent).toEqual([{ type: "init", forceReload: undefined }]);
     worker.emit({ type: "ready", payload: sampleReady });
     await expect(readyPromise).resolves.toEqual(sampleReady);
 
@@ -166,13 +171,40 @@ describe("WurdaClient", () => {
     expect(worker.terminated).toBe(true);
   });
 
+  it("reports download progress and typed init errors", async () => {
+    const w1 = new FakeWorker();
+    const c1 = new WurdaClient(w1);
+    const seen: string[] = [];
+    const initP = c1.init({
+      forceReload: true,
+      onProgress: (p) => seen.push(`${p.phase}:${p.loadedBytes}/${p.totalBytes}`),
+    });
+    expect(w1.sent).toEqual([{ type: "init", forceReload: true }]);
+    w1.emit({
+      type: "progress",
+      progress: { phase: "downloading", loadedBytes: 512, totalBytes: 1024 },
+    });
+    w1.emit({
+      type: "progress",
+      progress: { phase: "verifying", loadedBytes: 1024, totalBytes: 1024 },
+    });
+    w1.emit({
+      type: "init-error",
+      code: "verification_failed",
+      message: "The dictionary data could not be verified.",
+      devMessage: "bad sig",
+    });
+    await expect(initP).rejects.toThrow("The dictionary data could not be verified.");
+    expect(seen).toEqual(["downloading:512/1024", "verifying:1024/1024"]);
+  });
+
   it("rejects calls before init, on init error, and on dispose", async () => {
     const w1 = new FakeWorker();
     const c1 = new WurdaClient(w1);
     await expect(c1.info()).rejects.toThrow(/not ready/i);
 
     const initP = c1.init();
-    w1.emit({ type: "init-error", message: "boom" });
+    w1.emit({ type: "init-error", code: "load_failed", message: "boom" });
     await expect(initP).rejects.toThrow("boom");
 
     const w2 = new FakeWorker();
