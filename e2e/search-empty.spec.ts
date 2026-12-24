@@ -181,7 +181,7 @@ test("Search empty screen shows Try chips, discovery cards, and does not fetch w
 }) => {
   const indexRequests: string[] = [];
   page.on("request", (req) => {
-    if (req.url().includes("word-index.json")) {
+    if (/word-index.*\.json/i.test(req.url())) {
       indexRequests.push(req.url());
     }
   });

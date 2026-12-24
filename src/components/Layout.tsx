@@ -84,7 +84,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const primaryPack = meta?.info.packs[0] ?? null;
   const totalEntries = meta?.info.packs.reduce((sum, p) => sum + p.counts.entries, 0) ?? 0;
-  const showDraftBar = pathname !== "/draft" && activeDraft.items.length > 0;
+  const showDraftBar = pathname.replace(/\/+$/, "") !== "/draft" && activeDraft.items.length > 0;
   const progressPct =
     progress && progress.phase === "downloading" && progress.totalBytes > 0
       ? Math.min(100, Math.round((progress.loadedBytes / progress.totalBytes) * 100))

@@ -149,7 +149,10 @@ export function WordBrowseView({
   useEffect(() => {
     if (status !== "ready" || !meta) return;
     let active = true;
-    void loadWordIndex(meta.info, fetch, { forceReload: indexAttempt > 0 }).then((result) => {
+    void loadWordIndex(meta.info, fetch, {
+      file: meta.packMeta.wordIndex,
+      forceReload: indexAttempt > 0,
+    }).then((result) => {
       if (active) setIndexState(result);
     });
     return () => {

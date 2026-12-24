@@ -31,7 +31,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run preview -- --host 127.0.0.1 --port ${e2ePort}`,
+    command: `node scripts/serve-pages.mjs --host 127.0.0.1 --port ${e2ePort}`,
     url: baseURL,
     reuseExistingServer: !process.env.CI && !process.env.WURDA_E2E_PORT,
     timeout: 60_000,

@@ -19,8 +19,12 @@ describe("tabs", () => {
     expect(titleFromPath("/entry/gem-pro%2Fharjaz-1")).toBe("harjaz");
     expect(titleFromPath("/inscription/dr-207")).toBe("DR-207");
     expect(titleFromPath("/compare")).toBe("Compare");
+    expect(titleFromPath("/compare/")).toBe("Compare");
     expect(titleFromPath("/draft")).toBe("Draft");
+    expect(titleFromPath("/draft/")).toBe("Draft");
+    expect(titleFromPath("/licences/")).toBe("Licences");
     expect(titleFromPath("/saved")).toBe("Saved");
+    expect(titleFromPath("/does-not-exist")).toBe("Not found");
   });
 
   it("opens tabs in the background without losing the active tab", () => {

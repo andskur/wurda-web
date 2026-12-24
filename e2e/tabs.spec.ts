@@ -74,7 +74,7 @@ test("tab strip opens, switches, closes, persists across reload, and isolates tw
   const page2 = await context.newPage();
   await page2.goto("/about");
   await waitForPackReady(page2);
-  await expect(page2).toHaveURL(/\/about$/);
+  await expect(page2).toHaveURL(/\/about\/?$/);
   await page2.getByRole("button", { name: "New tab", exact: true }).click();
   const win2Count = await page2.getByRole("tab").count();
   await page2.getByRole("button", { name: /^Close .* tab$/ }).first().click();

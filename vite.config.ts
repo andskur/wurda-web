@@ -7,6 +7,19 @@ import { defineConfig } from "vite";
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
+const PRODUCTION_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self'",
+  "img-src 'self'",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
 function validateDeployPacks(fixtureBuild: boolean): void {
   if (fixtureBuild) {
     throw new Error("Refusing to create a deploy build with WURDA_FIXTURE_BUILD=1.");
@@ -24,6 +37,7 @@ function validateDeployPacks(fixtureBuild: boolean): void {
     packSig?: string;
     manifest?: string;
     manifestSig?: string;
+    wordIndex?: string;
     inscriptions?: {
       file?: string;
       packSig?: string;
@@ -43,6 +57,14 @@ function validateDeployPacks(fixtureBuild: boolean): void {
     if (!fs.existsSync(path.join(packsDir, name))) {
       throw new Error(`Deploy build is missing required pack asset: public/packs/${name}`);
     }
+  }
+  if (!meta.wordIndex || !fs.existsSync(path.join(packsDir, meta.wordIndex))) {
+    throw new Error(
+      "Deploy build requires a built wordIndex file referenced by public/packs/pack-meta.json. Run npm run build-index first.",
+    );
+  }
+  if (/fixture/i.test(meta.wordIndex)) {
+    throw new Error(`Deploy build refuses fixture word index "${meta.wordIndex}".`);
   }
   if (config.inscriptionsRelease || meta.inscriptions) {
     const ins = meta.inscriptions;
@@ -73,11 +95,27 @@ function loadSiteUrl(): string {
   return raw.replace(/\/+$/, "");
 }
 
-function siteUrlPlugin(siteUrl: string) {
+function htmlTransformPlugin(siteUrl: string, injectCsp: boolean) {
   return {
-    name: "wurda-site-url",
-    transformIndexHtml(html: string): string {
-      return html.replaceAll("%WURDA_SITE_URL%", siteUrl);
+    name: "wurda-html-transform",
+    transformIndexHtml(html: string) {
+      const replaced = html.replaceAll("%WURDA_SITE_URL%", siteUrl);
+      if (!injectCsp) {
+        return replaced;
+      }
+      return {
+        html: replaced,
+        tags: [
+          {
+            tag: "meta",
+            attrs: {
+              "http-equiv": "Content-Security-Policy",
+              content: PRODUCTION_CSP,
+            },
+            injectTo: "head-prepend" as const,
+          },
+        ],
+      };
     },
   };
 }
@@ -95,7 +133,7 @@ export default defineConfig(({ command }) => {
   }
 
   return {
-    plugins: [react(), siteUrlPlugin(siteUrl)],
+    plugins: [react(), htmlTransformPlugin(siteUrl, command === "build")],
     define: {
       __WURDA_FIXTURE_BUILD__: JSON.stringify(fixtureBuild),
     },

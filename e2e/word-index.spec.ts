@@ -59,15 +59,16 @@ const EXPECTED_FULL_COUNTS: Record<string, number> = {
 test("word-index.json matches open pack count, releases, and letter buckets", () => {
   const packsDir = path.resolve(process.cwd(), "public/packs");
   const metaPath = path.join(packsDir, "pack-meta.json");
-  const indexPath = path.join(packsDir, "word-index.json");
 
   expect(fs.existsSync(metaPath), `Missing ${metaPath}`).toBe(true);
-  expect(fs.existsSync(indexPath), `Missing ${indexPath}`).toBe(true);
 
   const meta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as {
     file: string;
+    wordIndex?: string;
     inscriptions?: { file: string } | null;
   };
+  const indexPath = path.join(packsDir, meta.wordIndex ?? "word-index.json");
+  expect(fs.existsSync(indexPath), `Missing ${indexPath}`).toBe(true);
   const index = JSON.parse(fs.readFileSync(indexPath, "utf8")) as RawWordIndex;
 
   const { Wurda } = require(path.resolve(process.cwd(), "src/wasm/pkg/nodejs/wurda_wasm.js")) as NodeWurdaModule;
@@ -135,7 +136,7 @@ test("word-index.json matches open pack count, releases, and letter buckets", ()
 test("initial Search page load does not fetch word-index.json", async ({ page }) => {
   const indexRequests: string[] = [];
   page.on("request", (req) => {
-    if (req.url().includes("word-index.json")) {
+    if (/word-index.*\.json/i.test(req.url())) {
       indexRequests.push(req.url());
     }
   });

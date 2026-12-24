@@ -14,7 +14,7 @@
     "check-notices": "node scripts/generate-notices.mjs --check",
     "setup": "npm run check-prereqs && npm run wasm && npm run fetch-pack && npm run build-index",
     "dev": "vite",
-    "build": "npm run typecheck && vite build",
+    "build": "npm run typecheck && vite build && node scripts/postbuild-pages.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json --noEmit",
