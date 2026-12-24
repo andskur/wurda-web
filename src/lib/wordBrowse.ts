@@ -78,6 +78,7 @@ export interface GroupedWordIndex {
 export function groupEntriesByLetter(
   allEntries: readonly WordIndexEntry[],
   activeKind: WordKindId | null,
+  language?: string,
 ): GroupedWordIndex {
   const letterSet = new Set<string>();
   const buckets = new Map<string, WordIndexEntry[]>();
@@ -85,7 +86,9 @@ export function groupEntriesByLetter(
   let filteredCount = 0;
 
   for (const entry of allEntries) {
-    const letter = indexLetterForLemma(entry.lemma);
+    const entryLang =
+      language === "both" ? (entry.id.startsWith("non/") ? "non" : "gem-pro") : language;
+    const letter = indexLetterForLemma(entry.lemma, entryLang);
     letterSet.add(letter);
     if (matcher && !matcher(entry)) {
       continue;
@@ -99,7 +102,8 @@ export function groupEntriesByLetter(
     list.push(entry);
   }
 
-  const allLetters = Array.from(letterSet).sort(compareIndexLetters);
+  const sortLang = language === "both" ? "non" : language;
+  const allLetters = Array.from(letterSet).sort((a, b) => compareIndexLetters(a, b, sortLang));
   const letterCounts = new Map<string, number>();
   const sections: LetterSection[] = [];
 
@@ -131,12 +135,17 @@ export function chunkEntries<T>(items: readonly T[], size: number): T[][] {
 export function formatLetterHeading(letter: string): string {
   if (letter === "-") return "Suffixes (-)";
   if (letter === "þ") return "Þ";
+  if (letter === "ð") return "Ð";
+  if (letter === "æ") return "Æ";
+  if (letter === "ø") return "Ø";
+  if (letter === "ǫ") return "Ǫ";
   return letter.toUpperCase();
 }
 
 export function letterHeadingId(letter: string): string {
   if (letter === "-") return "word-letter-suffix";
   if (letter === "þ") return "word-letter-thorn";
+  if (letter === "ð") return "word-letter-eth";
   return `word-letter-${encodeURIComponent(letter)}`;
 }
 

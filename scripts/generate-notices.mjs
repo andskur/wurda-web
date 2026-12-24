@@ -357,6 +357,13 @@ function buildNoticesData(wurdaDir) {
           copyright: "Copyright 2022 The Noto Project Authors",
           url: "https://github.com/notofonts/gothic",
         },
+        {
+          name: "BabelStone Runic Staveless",
+          version: "v3.002",
+          copyright:
+            "Copyright (c) 2018, Andrew West (www.babelstone.co.uk), with Reserved Font Name BabelStone.",
+          url: "http://www.babelstone.co.uk/Fonts/",
+        },
       ],
       text: oflText,
     },
@@ -384,7 +391,7 @@ function renderMarkdown(data) {
   lines.push("## Bundled Fonts");
   lines.push("");
   lines.push(
-    "This application bundles the following font families locally via `@wurda/design` (sourced unmodified from their upstream releases), each licensed under the SIL Open Font License, Version 1.1:",
+    "This application bundles the following font families locally via `@wurda/design` and `public/fonts/` (sourced unmodified from their upstream releases), each licensed under the SIL Open Font License, Version 1.1:",
   );
   lines.push("");
   for (const f of data.fonts.entries) {

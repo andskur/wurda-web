@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   PGMC_PAIRING,
+  buildPairingOptions,
   formatBytesMb,
   formatDictionarySource,
   isStavelessPairing,
@@ -9,7 +10,9 @@ import {
   languageForPairing,
   languageForPath,
   languageLabel,
+  orthographyKeyFamily,
   pairingForLanguage,
+  scriptFontNote,
   scriptForPairing,
   yfVariantFromPairing,
 } from "../pairings";
@@ -42,5 +45,70 @@ describe("pairings", () => {
     expect(formatBytesMb(4_946_554)).toBe("4.7 MB");
     expect(formatDictionarySource("Zoega (1910)")).toBe("Zoëga (1910)");
     expect(formatDictionarySource("English Wiktionary")).toBe("English Wiktionary");
+
+    const mockMeta = {
+      scripts: [
+        {
+          id: "elder-futhark",
+          name: "Elder Futhark",
+          rule_pack_version: "1",
+          letters: [],
+          row_orders: {},
+        },
+        {
+          id: "younger-futhark.staveless",
+          name: "Younger Futhark, staveless (Hälsinge runes)",
+          rule_pack_version: "1",
+          letters: [],
+          row_orders: {},
+          font_note: "Staveless font required",
+        },
+      ],
+      pairings: [
+        {
+          id: "gem-pro.elder-futhark",
+          phonology: { id: "gem-pro.early", version: "1" },
+          orthography: { id: "elder-futhark.early", version: "1" },
+          transliteration: { id: "elder-futhark.std", version: "1" },
+          default_separator: "space",
+          default_direction: "ltr",
+          default_max_alternatives: 4,
+          basis: { kind: "draft", text_id: "t", text: "t" },
+        },
+        {
+          id: "non.younger-futhark.staveless",
+          phonology: { id: "non.viking", version: "1" },
+          orthography: { id: "younger-futhark.staveless", version: "1" },
+          transliteration: { id: "younger-futhark.std", version: "1" },
+          default_separator: "space",
+          default_direction: "ltr",
+          default_max_alternatives: 4,
+          basis: { kind: "draft", text_id: "t", text: "t" },
+        },
+      ],
+      orthography: [
+        {
+          id: "elder-futhark.early",
+          version: "1",
+          target: "elder-futhark",
+          sources: ["rundata"],
+        },
+        {
+          id: "younger-futhark.staveless",
+          version: "1",
+          target: "younger-futhark.staveless",
+          sources: ["rundata"],
+          key_family: "younger-futhark",
+        },
+      ],
+    };
+    const opts = buildPairingOptions(mockMeta);
+    expect(opts).toHaveLength(2);
+    expect(opts[0].scriptId).toBe("elder-futhark");
+    expect(opts[1].fontNote).toBe("Staveless font required");
+    expect(opts[1].keyFamily).toBe("younger-futhark");
+    expect(scriptFontNote(mockMeta, "younger-futhark.staveless")).toBe("Staveless font required");
+    expect(orthographyKeyFamily(mockMeta, "non.younger-futhark.staveless")).toBe("younger-futhark");
+    expect(orthographyKeyFamily(mockMeta, "gem-pro.elder-futhark")).toBeNull();
   });
 });

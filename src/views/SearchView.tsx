@@ -9,7 +9,13 @@ import { SpecialCharBar } from "../components/SpecialCharBar";
 import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
-import { BY_MEANING_GROUPS, CARVED_IN_RUNES, SEARCH_TRY_CHIPS } from "../lib/featured";
+import {
+  BY_MEANING_GROUPS,
+  CARVED_IN_RUNES,
+  NON_BY_MEANING_GROUPS,
+  NON_SEARCH_TRY_CHIPS,
+  SEARCH_TRY_CHIPS,
+} from "../lib/featured";
 import {
   entryHref,
   formatPosLine,
@@ -211,7 +217,7 @@ function SearchForm({
 
         <div className="example-links" aria-label="Try searches">
           <span>Try:</span>
-          {SEARCH_TRY_CHIPS.map((chip) => (
+          {(lang === "non" ? NON_SEARCH_TRY_CHIPS : SEARCH_TRY_CHIPS).map((chip) => (
             <Link
               key={chip.query}
               to={`/?${toSearchParams({ q: chip.query, mode: "auto", lang, typos, attestedOnly: false }).toString()}`}
@@ -307,57 +313,62 @@ export function SearchView() {
 
   useEffect(() => {
     if (shouldSearch || status !== "ready" || !client) return;
+    const isNonEmpty = activeQuery.lang === "non";
+    if (isNonEmpty && !nonReady) return;
     let active = true;
 
     async function loadEmptyScreen() {
       if (!client) return;
 
-      const wotdPromise = hasInscriptions
-        ? client
-            .search(buildSearchRequest({ query: "", attestedOnly: true, limit: 100 }))
-            .then(async (env): Promise<WordOfTheDayData | null> => {
-              if (!env.ok) return null;
-              const pool = filterWordOfTheDayPool(env.result.hits);
-              const picked = pickWordOfTheDay(pool);
-              if (!picked) return null;
-              const entryEnv = await client.entry(buildEntryRequest({ idOrLemma: picked.entry_id }));
-              if (!entryEnv.ok || !("found" in entryEnv.result)) return null;
-              const detail = entryEnv.result.found;
-              const firstAtt = detail.attestations?.[0];
-              if (!firstAtt) return null;
-              const insEnv = await client.inscription(firstAtt.inscription_id);
-              if (!insEnv.ok) return null;
-              return {
-                entry: detail,
-                evidence: extractCarvedEvidence(detail, insEnv.result),
-                descendants: pickLivingDescendants(detail.etymology.descendants, 5),
-              };
-            })
-            .catch(() => null)
-        : Promise.resolve(null);
-
-      const carvedPromise = hasInscriptions
-        ? Promise.all(
-            CARVED_IN_RUNES.map(async (item): Promise<CarvedCardData | null> => {
-              try {
-                const [entryEnv, insEnv] = await Promise.all([
-                  client.entry(buildEntryRequest({ idOrLemma: item.entryId })),
-                  client.inscription(item.signum),
-                ]);
-                if (!entryEnv.ok || !("found" in entryEnv.result) || !insEnv.ok) return null;
+      const wotdPromise =
+        !isNonEmpty && hasInscriptions
+          ? client
+              .search(buildSearchRequest({ query: "", attestedOnly: true, limit: 100 }))
+              .then(async (env): Promise<WordOfTheDayData | null> => {
+                if (!env.ok) return null;
+                const pool = filterWordOfTheDayPool(env.result.hits);
+                const picked = pickWordOfTheDay(pool);
+                if (!picked) return null;
+                const entryEnv = await client.entry(buildEntryRequest({ idOrLemma: picked.entry_id }));
+                if (!entryEnv.ok || !("found" in entryEnv.result)) return null;
+                const detail = entryEnv.result.found;
+                const firstAtt = detail.attestations?.[0];
+                if (!firstAtt) return null;
+                const insEnv = await client.inscription(firstAtt.inscription_id);
+                if (!insEnv.ok) return null;
                 return {
-                  entry: entryEnv.result.found,
-                  evidence: extractCarvedEvidence(entryEnv.result.found, insEnv.result),
+                  entry: detail,
+                  evidence: extractCarvedEvidence(detail, insEnv.result),
+                  descendants: pickLivingDescendants(detail.etymology.descendants, 5),
                 };
-              } catch {
-                return null;
-              }
-            }),
-          ).then(filterDefined)
-        : Promise.resolve([]);
+              })
+              .catch(() => null)
+          : Promise.resolve(null);
 
+      const carvedPromise =
+        !isNonEmpty && hasInscriptions
+          ? Promise.all(
+              CARVED_IN_RUNES.map(async (item): Promise<CarvedCardData | null> => {
+                try {
+                  const [entryEnv, insEnv] = await Promise.all([
+                    client.entry(buildEntryRequest({ idOrLemma: item.entryId })),
+                    client.inscription(item.signum),
+                  ]);
+                  if (!entryEnv.ok || !("found" in entryEnv.result) || !insEnv.ok) return null;
+                  return {
+                    entry: entryEnv.result.found,
+                    evidence: extractCarvedEvidence(entryEnv.result.found, insEnv.result),
+                  };
+                } catch {
+                  return null;
+                }
+              }),
+            ).then(filterDefined)
+          : Promise.resolve([]);
+
+      const meaningSource = isNonEmpty ? NON_BY_MEANING_GROUPS : BY_MEANING_GROUPS;
       const groupsPromise = Promise.all(
-        BY_MEANING_GROUPS.map(async (group): Promise<MeaningGroupData | null> => {
+        meaningSource.map(async (group): Promise<MeaningGroupData | null> => {
           const resolved = await Promise.all(
             group.entryIds.map(async (id): Promise<EntryDetail | null> => {
               try {
@@ -387,7 +398,7 @@ export function SearchView() {
     return () => {
       active = false;
     };
-  }, [shouldSearch, status, client, hasInscriptions]);
+  }, [shouldSearch, status, client, hasInscriptions, activeQuery.lang, nonReady]);
 
   useEffect(() => {
     if (!shouldSearch || status !== "ready" || !client) return;

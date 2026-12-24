@@ -1,3 +1,27 @@
+@font-face {
+  font-family: "BabelStone Runic Staveless";
+  src: url("/fonts/BabelStoneRunicStaveless.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:is(
+  .runes-staveless,
+  .runes.runes-staveless,
+  .runes-big.runes-staveless,
+  .runes-example-big.runes-staveless,
+  .entry-runes-large.runes-staveless,
+  .glyph-char.runes-staveless,
+  .palette-btn.runes-staveless,
+  .form-runes.runes-staveless,
+  .draft-preview-runes.runes-staveless,
+  .draft-bar-runes.runes-staveless,
+  .translit-output.runes-staveless
+) {
+  font-family: "BabelStone Runic Staveless", var(--wurda-font-family-runic);
+}
+
 *,
 *::before,
 *::after {
@@ -667,6 +691,46 @@ a:hover {
   font-size: 13px;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.draft-switch-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border: 1px solid var(--wurda-color-accent);
+  border-radius: 10px;
+  background: var(--wurda-color-bg-surface);
+  color: var(--wurda-color-text-primary);
+  font-size: 14px;
+}
+
+.draft-switch-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rule-note-box {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--wurda-color-border-strong, var(--wurda-color-accent));
+  border-radius: 4px;
+  background: var(--wurda-color-bg-surface);
+  color: var(--wurda-color-text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.rule-note-box p {
+  margin: 0;
+}
+
+.rule-note-box p + p {
+  margin-top: 6px;
 }
 
 @media (max-width: 720px) {

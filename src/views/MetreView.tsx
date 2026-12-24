@@ -4,6 +4,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { RundataAttribution } from "../components/RundataAttribution";
 import { useDraft } from "../context/DraftContext";
+import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { formatDraftTransliteration } from "../lib/draft";
@@ -45,6 +46,7 @@ interface MetreLocationState {
   draftWords?: MetreWordInput[];
   draftText?: string;
   draftName?: string;
+  draftLanguage?: string;
 }
 
 interface MetreErrorState {
@@ -215,6 +217,7 @@ function MetreCard({
 export function MetreView() {
   usePageTitle(formatPageTitle("Metre"));
   const { status, client, meta } = useWurda();
+  const { languageChoice } = useLanguage();
   const { setActiveTabTitle } = useTabs();
   const { activeDraft } = useDraft();
   const location = useLocation();
@@ -227,8 +230,9 @@ export function MetreView() {
 
   const locState = (location.state as MetreLocationState | null) ?? null;
 
+  const defaultLang = languageChoice === "non" ? "non" : "gem-pro";
   const [text, setText] = useState("");
-  const [language, setLanguage] = useState<string>("gem-pro");
+  const [language, setLanguage] = useState<string>(defaultLang);
   const [metre, setMetre] = useState<string>("");
   const [metreOptions, setMetreOptions] = useState<MetreListItem[]>([]);
 
@@ -419,7 +423,10 @@ export function MetreView() {
           ? locState.draftText
           : formatDraftTransliteration(activeDraft.items);
       const incomingName = locState?.draftName ?? activeDraft.name;
-      const key = `draft:${incomingText}:${incomingWords.map((w) => `${w.entry_id ?? ""}:${w.form}:${w.line_break_after ? 1 : 0}`).join(",")}`;
+      const incomingLang =
+        locState?.draftLanguage ??
+        (activeDraft.pairing?.startsWith("non.") ? "non" : defaultLang);
+      const key = `draft:${incomingLang}:${incomingText}:${incomingWords.map((w) => `${w.entry_id ?? ""}:${w.form}:${w.line_break_after ? 1 : 0}`).join(",")}`;
       if (lastAutoKeyRef.current === key) return;
       lastAutoKeyRef.current = key;
       const reqId = ++requestSeqRef.current;
@@ -432,7 +439,7 @@ export function MetreView() {
         setDraftWords(incomingWords);
         setDraftName(incomingName);
         setText(incomingText);
-        setLanguage("gem-pro");
+        setLanguage(incomingLang);
         setMetre("");
         if (incomingWords.length === 0) return;
         setLoading(true);
@@ -440,7 +447,7 @@ export function MetreView() {
         try {
           const env = await c.metre(
             buildMetreRequest({
-              language: "gem-pro",
+              language: incomingLang,
               words: incomingWords,
             }),
           );
@@ -480,7 +487,7 @@ export function MetreView() {
     }
 
     lastAutoKeyRef.current = "";
-  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, applyResult]);
+  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, defaultLang, applyResult]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();

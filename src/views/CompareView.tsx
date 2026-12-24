@@ -6,9 +6,12 @@ import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { RundataAttribution } from "../components/RundataAttribution";
 import { useDraft } from "../context/DraftContext";
+import { useLanguage } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
+import { languageForEntryId } from "../lib/pairings";
+import { langParamForChoice } from "../lib/searchHelpers";
 import {
   MAX_COMPARE_WORDS,
   MIN_COMPARE_WORDS,
@@ -52,6 +55,7 @@ export function CompareView() {
   usePageTitle(formatPageTitle("Compare"));
   const [searchParams, setSearchParams] = useSearchParams();
   const { status, client, meta } = useWurda();
+  const { languageChoice, oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
   const { savedWords } = useSaved();
   const { addEntryItem } = useDraft();
   const { setActiveTabTitle } = useTabs();
@@ -59,6 +63,14 @@ export function CompareView() {
   const wordsParam = searchParams.get("words");
   const words = useMemo(() => parseCompareWordsParam(wordsParam), [wordsParam]);
   const wordsKey = serializeCompareWordsParam(words);
+  const needsOldNorse = words.some((w) => languageForEntryId(w) === "non") && !oldNorsePack.loaded;
+
+  useEffect(() => {
+    if (!needsOldNorse || status !== "ready") return;
+    if (!oldNorsePack.available) return;
+    if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
+    void loadOldNorse();
+  }, [needsOldNorse, status, oldNorsePack.available, oldNorseState.status, loadOldNorse]);
 
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<SearchHit[]>([]);
@@ -127,7 +139,13 @@ export function CompareView() {
     let active = true;
     const timer = window.setTimeout(() => {
       client
-        .search(buildSearchRequest({ query: trimmed, limit: 6 }))
+        .search(
+          buildSearchRequest({
+            query: trimmed,
+            language: langParamForChoice(languageChoice) || undefined,
+            limit: 6,
+          }),
+        )
         .then((env) => {
           if (!active) return;
           if (env.ok) {
@@ -145,13 +163,14 @@ export function CompareView() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [query, status, client, words.length]);
+  }, [query, languageChoice, status, client, words.length]);
 
   // Run Core::compare via the worker whenever there are 2-8 words.
   useEffect(() => {
     if (status !== "ready" || !client || words.length < MIN_COMPARE_WORDS) {
       return;
     }
+    if (needsOldNorse) return;
     let active = true;
 
     client
@@ -194,7 +213,7 @@ export function CompareView() {
     return () => {
       active = false;
     };
-  }, [status, client, words, wordsKey]);
+  }, [status, client, words, wordsKey, needsOldNorse]);
 
   function handleAddQuerySubmit(event: FormEvent) {
     event.preventDefault();

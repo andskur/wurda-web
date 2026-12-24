@@ -5,9 +5,17 @@ import { CopyButton } from "../components/CopyButton";
 import { LabelPill } from "../components/LabelPill";
 import { RundataAttribution } from "../components/RundataAttribution";
 import { useDraft } from "../context/DraftContext";
+import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
-import { PGMC_PAIRING } from "../lib/pairings";
+import {
+  buildPairingOptions,
+  isStavelessPairing,
+  languageForPairing,
+  languageLabel,
+  pairingDisplayLabel,
+  PGMC_PAIRING,
+} from "../lib/pairings";
 import {
   DRAFT_SEPARATORS,
   buildDraftStaveGroups,
@@ -63,10 +71,14 @@ export function DraftView() {
   const {
     drafts,
     activeDraft,
+    pendingLanguageSwitch,
+    confirmLanguageSwitch,
+    cancelLanguageSwitch,
     selectDraft,
     startNewDraft,
     renameDraft,
     setSeparator,
+    setPairing,
     addEntryItem,
     addFreeItem,
     updateItemForm,
@@ -79,8 +91,12 @@ export function DraftView() {
     deleteDraft,
     restoreDraft,
   } = useDraft();
+  const { loadOldNorse, oldNorsePack } = useLanguage();
 
   const pairing = activeDraft.pairing ?? PGMC_PAIRING;
+  const draftLanguage = languageForPairing(pairing) ?? "gem-pro";
+  const staveless = isStavelessPairing(pairing);
+  const pairingOptions = useMemo(() => buildPairingOptions(meta), [meta]);
 
   const [dictQuery, setDictQuery] = useState("");
   const [dictHits, setDictHits] = useState<SearchHit[]>([]);
@@ -116,7 +132,7 @@ export function DraftView() {
     let active = true;
     const timer = window.setTimeout(() => {
       client
-        .search(buildSearchRequest({ query: trimmed, limit: 6 }))
+        .search(buildSearchRequest({ query: trimmed, language: draftLanguage, limit: 6 }))
         .then((env) => {
           if (!active) return;
           setDictHits(env.ok ? env.result.hits : []);
@@ -129,7 +145,7 @@ export function DraftView() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [dictQuery, status, client]);
+  }, [dictQuery, draftLanguage, status, client]);
 
   // Live dictionary search for "Try here instead".
   useEffect(() => {
@@ -138,7 +154,7 @@ export function DraftView() {
     let active = true;
     const timer = window.setTimeout(() => {
       client
-        .search(buildSearchRequest({ query: trimmed, limit: 5 }))
+        .search(buildSearchRequest({ query: trimmed, language: draftLanguage, limit: 5 }))
         .then((env) => {
           if (!active) return;
           setReplaceHits(env.ok ? env.result.hits : []);
@@ -151,7 +167,7 @@ export function DraftView() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [replacingItemId, replaceQuery, status, client]);
+  }, [replacingItemId, replaceQuery, draftLanguage, status, client]);
 
   // Compute runes and stave for every item in the active draft.
   const itemsSignature = useMemo(
@@ -188,7 +204,9 @@ export function DraftView() {
             runes = null;
           }
           try {
-            const aEnv = await client!.alliterate(buildAlliterateRequest({ word: text, limit: 1 }));
+            const aEnv = await client!.alliterate(
+              buildAlliterateRequest({ word: text, language: draftLanguage, limit: 1 }),
+            );
             if (aEnv.ok) {
               stave = aEnv.result.stave;
             }
@@ -211,7 +229,7 @@ export function DraftView() {
     return () => {
       active = false;
     };
-  }, [status, client, pairing, activeDraft.items, itemsSignature]);
+  }, [status, client, pairing, draftLanguage, activeDraft.items, itemsSignature]);
 
   // Fetch entry detail, paradigm forms, and accepted attestations for dictionary items.
   const uniqueEntryIds = useMemo(() => {
@@ -358,8 +376,24 @@ export function DraftView() {
         draftWords: draftToMetreWords(activeDraft.items),
         draftText: formatDraftTransliteration(activeDraft.items),
         draftName: activeDraft.name,
+        draftLanguage,
       },
     });
+  }
+
+  function handleScriptChange(nextPairing: string) {
+    const nextLang = languageForPairing(nextPairing) ?? "gem-pro";
+    if (nextLang === "non" && !oldNorsePack.loaded && oldNorsePack.available) {
+      void loadOldNorse();
+    }
+    if (activeDraft.items.length > 0 && nextLang !== draftLanguage) {
+      setFeedback(
+        `A draft uses one script (${pairingDisplayLabel(pairing, meta)}). Start a new draft to write in ${languageLabel(nextLang)}.`,
+      );
+      return;
+    }
+    setPairing(nextPairing);
+    setItemInfo({});
   }
 
   const lines = useMemo(() => groupDraftIntoLines(activeDraft.items), [activeDraft.items]);
@@ -477,11 +511,23 @@ export function DraftView() {
           <div>
             <h1 className="draft-title">Draft inscription</h1>
             <p className="draft-sub">
-              Compose a draft in Elder Futhark runes. Every draft is labeled reconstructed and stays
-              in this browser.
+              Compose a draft in {pairingDisplayLabel(pairing, meta)}. Every draft is labeled
+              reconstructed and stays in this browser.
             </p>
           </div>
           <div className="draft-toolbar">
+            <select
+              className="draft-select"
+              aria-label="Draft script"
+              value={pairing}
+              onChange={(e) => handleScriptChange(e.target.value)}
+            >
+              {pairingOptions.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
             {drafts.length > 0 && (
               <select
                 className="draft-select"
@@ -534,6 +580,11 @@ export function DraftView() {
                 Check metre
               </button>
               <CopyButton label="Copy runes" ariaLabel="Copy runes" text={allRunesText} />
+              {staveless && (
+                <span className="entry-copy-note">
+                  Copied text uses standard short-twig Unicode characters.
+                </span>
+              )}
               <CopyButton
                 label="Copy transliteration"
                 ariaLabel="Copy transliteration"
@@ -543,6 +594,24 @@ export function DraftView() {
           )}
         </div>
       </div>
+
+      {pendingLanguageSwitch && (
+        <div className="draft-switch-banner" role="alertdialog" aria-label="Start new draft">
+          <span>
+            This draft uses {pairingDisplayLabel(pendingLanguageSwitch.currentPairing, meta)}. Start
+            a new {languageLabel(pendingLanguageSwitch.targetLanguage)} draft with{" "}
+            <strong>{normalizeLemmaForDisplay(pendingLanguageSwitch.form)}</strong>?
+          </span>
+          <div className="draft-switch-actions">
+            <button type="button" className="btn-primary" onClick={confirmLanguageSwitch}>
+              Start new draft
+            </button>
+            <button type="button" className="btn-secondary" onClick={cancelLanguageSwitch}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {pendingDelete && (
         <div className="draft-status-banner draft-status-error" role="alert">
@@ -600,7 +669,14 @@ export function DraftView() {
           </p>
         ) : (
           <div className="draft-preview-lines">
-            <div className="draft-preview-runes runes" aria-label="Draft runes">
+            <div
+              className={
+                staveless
+                  ? "draft-preview-runes runes runes-staveless"
+                  : "draft-preview-runes runes"
+              }
+              aria-label="Draft runes"
+            >
               {renderedRuneLines.map((line, idx) => (
                 <div key={idx}>{line || "…"}</div>
               ))}
@@ -727,7 +803,11 @@ export function DraftView() {
                       {item.kind === "free" && (
                         <span className="pill pill-mixed">not in the dictionary</span>
                       )}
-                      {info?.runes && <span className="runes">{info.runes}</span>}
+                      {info?.runes && (
+                        <span className={staveless ? "runes runes-staveless" : "runes"}>
+                          {info.runes}
+                        </span>
+                      )}
                     </div>
 
                     <div className="draft-word-controls">
