@@ -280,6 +280,19 @@ export function SearchView() {
   const parsed = parseSearchParams(searchParams);
   const hasExplicitLang = searchParams.has("lang");
   const effectiveLang = hasExplicitLang ? parsed.lang : langParamForChoice(languageChoice);
+  const prevChoiceRef = useRef(languageChoice);
+
+  // When the visitor switches the Dictionary bar after mount, clear/sync any
+  // stale ?lang= URL param so the active search immediately follows their choice.
+  useEffect(() => {
+    if (prevChoiceRef.current === languageChoice) return;
+    prevChoiceRef.current = languageChoice;
+    if (!hasExplicitLang) return;
+    const nextLang = langParamForChoice(languageChoice);
+    if (parsed.lang !== nextLang) {
+      setSearchParams(toSearchParams({ ...parsed, lang: nextLang }), { replace: true });
+    }
+  }, [languageChoice, hasExplicitLang, parsed, setSearchParams]);
   const activeQuery: SearchQueryState = { ...parsed, lang: effectiveLang };
   const trimmedQuery = activeQuery.q.trim();
   usePageTitle(trimmedQuery ? formatPageTitle(`Search: ${trimmedQuery}`) : DEFAULT_PAGE_TITLE);
