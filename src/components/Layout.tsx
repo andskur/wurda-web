@@ -5,6 +5,7 @@ import { useDraft } from "../context/DraftContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
+import type { WorkerProgress } from "../worker/protocol";
 import { DraftBar } from "./DraftBar";
 import { ErrorBanner } from "./ErrorBanner";
 import { TabStrip } from "./TabStrip";
@@ -21,15 +22,42 @@ const NAV_ITEMS = [
   { to: "/about", label: "About", end: false },
 ] as const;
 
+function formatMb(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(1);
+}
+
+function loadingMessage(progress: WorkerProgress | null): string {
+  if (!progress) {
+    return "Loading Proto-Germanic dictionary in your browser…";
+  }
+  if (progress.phase === "verifying") {
+    return "Checking dictionary signatures in this browser…";
+  }
+  if (progress.phase === "opening") {
+    return "Opening dictionary in this browser…";
+  }
+  if (progress.totalBytes > 0) {
+    return `Downloading dictionary data (${formatMb(progress.loadedBytes)} of ${formatMb(progress.totalBytes)} MB)…`;
+  }
+  if (progress.loadedBytes > 0) {
+    return `Downloading dictionary data (${formatMb(progress.loadedBytes)} MB)…`;
+  }
+  return "Downloading dictionary data…";
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const { status, error, meta } = useWurda();
+  const { status, error, errorCode, devError, progress, meta, retry } = useWurda();
   const { storageWarning } = useTabs();
   const { totalCount } = useSaved();
   const { activeDraft } = useDraft();
   const primaryPack = meta?.info.packs[0] ?? null;
   const totalEntries = meta?.info.packs.reduce((sum, p) => sum + p.counts.entries, 0) ?? 0;
   const showDraftBar = pathname !== "/draft" && activeDraft.items.length > 0;
+  const progressPct =
+    progress && progress.phase === "downloading" && progress.totalBytes > 0
+      ? Math.min(100, Math.round((progress.loadedBytes / progress.totalBytes) * 100))
+      : null;
 
   return (
     <div className={showDraftBar ? "app-shell app-shell-with-draft-bar" : "app-shell"}>
@@ -77,10 +105,30 @@ export function Layout({ children }: { children: ReactNode }) {
         )}
         {status === "loading" && (
           <div className="status-bar" role="status" aria-live="polite">
-            Loading Proto-Germanic lexicon pack in your browser…
+            <div className="status-bar-text">{loadingMessage(progress)}</div>
+            {progressPct !== null && (
+              <progress
+                className="status-progress"
+                max={100}
+                value={progressPct}
+                aria-label="Dictionary download progress"
+              />
+            )}
           </div>
         )}
-        {status === "error" && error && <ErrorBanner code="load_failed" message={error} />}
+        {status === "ready" && meta?.inscriptionsWarning && (
+          <div className="storage-warning-banner" role="status" aria-live="polite">
+            {meta.inscriptionsWarning}
+          </div>
+        )}
+        {status === "error" && error && (
+          <ErrorBanner
+            code={errorCode ?? "load_failed"}
+            message={error}
+            devMessage={devError}
+            onRetry={retry}
+          />
+        )}
         {children}
       </main>
 
@@ -91,25 +139,51 @@ export function Layout({ children }: { children: ReactNode }) {
               <>
                 <span>
                   {meta?.packMeta.file} · {primaryPack.data_version}
-                  {meta?.packMeta.fixture ? " (fixture)" : ""}
+                  {meta?.fixtureBuild ? " (fixture)" : ""}
                 </span>
                 <span>{totalEntries.toLocaleString()} entries</span>
               </>
             ) : (
-              <span>Loading lexicon pack…</span>
+              <span>Wurda Proto-Germanic dictionary</span>
             )}
             <span>Runs locally in your browser</span>
+            <Link to="/licences" className="footer-link">
+              Licences
+            </Link>
           </div>
 
           <div className="footer-attr">
-            {meta ? (
-              <>
-                {meta.info.attribution.length > 0 && <div>{meta.info.attribution.join(" · ")}</div>}
-                {meta.info.licences.length > 0 && <div>Licence: {meta.info.licences.join(" · ")}</div>}
-              </>
-            ) : (
-              <div>Attribution and CC BY-SA licence load with the lexicon pack.</div>
-            )}
+            <div>
+              Dictionary data from{" "}
+              <a href="https://en.wiktionary.org/" target="_blank" rel="noreferrer">
+                Wiktionary
+              </a>{" "}
+              via kaikki.org (
+              <a
+                href="https://creativecommons.org/licenses/by-sa/4.0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CC BY-SA 4.0
+              </a>
+              ) · Inscriptions based on{" "}
+              <a
+                href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Rundata 3.1
+              </a>
+              , Uppsala University (
+              <a
+                href="https://opendatacommons.org/licenses/odbl/1-0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                ODbL
+              </a>
+              )
+            </div>
           </div>
         </div>
       </footer>

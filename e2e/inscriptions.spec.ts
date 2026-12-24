@@ -172,11 +172,12 @@ test("degrades gracefully when inscriptions pack is missing", async ({ page }) =
   await expect(page).toHaveURL(/\/inscriptions$/);
   const missingCard = page.getByLabel("Inscriptions pack not loaded");
   await expect(missingCard).toBeVisible();
-  await expect(missingCard).toContainText(/wurda-inscriptions|fetch-pack/i);
+  await expect(missingCard).toContainText(/inscriptions data could not be loaded/i);
+  await expect(missingCard.getByRole("button", { name: "Try again" })).toBeVisible();
 
   await page.getByRole("link", { name: "About", exact: true }).click();
   await expect(page.getByLabel("Signature verification")).toContainText(
-    "No inscriptions pack is loaded.",
+    "opened without inscriptions",
   );
   await expect(page.getByLabel("Loaded inscriptions pack")).toHaveCount(0);
 });

@@ -1,0 +1,491 @@
+#!/usr/bin/env node
+// Generates THIRD_PARTY_NOTICES.md and src/generated/notices.json from the
+// pinned wurda Cargo lockfile/metadata (wasm32 normal dependencies), the npm
+// package-lock.json (bundled runtime dependencies), the data source notices,
+// and the bundled font notices. Pass --check to fail if outputs are out of date.
+
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const checkOnly = process.argv.includes("--check");
+const config = JSON.parse(fs.readFileSync(path.join(rootDir, "wurda.config.json"), "utf8"));
+
+function resolveWurdaDir() {
+  if (process.env.WURDA_DIR) {
+    const dir = path.resolve(rootDir, process.env.WURDA_DIR);
+    if (!fs.existsSync(path.join(dir, "wasm/Cargo.toml"))) {
+      throw new Error(`WURDA_DIR=${dir} does not contain wasm/Cargo.toml`);
+    }
+    return dir;
+  }
+  const cacheDir = path.join(rootDir, ".cache/wurda");
+  if (!fs.existsSync(path.join(cacheDir, "wasm/Cargo.toml"))) {
+    throw new Error(`Missing wurda checkout at ${cacheDir}; run \`npm run wasm\` first.`);
+  }
+  return cacheDir;
+}
+
+function normalizeText(text) {
+  return text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+}
+
+function readLicenseFiles(dir) {
+  if (!dir || !fs.existsSync(dir)) return [];
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const matches = entries
+    .filter(
+      (e) =>
+        e.isFile() &&
+        /^(licen[cs]e|copying|unlicense|notice|copyright)([._-].*)?$/i.test(e.name) &&
+        !/\.(json|toml|md5|sha256)$/i.test(e.name),
+    )
+    .map((e) => e.name)
+    .sort((a, b) => a.localeCompare(b));
+
+  return matches.map((file) => ({
+    file,
+    text: normalizeText(fs.readFileSync(path.join(dir, file), "utf8")),
+  }));
+}
+
+function collectWasmPackages(wurdaDir) {
+  const manifestPath = path.join(wurdaDir, "wasm/Cargo.toml");
+  const raw = execFileSync(
+    "cargo",
+    [
+      "metadata",
+      "--manifest-path",
+      manifestPath,
+      "--locked",
+      "--filter-platform",
+      "wasm32-unknown-unknown",
+      "--format-version",
+      "1",
+    ],
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  const metadata = JSON.parse(raw);
+  const pkgById = new Map(metadata.packages.map((p) => [p.id, p]));
+  const nodeById = new Map(metadata.resolve.nodes.map((n) => [n.id, n]));
+
+  const rootPkg = metadata.packages.find((p) => p.name === "wurda-wasm");
+  if (!rootPkg) {
+    throw new Error("Could not find wurda-wasm package in cargo metadata.");
+  }
+
+  const visited = new Set();
+  const queue = [rootPkg.id];
+  while (queue.length > 0) {
+    const id = queue.shift();
+    if (visited.has(id)) continue;
+    visited.add(id);
+    const node = nodeById.get(id);
+    if (!node) continue;
+    for (const dep of node.deps) {
+      const isNormal = dep.dep_kinds.some((k) => k.kind === null);
+      if (!isNormal) continue;
+      const depPkg = pkgById.get(dep.pkg);
+      if (!depPkg) continue;
+      // Skip proc-macro crates: they execute only at compile time, not in wasm output.
+      const isProcMacroOnly =
+        depPkg.targets.length > 0 &&
+        depPkg.targets.every((t) => t.kind.includes("proc-macro"));
+      if (isProcMacroOnly) continue;
+      if (!visited.has(dep.pkg)) {
+        queue.push(dep.pkg);
+      }
+    }
+  }
+
+  const engines = [];
+  const rustCrates = [];
+
+  for (const id of visited) {
+    const pkg = pkgById.get(id);
+    if (!pkg) continue;
+    const pkgDir = path.dirname(pkg.manifest_path);
+    const files = readLicenseFiles(pkgDir);
+    const isEngine = pkg.name === "wurda" || pkg.name.startsWith("wurda-");
+
+    let url = pkg.repository || null;
+    if (pkg.name === "wurda") {
+      url = `https://github.com/andskur/wurda/tree/${config.wurdaSha}`;
+    } else if (pkg.name === "wurda-wasm") {
+      url = `https://github.com/andskur/wurda/tree/${config.wurdaSha}/wasm`;
+    } else if (isEngine && url) {
+      url = `${url.replace(/\/+$/, "")}/tree/v${pkg.version}`;
+    } else if (!url) {
+      url = `https://crates.io/crates/${pkg.name}/${pkg.version}`;
+    }
+
+    const entry = {
+      name: pkg.name,
+      version: pkg.version,
+      license: pkg.license || (pkg.license_file ? `See ${pkg.license_file}` : "Unknown"),
+      url,
+      texts: files,
+    };
+
+    if (isEngine) {
+      engines.push(entry);
+    } else {
+      rustCrates.push(entry);
+    }
+  }
+
+  const byNameVer = (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version);
+  engines.sort(byNameVer);
+  rustCrates.sort(byNameVer);
+
+  const mplText = normalizeText(fs.readFileSync(path.join(wurdaDir, "LICENSE"), "utf8"));
+  return { engines, rustCrates, mplText };
+}
+
+function resolveRepoUrl(pkgJson) {
+  const repo = pkgJson?.repository;
+  if (!repo) return null;
+  const raw = typeof repo === "string" ? repo : repo.url;
+  if (!raw) return null;
+  return raw
+    .replace(/^git\+/, "")
+    .replace(/^ssh:\/\/git@github\.com\//, "https://github.com/")
+    .replace(/^git:\/\/github\.com\//, "https://github.com/")
+    .replace(/\.git$/, "");
+}
+
+function collectNpmPackages() {
+  const lock = JSON.parse(fs.readFileSync(path.join(rootDir, "package-lock.json"), "utf8"));
+  const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
+  const lockRoot = lock.packages[""] || {};
+  const directNames = new Set(Object.keys(rootPkg.dependencies || {}));
+
+  const seen = new Set();
+  const queue = [];
+  for (const name of directNames) {
+    queue.push(name);
+  }
+
+  const packages = [];
+  while (queue.length > 0) {
+    const name = queue.shift();
+    if (seen.has(name)) continue;
+    seen.add(name);
+
+    const lockPath = `node_modules/${name}`;
+    const lockEntry = lock.packages[lockPath];
+    if (!lockEntry || lockEntry.dev) continue;
+    // Skip TypeScript declaration-only packages; they are not in the JS bundle.
+    if (name.startsWith("@types/") || name === "csstype") continue;
+
+    const pkgDir = path.join(rootDir, lockPath);
+    const pkgJsonPath = path.join(pkgDir, "package.json");
+    const pkgJson = fs.existsSync(pkgJsonPath)
+      ? JSON.parse(fs.readFileSync(pkgJsonPath, "utf8"))
+      : {};
+
+    for (const depName of Object.keys(lockEntry.dependencies || {})) {
+      if (!seen.has(depName)) queue.push(depName);
+    }
+
+    let url = resolveRepoUrl(pkgJson) || pkgJson.homepage || null;
+    let license = lockEntry.license || pkgJson.license || null;
+    let texts = readLicenseFiles(pkgDir);
+
+    if (name === "@wurda/design") {
+      const resolved = lockEntry.resolved || "";
+      const shaMatch = resolved.match(/#([0-9a-f]{40})/i);
+      url = shaMatch
+        ? `https://github.com/andskur/wurda-design/tree/${shaMatch[1]}`
+        : "https://github.com/andskur/wurda-design";
+      license = "No code licence file (bundled fonts under OFL-1.1)";
+      const fontNoticePath = path.join(pkgDir, "FONT-NOTICES.md");
+      texts = fs.existsSync(fontNoticePath)
+        ? [
+            {
+              file: "FONT-NOTICES.md",
+              text: normalizeText(fs.readFileSync(fontNoticePath, "utf8")),
+            },
+          ]
+        : [];
+    } else if (!url) {
+      url = `https://www.npmjs.com/package/${name}/v/${lockEntry.version || pkgJson.version}`;
+    }
+
+    if (!license) {
+      license = "See package notice";
+    }
+
+    packages.push({
+      name,
+      version: lockEntry.version || pkgJson.version || "unknown",
+      license,
+      url,
+      texts,
+    });
+  }
+
+  // Also sanity-check lockfile matches root dependencies.
+  for (const name of Object.keys(lockRoot.dependencies || {})) {
+    if (!seen.has(name)) {
+      throw new Error(`Dependency ${name} from package-lock.json was not processed.`);
+    }
+  }
+
+  packages.sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));
+  return packages;
+}
+
+function deduplicateLicenseTexts(items) {
+  const textToId = new Map();
+  const texts = [];
+  const entries = items.map((item) => {
+    const refs = item.texts.map((t) => {
+      let id = textToId.get(t.text);
+      if (!id) {
+        id = `lic-${texts.length + 1}`;
+        textToId.set(t.text, id);
+        texts.push({ id, text: t.text });
+      }
+      return { file: t.file, textId: id };
+    });
+    return {
+      name: item.name,
+      version: item.version,
+      license: item.license,
+      url: item.url,
+      texts: refs,
+    };
+  });
+  return { entries, texts };
+}
+
+function buildNoticesData(wurdaDir) {
+  const appLicense = normalizeText(fs.readFileSync(path.join(rootDir, "LICENSE"), "utf8"));
+  const { engines, rustCrates, mplText } = collectWasmPackages(wurdaDir);
+  const npmPackages = collectNpmPackages();
+
+  const fontNoticePath = path.join(rootDir, "node_modules/@wurda/design/FONT-NOTICES.md");
+  const fontNoticeRaw = normalizeText(fs.readFileSync(fontNoticePath, "utf8"));
+  const oflMatch = fontNoticeRaw.match(/(SIL OPEN FONT LICENSE[\s\S]*)/);
+  const oflText = oflMatch
+    ? oflMatch[1].replace(/```[\s\S]*$/, "").trim()
+    : fontNoticeRaw;
+
+  const { entries: crateEntries, texts: crateTexts } = deduplicateLicenseTexts(rustCrates);
+  const { entries: npmEntries, texts: npmTexts } = deduplicateLicenseTexts(npmPackages);
+
+  const engineEntries = engines.map((e) => ({
+    name: e.name,
+    version: e.version,
+    license: e.license,
+    url: e.url,
+  }));
+
+  return {
+    app: {
+      name: "wurda-web",
+      license: "MIT",
+      url: "https://github.com/andskur/wurda-web",
+      text: appLicense,
+    },
+    engines: {
+      license: "MPL-2.0",
+      sourcePin: config.wurdaSha,
+      entries: engineEntries,
+      text: mplText,
+    },
+    rustCrates: {
+      entries: crateEntries,
+      texts: crateTexts,
+    },
+    npmPackages: {
+      entries: npmEntries,
+      texts: npmTexts,
+    },
+    dataSources: [
+      {
+        name: "Scandinavian Runic-text Database (Rundata 3.1)",
+        provider: "Uppsala University, Department of Scandinavian Languages (Uppsala runforum)",
+        url: "https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas",
+        license: "ODbL v1.0 and DbCL v1.0",
+        licenseUrl: "https://opendatacommons.org/licenses/odbl/1-0/",
+        notice:
+          "The Wurda inscriptions pack is derived from Rundata 3.1 (srd2014.zip) and is made available under the Open Data Commons Open Database License (ODbL) v1.0, with individual contents under the Open Data Commons Database Contents License (DbCL) v1.0 (https://opendatacommons.org/licenses/dbcl/1-0/). Based on the Scandinavian Runic-text Database, Uppsala University (ODbL).",
+      },
+      {
+        name: "English Wiktionary via kaikki.org (wiktextract)",
+        provider: "Wiktionary contributors and kaikki.org",
+        url: "https://en.wiktionary.org/",
+        license: "CC BY-SA 4.0",
+        licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+        notice:
+          "The Wurda Proto-Germanic lexicon pack is derived from English Wiktionary via kaikki.org (wiktextract), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
+      },
+    ],
+    fonts: {
+      license: "SIL Open Font License 1.1",
+      entries: [
+        {
+          name: "Inter",
+          version: "v4.1",
+          copyright: "Copyright 2016 The Inter Project Authors",
+          url: "https://github.com/rsms/inter",
+        },
+        {
+          name: "Source Serif 4",
+          version: "4.005R",
+          copyright: "Copyright 2014-2025 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'",
+          url: "https://github.com/adobe-fonts/source-serif",
+        },
+        {
+          name: "Noto Sans Runic",
+          version: "v2.002",
+          copyright: "Copyright 2022 The Noto Project Authors",
+          url: "https://github.com/notofonts/runic",
+        },
+        {
+          name: "Noto Sans Gothic",
+          version: "v2.001",
+          copyright: "Copyright 2022 The Noto Project Authors",
+          url: "https://github.com/notofonts/gothic",
+        },
+      ],
+      text: oflText,
+    },
+  };
+}
+
+function renderMarkdown(data) {
+  const lines = [];
+  lines.push("# Third-Party Notices");
+  lines.push("");
+  lines.push(
+    "This file is generated by `scripts/generate-notices.mjs` from the pinned Cargo and npm lockfiles. Run `npm run generate-notices` after changing dependencies or the pinned Wurda commit.",
+  );
+  lines.push("");
+
+  lines.push("## Data Sources");
+  lines.push("");
+  for (const ds of data.dataSources) {
+    lines.push(`- **${ds.name}**, ${ds.provider}: ${ds.url}`);
+    lines.push(`  - Licence: [${ds.license}](${ds.licenseUrl})`);
+    lines.push(`  - ${ds.notice}`);
+  }
+  lines.push("");
+
+  lines.push("## Bundled Fonts");
+  lines.push("");
+  lines.push(
+    "This application bundles the following font families locally via `@wurda/design` (sourced unmodified from their upstream releases), each licensed under the SIL Open Font License, Version 1.1:",
+  );
+  lines.push("");
+  for (const f of data.fonts.entries) {
+    lines.push(`- **${f.name}** (\`${f.version}\`, ${f.url}): ${f.copyright}`);
+  }
+  lines.push("");
+  lines.push("```text");
+  lines.push(data.fonts.text);
+  lines.push("```");
+  lines.push("");
+
+  lines.push("## Wurda Engines (MPL-2.0)");
+  lines.push("");
+  lines.push(
+    `The WebAssembly build compiles the following Wurda crates (source pin \`${data.engines.sourcePin}\`), each licensed under the Mozilla Public License, Version 2.0:`,
+  );
+  lines.push("");
+  for (const e of data.engines.entries) {
+    lines.push(`- **${e.name}** \`${e.version}\` (${e.license}): ${e.url}`);
+  }
+  lines.push("");
+  lines.push("```text");
+  lines.push(data.engines.text);
+  lines.push("```");
+  lines.push("");
+
+  lines.push("## Rust Crates Compiled into WebAssembly");
+  lines.push("");
+  lines.push(
+    `The following ${data.rustCrates.entries.length} third-party crates are normal dependencies of \`wurda-wasm\` on \`wasm32-unknown-unknown\`:`,
+  );
+  lines.push("");
+  for (const c of data.rustCrates.entries) {
+    const refs = c.texts.map((t) => `${t.file} (${t.textId})`).join(", ");
+    lines.push(`- **${c.name}** \`${c.version}\` (${c.license}): ${c.url}${refs ? ` [texts: ${refs}]` : ""}`);
+  }
+  lines.push("");
+  lines.push("### Rust Crate Licence Texts");
+  lines.push("");
+  for (const t of data.rustCrates.texts) {
+    lines.push(`#### ${t.id}`);
+    lines.push("");
+    lines.push("```text");
+    lines.push(t.text);
+    lines.push("```");
+    lines.push("");
+  }
+
+  lines.push("## Bundled npm Packages");
+  lines.push("");
+  lines.push(
+    `The following ${data.npmPackages.entries.length} runtime npm packages are listed in \`package-lock.json\`:`,
+  );
+  lines.push("");
+  for (const p of data.npmPackages.entries) {
+    const refs = p.texts.map((t) => `${t.file} (${t.textId})`).join(", ");
+    lines.push(`- **${p.name}** \`${p.version}\` (${p.license}): ${p.url}${refs ? ` [texts: ${refs}]` : ""}`);
+  }
+  lines.push("");
+  lines.push("### npm Package Licence Texts");
+  lines.push("");
+  for (const t of data.npmPackages.texts) {
+    lines.push(`#### ${t.id}`);
+    lines.push("");
+    lines.push("```text");
+    lines.push(t.text);
+    lines.push("```");
+    lines.push("");
+  }
+
+  return lines.join("\n").replace(/\n+$/, "\n");
+}
+
+const wurdaDir = resolveWurdaDir();
+const noticesData = buildNoticesData(wurdaDir);
+
+const mdPath = path.join(rootDir, "THIRD_PARTY_NOTICES.md");
+const jsonPath = path.join(rootDir, "src/generated/notices.json");
+
+const expectedMd = renderMarkdown(noticesData);
+const expectedJson = JSON.stringify(noticesData, null, 2) + "\n";
+
+if (checkOnly) {
+  const actualMd = fs.existsSync(mdPath) ? fs.readFileSync(mdPath, "utf8") : null;
+  const actualJson = fs.existsSync(jsonPath) ? fs.readFileSync(jsonPath, "utf8") : null;
+  const stale = [];
+  if (actualMd !== expectedMd) stale.push("THIRD_PARTY_NOTICES.md");
+  if (actualJson !== expectedJson) stale.push("src/generated/notices.json");
+  if (stale.length > 0) {
+    console.error(`Generated notices are out of date: ${stale.join(", ")}`);
+    console.error("Run `npm run generate-notices` and commit the updated files.");
+    process.exit(1);
+  }
+  console.log(
+    `Notices up to date (${noticesData.engines.entries.length} engines, ${noticesData.rustCrates.entries.length} Rust crates, ${noticesData.npmPackages.entries.length} npm packages).`,
+  );
+} else {
+  fs.mkdirSync(path.dirname(jsonPath), { recursive: true });
+  fs.writeFileSync(mdPath, expectedMd);
+  fs.writeFileSync(jsonPath, expectedJson);
+  console.log(
+    `Generated THIRD_PARTY_NOTICES.md and src/generated/notices.json (${noticesData.engines.entries.length} engines, ${noticesData.rustCrates.entries.length} Rust crates, ${noticesData.npmPackages.entries.length} npm packages, ${(Buffer.byteLength(expectedJson) / 1024).toFixed(1)} KB JSON).`,
+  );
+}

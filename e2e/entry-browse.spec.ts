@@ -543,8 +543,14 @@ test("Entry browse handles missing and stale word-index.json gracefully", async 
   );
   await page.goto("/entry");
   await expect(page.getByRole("region", { name: "Word index unavailable" })).toContainText(
-    "npm run setup",
+    /try again/i,
   );
+  await expect(page.getByRole("region", { name: "Word index unavailable" })).not.toContainText(
+    /npm run/i,
+  );
+  await expect(
+    page.getByRole("region", { name: "Word index unavailable" }).getByRole("button", { name: "Try again" }),
+  ).toBeVisible();
   const lookupTarget = FULL_PACK ? "wulfaz" : "swerdą";
   await page.getByLabel("Entry ID or lemma").fill(lookupTarget);
   await page.getByRole("button", { name: "Open", exact: true }).click();
@@ -567,8 +573,14 @@ test("Entry browse handles missing and stale word-index.json gracefully", async 
   );
   await page.goto("/entry");
   await expect(page.getByRole("region", { name: "Word index unavailable" })).toContainText(
-    "npm run setup",
+    /try again/i,
   );
+  await expect(page.getByRole("region", { name: "Word index unavailable" })).not.toContainText(
+    /npm run/i,
+  );
+  await expect(
+    page.getByRole("region", { name: "Word index unavailable" }).getByRole("button", { name: "Try again" }),
+  ).toBeVisible();
 });
 
 for (const cfg of [

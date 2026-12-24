@@ -156,6 +156,10 @@
   color: var(--wurda-color-text-secondary);
 }
 
+.inscriptions-dev-copy {
+  margin-top: 10px;
+}
+
 @media (max-width: 720px) {
   .inscriptions-title {
     font-size: 30px;

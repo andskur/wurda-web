@@ -68,6 +68,34 @@
   margin: 8px 0 0;
 }
 
+.about-copy {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--wurda-color-text-primary);
+}
+
+.about-copy-spaced {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.about-source-copy {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--wurda-color-text-secondary);
+}
+
+.about-dl-divided {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--wurda-color-border);
+}
+
+.about-subsection {
+  margin-top: 16px;
+}
+
 @media (max-width: 820px) {
   .about-grid {
     grid-template-columns: 1fr;

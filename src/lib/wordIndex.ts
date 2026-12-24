@@ -97,16 +97,41 @@ function isValidTuple(row: unknown): row is [string, string, string, string | nu
   );
 }
 
+function unavailableMessage(
+  reason: "missing" | "stale" | "invalid",
+  isDev: boolean,
+): string {
+  if (isDev) {
+    if (reason === "missing") return "The word index is missing. Run npm run setup to build it.";
+    if (reason === "stale") {
+      return "The word index does not match the loaded packs. Run npm run setup to rebuild it.";
+    }
+    return "The word index could not be read. Run npm run setup to rebuild it.";
+  }
+  if (reason === "stale") {
+    return "The word list does not match the loaded dictionary data. Please try again.";
+  }
+  return "The word list could not be loaded right now. Please try again.";
+}
+
+function defaultIsDev(): boolean {
+  return Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+}
+
 /**
  * Validates raw parsed JSON from /packs/word-index.json against the currently
  * open lexicon and inscriptions releases.
  */
-export function parseAndValidateWordIndex(raw: unknown, info: InfoResult): WordIndexLoadResult {
+export function parseAndValidateWordIndex(
+  raw: unknown,
+  info: InfoResult,
+  isDev: boolean = defaultIsDev(),
+): WordIndexLoadResult {
   if (!raw || typeof raw !== "object") {
     return {
       status: "unavailable",
       reason: "invalid",
-      message: "The word index is unreadable. Run npm run setup to rebuild it.",
+      message: unavailableMessage("invalid", isDev),
     };
   }
 
@@ -121,7 +146,7 @@ export function parseAndValidateWordIndex(raw: unknown, info: InfoResult): WordI
     return {
       status: "unavailable",
       reason: "invalid",
-      message: "The word index format is not recognized. Run npm run setup to rebuild it.",
+      message: unavailableMessage("invalid", isDev),
     };
   }
 
@@ -132,7 +157,7 @@ export function parseAndValidateWordIndex(raw: unknown, info: InfoResult): WordI
     return {
       status: "unavailable",
       reason: "stale",
-      message: "The word index does not match the loaded packs. Run npm run setup to rebuild it.",
+      message: unavailableMessage("stale", isDev),
     };
   }
 
@@ -140,7 +165,7 @@ export function parseAndValidateWordIndex(raw: unknown, info: InfoResult): WordI
     return {
       status: "unavailable",
       reason: "invalid",
-      message: "The word index entry count does not match its list. Run npm run setup to rebuild it.",
+      message: unavailableMessage("invalid", isDev),
     };
   }
 
@@ -150,7 +175,7 @@ export function parseAndValidateWordIndex(raw: unknown, info: InfoResult): WordI
       return {
         status: "unavailable",
         reason: "invalid",
-        message: "The word index contains malformed entries. Run npm run setup to rebuild it.",
+        message: unavailableMessage("invalid", isDev),
       };
     }
     entries.push({
@@ -190,30 +215,35 @@ export function resetWordIndexCache(): void {
 export function loadWordIndex(
   info: InfoResult,
   fetchImpl: typeof fetch = fetch,
+  options?: { forceReload?: boolean; isDev?: boolean },
 ): Promise<WordIndexLoadResult> {
+  const isDev = options?.isDev ?? defaultIsDev();
   const key = `${info.packs[0]?.data_version ?? ""}\0${info.inscriptions_pack?.data_version ?? ""}`;
-  if (cachedKey === key && cachedPromise) {
+  if (!options?.forceReload && cachedKey === key && cachedPromise) {
     return cachedPromise;
   }
 
   cachedKey = key;
+  const requestInit: RequestInit | undefined = options?.forceReload
+    ? { cache: "reload" }
+    : undefined;
   cachedPromise = (async (): Promise<WordIndexLoadResult> => {
     try {
-      const res = await fetchImpl("/packs/word-index.json");
+      const res = await fetchImpl("/packs/word-index.json", requestInit);
       if (!res.ok) {
         return {
           status: "unavailable",
           reason: "missing",
-          message: "The word index is missing. Run npm run setup to build it.",
+          message: unavailableMessage("missing", isDev),
         };
       }
       const raw: unknown = await res.json();
-      return parseAndValidateWordIndex(raw, info);
+      return parseAndValidateWordIndex(raw, info, isDev);
     } catch {
       return {
         status: "unavailable",
         reason: "invalid",
-        message: "The word index could not be loaded. Run npm run setup to rebuild it.",
+        message: unavailableMessage("invalid", isDev),
       };
     }
   })();

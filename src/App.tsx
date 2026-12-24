@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { Layout } from "./components/Layout";
@@ -13,10 +14,15 @@ import { InscriptionsView } from "./views/InscriptionsView";
 import { InscriptionView } from "./views/InscriptionView";
 import { MetreView } from "./views/MetreView";
 import { NameView } from "./views/NameView";
+import { NotFoundView } from "./views/NotFoundView";
 import { RunesView } from "./views/RunesView";
 import { SavedView } from "./views/SavedView";
 import { SearchView } from "./views/SearchView";
 import { VerseView } from "./views/VerseView";
+
+const LicencesView = lazy(() =>
+  import("./views/LicencesView").then((m) => ({ default: m.LicencesView })),
+);
 
 export function App() {
   return (
@@ -40,6 +46,21 @@ export function App() {
                   <Route path="/verse" element={<VerseView />} />
                   <Route path="/metre" element={<MetreView />} />
                   <Route path="/about" element={<AboutView />} />
+                  <Route
+                    path="/licences"
+                    element={
+                      <Suspense
+                        fallback={
+                          <section className="card">
+                            <p className="about-muted">Loading licences…</p>
+                          </section>
+                        }
+                      >
+                        <LicencesView />
+                      </Suspense>
+                    }
+                  />
+                  <Route path="*" element={<NotFoundView />} />
                 </Routes>
               </Layout>
             </TabsProvider>

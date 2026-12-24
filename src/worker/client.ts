@@ -1,6 +1,8 @@
 import type {
+  WorkerInitErrorCode,
   WorkerMethod,
   WorkerMethodMap,
+  WorkerProgress,
   WorkerReadyPayload,
   WorkerRequestMessage,
   WorkerResponseMessage,
@@ -16,6 +18,23 @@ export interface WorkerLike {
   terminate(): void;
 }
 
+export class WurdaInitError extends Error {
+  readonly code: WorkerInitErrorCode;
+  readonly devMessage?: string;
+
+  constructor(code: WorkerInitErrorCode, message: string, devMessage?: string) {
+    super(message);
+    this.name = "WurdaInitError";
+    this.code = code;
+    this.devMessage = devMessage;
+  }
+}
+
+export interface WurdaInitOptions {
+  forceReload?: boolean;
+  onProgress?: (progress: WorkerProgress) => void;
+}
+
 interface PendingCall {
   resolve: (value: unknown) => void;
   reject: (reason: Error) => void;
@@ -29,15 +48,21 @@ export class WurdaClient {
   private disposed = false;
   private initResolve: ((payload: WorkerReadyPayload) => void) | null = null;
   private initReject: ((err: Error) => void) | null = null;
+  private initProgress: ((progress: WorkerProgress) => void) | null = null;
   private initPromise: Promise<WorkerReadyPayload> | null = null;
 
   private readonly onMessage = (event: MessageEvent<WorkerResponseMessage>): void => {
     const msg = event.data;
+    if (msg.type === "progress") {
+      this.initProgress?.(msg.progress);
+      return;
+    }
     if (msg.type === "ready") {
       this.ready = true;
       const resolve = this.initResolve;
       this.initResolve = null;
       this.initReject = null;
+      this.initProgress = null;
       resolve?.(msg.payload);
       return;
     }
@@ -45,7 +70,8 @@ export class WurdaClient {
       const reject = this.initReject;
       this.initResolve = null;
       this.initReject = null;
-      reject?.(new Error(msg.message));
+      this.initProgress = null;
+      reject?.(new WurdaInitError(msg.code, msg.message, msg.devMessage));
       return;
     }
     const pending = this.pending.get(msg.id);
@@ -67,15 +93,19 @@ export class WurdaClient {
     this.worker.addEventListener("message", this.onMessage);
   }
 
-  init(): Promise<WorkerReadyPayload> {
+  init(options?: WurdaInitOptions): Promise<WorkerReadyPayload> {
     if (this.disposed) {
       return Promise.reject(new Error("WurdaClient has been disposed."));
     }
     if (!this.initPromise) {
+      this.initProgress = options?.onProgress ?? null;
       this.initPromise = new Promise<WorkerReadyPayload>((resolve, reject) => {
         this.initResolve = resolve;
         this.initReject = reject;
-        this.worker.postMessage({ type: "init" });
+        this.worker.postMessage({
+          type: "init",
+          forceReload: options?.forceReload,
+        });
       });
     }
     return this.initPromise;
@@ -135,6 +165,7 @@ export class WurdaClient {
       this.initResolve = null;
       this.initReject = null;
     }
+    this.initProgress = null;
     for (const call of this.pending.values()) {
       call.reject(err);
     }

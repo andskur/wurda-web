@@ -39,19 +39,41 @@ import type {
 
 export interface InscriptionsPackMeta {
   file: string;
-  verification: VerifyReleaseResult | null;
+  packSig?: string;
+  manifest?: string;
+  manifestSig?: string;
+  version?: string;
+  size?: number;
 }
 
 export interface PackMeta {
   file: string;
-  fixture: boolean;
-  verification: VerifyReleaseResult | null;
+  packSig?: string;
+  manifest?: string;
+  manifestSig?: string;
+  version?: string;
+  size?: number;
   inscriptions?: InscriptionsPackMeta | null;
 }
+
+export type WorkerProgressPhase = "downloading" | "verifying" | "opening";
+
+export interface WorkerProgress {
+  phase: WorkerProgressPhase;
+  loadedBytes: number;
+  totalBytes: number;
+}
+
+export type WorkerInitErrorCode = "load_failed" | "verification_failed" | "mismatch";
 
 export interface WorkerReadyPayload {
   packMeta: PackMeta;
   openMs: number;
+  verifyMs: number | null;
+  fixtureBuild: boolean;
+  lexiconVerification: VerifyReleaseResult | null;
+  inscriptionsVerification: VerifyReleaseResult | null;
+  inscriptionsWarning: string | null;
   info: InfoResult;
   scripts: ScriptSummary[];
   pairings: PairingSummary[];
@@ -86,11 +108,17 @@ export interface WorkerMethodMap {
 export type WorkerMethod = keyof WorkerMethodMap;
 
 export type WorkerRequestMessage =
-  | { type: "init" }
+  | { type: "init"; forceReload?: boolean }
   | { type: "call"; id: number; method: WorkerMethod; arg?: unknown };
 
 export type WorkerResponseMessage =
+  | { type: "progress"; progress: WorkerProgress }
   | { type: "ready"; payload: WorkerReadyPayload }
-  | { type: "init-error"; message: string }
+  | {
+      type: "init-error";
+      code: WorkerInitErrorCode;
+      message: string;
+      devMessage?: string;
+    }
   | { type: "result"; id: number; envelope: Envelope<unknown> }
   | { type: "call-error"; id: number; message: string };

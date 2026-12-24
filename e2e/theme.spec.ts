@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 const SCREENSHOT_DIR = process.env.WURDA_SCREENSHOT_DIR;
 
 async function waitForPackReady(page: Page) {
-  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/);
+  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
   await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -241,6 +241,25 @@ const VIEWS: ViewSpec[] = [
       await page.goto("/about");
       await waitForPackReady(page);
       await expect(page.getByRole("heading", { level: 1 }).or(page.locator(".about-page")).first()).toBeVisible();
+    },
+  },
+  {
+    name: "licences",
+    fullPage: false,
+    open: async (page) => {
+      await page.goto("/licences");
+      await waitForPackReady(page);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        "Licences and third-party notices",
+      );
+    },
+  },
+  {
+    name: "not-found",
+    open: async (page) => {
+      await page.goto("/this-page-does-not-exist");
+      await waitForPackReady(page);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
     },
   },
 ];

@@ -232,13 +232,20 @@ describe("parseAndValidateWordIndex and loadWordIndex", () => {
     expect(res.status).toBe("ready");
   });
 
-  it("rejects mismatched lexicon release", () => {
+  it("rejects mismatched lexicon release with dev and visitor messages", () => {
     const info = makeInfo("2026.10.01-3", "2026.12.20-1");
-    const res = parseAndValidateWordIndex(validPayload, info);
-    expect(res.status).toBe("unavailable");
-    if (res.status === "unavailable") {
-      expect(res.reason).toBe("stale");
-      expect(res.message).toMatch(/npm run setup/);
+    const devRes = parseAndValidateWordIndex(validPayload, info, true);
+    expect(devRes.status).toBe("unavailable");
+    if (devRes.status === "unavailable") {
+      expect(devRes.reason).toBe("stale");
+      expect(devRes.message).toMatch(/npm run setup/);
+    }
+    const visitorRes = parseAndValidateWordIndex(validPayload, info, false);
+    expect(visitorRes.status).toBe("unavailable");
+    if (visitorRes.status === "unavailable") {
+      expect(visitorRes.reason).toBe("stale");
+      expect(visitorRes.message).not.toMatch(/npm run/i);
+      expect(visitorRes.message).toMatch(/try again/i);
     }
   });
 
@@ -251,17 +258,23 @@ describe("parseAndValidateWordIndex and loadWordIndex", () => {
     }
   });
 
-  it("reports missing when fetch returns 404", async () => {
+  it("reports missing when fetch returns 404 without dev hints for visitors", async () => {
     const info = makeInfo("2026.10.01-2", "2026.12.20-1");
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue({
       ok: false,
       status: 404,
     } as Response);
-    const res = await loadWordIndex(info, fetchMock);
+    const res = await loadWordIndex(info, fetchMock, { isDev: false });
     expect(res.status).toBe("unavailable");
     if (res.status === "unavailable") {
       expect(res.reason).toBe("missing");
-      expect(res.message).toMatch(/npm run setup/);
+      expect(res.message).not.toMatch(/npm run/i);
+      expect(res.message).toMatch(/try again/i);
+    }
+    const devRes = await loadWordIndex(info, fetchMock, { forceReload: true, isDev: true });
+    expect(devRes.status).toBe("unavailable");
+    if (devRes.status === "unavailable") {
+      expect(devRes.message).toMatch(/npm run setup/);
     }
   });
 
