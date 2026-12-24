@@ -104,11 +104,13 @@ export function ParadigmTable({
   entryId,
   language,
   pairingOverride,
+  noTableReason,
 }: {
   rows: ParadigmRow[];
   entryId?: string;
   language?: string;
   pairingOverride?: string;
+  noTableReason?: string | null;
 }) {
   const { client } = useWurda();
   const { yfVariant } = useLanguage();
@@ -204,8 +206,72 @@ export function ParadigmTable({
   }, [showRunes, pairing, uniqueForms, runeCache]);
 
   if (rows.length === 0) {
+    if (noTableReason) {
+      const cleaned = noTableReason.trim().replace(/\.$/, "");
+      return (
+        <p className="entry-muted paradigm-no-table">
+          No inflection table: {cleaned}.
+        </p>
+      );
+    }
     return <p className="entry-muted">No stored paradigm forms for this entry.</p>;
   }
+
+  const staveless = isStavelessPairing(pairing);
+
+  const renderTableBlock = (block: (typeof view.tables)[number]) => (
+    <div key={block.id} className="paradigm-block">
+      <div className="paradigm-block-head">
+        <div className="paradigm-block-meta">
+          {block.title && <h3 className="paradigm-block-title">{block.title}</h3>}
+          <span className="pill pill-reconstructed">reconstructed</span>
+        </div>
+        <CopyButton
+          label="Copy table"
+          ariaLabel={block.title ? `Copy ${block.title} table` : "Copy table"}
+          text={formatTableAsTsv(block)}
+        />
+      </div>
+      <div className="paradigm-scroll">
+        <table
+          className={
+            block.id === "nominal-definite"
+              ? "paradigm-table paradigm-table--definite"
+              : "paradigm-table"
+          }
+        >
+          <thead>
+            <tr>
+              <th>{block.cornerHeader}</th>
+              {block.columns.map((col) => (
+                <th key={col}>{col}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {block.rows.map((row) => (
+              <tr key={row.label}>
+                <th scope="row">{row.label}</th>
+                {row.cells.map((cell, colIdx) => (
+                  <td key={`${block.id}|${row.label}|${block.columns[colIdx]}`}>
+                    <FormCell
+                      forms={cell}
+                      showRunes={showRunes}
+                      pairing={pairing}
+                      runeCache={runeCache}
+                      entryId={entryId}
+                      slotLabel={`${block.title ? `${block.title} · ` : ""}${row.label} ${block.columns[colIdx]}`}
+                      onAddForm={handleAddForm}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 
   return (
     <div className="paradigm-views">
@@ -226,6 +292,7 @@ export function ParadigmTable({
                 {runeSummary.labelText ? `${runeSummary.labelText} · ` : ""}
                 {runeSummary.basisText ? `basis: ${runeSummary.basisText} · ` : ""}
                 draft spelling rules (pairing {pairing})
+                {staveless ? " · Copied text uses standard short-twig Unicode characters." : ""}
                 {runeSummary.warnedCount > 0 && (
                   <>
                     {" · "}
@@ -234,7 +301,7 @@ export function ParadigmTable({
                       title={runeSummary.warnings.join("; ")}
                     >
                       {runeSummary.warnedCount} form
-                      {runeSummary.warnedCount === 1 ? "" : "s"} with warnings
+                      {runeSummary.warnedCount === 1 ? "" : "s"} with notes
                     </span>
                   </>
                 )}
@@ -272,53 +339,36 @@ export function ParadigmTable({
         </dl>
       )}
 
-      {view.tables.map((block) => (
-        <div key={block.id} className="paradigm-block">
-          <div className="paradigm-block-head">
-            <div className="paradigm-block-meta">
-              {block.title && <h3 className="paradigm-block-title">{block.title}</h3>}
-              <span className="pill pill-reconstructed">reconstructed</span>
-            </div>
-            <CopyButton
-              label="Copy table"
-              ariaLabel={block.title ? `Copy ${block.title} table` : "Copy table"}
-              text={formatTableAsTsv(block)}
-            />
-          </div>
-          <div className="paradigm-scroll">
-            <table className="paradigm-table">
-              <thead>
-                <tr>
-                  <th>{block.cornerHeader}</th>
-                  {block.columns.map((col) => (
-                    <th key={col}>{col}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {block.rows.map((row) => (
-                  <tr key={row.label}>
-                    <th scope="row">{row.label}</th>
-                    {row.cells.map((cell, colIdx) => (
-                      <td key={`${block.id}|${row.label}|${block.columns[colIdx]}`}>
-                        <FormCell
-                          forms={cell}
-                          showRunes={showRunes}
-                          pairing={pairing}
-                          runeCache={runeCache}
-                          entryId={entryId}
-                          slotLabel={`${block.title ? `${block.title} · ` : ""}${row.label} ${block.columns[colIdx]}`}
-                          onAddForm={handleAddForm}
-                        />
-                      </td>
-                    ))}
-                  </tr>
+      {view.tables.map(renderTableBlock)}
+
+      {view.mediopassive && (
+        <details className="paradigm-mid-details">
+          <summary className="paradigm-mid-summary">Mediopassive (-sk) forms</summary>
+          <div className="paradigm-mid-body">
+            {view.mediopassive.summary.length > 0 && (
+              <dl className="paradigm-summary">
+                {view.mediopassive.summary.map((item) => (
+                  <div key={item.label} className="paradigm-summary-item">
+                    <dt>{item.label}</dt>
+                    <dd>
+                      <FormCell
+                        forms={item.forms}
+                        showRunes={showRunes}
+                        pairing={pairing}
+                        runeCache={runeCache}
+                        entryId={entryId}
+                        slotLabel={`Mediopassive · ${item.label}`}
+                        onAddForm={handleAddForm}
+                      />
+                    </dd>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </dl>
+            )}
+            {view.mediopassive.tables.map(renderTableBlock)}
           </div>
-        </div>
-      ))}
+        </details>
+      )}
 
       {view.leftover.length > 0 && (
         <div className="paradigm-block">

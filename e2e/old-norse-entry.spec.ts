@@ -1,0 +1,107 @@
+import { expect, test } from "@playwright/test";
+
+test("deep-links Old Norse noun, verb, adjective, and no-table entries", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+
+  // Direct deep link auto-loads Old Norse and renders 4-column definite noun table for dagr.
+  await page.goto("/entry/non%2Fdagr-1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("dagr", {
+    timeout: 20_000,
+  });
+  await expect(page.locator(".entry-label-row")).toContainText("attested");
+  await expect(page.locator(".entry-label-row")).toContainText("English Wiktionary");
+  await expect(page.locator(".entry-label-row")).toContainText("Old Norse");
+
+  const dagrTable = page.locator(".paradigm-table--definite");
+  await expect(dagrTable).toBeVisible();
+  await expect(dagrTable.locator("thead th")).toHaveText([
+    "Case",
+    "Sg ind.",
+    "Sg def.",
+    "Pl ind.",
+    "Pl def.",
+  ]);
+  await expect(dagrTable).toContainText("dagrinn");
+  await expect(dagrTable).toContainText("dagarnir");
+
+  // Table forms are labelled reconstructed and copyable as TSV.
+  await expect(page.locator(".paradigm-block-meta").first()).toContainText("reconstructed");
+  await page.getByRole("button", { name: "Copy table" }).first().click();
+  const tsv = await page.evaluate(() => navigator.clipboard.readText());
+  expect(tsv).toContain("Sg ind.\tSg def.\tPl ind.\tPl def.");
+  expect(tsv).toContain("dagrinn");
+
+  // Readable at 390 px without horizontal page overflow.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(overflow).toBe(false);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // kona definite noun table.
+  await page.goto("/entry/non%2Fkona-1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("kona");
+  await expect(page.locator(".paradigm-table--definite")).toContainText("konan");
+
+  // bera verb table with collapsible mediopassive (-sk) forms.
+  await page.goto("/entry/non%2Fbera-2");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("bera");
+  await expect(page.locator(".paradigm-block-title").first()).toContainText("Present active");
+  const midDetails = page.locator(".paradigm-mid-details");
+  await expect(midDetails).toBeVisible();
+  await expect(midDetails).not.toHaveAttribute("open", "");
+  await midDetails.locator("summary").click();
+  await expect(midDetails).toHaveAttribute("open", "");
+  await expect(midDetails).toContainText("berask");
+  const midTextNfc = ((await midDetails.textContent()) ?? "").normalize("NFC");
+  expect(midTextNfc).toContain("bǫ́rumsk");
+
+  // kaldr adjective table renders Strong and Weak despite null class.
+  await page.goto("/entry/non%2Fkaldr-1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("kaldr");
+  await expect(page.locator(".paradigm-block-title")).toHaveText(["Strong", "Weak"]);
+
+  // stubbr has no safe inflection class: single sentence, no empty table.
+  await page.goto("/entry/non%2Fstubbr-1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("stubbr");
+  await expect(page.locator(".paradigm-no-table")).toContainText(
+    "No inflection table: no safe inflection class identified.",
+  );
+  await expect(page.locator(".paradigm-table")).toHaveCount(0);
+});
+
+test("switches Younger Futhark variants inline on konungr", async ({ page }) => {
+  await page.goto("/entry/non%2Fkonungr-1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("konungr", {
+    timeout: 20_000,
+  });
+
+  const runePanel = page.getByLabel("Runic spelling");
+  await expect(runePanel.locator(".entry-runes-large")).toHaveText("ᚴᚢᚾᚢᚴᛦ");
+  await expect(runePanel.getByRole("link", { name: /Open in Runes/i })).toHaveAttribute(
+    "href",
+    /pairing=non\.younger-futhark\.long-branch/,
+  );
+
+  await runePanel.getByRole("radio", { name: "Short-twig" }).click();
+  await expect(runePanel.locator(".entry-runes-large")).toHaveText("ᚴᚢᚿᚢᚴᛧ");
+  await expect(runePanel.getByRole("link", { name: /Open in Runes/i })).toHaveAttribute(
+    "href",
+    /pairing=non\.younger-futhark\.short-twig/,
+  );
+
+  await runePanel.getByRole("radio", { name: "Staveless" }).click();
+  await expect(runePanel.locator(".entry-runes-large")).toHaveText("ᚴᚢᚿᚢᚴᛦ");
+  await expect(runePanel.locator(".entry-runes-large")).toHaveClass(/runes-staveless/);
+  await expect(page.locator(".entry-copy-note")).toContainText(
+    "Copied text uses standard short-twig Unicode characters.",
+  );
+  await expect(runePanel.getByRole("link", { name: /Open in Runes/i })).toHaveAttribute(
+    "href",
+    /pairing=non\.younger-futhark\.staveless/,
+  );
+});

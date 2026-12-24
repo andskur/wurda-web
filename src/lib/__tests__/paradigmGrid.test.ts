@@ -212,4 +212,54 @@ describe("paradigmGrid", () => {
     expect(full.items).toHaveLength(4);
     expect(full.truncated).toBe(false);
   });
+
+  it("builds 4-column Old Norse definite noun tables and omits empty rows", () => {
+    const rows = [
+      makeRow("Case=Nom|Definite=Ind|Number=Sing", "dagr"),
+      makeRow("Case=Nom|Definite=Def|Number=Sing", "dagrinn"),
+      makeRow("Case=Nom|Definite=Ind|Number=Plur", "dagar"),
+      makeRow("Case=Nom|Definite=Def|Number=Plur", "dagarnir"),
+      makeRow("Case=Dat|Definite=Ind|Number=Sing", "degi"),
+      makeRow("Case=Dat|Definite=Ind|Number=Plur", "dǫgum"),
+    ];
+    expect(humanSlot("Case=Nom|Definite=Def|Number=Sing")).toBe("nominative singular definite");
+    const view = buildParadigmView(rows);
+    expect(view.kind).toBe("nominal");
+    expect(view.leftover).toHaveLength(0);
+    expect(view.tables).toHaveLength(1);
+    expect(view.tables[0].id).toBe("nominal-definite");
+    expect(view.tables[0].columns).toEqual(["Sg ind.", "Sg def.", "Pl ind.", "Pl def."]);
+    expect(view.tables[0].rows.map((r) => r.label)).toEqual(["Nominative", "Dative"]);
+    expect(rowText(view, "nominal-definite", "Nominative")).toEqual([
+      "dagr", "dagrinn", "dagar", "dagarnir",
+    ]);
+    expect(rowText(view, "nominal-definite", "Dative")).toEqual([
+      "degi", "–", "dǫgum", "–",
+    ]);
+    assertExactlyOnce(rows, view);
+  });
+
+  it("separates Old Norse mediopassive (-sk) verb forms into mediopassive block", () => {
+    const rows = [
+      makeRow("VerbForm=Inf", "bera"),
+      makeRow("Mood=Ind|Number=Sing|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act", "ber"),
+      makeRow("VerbForm=Inf|Voice=Mid", "berask"),
+      makeRow("Tense=Past|VerbForm=Part|Voice=Mid", "borizk"),
+      makeRow("Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Mid", "bersk"),
+      makeRow("Mood=Ind|Number=Plur|Person=1|Tense=Past|VerbForm=Fin|Voice=Mid", "bǫ́rumsk"),
+    ];
+    expect(humanSlot("VerbForm=Inf|Voice=Mid")).toBe("mediopassive infinitive");
+    const view = buildParadigmView(rows);
+    expect(view.kind).toBe("verb");
+    expect(view.leftover).toHaveLength(0);
+    expect(view.tables.map((t) => t.id)).toEqual(["present-active"]);
+    expect(view.mediopassive).toBeDefined();
+    expect(view.mediopassive!.summary.map((s) => `${s.label} ${s.forms[0].form}`)).toEqual([
+      "Infinitive berask",
+      "Past participle borizk",
+    ]);
+    expect(view.mediopassive!.tables.map((t) => t.id)).toEqual(["present-mid", "past-mid"]);
+    expect(view.mediopassive!.tables[0].rows[0].label).toBe("3rd sg");
+    expect(view.mediopassive!.tables[1].rows[0].cells[0][0].form).toBe("bǫ́rumsk");
+  });
 });
