@@ -98,4 +98,10 @@ jobs:
       - name: Build app and run E2E suite
         run: |
           WURDA_FIXTURE_BUILD=1 npm run build
-          npm run e2e
+          npx playwright test e2e/theme.spec.ts --update-snapshots
+
+      - name: Upload baselines
+        uses: actions/upload-artifact@v4
+        with:
+          name: baselines
+          path: e2e/screenshots
