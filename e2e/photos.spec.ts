@@ -5,9 +5,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 const PICTURE = fs.readFileSync(new URL("./fixtures/photo.webp", import.meta.url));
 
-function photo(file: string) {
+function photo(file: string | null) {
   return {
     file,
+    remote_url: null as string | null,
     width: 120,
     height: 80,
     kind: "photo",
@@ -23,7 +24,9 @@ function photo(file: string) {
   };
 }
 
-async function servePhotos(page: Page) {
+const REMOTE = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Comb.jpg/960px-Comb.jpg";
+
+async function servePhotos(page: Page, photos = [photo("dr-207-1.webp"), photo("dr-207-2.webp")]) {
   await page.route("**/photos/**", async (route) => {
     const name = new URL(route.request().url()).pathname.split("/").pop();
     if (name === "index.json") {
@@ -35,7 +38,6 @@ async function servePhotos(page: Page) {
         },
       });
     } else if (name === "index-dr.json") {
-      const photos = [photo("dr-207-1.webp"), photo("dr-207-2.webp")];
       await route.fulfill({ json: { "dr-207": { signum: "DR 207", photos, link: null } } });
     } else {
       await route.fulfill({ contentType: "image/webp", body: PICTURE });
@@ -64,6 +66,27 @@ test("inscription page shows photos with credit, licence and source", async ({ p
   );
   const axe = await new AxeBuilder({ page }).include('section[aria-label="Photos"]').analyze();
   expect(axe.violations).toEqual([]);
+});
+
+test("a picture on Wikimedia loads under the content security policy", async ({ page }) => {
+  await servePhotos(page, [{ ...photo(null), remote_url: REMOTE }]);
+  await page.route(REMOTE, (route) => route.fulfill({ contentType: "image/webp", body: PICTURE }));
+  await page.goto("/inscription/dr-207");
+  const image = page.getByRole("img", { name: "Photo of DR 207" });
+  await image.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => image.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+    .toBe(120);
+});
+
+test("a picture that fails to load leaves its credit and source", async ({ page }) => {
+  await servePhotos(page, [{ ...photo(null), remote_url: REMOTE }]);
+  await page.route(REMOTE, (route) => route.fulfill({ status: 429, body: "Too many requests" }));
+  await page.goto("/inscription/dr-207");
+  const section = page.getByRole("region", { name: "Photos" });
+  await section.scrollIntoViewIfNeeded();
+  await expect(section).toContainText("This picture could not be loaded.");
+  await expect(section.getByRole("link", { name: "Open at source" })).toBeVisible();
 });
 
 test("photos fit a phone screen", async ({ page }) => {

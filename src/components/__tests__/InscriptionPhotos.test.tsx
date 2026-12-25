@@ -6,6 +6,7 @@ import { InscriptionPhotoSection } from "../InscriptionPhotos";
 
 const PHOTO: InscriptionPhoto = {
   file: "u-1-1.webp",
+  remote_url: null,
   width: 1200,
   height: 800,
   kind: "photo",
@@ -35,6 +36,18 @@ describe("InscriptionPhotoSection", () => {
     expect(html).toContain("cropped and resized");
     expect(html).toContain("The picture also shows U 2.");
     expect(html).toContain('href="https://commons.wikimedia.org/wiki/File:U_1.jpg"');
+  });
+
+  it("links a picture on Wikimedia to its file page", () => {
+    const url = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/U_1.jpg/960px-U_1.jpg";
+    const html = renderToStaticMarkup(
+      <InscriptionPhotoSection
+        signum="U 1"
+        entry={{ signum: "U 1", photos: [{ ...PHOTO, file: null, remote_url: url }], link: null }}
+      />,
+    );
+    expect(html).toContain(`src="${url}"`);
+    expect(html).not.toContain(`href="${url}"`);
   });
 
   it("links out when there is no openly licensed photo", () => {

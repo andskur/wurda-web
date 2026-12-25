@@ -11,6 +11,7 @@ import {
 
 const PHOTO: InscriptionPhoto = {
   file: "dr-207-1.webp",
+  remote_url: null,
   width: 1200,
   height: 800,
   kind: "photo",
@@ -54,6 +55,13 @@ describe("photo helpers", () => {
     expect(photoSrc(PHOTO)).toBe("/photos/dr-207-1.webp");
     expect(photoSrc({ ...PHOTO, file: "../packs/x.webp" })).toBeNull();
     expect(photoSrc({ ...PHOTO, file: "https://example.org/x.webp" })).toBeNull();
+  });
+
+  it("loads uncopied pictures from Wikimedia only", () => {
+    const url = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/960px-X.jpg";
+    expect(photoSrc({ ...PHOTO, file: null, remote_url: url })).toBe(url);
+    expect(photoSrc({ ...PHOTO, file: null, remote_url: "https://example.org/x.jpg" })).toBeNull();
+    expect(photoSrc({ ...PHOTO, file: null, remote_url: null })).toBeNull();
   });
 
   it("credits the photographer, or the source when nobody is named", () => {

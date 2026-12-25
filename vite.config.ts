@@ -11,7 +11,8 @@ const PRODUCTION_CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self'",
-  "img-src 'self'",
+  // Inscription photos from Wikimedia Commons, see src/lib/photos.ts.
+  "img-src 'self' https://upload.wikimedia.org",
   "font-src 'self'",
   "connect-src 'self'",
   "worker-src 'self'",

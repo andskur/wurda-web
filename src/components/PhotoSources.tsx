@@ -31,7 +31,9 @@ export function PhotoSources() {
         {meta.counts.photos.toLocaleString("en")} photos of{" "}
         {meta.counts.inscriptions_with_photos.toLocaleString("en")} inscriptions. Each one is in the
         public domain or has an open Creative Commons licence, and its page names the photographer,
-        the licence and the source. The photos were resized, and some were cropped.{" "}
+        the licence and the source. The photos were resized, and some were cropped. Photos from Wikimedia Commons are
+        loaded from Wikimedia&apos;s servers when you open a page that shows them, so Wikimedia
+        receives your IP address.{" "}
         <a href="/photos/CREDITS.md" target="_blank" rel="noreferrer">
           All photo credits
         </a>

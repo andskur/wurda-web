@@ -15,19 +15,30 @@ function PhotoFigure({ signum, photo }: { signum: string; photo: InscriptionPhot
   const src = photoSrc(photo);
   const sourceUrl = safeHttpsUrl(photo.source_url);
   const licenceUrl = safeHttpsUrl(photo.licence_url);
+  const [failed, setFailed] = useState(false);
   if (!src || !sourceUrl || !licenceUrl) return null;
   return (
     <figure className="inscription-photo">
-      <a href={src} target="_blank" rel="noreferrer" className="inscription-photo-frame">
-        <img
-          src={src}
-          alt={photoAlt(signum, photo)}
-          width={photo.width}
-          height={photo.height}
-          loading="lazy"
-          decoding="async"
-        />
-      </a>
+      {failed ? (
+        <p className="inscription-photo-missing">This picture could not be loaded.</p>
+      ) : (
+        <a
+          href={photo.file === null ? sourceUrl : src}
+          target="_blank"
+          rel="noreferrer"
+          className="inscription-photo-frame"
+        >
+          <img
+            src={src}
+            alt={photoAlt(signum, photo)}
+            width={photo.width}
+            height={photo.height}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(true)}
+          />
+        </a>
+      )}
       <figcaption>
         {photo.kind === "copy" && <span className="inscription-photo-note">Modern copy. </span>}
         {photo.also_shows.length > 0 && (
@@ -63,7 +74,7 @@ export function InscriptionPhotoSection({
       {entry.photos.length > 0 ? (
         <div className="inscription-photos">
           {entry.photos.map((photo) => (
-            <PhotoFigure key={photo.file} signum={signum} photo={photo} />
+            <PhotoFigure key={photo.file ?? photo.remote_url} signum={signum} photo={photo} />
           ))}
         </div>
       ) : (

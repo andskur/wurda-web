@@ -19,6 +19,7 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const outDir = path.join(rootDir, "public/photos");
 const FORMAT_VERSION = 1;
 const PHOTO_FILE = /^[a-z0-9-]+\.webp$/;
+const REMOTE_PHOTO = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/[^?#\s"<>]+$/;
 
 function sha256(bytes) {
   return crypto.createHash("sha256").update(bytes).digest("hex");
@@ -52,8 +53,14 @@ function install(fromDir) {
   try {
     const shards = {};
     let count = 0;
+    let remote = 0;
     for (const [id, entry] of Object.entries(index.inscriptions)) {
       const photos = entry.photos.map(({ sha256: expected, bytes, ...photo }) => {
+        if (photo.file === null) {
+          if (!REMOTE_PHOTO.test(photo.remote_url)) throw new Error(`Bad photo address: ${photo.remote_url}`);
+          remote += 1;
+          return photo;
+        }
         if (!PHOTO_FILE.test(photo.file)) throw new Error(`Bad photo file name: ${photo.file}`);
         const data = fs.readFileSync(path.join(fromDir, photo.file));
         if (data.length !== bytes || sha256(data) !== expected) throw new Error(`${photo.file} does not match its size and SHA-256.`);
@@ -75,7 +82,7 @@ function install(fromDir) {
     fs.writeFileSync(path.join(tmpDir, "index.json"), JSON.stringify(meta));
     fs.rmSync(outDir, { recursive: true, force: true });
     fs.renameSync(tmpDir, outDir);
-    console.log(`Checked and installed ${count} photos (${index.version}) into public/photos/.`);
+    console.log(`Checked and installed ${count} photos (${index.version}) into public/photos/; ${remote} more load from Wikimedia.`);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

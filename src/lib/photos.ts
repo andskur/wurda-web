@@ -1,5 +1,7 @@
 export interface InscriptionPhoto {
-  file: string;
+  /** Null for a picture that is loaded from `remote_url` instead. */
+  file: string | null;
+  remote_url: string | null;
   width: number;
   height: number;
   kind: "photo" | "drawing" | "copy";
@@ -29,6 +31,8 @@ export interface PhotoIndexMeta {
 type Shard = Record<string, InscriptionPhotoEntry>;
 
 const PHOTO_FILE = /^[a-z0-9-]+\.webp$/;
+// The content security policy in vite.config.ts allows pictures from this host only.
+const REMOTE_PHOTO = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/[^?#\s"<>]+$/;
 
 /** The index is split by the first part of the inscription ID: "u-164" is in "u". */
 export function photoShard(inscriptionId: string): string {
@@ -36,7 +40,8 @@ export function photoShard(inscriptionId: string): string {
 }
 
 export function photoSrc(photo: InscriptionPhoto): string | null {
-  return PHOTO_FILE.test(photo.file) ? `/photos/${photo.file}` : null;
+  if (photo.file !== null) return PHOTO_FILE.test(photo.file) ? `/photos/${photo.file}` : null;
+  return photo.remote_url && REMOTE_PHOTO.test(photo.remote_url) ? photo.remote_url : null;
 }
 
 export function safeHttpsUrl(url: string): string | null {
