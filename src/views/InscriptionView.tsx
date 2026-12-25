@@ -169,6 +169,7 @@ export function InscriptionView() {
         })),
       )
     : [];
+  const showLinkedRunes = linkedRows.some((row) => Boolean(row.runes));
 
   const objectEn = detail ? formatObjectTypeEn(detail.object) : null;
   const materialEn = detail ? formatMaterialEn(detail.object) : null;
@@ -539,7 +540,7 @@ export function InscriptionView() {
                   <thead>
                     <tr>
                       <th scope="col">Token</th>
-                      <th scope="col">Runes</th>
+                      {showLinkedRunes && <th scope="col">Runes</th>}
                       <th scope="col">Dictionary entry</th>
                       <th scope="col">Match</th>
                       <th scope="col">Basis</th>
@@ -549,9 +550,11 @@ export function InscriptionView() {
                     {linkedRows.map((row) => (
                       <tr key={row.key}>
                         <td className="lemma">{normalizeLemmaForDisplay(row.raw)}</td>
-                        <td className={isStaveless ? "runes runes-staveless" : "runes"}>
-                          {row.runes ?? "-"}
-                        </td>
+                        {showLinkedRunes && (
+                          <td className={isStaveless ? "runes runes-staveless" : "runes"}>
+                            {row.runes ?? "-"}
+                          </td>
+                        )}
                         <td>
                           <Link to={entryHref(row.entry)} className="lemma">
                             {normalizeLemmaForDisplay(row.lemmaLabel)}

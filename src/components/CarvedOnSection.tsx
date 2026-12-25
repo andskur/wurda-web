@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
   countryName,
+  extractCountryCodeFromFindPlace,
   formatCompactAttestationPlace,
   formatDatingEn,
   inscriptionHref,
+  matchesAttestationFilter,
   splitBySpan,
 } from "../lib/inscriptionsFormat";
 import { normalizeLemmaForDisplay } from "../lib/format";
@@ -16,8 +18,6 @@ import { InscriptionAttribution } from "./InscriptionAttribution";
 import type { AttestsResult, CarvedOnSummary } from "../wasm/pkg/web/types";
 
 const PAGE_SIZE = 10;
-
-const COMMON_COUNTRIES = ["SE", "DK", "NO", "DE", "GB", "IS", "RU", "UA", "BY"];
 
 export interface CarvedOnSectionProps {
   entryId: string;
@@ -46,9 +46,9 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
     error: string | null;
   } | null>(null);
 
-  const queryKey = `${entryId}\0${language}\0${country}\0${appliedRegion}\0${offset}`;
+  const queryKey = `${entryId}\0${language}`;
   const current = fetchState?.key === queryKey ? fetchState : null;
-  const pageData = current?.data ?? null;
+  const allData = current?.data ?? null;
   const error = current?.error ?? null;
   const loading = expanded && status === "ready" && !current;
 
@@ -60,10 +60,6 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
         buildAttestsRequest({
           idOrLemma: entryId,
           language,
-          country: country || undefined,
-          region: appliedRegion || undefined,
-          limit: PAGE_SIZE,
-          offset,
         }),
       )
       .then((env) => {
@@ -85,15 +81,33 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
     return () => {
       active = false;
     };
-  }, [expanded, status, client, entryId, language, country, appliedRegion, offset, queryKey]);
+  }, [expanded, status, client, entryId, language, queryKey]);
+
+  const availableCountries = useMemo(() => {
+    if (!allData) return [];
+    const codes = new Set<string>();
+    for (const att of allData.attestations) {
+      const code = extractCountryCodeFromFindPlace(att.find_place);
+      if (code) codes.add(code);
+    }
+    return Array.from(codes).sort((a, b) => countryName(a).localeCompare(countryName(b)));
+  }, [allData]);
+
+  const filteredAttestations = useMemo(() => {
+    if (!allData) return [];
+    return allData.attestations.filter((att) =>
+      matchesAttestationFilter(att, country, appliedRegion),
+    );
+  }, [allData, country, appliedRegion]);
 
   const countLabel = summary.count === 1 ? "1 inscription" : `${summary.count} inscriptions`;
   const computed = summary.computed_spelling ?? null;
   const computedIsStaveless = computed ? isStavelessPairing(computed.pairing) : false;
 
-  const totalMatching = pageData?.total_inscriptions ?? summary.count;
-  const hasMore = Boolean(pageData?.has_more);
-  const nextOffset = pageData?.next_offset ?? offset + PAGE_SIZE;
+  const totalMatching = allData ? filteredAttestations.length : summary.count;
+  const pageAttestations = filteredAttestations.slice(offset, offset + PAGE_SIZE);
+  const hasMore = offset + PAGE_SIZE < filteredAttestations.length;
+  const nextOffset = offset + PAGE_SIZE;
 
   return (
     <section className="card attested-in-card carved-on-card" aria-label="Carved on">
@@ -195,7 +209,7 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
                 }}
               >
                 <option value="">All countries</option>
-                {COMMON_COUNTRIES.map((code) => (
+                {availableCountries.map((code) => (
                   <option key={code} value={code}>
                     {countryName(code)}
                   </option>
@@ -226,18 +240,18 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
           )}
           {error && <p className="entry-muted">{error}</p>}
 
-          {pageData && !loading && (
+          {allData && !loading && (
             <>
               <p className="entry-muted" role="status">
-                Showing {pageData.attestations.length === 0 ? 0 : offset + 1} to{" "}
-                {offset + pageData.attestations.length} of {totalMatching} inscriptions
+                Showing {pageAttestations.length === 0 ? 0 : offset + 1} to{" "}
+                {offset + pageAttestations.length} of {totalMatching} inscriptions
               </p>
 
-              {pageData.attestations.length === 0 ? (
+              {pageAttestations.length === 0 ? (
                 <p className="entry-muted">No linked inscriptions match these filters.</p>
               ) : (
                 <div className="attestation-list">
-                  {pageData.attestations.map((att, idx) => {
+                  {pageAttestations.map((att, idx) => {
                     const place = formatCompactAttestationPlace(att.signum, att.find_place);
                     const metaParts = [att.object_type_en, place, formatDatingEn(att.dating)].filter(
                       Boolean,
@@ -311,10 +325,10 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
             </>
           )}
 
-          {pageData && (
+          {allData && (
             <InscriptionAttribution
-              source={pageData.source}
-              sources={pageData.sources}
+              source={allData.source}
+              sources={allData.sources}
             />
           )}
         </div>
