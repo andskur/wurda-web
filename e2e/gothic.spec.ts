@@ -74,6 +74,7 @@ test("a Gothic entry shows both scripts, and verses beside attested forms", asyn
   // The word and its Proto-Germanic ancestor link to each other.
   await page.getByLabel("Related entries").getByRole("link", { name: /\*wulfaz/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfaz");
+  await page.getByRole("button", { name: "Show full tree" }).click();
   await expect(page.locator(".desc-list a.gothic").first()).toHaveAttribute(
     "href",
     "/entry/got%2Fwulfs-1",
