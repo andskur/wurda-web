@@ -196,7 +196,7 @@ export function NameView() {
         </p>
       </header>
 
-      {languageChoice !== "gem-pro" && (
+      {languageChoice === "non" && (
         <div className="card" role="note" aria-label="Proto-Germanic only">
           <p className="name-muted">
             The name builder currently covers Proto-Germanic names only. Old Norse name building is

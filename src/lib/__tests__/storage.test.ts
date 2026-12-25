@@ -272,8 +272,19 @@ describe("storage", () => {
       languageChoice: "both",
       youngerFutharkVariant: "short-twig",
     });
-    expect(withLang?.languageChoice).toBe("both");
+    expect(withLang?.languageChoice).toBe("gem-pro");
     expect(withLang?.youngerFutharkVariant).toBe("short-twig");
     expect(withLang?.drafts[0].pairing).toBe("non.younger-futhark.short-twig");
+
+    const withNon = validateStoredData({
+      version: STORAGE_VERSION,
+      windows: {},
+      lastActiveWindowId: null,
+      savedWords: [],
+      drafts: [],
+      activeDraftId: null,
+      languageChoice: "non",
+    });
+    expect(withNon?.languageChoice).toBe("non");
   });
 });
