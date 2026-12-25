@@ -90,7 +90,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   // language choice needs it and the engine is ready.
   useEffect(() => {
     if (status !== "ready") return;
-    if (languageChoice !== "non" && languageChoice !== "both") return;
+    if (languageChoice !== "non") return;
     if (nonLoaded) return;
     if (!nonMeta) return;
     if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;

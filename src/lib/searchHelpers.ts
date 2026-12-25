@@ -23,14 +23,11 @@ export function getAvailableLanguages(info: InfoResult | null): string[] {
 }
 
 export function langParamForChoice(choice: LanguageChoice): string {
-  if (choice === "both") return "";
   return choice;
 }
 
 export function choiceFromLangParam(param: string): LanguageChoice {
-  if (param === "non") return "non";
-  if (param === "gem-pro") return "gem-pro";
-  return "both";
+  return param === "non" ? "non" : "gem-pro";
 }
 
 export function oppositeLanguage(lang: string): "gem-pro" | "non" | null {

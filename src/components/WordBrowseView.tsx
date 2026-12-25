@@ -12,7 +12,6 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import { entryHref, renderLemma } from "../lib/format";
-import { languageForEntryId } from "../lib/pairings";
 import { readRecentEntries, type RecentEntry } from "../lib/recentEntries";
 import {
   chunkEntries,
@@ -25,10 +24,9 @@ import {
   parseWordKind,
   type WordKindId,
 } from "../lib/wordBrowse";
-import { loadWordIndex, type WordIndexEntry, type WordIndexLoadResult } from "../lib/wordIndex";
+import { loadWordIndex, type WordIndexLoadResult } from "../lib/wordIndex";
 import type { Label } from "../wasm/pkg/web/types";
 import { LabelPill } from "./LabelPill";
-import { LanguageBadge } from "./LanguageBadge";
 import { InscriptionAttribution } from "./InscriptionAttribution";
 
 const CHUNK_SIZE = 50;
@@ -122,8 +120,7 @@ export function WordBrowseView({
   const [recentEntries] = useState<RecentEntry[]>(() => readRecentEntries());
   const [stickyOffset, setStickyOffset] = useState<number>(() => getStickyOffset());
 
-  const needsOldNorse =
-    (languageChoice === "non" || languageChoice === "both") && !oldNorsePack.loaded;
+  const needsOldNorse = languageChoice === "non" && !oldNorsePack.loaded;
   const groupLanguage = languageChoice;
 
   useEffect(() => {
@@ -168,12 +165,6 @@ export function WordBrowseView({
     const nonFile = meta.packMeta.optionalPacks?.non?.wordIndex ?? "word-index-non.json";
 
     const loadAll = async (): Promise<WordIndexLoadResult> => {
-      if (languageChoice === "gem-pro") {
-        return loadWordIndex(meta.info, fetch, {
-          file: meta.packMeta.wordIndex,
-          forceReload: indexAttempt > 0,
-        });
-      }
       if (languageChoice === "non") {
         return loadWordIndex(meta.info, fetch, {
           file: nonFile,
@@ -181,34 +172,10 @@ export function WordBrowseView({
           forceReload: indexAttempt > 0,
         });
       }
-      const pgmcPromise = loadWordIndex(meta.info, fetch, {
+      return loadWordIndex(meta.info, fetch, {
         file: meta.packMeta.wordIndex,
         forceReload: indexAttempt > 0,
       });
-      const nonPromise = oldNorsePack.loaded
-        ? loadWordIndex(meta.info, fetch, {
-            file: nonFile,
-            language: "non",
-            forceReload: indexAttempt > 0,
-          })
-        : Promise.resolve(null);
-      const [pgmcRes, nonRes] = await Promise.all([pgmcPromise, nonPromise]);
-      if (pgmcRes.status !== "ready") return pgmcRes;
-      const merged: WordIndexEntry[] =
-        nonRes && nonRes.status === "ready"
-          ? [...pgmcRes.data.entries, ...nonRes.data.entries]
-          : pgmcRes.data.entries;
-      return {
-        status: "ready",
-        data: {
-          format: 1,
-          language: "both",
-          lexiconRelease: pgmcRes.data.lexiconRelease,
-          inscriptionsRelease: pgmcRes.data.inscriptionsRelease,
-          count: merged.length,
-          entries: merged,
-        },
-      };
     };
 
     void loadAll().then((result) => {
@@ -662,7 +629,6 @@ export function WordBrowseView({
                       >
                         {chunk.map((entry) => {
                           const label = labelForFlag(entry.attested);
-                          const entryLang = languageForEntryId(entry.id);
                           return (
                             <li key={entry.id} className="word-row">
                               <Link
@@ -672,14 +638,7 @@ export function WordBrowseView({
                               >
                                 {renderLemma(entry.lemma, label)}
                               </Link>
-                              <span className="word-row-gloss">
-                                {languageChoice === "both" && entryLang && (
-                                  <>
-                                    <LanguageBadge language={entryLang} compact />{" "}
-                                  </>
-                                )}
-                                {entry.gloss}
-                              </span>
+                              <span className="word-row-gloss">{entry.gloss}</span>
                               {entry.attested && (
                                 <span className="word-row-badge">
                                   <LabelPill label={ATTESTED_LABEL} showInscriptions={false} />
