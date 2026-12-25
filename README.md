@@ -33,7 +33,7 @@ Open the localhost URL printed by Vite.
 
 - `npm run check-prereqs`: check Node, Rust, `wasm32-unknown-unknown`, and `wasm-bindgen-cli`
 - `npm run wasm`: compile `wurda/wasm` for `web` and `nodejs` into `src/wasm/pkg/`
-- `npm run fetch-pack`: download and verify both the signed `2026.10.01-2` lexicon release and the signed `2026.12.20-1` inscriptions release (packs, manifests, and `.minisig` files) into `public/packs/`. Until signed Old Norse, Gothic and Old English releases exist, pass `--non-pack <path>`, `--got-pack <path>` and `--ang-pack <path>` (or set `WURDA_NON_PREVIEW_PACK` and `WURDA_GOT_PREVIEW_PACK`) to add local preview packs
+- `npm run fetch-pack`: download and verify both the signed `2026.10.01-2` lexicon release and the signed `2026.12.20-1` inscriptions release (packs, manifests, and `.minisig` files) into `public/packs/`. Until signed Old Norse, Gothic and Old English releases exist, pass `--non-pack <path>`, `--got-pack <path>` and `--ang-pack <path>` (or set `WURDA_NON_PREVIEW_PACK`, `WURDA_GOT_PREVIEW_PACK` and `WURDA_ANG_PREVIEW_PACK`), and `--ang-finds-pack <path>` for the Old English inscriptions, to add local preview packs
 - `npm run build-index`: build the gitignored `public/packs/word-index.json` from the open packs in `public/packs/` by walking base headword prefixes with the Node wasm build (fails if the entry count does not match the pack)
 - `npm run fixture-pack`: build the offline test fixture lexicon pack (`fixture.wpk`), inscriptions pack (`fixture-inscriptions.wpk`), and matching `word-index.json` into `public/packs/`
 - `npm run generate-notices`: regenerate `THIRD_PARTY_NOTICES.md` and `src/generated/notices.json` from the Cargo and npm lockfiles

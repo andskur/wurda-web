@@ -11,6 +11,10 @@ const DOCS_URL = "https://andskur.com/wurda/";
 const ISSUES_URL = "https://github.com/andskur/wurda-web/issues";
 const LEXICON_RELEASE_URL = `https://github.com/${config.dataRelease.repo}/releases/tag/${config.dataRelease.tag}`;
 const INSCRIPTIONS_RELEASE_URL = `https://github.com/${config.inscriptionsRelease.repo}/releases/tag/${config.inscriptionsRelease.tag}`;
+const OLD_ENGLISH_FINDS = config.oldEnglishInscriptionsRelease as {
+  repo: string;
+  tag: string;
+} | null;
 const CONTINENTAL_RELEASE_URL = config.continentalInscriptionsRelease
   ? `https://github.com/${config.continentalInscriptionsRelease.repo}/releases/tag/${config.continentalInscriptionsRelease.tag}`
   : null;
@@ -101,6 +105,18 @@ export function AboutView() {
               {config.continentalInscriptionsRelease.tag}):{" "}
               <a href={CONTINENTAL_RELEASE_URL} target="_blank" rel="noreferrer">
                 {config.continentalInscriptionsRelease.repo}
+              </a>
+            </li>
+          )}
+          {OLD_ENGLISH_FINDS && (
+            <li>
+              Inscriptions data release, Old English finds ({OLD_ENGLISH_FINDS.tag}):{" "}
+              <a
+                href={`https://github.com/${OLD_ENGLISH_FINDS.repo}/releases/tag/${OLD_ENGLISH_FINDS.tag}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {OLD_ENGLISH_FINDS.repo}
               </a>
             </li>
           )}

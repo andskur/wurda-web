@@ -327,7 +327,7 @@ function buildNoticesData(wurdaDir) {
         license: "CC BY-SA 4.0",
         licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
         notice:
-          "The continental inscriptions pack (Germany and neighbours) is derived from RunesDB.de find data (merged_lido.xml, Zenodo record 17531311, published 2025-11-05) and is licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
+          "The inscriptions packs for Germany and neighbours and for the Old English finds are derived from RunesDB.de find data (merged_lido.xml, Zenodo record 17531311, published 2025-11-05) and are licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
       },
       {
         name: "English Wiktionary via kaikki.org (wiktextract)",

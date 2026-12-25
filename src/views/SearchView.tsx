@@ -105,11 +105,13 @@ function primaryGloss(entry: EntryDetail): string {
 function SearchForm({
   initial,
   disabled,
+  hasCarvedWords,
   hasInscriptions,
   onSubmit,
 }: {
   initial: SearchQueryState;
   disabled: boolean;
+  hasCarvedWords: boolean;
   hasInscriptions: boolean;
   onSubmit: (next: SearchQueryState) => void;
 }) {
@@ -173,7 +175,7 @@ function SearchForm({
             <span>Allow typos</span>
           </label>
 
-          {languageSettings(initial.lang)?.hasCarvedWords && (
+          {hasCarvedWords && (
             <label className={hasInscriptions ? "typo-toggle" : "typo-toggle typo-toggle-disabled"}>
               <input
                 type="checkbox"
@@ -281,7 +283,8 @@ export function SearchView() {
         ? [meta.info.inscriptions_pack]
         : [];
   const inscriptionsSources = inscriptionsPacks.map((p) => p.source);
-  const hasInscriptions = inscriptionsPacks.length > 0;
+  const carvedIn = languageSettings(effectiveLang)?.carvedIn ?? [];
+  const hasInscriptions = inscriptionsPacks.some((p) => carvedIn.includes(p.corpus_id ?? "scandinavia"));
   const shouldSearch = Boolean(trimmedQuery) || activeQuery.attestedOnly;
   // Downloads the dictionary when the page or its URL asks for another language.
   const waitingPack = useRequiredLanguages([effectiveLang]);
@@ -555,6 +558,7 @@ export function SearchView() {
         key={formKey}
         initial={activeQuery}
         disabled={status !== "ready"}
+        hasCarvedWords={carvedIn.length > 0}
         hasInscriptions={hasInscriptions}
         onSubmit={(next) => {
           setSearchParams(toSearchParams(next));

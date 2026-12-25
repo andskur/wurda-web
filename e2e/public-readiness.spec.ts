@@ -118,6 +118,9 @@ test("tampered inscriptions pack opens without inscriptions and shows notice", a
     await route.fulfill({ response: res, body: buf });
   });
 
+  // An unsigned preview pack has no signature that could fail.
+  await page.route(/\/packs\/preview-.*inscriptions-.*\.wpk$/, (route) => route.fulfill({ status: 404 }));
+
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/);
   await expect(page.getByRole("status").filter({ hasText: /inscriptions/i })).toContainText(

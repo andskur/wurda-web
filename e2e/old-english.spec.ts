@@ -120,3 +120,32 @@ test("full pack: Old English words of Wiktionary and of Clark Hall alone", async
   });
   await expect(page.locator("main")).toContainText("cyningas");
 });
+
+test("the Old English finds are a corpus of their own, linked to the dictionary", async ({ page }) => {
+  test.skip(!FULL_PACK, "requires WURDA_FULL_PACK=1");
+  await page.goto("/inscriptions");
+  await expect(page.locator(".inscriptions-count")).toContainText("Showing", { timeout: 30_000 });
+  const finds = page.getByRole("button", { name: "Old English finds", exact: true });
+  test.skip((await finds.count()) === 0, "requires the pack of the Old English finds");
+  await finds.click();
+  await expect(page.locator(".inscriptions-count")).toContainText("Showing 93 of 522");
+  const list = page.getByLabel("Inscriptions list");
+  await expect(list).toContainText("RunesDB.de");
+  await expect(list).not.toContainText("Uppsala");
+
+  await page.goto("/inscription/oe-gb-52");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("OE-GB-52", { timeout: 30_000 });
+  await expect(page.getByLabel("Inscription text")).toContainText("ᛒᛠᚷᚾᚩᚦ");
+  const linked = page.getByLabel("Linked words");
+  await expect(linked).toContainText("RunesDB.de");
+
+  // The word page downloads the Old English dictionary and shows the find.
+  await page.goto("/entry/ang%2Ffisc-1");
+  const attested = page.getByLabel("Attested in");
+  await expect(attested).toContainText("OE-F-3", { timeout: 30_000 });
+  await expect(attested).toContainText("RunesDB.de");
+
+  await page.goto("/?lang=ang&attested=1");
+  const results = page.getByRole("region", { name: "Search results" });
+  await expect(results).toContainText("Bēagnōþ", { timeout: 30_000 });
+});

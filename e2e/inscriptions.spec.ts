@@ -145,7 +145,9 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
 
   const rows = page.getByLabel("Inscriptions list").locator("tbody tr");
   if (FULL_PACK) {
-    await expect(rows).toHaveCount(429);
+    // 93 more when the preview pack of the Old English finds is attached.
+    await expect(rows.first()).toBeVisible();
+    expect([429, 522]).toContain(await rows.count());
   } else {
     const count = await rows.count();
     expect(count).toBeGreaterThanOrEqual(2);

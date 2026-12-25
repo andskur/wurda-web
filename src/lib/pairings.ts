@@ -27,8 +27,8 @@ export interface LanguageSettings {
   badgeClass: string;
   /** Names, alliteration, rhyme and metre. */
   hasProsody: boolean;
-  /** Inscriptions are linked to words of this language, so "Attested only" can filter. */
-  hasCarvedWords: boolean;
+  /** Inscription corpora with links to words of this language, for "Attested only". */
+  carvedIn: readonly string[];
   /** Letters that a common keyboard does not have. */
   specialChars: readonly string[];
   /** One short fact beside the offer to download the dictionary. */
@@ -43,7 +43,7 @@ const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
     article: "a",
     badgeClass: "lang-badge-pgmc",
     hasProsody: true,
-    hasCarvedWords: true,
+    carvedIn: ["scandinavia", "continental"],
     specialChars: [],
     offerNote: null,
   },
@@ -54,7 +54,7 @@ const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
     article: "an",
     badgeClass: "lang-badge-non",
     hasProsody: true,
-    hasCarvedWords: true,
+    carvedIn: ["scandinavia"],
     specialChars: ["þ", "ð", "æ", "ø", "œ", "ǫ", "á", "é", "í", "ó", "ú", "ý"],
     offerNote: "Younger Futhark in three variants",
   },
@@ -65,7 +65,7 @@ const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
     article: "a",
     badgeClass: "lang-badge-got",
     hasProsody: false,
-    hasCarvedWords: false,
+    carvedIn: [],
     specialChars: ["þ", "ƕ", "ē", "ō", "ū"],
     offerNote: "Gothic alphabet, with verses from the Gothic Bible",
   },
@@ -76,7 +76,7 @@ const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
     article: "an",
     badgeClass: "lang-badge-ang",
     hasProsody: true,
-    hasCarvedWords: false,
+    carvedIn: ["old-english"],
     specialChars: ["þ", "ð", "æ", "ǣ", "ā", "ē", "ī", "ō", "ū", "ȳ", "ċ", "ġ"],
     offerNote: "Anglo-Saxon runes, with Clark Hall's dictionary",
   },

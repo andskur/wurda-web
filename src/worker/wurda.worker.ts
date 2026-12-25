@@ -241,6 +241,7 @@ function inscriptionsPackLabel(meta: InscriptionsPackMeta): string {
   if (meta.label) return meta.label;
   if (meta.corpus === "continental") return "Germany and neighbours";
   if (meta.corpus === "scandinavia") return "Scandinavia";
+  if (meta.corpus === "old-english") return "Old English finds";
   return meta.file;
 }
 

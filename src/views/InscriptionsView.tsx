@@ -15,7 +15,13 @@ import "../styles/inscriptions.css";
 import type { InscriptionsListResult, InscriptionSummary } from "../wasm/pkg/web/types";
 
 type SortMode = "signature" | "dating";
-type CorpusFilter = "all" | "scandinavia" | "continental";
+
+const CORPUS_LABELS: Readonly<Record<string, string>> = {
+  scandinavia: "Scandinavia",
+  continental: "Germany and neighbours",
+  "old-english": "Old English finds",
+};
+
 
 const NATURAL_COLLATOR = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
@@ -29,7 +35,7 @@ function compareByDating(a: InscriptionSummary, b: InscriptionSummary): number {
   return NATURAL_COLLATOR.compare(a.signum, b.signum);
 }
 
-function recordCorpus(ins: InscriptionSummary): "scandinavia" | "continental" | string {
+function recordCorpus(ins: InscriptionSummary): string {
   if (ins.corpus) return ins.corpus;
   const db = ins.source?.database?.toLowerCase() ?? "";
   if (db.includes("runesdb")) return "continental";
@@ -52,7 +58,7 @@ export function InscriptionsView() {
   const [data, setData] = useState<InscriptionsListResult | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
 
-  const [corpus, setCorpus] = useState<CorpusFilter>("all");
+  const [corpus, setCorpus] = useState("all");
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("");
   const [objectType, setObjectType] = useState("");
@@ -93,7 +99,8 @@ export function InscriptionsView() {
     for (const ins of data.inscriptions) {
       set.add(recordCorpus(ins));
     }
-    return Array.from(set);
+    const known = Object.keys(CORPUS_LABELS).filter((c) => set.delete(c));
+    return [...known, ...set];
   }, [data]);
 
   const corpusScoped = useMemo(() => {
@@ -198,7 +205,9 @@ export function InscriptionsView() {
       <header className="inscriptions-header">
         <h1 className="inscriptions-title">Inscriptions</h1>
         <p className="inscriptions-sub">
-          Browse early runic inscriptions from Scandinavia, Germany, and neighbouring regions.
+          {availableCorpora.includes("old-english")
+            ? "Browse runic inscriptions from Scandinavia, Germany, and neighbouring regions, and Old English finds."
+            : "Browse early runic inscriptions from Scandinavia, Germany, and neighbouring regions."}
         </p>
       </header>
 
@@ -209,13 +218,7 @@ export function InscriptionsView() {
       <section className="card inscriptions-controls" aria-label="Filter inscriptions">
         {availableCorpora.length > 1 && (
           <div className="inscriptions-corpus-tabs" role="group" aria-label="Region">
-            {(
-              [
-                ["all", "All"],
-                ["scandinavia", "Scandinavia"],
-                ["continental", "Germany and neighbours"],
-              ] as const
-            ).map(([value, label]) => (
+            {["all", ...availableCorpora].map((value) => (
               <button
                 key={value}
                 type="button"
@@ -230,7 +233,7 @@ export function InscriptionsView() {
                   setCountry("");
                 }}
               >
-                {label}
+                {value === "all" ? "All" : (CORPUS_LABELS[value] ?? value)}
               </button>
             ))}
           </div>

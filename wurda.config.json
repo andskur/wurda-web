@@ -1,7 +1,7 @@
 {
   "siteUrl": "https://app.wurda.net",
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "7cba418a67f8a6c55771872495ca9475b0465eb8",
+  "wurdaSha": "92b48f5ee639a265929570e675331cffb5c50206",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
@@ -20,6 +20,7 @@
   "gothicDataRelease": null,
   "oldEnglishStageNote": "OLD-ENGLISH-STAGE-DEP: pin released wurda and signed oldEnglishDataRelease before merging to main",
   "oldEnglishDataRelease": null,
+  "oldEnglishInscriptionsRelease": null,
   "inscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions",
     "tag": "2026.12.20-1",

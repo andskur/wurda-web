@@ -34,14 +34,21 @@ function formatEntryLabel(detail: EntryDetail): string {
   return displayLemma(detail.lemma, detail.label);
 }
 
+const NO_RUNES_REASONS: Readonly<Record<string, string>> = {
+  contains_latin_letters: "this line is in Latin letters.",
+  frisian_or_non_elder_futhark_runes: "this line has runes that are not in the Elder Futhark.",
+  letter_without_rune: "the reading has a letter with no known rune.",
+  no_certain_runes: "no rune is read with certainty.",
+};
+
 function formatRunesBasisNote(
   runes: string | null | undefined,
   basis: string | null | undefined,
   reason: string | null | undefined,
 ): string | null {
   if (!runes) {
-    if (reason) return `No runes rendered: ${reason}`;
-    return null;
+    if (!reason) return null;
+    return `No runes rendered: ${NO_RUNES_REASONS[reason] ?? reason}`;
   }
   if (basis === "rendering_of_reading") {
     return "Runes are a rendering of the reading, not a drawing of the object.";

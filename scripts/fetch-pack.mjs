@@ -9,7 +9,8 @@
 // `--non-pack <path>`, `--got-pack <path>` or `--ang-pack <path>` (or set
 // `WURDA_NON_PREVIEW_PACK`, `WURDA_GOT_PREVIEW_PACK` or `WURDA_ANG_PREVIEW_PACK`) to
 // attach an unsigned preview `.wpk` under `optionalPacks` (accepted only when built with
-// `WURDA_FIXTURE_BUILD=1`).
+// `WURDA_FIXTURE_BUILD=1`). `--ang-finds-pack <path>` (`WURDA_ANG_FINDS_PREVIEW_PACK`) does the
+// same for the inscriptions pack of the Old English finds.
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -42,7 +43,7 @@ function previewPackPath(language) {
   const flag = process.argv.indexOf(`--${language}-pack`);
   return (
     (flag > 0 && process.argv[flag + 1]) ||
-    process.env[`WURDA_${language.toUpperCase()}_PREVIEW_PACK`] ||
+    process.env[`WURDA_${language.toUpperCase().replaceAll("-", "_")}_PREVIEW_PACK`] ||
     null
   );
 }
@@ -173,6 +174,17 @@ if (config.continentalInscriptionsRelease) {
     ),
   });
 }
+if (config.oldEnglishInscriptionsRelease) {
+  inscriptionsReleases.push({
+    corpus: "old-english",
+    label: "Old English finds",
+    release: await fetchAndVerify(
+      "Inscriptions (Old English finds)",
+      config.oldEnglishInscriptionsRelease,
+      INSCRIPTIONS_MAGIC,
+    ),
+  });
+}
 const optionalReleases = [];
 for (const dictionary of OPTIONAL_DICTIONARIES) {
   const signed = dictionary.release
@@ -198,6 +210,28 @@ const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) 
   version: release.verification.data_version,
   size: release.bytes.byteLength,
 }));
+
+const findsPath = previewPackPath("ang-finds");
+if (findsPath && !config.oldEnglishInscriptionsRelease) {
+  const absPath = path.resolve(rootDir, findsPath);
+  const bytes = new Uint8Array(fs.readFileSync(absPath));
+  if (!hasMagic(bytes, INSCRIPTIONS_MAGIC)) {
+    console.error(`${absPath} is not an inscriptions pack.`);
+    process.exit(1);
+  }
+  const file = `preview-${path.basename(absPath)}`;
+  writeAtomic(path.join(outDir, file), bytes);
+  inscriptionsPacks.push({
+    corpus: "old-english",
+    label: "Old English finds",
+    file,
+    version: "preview",
+    size: bytes.byteLength,
+  });
+  console.log(
+    `Attached UNSIGNED Old English finds pack ${file} (${bytes.byteLength} bytes). Only WURDA_FIXTURE_BUILD=1 will open it.`,
+  );
+}
 
 function attachPreview(language, label, packPath) {
   const absPath = path.resolve(rootDir, packPath);
