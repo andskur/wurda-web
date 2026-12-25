@@ -6,6 +6,7 @@ import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useDraft } from "../context/DraftContext";
+import { compareSlotRank } from "../lib/draft";
 import { useLanguage } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
@@ -58,14 +59,6 @@ const CASE_ROWS = [
 interface ResolvedCompareForm {
   slot: string;
   runicText: string | null;
-}
-
-function compareSlotRank(slot: string): number {
-  let rank = 0;
-  if (slot.includes("Number=Sing")) rank += 4;
-  if (slot.includes("Definite=Ind")) rank += 2;
-  if (slot.includes("Strength=Strong")) rank += 1;
-  return rank;
 }
 
 export function CompareView() {

@@ -154,6 +154,29 @@ describe("inscriptionsFormat", () => {
     expect(formatDatingEn("§A=U 375/400-560/570 (Imer 2007), §B=V")).toBe(
       "§A: Proto-Norse period, 375/400\u2013560/570 (Imer 2007), §B: Viking Age",
     );
+    expect(formatDatingEn("M ca 1200 eller lite senare")).toBe(
+      "Medieval period, ca 1200 or slightly later",
+    );
+    expect(formatDatingEn("M 1100-talets mitt")).toBe("Medieval period, mid-1100s");
+    expect(
+      formatDatingEn("M 1200-talets mitt eller något tidigare (stratigr.) (Fv 1972:98)"),
+    ).toBe("Medieval period, mid-1200s or somewhat earlier (stratigraphic) (Fv 1972:98)");
+    expect(formatDatingEn("M 16 juli 1345")).toBe("Medieval period, 16 July 1345");
+    expect(formatDatingEn("M början av 1100-t")).toBe("Medieval period, early 1100s");
+    expect(formatDatingEn("M, funnet i ett 1300-talslager")).toBe(
+      "Medieval period, found in a 1300s layer",
+    );
+    expect(formatDatingEn("V/M 1000-1200-tal")).toBe(
+      "Viking Age or medieval period, 1000s\u20131200s",
+    );
+    expect(formatDatingEn("V kristen efter-Jelling")).toBe("Viking Age, Christian after Jelling");
+    expect(formatDatingEn("V för-Jelling")).toBe("Viking Age, pre-Jelling");
+    expect(formatDatingEn("M går ej att tidfästa närmare")).toBe(
+      "Medieval period, cannot be dated more closely",
+    );
+    expect(formatDatingEn("V 990-1003 (myntet) 1000-1050 (runinskriften) (Imer 2007)")).toBe(
+      "Viking Age, 990\u20131003 (coin) 1000\u20131050 (runic inscription) (Imer 2007)",
+    );
   });
 
   it("formats reading labels, English-only object/material, and inscription links", () => {

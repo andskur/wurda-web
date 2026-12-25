@@ -28,7 +28,10 @@ function touchAsset(packsDir: string, stem: string, extra?: Partial<DeployPackAs
   return asset;
 }
 
-function makeDeployTree(mutateMeta?: (meta: DeployPackMeta, packsDir: string) => void): string {
+function makeDeployTree(
+  mutateMeta?: (meta: DeployPackMeta, packsDir: string) => void,
+  mutateConfig?: (config: Record<string, unknown>) => void,
+): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "wurda-deploy-guard-"));
   tempDirs.push(root);
   const packsDir = path.join(root, "public/packs");
@@ -55,8 +58,8 @@ function makeDeployTree(mutateMeta?: (meta: DeployPackMeta, packsDir: string) =>
         language: "non",
         ...non,
         wordIndex: "word-index-non.json",
-        inscriptionsPacks: [va, got],
-        deferredInscriptionsPacks: [med],
+        inscriptionsPacks: [{ ...va }, { ...got }],
+        deferredInscriptionsPacks: [{ ...med }],
       },
       "gmq-ogt": {
         language: "gmq-ogt",
@@ -70,20 +73,46 @@ function makeDeployTree(mutateMeta?: (meta: DeployPackMeta, packsDir: string) =>
     mutateMeta(meta, packsDir);
   }
 
-  fs.writeFileSync(
-    path.join(root, "wurda.config.json"),
-    JSON.stringify({
-      siteUrl: "https://app.wurda.net",
-      inscriptionsRelease: { tag: "2026.12.20-1" },
-      oldNorseDataRelease: {
-        pack: non.file,
-        packSig: non.packSig,
-        manifest: non.manifest,
-        manifestSig: non.manifestSig,
-      },
-    }),
-    "utf8",
-  );
+  const config: Record<string, unknown> = {
+    siteUrl: "https://app.wurda.net",
+    inscriptionsRelease: { tag: "2026.12.20-1" },
+    oldNorseDataRelease: {
+      pack: non.file,
+      packSig: non.packSig,
+      manifest: non.manifest,
+      manifestSig: non.manifestSig,
+    },
+    oldGutnishDataRelease: {
+      pack: ogt.file,
+      packSig: ogt.packSig,
+      manifest: ogt.manifest,
+      manifestSig: ogt.manifestSig,
+    },
+    vikingInscriptionsRelease: {
+      pack: va.file,
+      packSig: va.packSig,
+      manifest: va.manifest,
+      manifestSig: va.manifestSig,
+    },
+    medievalInscriptionsRelease: {
+      pack: med.file,
+      packSig: med.packSig,
+      manifest: med.manifest,
+      manifestSig: med.manifestSig,
+    },
+    gotlandInscriptionsRelease: {
+      pack: got.file,
+      packSig: got.packSig,
+      manifest: got.manifest,
+      manifestSig: got.manifestSig,
+    },
+  };
+
+  if (mutateConfig) {
+    mutateConfig(config);
+  }
+
+  fs.writeFileSync(path.join(root, "wurda.config.json"), JSON.stringify(config), "utf8");
   fs.writeFileSync(path.join(packsDir, "pack-meta.json"), JSON.stringify(meta), "utf8");
   return root;
 }
@@ -106,6 +135,108 @@ describe("validateDeployPacksFromDir", () => {
     expect(() => validateDeployPacksFromDir(root, true)).toThrow(/WURDA_FIXTURE_BUILD=1/);
   });
 
+  for (const [label, configKey, removeFromMeta] of [
+    [
+      "Old Norse",
+      "oldNorseDataRelease",
+      (meta: DeployPackMeta) => {
+        delete meta.optionalPacks!.non;
+      },
+    ],
+    [
+      "Old Gutnish",
+      "oldGutnishDataRelease",
+      (meta: DeployPackMeta) => {
+        delete meta.optionalPacks!["gmq-ogt"];
+      },
+    ],
+    [
+      "Viking Age inscriptions",
+      "vikingInscriptionsRelease",
+      (meta: DeployPackMeta) => {
+        meta.optionalPacks!.non.inscriptionsPacks = meta.optionalPacks!.non.inscriptionsPacks!.filter(
+          (ins) => ins.corpus !== "viking-age",
+        );
+      },
+    ],
+    [
+      "medieval inscriptions",
+      "medievalInscriptionsRelease",
+      (meta: DeployPackMeta) => {
+        meta.optionalPacks!.non.deferredInscriptionsPacks =
+          meta.optionalPacks!.non.deferredInscriptionsPacks!.filter(
+            (ins) => ins.corpus !== "medieval",
+          );
+      },
+    ],
+    [
+      "Gotland medieval inscriptions",
+      "gotlandInscriptionsRelease",
+      (meta: DeployPackMeta) => {
+        meta.optionalPacks!.non.inscriptionsPacks = meta.optionalPacks!.non.inscriptionsPacks!.filter(
+          (ins) => ins.corpus !== "gotland-medieval",
+        );
+      },
+    ],
+  ] as const) {
+    it(`refuses missing ${label} config entry`, () => {
+      const root = makeDeployTree(undefined, (cfg) => {
+        cfg[configKey] = null;
+      });
+      expect(() => validateDeployPacksFromDir(root, false)).toThrow(/signed and pinned/i);
+    });
+
+    it(`refuses missing ${label} pack in pack-meta.json`, () => {
+      const root = makeDeployTree((meta) => removeFromMeta(meta));
+      expect(() => validateDeployPacksFromDir(root, false)).toThrow(/signed and pinned/i);
+    });
+  }
+
+  for (const [label, makeUnsigned] of [
+    [
+      "Old Norse",
+      (meta: DeployPackMeta) => {
+        delete meta.optionalPacks!.non.packSig;
+      },
+    ],
+    [
+      "Old Gutnish",
+      (meta: DeployPackMeta) => {
+        delete meta.optionalPacks!["gmq-ogt"].packSig;
+      },
+    ],
+    [
+      "Viking Age inscriptions",
+      (meta: DeployPackMeta) => {
+        const va = meta.optionalPacks!.non.inscriptionsPacks!.find((p) => p.corpus === "viking-age")!;
+        delete va.packSig;
+      },
+    ],
+    [
+      "medieval inscriptions",
+      (meta: DeployPackMeta) => {
+        const med = meta.optionalPacks!.non.deferredInscriptionsPacks!.find(
+          (p) => p.corpus === "medieval",
+        )!;
+        delete med.packSig;
+      },
+    ],
+    [
+      "Gotland medieval inscriptions",
+      (meta: DeployPackMeta) => {
+        const got = meta.optionalPacks!.non.inscriptionsPacks!.find(
+          (p) => p.corpus === "gotland-medieval",
+        )!;
+        delete got.packSig;
+      },
+    ],
+  ] as const) {
+    it(`refuses unsigned ${label} pack`, () => {
+      const root = makeDeployTree(makeUnsigned);
+      expect(() => validateDeployPacksFromDir(root, false)).toThrow(/signed assets/i);
+    });
+  }
+
   it("refuses a preview Old Norse pack", () => {
     const root = makeDeployTree((meta, packsDir) => {
       const prev = touchAsset(packsDir, "non-preview-2026.12.25-3");
@@ -122,17 +253,31 @@ describe("validateDeployPacksFromDir", () => {
     expect(() => validateDeployPacksFromDir(root, false)).toThrow(/non-release/i);
   });
 
+  it("refuses a preview Viking Age pack", () => {
+    const root = makeDeployTree((meta, packsDir) => {
+      const prev = touchAsset(packsDir, "viking-age-preview-2026.12.25-3", {
+        corpus: "viking-age",
+      });
+      meta.optionalPacks!.non.inscriptionsPacks = meta.optionalPacks!.non.inscriptionsPacks!.map(
+        (p) => (p.corpus === "viking-age" ? prev : p),
+      );
+    });
+    expect(() => validateDeployPacksFromDir(root, false)).toThrow(/non-release/i);
+  });
+
   it("refuses a preview Gotland pack in inscriptionsPacks", () => {
     const root = makeDeployTree((meta, packsDir) => {
       const prev = touchAsset(packsDir, "gotland-preview-2026.12.25-3", {
         corpus: "gotland-medieval",
       });
-      meta.optionalPacks!.non.inscriptionsPacks!.push(prev);
+      meta.optionalPacks!.non.inscriptionsPacks = meta.optionalPacks!.non.inscriptionsPacks!.map(
+        (p) => (p.corpus === "gotland-medieval" ? prev : p),
+      );
     });
     expect(() => validateDeployPacksFromDir(root, false)).toThrow(/non-release/i);
   });
 
-  it("refuses a preview deferred inscriptions pack", () => {
+  it("refuses a preview deferred medieval inscriptions pack", () => {
     const root = makeDeployTree((meta, packsDir) => {
       const prev = touchAsset(packsDir, "medieval-preview-2026.12.25-3", { corpus: "medieval" });
       meta.optionalPacks!.non.deferredInscriptionsPacks = [prev];

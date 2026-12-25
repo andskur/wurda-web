@@ -21,7 +21,6 @@ import {
   buildDraftStaveGroups,
   countRunesWithoutSeparators,
   draftItemText,
-  draftItemWriteArgs,
   draftSeparatorChar,
   findSharedInscriptions,
   formatDraftTransliteration,
@@ -40,6 +39,7 @@ import {
   buildWriteRequest,
 } from "../lib/requests";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
+import { resolveDraftItemForWrite } from "../lib/draftResolve";
 import "../styles/draft.css";
 import type {
   AttestsResult,
@@ -92,12 +92,22 @@ export function DraftView() {
     deleteDraft,
     restoreDraft,
   } = useDraft();
-  const { loadOldNorse, oldNorsePack } = useLanguage();
+  const { loadOldNorse, oldNorsePack, oldNorseState } = useLanguage();
 
   const pairing = activeDraft.pairing ?? PGMC_PAIRING;
   const draftLanguage = languageForPairing(pairing) ?? "gem-pro";
+  const hasNonItem =
+    draftLanguage === "non" ||
+    activeDraft.items.some((item) => item.kind === "entry" && item.entryId.startsWith("non/"));
+  const needsOldNorse = hasNonItem && !oldNorsePack.loaded;
   const staveless = isStavelessPairing(pairing);
   const pairingOptions = useMemo(() => buildPairingOptions(meta), [meta]);
+
+  useEffect(() => {
+    if (!needsOldNorse || status !== "ready" || !oldNorsePack.available) return;
+    if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
+    void loadOldNorse();
+  }, [needsOldNorse, status, oldNorsePack.available, oldNorseState.status, loadOldNorse]);
 
   const [dictQuery, setDictQuery] = useState("");
   const [dictHits, setDictHits] = useState<SearchHit[]>([]);
@@ -172,20 +182,37 @@ export function DraftView() {
 
   // Compute runes and stave for every item in the active draft.
   const itemsSignature = useMemo(
-    () => activeDraft.items.map((item) => `${item.id}:${draftItemText(item)}`).join("|"),
+    () =>
+      activeDraft.items
+        .map((item) =>
+          item.kind === "entry"
+            ? `${item.id}:${item.form}:${item.slot ?? ""}:${item.runicText ?? ""}`
+            : `${item.id}:${item.text}`,
+        )
+        .join("|"),
     [activeDraft.items],
   );
 
   useEffect(() => {
     if (status !== "ready" || !client || activeDraft.items.length === 0) return;
+    if (hasNonItem && oldNorsePack.available && !oldNorsePack.loaded) return;
     let active = true;
 
     async function computeItems() {
       const updates: Record<string, ItemEnrichment> = {};
+      const paradigmCache = new Map<string, ParadigmResult | null>();
       await Promise.all(
         activeDraft.items.map(async (item) => {
           const text = draftItemText(item);
-          const args = draftItemWriteArgs(item);
+          const { args, resolved } = await resolveDraftItemForWrite(
+            client!,
+            item,
+            pairing,
+            paradigmCache,
+          );
+          if (active && resolved && item.kind === "entry") {
+            updateItemForm(item.id, item.form, resolved.slot, resolved.runicText);
+          }
           const key = `${item.id}:${text}`;
           let runes: string | null = null;
           let stave: StaveInfo | null = null;
@@ -231,7 +258,18 @@ export function DraftView() {
     return () => {
       active = false;
     };
-  }, [status, client, pairing, draftLanguage, activeDraft.items, itemsSignature]);
+  }, [
+    status,
+    client,
+    pairing,
+    draftLanguage,
+    activeDraft.items,
+    itemsSignature,
+    updateItemForm,
+    hasNonItem,
+    oldNorsePack.available,
+    oldNorsePack.loaded,
+  ]);
 
   // Fetch entry detail, paradigm forms, and accepted attestations for dictionary items.
   const uniqueEntryIds = useMemo(() => {
@@ -279,7 +317,7 @@ export function DraftView() {
     return () => {
       active = false;
     };
-  }, [status, client, uniqueEntryIds, entryMeta]);
+  }, [status, client, uniqueEntryIds, entryMeta, oldNorsePack.loaded]);
 
   async function handleAddFreeWord(event: FormEvent) {
     event.preventDefault();

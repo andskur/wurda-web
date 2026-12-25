@@ -9,7 +9,9 @@ import {
   findSharedInscriptions,
   formatDraftTransliteration,
   groupDraftIntoLines,
+  MEDIEVAL_PAIRING_ID,
   moveDraftItem,
+  needsRunicResolution,
   removeDraftItem,
   replaceDraftItem,
   toggleDraftLineBreak,
@@ -171,5 +173,79 @@ describe("draft model", () => {
         lineBreakAfter: false,
       }),
     ).toEqual({ textOrId: "ulfar" });
+
+    // Under medieval runes, write uses entryId + slot or plain form (never Younger Futhark runicText).
+    expect(
+      draftItemWriteArgs(
+        {
+          id: "5",
+          kind: "entry",
+          entryId: "non/ulfr-1",
+          form: "ulfr",
+          runicText: "ulfʀ",
+          slot: "Case=Nom|Definite=Ind|Number=Sing",
+          lineBreakAfter: false,
+        },
+        MEDIEVAL_PAIRING_ID,
+      ),
+    ).toEqual({ textOrId: "non/ulfr-1", slot: "Case=Nom|Definite=Ind|Number=Sing" });
+  });
+
+  it("flags Old Norse draft items saved without runicText and without a paradigm slot", () => {
+    expect(
+      needsRunicResolution({
+        id: "1",
+        kind: "entry",
+        entryId: "non/ulfr-1",
+        form: "ulfr",
+        runicText: null,
+        slot: "nominative",
+        lineBreakAfter: false,
+      }),
+    ).toBe(true);
+    expect(
+      needsRunicResolution({
+        id: "2",
+        kind: "entry",
+        entryId: "non/ulfr-1",
+        form: "ulfr",
+        runicText: "ulfʀ",
+        slot: "nominative",
+        lineBreakAfter: false,
+      }),
+    ).toBe(false);
+    expect(
+      needsRunicResolution({
+        id: "3",
+        kind: "entry",
+        entryId: "non/ulfr-1",
+        form: "ulfr",
+        runicText: null,
+        slot: "Case=Nom|Definite=Ind|Number=Sing",
+        lineBreakAfter: false,
+      }),
+    ).toBe(false);
+    expect(
+      needsRunicResolution({
+        id: "4",
+        kind: "entry",
+        entryId: "non/ulfr-1",
+        form: "ulfr",
+        runicText: null,
+        slot: null,
+        lineBreakAfter: false,
+      }),
+    ).toBe(false);
+    expect(
+      needsRunicResolution({
+        id: "5",
+        kind: "entry",
+        entryId: "gem-pro/wulfaz-1",
+        form: "wulfaz",
+        runicText: null,
+        slot: "nominative",
+        lineBreakAfter: false,
+      }),
+    ).toBe(false);
   });
 });

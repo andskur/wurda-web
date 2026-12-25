@@ -28,14 +28,36 @@ export interface DeployPackMeta {
   optionalPacks?: Record<string, DeployOptionalPackMeta>;
 }
 
+export interface DeployReleaseEntry {
+  pack?: string;
+  packSig?: string;
+  manifest?: string;
+  manifestSig?: string;
+}
+
 export interface DeployConfig {
   inscriptionsRelease?: unknown;
-  oldNorseDataRelease?: {
-    pack?: string;
-    packSig?: string;
-    manifest?: string;
-    manifestSig?: string;
-  } | null;
+  oldNorseDataRelease?: DeployReleaseEntry | null;
+  oldGutnishDataRelease?: DeployReleaseEntry | null;
+  vikingInscriptionsRelease?: DeployReleaseEntry | null;
+  medievalInscriptionsRelease?: DeployReleaseEntry | null;
+  gotlandInscriptionsRelease?: DeployReleaseEntry | null;
+}
+
+function assertSignedReleaseEntry(
+  label: string,
+  entry: DeployReleaseEntry | null | undefined,
+): void {
+  if (!entry || !entry.pack || !entry.packSig || !entry.manifest || !entry.manifestSig) {
+    throw new Error(
+      `Deploy build requires a signed and pinned ${label} release in wurda.config.json.`,
+    );
+  }
+  for (const name of [entry.pack, entry.packSig, entry.manifest, entry.manifestSig]) {
+    if (/fixture|preview/i.test(name)) {
+      throw new Error(`Deploy build refuses non-release ${label} asset "${name}".`);
+    }
+  }
 }
 
 function assertSignedPackAsset(
@@ -57,6 +79,16 @@ function assertSignedPackAsset(
       throw new Error(`Deploy build is missing required ${label} asset: public/packs/${name}`);
     }
   }
+}
+
+function findNonInscriptionPack(
+  nonMeta: DeployOptionalPackMeta,
+  corpus: string,
+): DeployPackAsset | undefined {
+  return [
+    ...(nonMeta.inscriptionsPacks ?? []),
+    ...(nonMeta.deferredInscriptionsPacks ?? []),
+  ].find((ins) => ins.corpus === corpus);
 }
 
 export function validateDeployPacksFromDir(rootDir: string, fixtureBuild: boolean): void {
@@ -97,13 +129,14 @@ export function validateDeployPacksFromDir(rootDir: string, fixtureBuild: boolea
     );
   }
 
-  const nonRel = config.oldNorseDataRelease;
+  assertSignedReleaseEntry("Old Norse", config.oldNorseDataRelease);
   const nonMeta = meta.optionalPacks?.non;
-  if (!nonRel || !nonRel.pack || !nonRel.packSig || !nonRel.manifest || !nonRel.manifestSig || !nonMeta) {
+  if (!nonMeta) {
     throw new Error(
-      "Deploy build requires a signed and pinned Old Norse release in wurda.config.json and public/packs/pack-meta.json.",
+      "Deploy build requires a signed and pinned Old Norse release in public/packs/pack-meta.json.",
     );
   }
+  assertSignedPackAsset(packsDir, "Old Norse dictionary pack", nonMeta);
   if (!nonMeta.wordIndex || !fs.existsSync(path.join(packsDir, nonMeta.wordIndex))) {
     throw new Error(
       "Deploy build requires a built Old Norse wordIndex file referenced by public/packs/pack-meta.json.",
@@ -113,6 +146,47 @@ export function validateDeployPacksFromDir(rootDir: string, fixtureBuild: boolea
     throw new Error(
       `Deploy build refuses non-release Old Norse word index "${nonMeta.wordIndex}".`,
     );
+  }
+
+  assertSignedReleaseEntry("Old Gutnish", config.oldGutnishDataRelease);
+  const ogtMeta = meta.optionalPacks?.["gmq-ogt"];
+  if (!ogtMeta) {
+    throw new Error(
+      "Deploy build requires a signed and pinned Old Gutnish release in public/packs/pack-meta.json.",
+    );
+  }
+  assertSignedPackAsset(packsDir, "Old Gutnish pack", ogtMeta);
+
+  const requiredInscriptions: ReadonlyArray<{
+    label: string;
+    corpus: string;
+    release: DeployReleaseEntry | null | undefined;
+  }> = [
+    {
+      label: "Viking Age inscriptions",
+      corpus: "viking-age",
+      release: config.vikingInscriptionsRelease,
+    },
+    {
+      label: "medieval inscriptions",
+      corpus: "medieval",
+      release: config.medievalInscriptionsRelease,
+    },
+    {
+      label: "Gotland medieval inscriptions",
+      corpus: "gotland-medieval",
+      release: config.gotlandInscriptionsRelease,
+    },
+  ];
+  for (const req of requiredInscriptions) {
+    assertSignedReleaseEntry(req.label, req.release);
+    const insMeta = findNonInscriptionPack(nonMeta, req.corpus);
+    if (!insMeta) {
+      throw new Error(
+        `Deploy build requires a signed and pinned ${req.label} pack ("${req.corpus}") in public/packs/pack-meta.json.`,
+      );
+    }
+    assertSignedPackAsset(packsDir, `${req.label} pack`, insMeta);
   }
 
   // Validate EVERY entry in optionalPacks (primary optional packs, companion packs
