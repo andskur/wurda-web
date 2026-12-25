@@ -33,8 +33,8 @@ test("shows attested badges, attested-only toggle, entry Attested in section, an
   await expect(page).toHaveURL(/attested=1/);
   const attRows = page.getByLabel("Search results").locator(".search-hit-row");
   if (FULL_PACK) {
-    await expect(page.locator(".search-summary")).toContainText("75 attested entries");
-    await expect(attRows).toHaveCount(75);
+    await expect(page.locator(".search-summary")).toContainText("78 attested entries");
+    await expect(attRows).toHaveCount(78);
   } else {
     await expect(page.locator(".search-summary")).toContainText("attested entries");
     const count = await attRows.count();
@@ -118,10 +118,16 @@ test("shows attested badges, attested-only toggle, entry Attested in section, an
 
   // 7. About page shows the loaded inscriptions pack card.
   await page.getByRole("link", { name: "About", exact: true }).click();
-  const insCard = page.getByLabel("Loaded inscriptions pack");
+  const insCard = page.getByLabel("Loaded inscriptions pack (Scandinavia)");
   await expect(insCard).toBeVisible();
   await expect(insCard).toContainText(/ODbL-1\.0 AND DbCL-1\.0/i);
   await expect(insCard).toContainText("Scandinavian Runic-text Database");
+  if (FULL_PACK) {
+    const contCard = page.getByLabel("Loaded inscriptions pack (Germany and neighbours)");
+    await expect(contCard).toBeVisible();
+    await expect(contCard).toContainText(/CC-BY-SA-4\.0|CC BY-SA 4\.0/i);
+    await expect(contCard).toContainText("RunesDB.de");
+  }
 });
 
 test("browses, filters, and opens inscriptions from the Inscriptions menu item", async ({ page }) => {
@@ -139,7 +145,7 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
 
   const rows = page.getByLabel("Inscriptions list").locator("tbody tr");
   if (FULL_PACK) {
-    await expect(rows).toHaveCount(278);
+    await expect(rows).toHaveCount(429);
   } else {
     const count = await rows.count();
     expect(count).toBeGreaterThanOrEqual(2);

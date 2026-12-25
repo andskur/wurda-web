@@ -37,13 +37,19 @@ if (!fs.existsSync(lexPath)) {
   process.exit(1);
 }
 
-const insFile = packMeta.inscriptions?.file ?? null;
-const insPath = insFile ? path.join(packsDir, insFile) : null;
-const hasIns = Boolean(insPath && fs.existsSync(insPath));
+const insMetas =
+  Array.isArray(packMeta.inscriptionsPacks) && packMeta.inscriptionsPacks.length > 0
+    ? packMeta.inscriptionsPacks
+    : packMeta.inscriptions?.file
+      ? [packMeta.inscriptions]
+      : [];
+const insBytesList = insMetas
+  .map((m) => path.join(packsDir, m.file))
+  .filter((p) => fs.existsSync(p))
+  .map((p) => new Uint8Array(fs.readFileSync(p)));
 
 const { Wurda } = require(nodePkg);
 const lexBytes = new Uint8Array(fs.readFileSync(lexPath));
-const insBytes = hasIns ? new Uint8Array(fs.readFileSync(insPath)) : null;
 
 function writeAtomic(dest, data) {
   const tmp = `${dest}.tmp.${process.pid}`;
@@ -71,8 +77,11 @@ function wordIndexFileName(packFile, language, lexiconRelease, inscriptionsRelea
   return `word-index-${lexPart}${insPart}.json`;
 }
 
-function buildPackIndex(bytes, extraInsBytes, options) {
-  const core = extraInsBytes ? Wurda.withInscriptions([bytes], extraInsBytes) : new Wurda([bytes]);
+function buildPackIndex(bytes, extraInsBytesList, options) {
+  const core =
+    extraInsBytesList.length > 0
+      ? Wurda.withInscriptionsPacks([bytes], extraInsBytesList)
+      : new Wurda([bytes]);
   const t0 = performance.now();
   try {
     const infoEnv = core.info();
@@ -82,7 +91,14 @@ function buildPackIndex(bytes, extraInsBytes, options) {
     const info = infoEnv.result;
     const expectedCount = info.packs.reduce((sum, p) => sum + p.counts.entries, 0);
     const lexiconRelease = info.packs[0]?.data_version ?? null;
-    const inscriptionsRelease = info.inscriptions_pack?.data_version ?? null;
+    const inscriptionsVersions =
+      Array.isArray(info.inscriptions_packs) && info.inscriptions_packs.length > 0
+        ? info.inscriptions_packs.map((p) => p.data_version)
+        : info.inscriptions_pack?.data_version
+          ? [info.inscriptions_pack.data_version]
+          : [];
+    const inscriptionsRelease =
+      inscriptionsVersions.length > 0 ? inscriptionsVersions.join("+") : null;
 
     const { entries, queries } = walkWordIndex(
       (query, limit) => {
@@ -130,7 +146,7 @@ function buildPackIndex(bytes, extraInsBytes, options) {
 
 const keepFiles = new Set();
 
-const primary = buildPackIndex(lexBytes, insBytes, {
+const primary = buildPackIndex(lexBytes, insBytesList, {
   packFile: packMeta.file,
   language: "gem-pro",
   optional: false,
@@ -150,7 +166,7 @@ if (packMeta.optionalPacks && typeof packMeta.optionalPacks === "object") {
       throw new Error(`Missing optional pack for ${lang} at ${optPath}.`);
     }
     const optBytes = new Uint8Array(fs.readFileSync(optPath));
-    const built = buildPackIndex(optBytes, null, {
+    const built = buildPackIndex(optBytes, [], {
       packFile: optMeta.file,
       language: lang,
       optional: true,

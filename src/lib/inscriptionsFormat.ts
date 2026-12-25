@@ -253,10 +253,33 @@ export function formatReadingLabel(kind: string): string {
     case "fvn":
       return "Normalisation (Old West Norse)";
     case "english":
+    case "translation_en":
       return "Translation (English)";
+    case "translation_de":
+      return "Translation (German)";
+    case "note_en":
+      return "Note (English)";
+    case "note_de":
+      return "Note (German)";
     default:
       return kind;
   }
+}
+
+export function formatCoordinates(lat: number, lon: number): string {
+  const latDir = lat >= 0 ? "N" : "S";
+  const lonDir = lon >= 0 ? "E" : "W";
+  return `${Math.abs(lat).toFixed(4)}° ${latDir}, ${Math.abs(lon).toFixed(4)}° ${lonDir}`;
+}
+
+export function isContinentalRecord(record: {
+  corpus?: string | null;
+  source?: { database?: string | null; url?: string | null } | null;
+}): boolean {
+  if (record.corpus === "continental") return true;
+  const db = record.source?.database?.toLowerCase() ?? "";
+  const url = record.source?.url?.toLowerCase() ?? "";
+  return db.includes("runesdb") || url.includes("runesdb.de") || url.includes("zenodo.org/records/17531311");
 }
 
 export function formatObjectTypeEn(obj: InscriptionObjectInfo): string | null {

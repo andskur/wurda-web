@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { CopyButton } from "../components/CopyButton";
 import { LabelPill } from "../components/LabelPill";
-import { RundataAttribution } from "../components/RundataAttribution";
+import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useDraft } from "../context/DraftContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
@@ -456,13 +456,24 @@ export function DraftView() {
     return findSharedInscriptions(byEntry);
   }, [uniqueEntryIds, entryMeta]);
 
-  const inscriptionsSource = useMemo(() => {
+  const inscriptionsSources = useMemo(() => {
+    const matchedIds = new Set(sharedInscriptions.map((m) => m.inscriptionId));
+    const list = [];
     for (const entryId of uniqueEntryIds) {
-      const src = entryMeta[entryId]?.attestations?.source;
-      if (src) return src;
+      const atts = entryMeta[entryId]?.attestations?.attestations ?? [];
+      for (const att of atts) {
+        if (matchedIds.has(att.inscription_id) && att.source) {
+          list.push(att.source);
+        }
+      }
     }
-    return meta?.info.inscriptions_pack?.source ?? null;
-  }, [uniqueEntryIds, entryMeta, meta]);
+    if (list.length > 0) return list;
+    for (const entryId of uniqueEntryIds) {
+      const srcs = entryMeta[entryId]?.attestations?.sources;
+      if (srcs && srcs.length > 0) list.push(...srcs);
+    }
+    return list;
+  }, [uniqueEntryIds, entryMeta, sharedInscriptions]);
 
   function getParadigmOptions(item: DraftItem) {
     if (item.kind !== "entry") return [];
@@ -1009,7 +1020,7 @@ export function DraftView() {
           </ul>
         )}
         {sharedInscriptions.length > 0 && (
-          <RundataAttribution source={inscriptionsSource} />
+          <InscriptionAttribution sources={inscriptionsSources} />
         )}
       </section>
     </div>

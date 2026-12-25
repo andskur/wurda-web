@@ -146,9 +146,29 @@ function inspectOptionalPack(bytes, label) {
 
 const { nonPackPath } = parseCliArgs(process.argv.slice(2));
 const lexicon = await fetchAndVerify("Lexicon", config.dataRelease, LEXICON_MAGIC);
-const inscriptions = config.inscriptionsRelease
-  ? await fetchAndVerify("Inscriptions", config.inscriptionsRelease, INSCRIPTIONS_MAGIC)
-  : null;
+const inscriptionsReleases = [];
+if (config.inscriptionsRelease) {
+  inscriptionsReleases.push({
+    corpus: "scandinavia",
+    label: "Scandinavia",
+    release: await fetchAndVerify(
+      "Inscriptions (Scandinavia)",
+      config.inscriptionsRelease,
+      INSCRIPTIONS_MAGIC,
+    ),
+  });
+}
+if (config.continentalInscriptionsRelease) {
+  inscriptionsReleases.push({
+    corpus: "continental",
+    label: "Germany and neighbours",
+    release: await fetchAndVerify(
+      "Inscriptions (Germany and neighbours)",
+      config.continentalInscriptionsRelease,
+      INSCRIPTIONS_MAGIC,
+    ),
+  });
+}
 const oldNorseSigned = config.oldNorseDataRelease
   ? await fetchAndVerify("Old Norse", config.oldNorseDataRelease, LEXICON_MAGIC)
   : null;
@@ -156,9 +176,20 @@ const oldNorseSigned = config.oldNorseDataRelease
 const outDir = path.join(rootDir, "public/packs");
 fs.mkdirSync(outDir, { recursive: true });
 saveReleaseAssets(outDir, lexicon);
-if (inscriptions) {
-  saveReleaseAssets(outDir, inscriptions);
+for (const entry of inscriptionsReleases) {
+  saveReleaseAssets(outDir, entry.release);
 }
+
+const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) => ({
+  corpus,
+  label,
+  file: release.file,
+  packSig: release.packSigFile,
+  manifest: release.manifestFile,
+  manifestSig: release.manifestSigFile,
+  version: release.verification.data_version,
+  size: release.bytes.byteLength,
+}));
 
 const optionalPacks = {};
 if (oldNorseSigned) {
@@ -214,16 +245,8 @@ const meta = {
   manifestSig: lexicon.manifestSigFile,
   version: lexicon.verification.data_version,
   size: lexicon.bytes.byteLength,
-  inscriptions: inscriptions
-    ? {
-        file: inscriptions.file,
-        packSig: inscriptions.packSigFile,
-        manifest: inscriptions.manifestFile,
-        manifestSig: inscriptions.manifestSigFile,
-        version: inscriptions.verification.data_version,
-        size: inscriptions.bytes.byteLength,
-      }
-    : null,
+  inscriptions: inscriptionsPacks[0] ?? null,
+  inscriptionsPacks,
   ...(Object.keys(optionalPacks).length > 0 ? { optionalPacks } : {}),
 };
 writeAtomic(path.join(outDir, "pack-meta.json"), JSON.stringify(meta, null, 2) + "\n");
@@ -231,9 +254,9 @@ writeAtomic(path.join(outDir, "pack-meta.json"), JSON.stringify(meta, null, 2) +
 console.log(
   `Verified and saved ${lexicon.file} + manifest + signatures (${lexicon.verification.data_version}, ${lexicon.bytes.byteLength} bytes, sha256 ${lexicon.verification.sha256})`,
 );
-if (inscriptions) {
+for (const { label, release } of inscriptionsReleases) {
   console.log(
-    `Verified and saved ${inscriptions.file} + manifest + signatures (${inscriptions.verification.data_version}, ${inscriptions.bytes.byteLength} bytes, sha256 ${inscriptions.verification.sha256})`,
+    `Verified and saved ${release.file} [${label}] + manifest + signatures (${release.verification.data_version}, ${release.bytes.byteLength} bytes, sha256 ${release.verification.sha256})`,
   );
 }
 if (oldNorseSigned) {

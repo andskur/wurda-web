@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
-import { RundataAttribution } from "../components/RundataAttribution";
+import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useDraft } from "../context/DraftContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
@@ -53,8 +53,8 @@ const CASE_ROWS = [
 export function CompareView() {
   usePageTitle(formatPageTitle("Compare"));
   const [searchParams, setSearchParams] = useSearchParams();
-  const { status, client, meta } = useWurda();
   const { languageChoice, oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
+  const { status, client } = useWurda();
   const { savedWords } = useSaved();
   const { addEntryItem } = useDraft();
   const { setActiveTabTitle } = useTabs();
@@ -264,7 +264,8 @@ export function CompareView() {
 
   const hasAttestationData =
     payload !== null &&
-    (payload.inscriptions_source !== null ||
+    ((payload.inscriptions_sources?.length ?? 0) > 0 ||
+      payload.inscriptions_source !== null ||
       payload.words.some((word) => word.attestations.length > 0));
 
   const isLoadingCompare =
@@ -662,8 +663,14 @@ export function CompareView() {
           )}
 
           {hasAttestationData && (
-            <RundataAttribution
-              source={payload.inscriptions_source ?? meta?.info.inscriptions_pack?.source}
+            <InscriptionAttribution
+              sources={
+                payload.inscriptions_sources && payload.inscriptions_sources.length > 0
+                  ? payload.inscriptions_sources
+                  : payload.inscriptions_source
+                    ? [payload.inscriptions_source]
+                    : []
+              }
             />
           )}
         </section>

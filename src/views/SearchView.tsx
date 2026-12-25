@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
-import { RundataAttribution } from "../components/RundataAttribution";
+import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { SpecialCharBar } from "../components/SpecialCharBar";
 import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
@@ -273,8 +273,14 @@ export function SearchView() {
   const activeQuery: SearchQueryState = { ...parsed, lang: effectiveLang };
   const trimmedQuery = activeQuery.q.trim();
   usePageTitle(trimmedQuery ? formatPageTitle(`Search: ${trimmedQuery}`) : DEFAULT_PAGE_TITLE);
-  const inscriptionsPack = meta?.info.inscriptions_pack ?? null;
-  const hasInscriptions = Boolean(inscriptionsPack);
+  const inscriptionsPacks =
+    meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
+      ? meta.info.inscriptions_packs
+      : meta?.info.inscriptions_pack
+        ? [meta.info.inscriptions_pack]
+        : [];
+  const inscriptionsSources = inscriptionsPacks.map((p) => p.source);
+  const hasInscriptions = inscriptionsPacks.length > 0;
   const shouldSearch = Boolean(trimmedQuery) || activeQuery.attestedOnly;
   const needsNon = effectiveLang === "non";
   const nonReady = loadedLanguages.includes("non");
@@ -541,8 +547,8 @@ export function SearchView() {
     noResultsWithQuery && closeHitsState?.key === queryKey ? closeHitsState.result : null;
   const hasAttestedHit = Boolean(current?.result?.hits.some((h) => h.label.kind === "attested"));
   const hasAttestedCloseHit = Boolean(closeHits?.hits.some((h) => h.label.kind === "attested"));
-  const showRundataCredit = Boolean(
-    inscriptionsPack && (activeQuery.attestedOnly || hasAttestedHit || hasAttestedCloseHit),
+  const showInscriptionsCredit = Boolean(
+    hasInscriptions && (activeQuery.attestedOnly || hasAttestedHit || hasAttestedCloseHit),
   );
   const browseLetter = trimmedQuery ? indexLetterForLemma(trimmedQuery) : "";
 
@@ -662,7 +668,7 @@ export function SearchView() {
                 </div>
               )}
 
-              {inscriptionsPack && <RundataAttribution source={inscriptionsPack.source} />}
+              <InscriptionAttribution source={emptyData.wordOfTheDay.evidence.source} />
             </section>
           )}
 
@@ -701,7 +707,9 @@ export function SearchView() {
                   </article>
                 ))}
               </div>
-              {inscriptionsPack && <RundataAttribution source={inscriptionsPack.source} />}
+              <InscriptionAttribution
+                sources={emptyData.carved.map((item) => item.evidence.source)}
+              />
             </section>
           )}
 
@@ -899,7 +907,7 @@ export function SearchView() {
                 </div>
               )}
 
-              {showRundataCredit && <RundataAttribution source={inscriptionsPack?.source} />}
+              {showInscriptionsCredit && <InscriptionAttribution sources={inscriptionsSources} />}
             </section>
           ) : (
             <section className="card search-results-card" aria-label="Search results">
@@ -935,9 +943,9 @@ export function SearchView() {
                   </li>
                 ))}
               </ul>
-              {showRundataCredit && (
+              {showInscriptionsCredit && (
                 <div className="search-results-attribution">
-                  <RundataAttribution source={inscriptionsPack?.source} />
+                  <InscriptionAttribution sources={inscriptionsSources} />
                 </div>
               )}
             </section>
