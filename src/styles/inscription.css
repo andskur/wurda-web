@@ -255,3 +255,62 @@
     grid-template-columns: 1fr;
   }
 }
+
+.inscription-matches-banner {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+}
+
+.inscription-matches-text {
+  margin: 0;
+  font-size: 14px;
+  color: var(--wurda-color-text-secondary);
+}
+
+.inscription-region-label {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--wurda-color-text-secondary);
+}
+
+.inscription-source-link-row {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.inscription-lines-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.inscription-line-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inscription-line-cleaned,
+.inscription-line-damage,
+.inscription-line-note,
+.inscription-certainty-note {
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.88;
+}
+
+.inscription-certainty-note {
+  margin: 10px 0 0;
+}
+
+.attestation-region-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--wurda-color-bg-surface);
+  border: 1px solid var(--wurda-color-border);
+  color: var(--wurda-color-text-secondary);
+}

@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
-import { RundataAttribution } from "../components/RundataAttribution";
+import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import {
@@ -152,8 +152,13 @@ export function VerseView() {
   const { status, client, meta } = useWurda();
   const { languageChoice, oldNorsePack } = useLanguage();
   const languages = getAvailableLanguages(meta?.info ?? null);
-  const inscriptionsPack = meta?.info.inscriptions_pack ?? null;
-  const hasInscriptions = Boolean(inscriptionsPack);
+  const inscriptionsPacks =
+    meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
+      ? meta.info.inscriptions_packs
+      : meta?.info.inscriptions_pack
+        ? [meta.info.inscriptions_pack]
+        : [];
+  const hasInscriptions = inscriptionsPacks.length > 0;
   const requestSeqRef = useRef(0);
 
   const [word, setWord] = useState("");
@@ -525,7 +530,9 @@ export function VerseView() {
               </div>
 
               {dr12English && <p className="verse-ins-translation">{dr12English}</p>}
-              {inscriptionsPack && <RundataAttribution source={inscriptionsPack.source} />}
+              {examples.inscription?.source && (
+                <InscriptionAttribution source={examples.inscription.source} />
+              )}
             </section>
           )}
 

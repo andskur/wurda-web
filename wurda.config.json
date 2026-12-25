@@ -1,7 +1,7 @@
 {
   "siteUrl": "https://app.wurda.net",
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "f21c0c5d7734ce25b8a0104d6c6d3de3c1f85cca",
+  "wurdaSha": "9806918d5ebfa4c47ce16e8f70b188fd5bc8b4da",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
@@ -24,5 +24,14 @@
     "manifestSig": "manifest.json.minisig",
     "pack": "wurda-inscriptions-2026.12.20-1.wpk",
     "packSig": "wurda-inscriptions-2026.12.20-1.wpk.minisig"
+  },
+  "continentalInscriptionsRelease": {
+    "repo": "andskur/wurda-inscriptions-continental",
+    "tag": "2026.12.24-2",
+    "baseUrl": "https://github.com/andskur/wurda-inscriptions-continental/releases/download/2026.12.24-2",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-inscriptions-continental-2026.12.24-2.wpk",
+    "packSig": "wurda-inscriptions-continental-2026.12.24-2.wpk.minisig"
   }
 }

@@ -11,6 +11,9 @@ const DOCS_URL = "https://andskur.com/wurda/";
 const ISSUES_URL = "https://github.com/andskur/wurda-web/issues";
 const LEXICON_RELEASE_URL = `https://github.com/${config.dataRelease.repo}/releases/tag/${config.dataRelease.tag}`;
 const INSCRIPTIONS_RELEASE_URL = `https://github.com/${config.inscriptionsRelease.repo}/releases/tag/${config.inscriptionsRelease.tag}`;
+const CONTINENTAL_RELEASE_URL = config.continentalInscriptionsRelease
+  ? `https://github.com/${config.continentalInscriptionsRelease.repo}/releases/tag/${config.continentalInscriptionsRelease.tag}`
+  : null;
 
 export function AboutView() {
   usePageTitle(formatPageTitle("About"));
@@ -18,8 +21,31 @@ export function AboutView() {
 
   const info = meta?.info ?? null;
   const packMeta = meta?.packMeta ?? null;
-  const insPack = info?.inscriptions_pack ?? null;
-  const insMeta = packMeta?.inscriptions ?? null;
+  const insPacks =
+    info?.inscriptions_packs && info.inscriptions_packs.length > 0
+      ? info.inscriptions_packs
+      : info?.inscriptions_pack
+        ? [info.inscriptions_pack]
+        : [];
+  const insMetas =
+    packMeta?.inscriptionsPacks && packMeta.inscriptionsPacks.length > 0
+      ? packMeta.inscriptionsPacks
+      : packMeta?.inscriptions
+        ? [packMeta.inscriptions]
+        : [];
+  const insVerifications =
+    meta?.inscriptionsVerifications && meta.inscriptionsVerifications.length > 0
+      ? meta.inscriptionsVerifications
+      : meta?.inscriptionsVerification
+        ? [
+            {
+              corpus: insPacks[0]?.corpus_id ?? "scandinavia",
+              label: insPacks[0]?.corpus_label ?? "Scandinavia",
+              file: insMetas[0]?.file ?? "inscriptions",
+              verification: meta.inscriptionsVerification,
+            },
+          ]
+        : [];
 
   return (
     <div className="about-page">
@@ -64,11 +90,20 @@ export function AboutView() {
             </a>
           </li>
           <li>
-            Inscriptions data release ({config.inscriptionsRelease.tag}):{" "}
+            Inscriptions data release, Scandinavia ({config.inscriptionsRelease.tag}):{" "}
             <a href={INSCRIPTIONS_RELEASE_URL} target="_blank" rel="noreferrer">
               {config.inscriptionsRelease.repo}
             </a>
           </li>
+          {CONTINENTAL_RELEASE_URL && config.continentalInscriptionsRelease && (
+            <li>
+              Inscriptions data release, Germany and neighbours (
+              {config.continentalInscriptionsRelease.tag}):{" "}
+              <a href={CONTINENTAL_RELEASE_URL} target="_blank" rel="noreferrer">
+                {config.continentalInscriptionsRelease.repo}
+              </a>
+            </li>
+          )}
           <li>
             Report a mistake or issue:{" "}
             <a href={ISSUES_URL} target="_blank" rel="noreferrer">
@@ -153,32 +188,37 @@ export function AboutView() {
                 </p>
               )}
 
-              {meta.inscriptionsVerification ? (
-                <dl className="about-dl about-dl-divided">
-                  <dt>Inscriptions status</dt>
-                  <dd>Verified in this browser (Ed25519)</dd>
-                  <dt>Data version</dt>
-                  <dd>{meta.inscriptionsVerification.data_version}</dd>
-                  <dt>Pack name</dt>
-                  <dd>{meta.inscriptionsVerification.pack_name}</dd>
-                  <dt>Size</dt>
-                  <dd>{meta.inscriptionsVerification.size.toLocaleString()} bytes</dd>
-                  <dt>SHA-256</dt>
-                  <dd>{meta.inscriptionsVerification.sha256}</dd>
-                  <dt>Min SDK</dt>
-                  <dd>{meta.inscriptionsVerification.min_sdk}</dd>
-                </dl>
-              ) : insPack ? (
+              {insVerifications.length > 0 ? (
+                insVerifications.map((item) => (
+                  <dl key={`${item.corpus}-${item.file}`} className="about-dl about-dl-divided">
+                    <dt>Inscriptions status ({item.label})</dt>
+                    <dd>Verified in this browser (Ed25519)</dd>
+                    <dt>Data version</dt>
+                    <dd>{item.verification.data_version}</dd>
+                    <dt>Pack name</dt>
+                    <dd>{item.verification.pack_name}</dd>
+                    <dt>Size</dt>
+                    <dd>{item.verification.size.toLocaleString()} bytes</dd>
+                    <dt>SHA-256</dt>
+                    <dd>{item.verification.sha256}</dd>
+                    <dt>Min SDK</dt>
+                    <dd>{item.verification.min_sdk}</dd>
+                  </dl>
+                ))
+              ) : insPacks.length > 0 ? (
                 <p className="about-muted">
                   {meta.fixtureBuild
                     ? "Unsigned test fixture inscriptions pack."
-                    : "The inscriptions pack signature was not verified."}
+                    : "The inscriptions pack signatures were not verified."}
                 </p>
               ) : (
                 <p className="about-muted">
                   {meta.inscriptionsWarning ??
                     "No inscriptions pack is loaded. Attestations and inscription pages are unavailable."}
                 </p>
+              )}
+              {insPacks.length > 0 && meta.inscriptionsWarning && (
+                <p className="about-muted">{meta.inscriptionsWarning}</p>
               )}
             </section>
           </div>
@@ -252,59 +292,66 @@ export function AboutView() {
             </section>
           ))}
 
-          {insPack && (
-            <section className="card" aria-label="Loaded inscriptions pack">
-              <h2 className="section-heading">
-                Loaded inscriptions pack: {insMeta?.file ?? "inscriptions"} ({insPack.data_version})
-              </h2>
-              <dl className="about-dl">
-                <dt>Format</dt>
-                <dd>
-                  {insPack.format_major}.{insPack.format_minor}
-                </dd>
-                <dt>Lexicon version</dt>
-                <dd>{insPack.lexicon_version}</dd>
-                <dt>Builder version</dt>
-                <dd>{insPack.builder_version}</dd>
-                <dt>Licence</dt>
-                <dd>{insPack.source.licence}</dd>
-              </dl>
+          {insPacks.map((insPack, idx) => {
+            const label = insPack.corpus_label || insPack.corpus_id || `inscriptions ${idx + 1}`;
+            return (
+              <section
+                key={`${insPack.corpus_id ?? idx}-${insPack.data_version}`}
+                className="card"
+                aria-label={`Loaded inscriptions pack (${label})`}
+              >
+                <h2 className="section-heading">
+                  Loaded inscriptions pack: {label} ({insPack.data_version})
+                </h2>
+                <dl className="about-dl">
+                  <dt>Format</dt>
+                  <dd>
+                    {insPack.format_major}.{insPack.format_minor}
+                  </dd>
+                  <dt>Lexicon version</dt>
+                  <dd>{insPack.lexicon_version}</dd>
+                  <dt>Builder version</dt>
+                  <dd>{insPack.builder_version}</dd>
+                  <dt>Licence</dt>
+                  <dd>{insPack.source.licence}</dd>
+                </dl>
 
-              <table className="counts-table">
-                <tbody>
-                  <tr>
-                    <th scope="row">Inscriptions</th>
-                    <td>{insPack.counts.inscriptions.toLocaleString()}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Tokens</th>
-                    <td>{insPack.counts.tokens.toLocaleString()}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Direct links</th>
-                    <td>{insPack.counts.accepted_direct.toLocaleString()}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Compound links</th>
-                    <td>{insPack.counts.accepted_compound.toLocaleString()}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Attested entries</th>
-                    <td>{insPack.counts.attested_entries.toLocaleString()}</td>
-                  </tr>
-                </tbody>
-              </table>
+                <table className="counts-table">
+                  <tbody>
+                    <tr>
+                      <th scope="row">Inscriptions</th>
+                      <td>{insPack.counts.inscriptions.toLocaleString()}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Tokens</th>
+                      <td>{insPack.counts.tokens.toLocaleString()}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Direct links</th>
+                      <td>{insPack.counts.accepted_direct.toLocaleString()}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Compound links</th>
+                      <td>{insPack.counts.accepted_compound.toLocaleString()}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">Attested entries</th>
+                      <td>{insPack.counts.attested_entries.toLocaleString()}</td>
+                    </tr>
+                  </tbody>
+                </table>
 
-              <h3 className="section-heading about-subsection">Source</h3>
-              <p className="about-source-copy">
-                Based on the Scandinavian Runic-text Database ({insPack.source.version},{" "}
-                {insPack.source.licence}), Uppsala University:{" "}
-                <a href={insPack.source.url} target="_blank" rel="noreferrer">
-                  {insPack.source.url}
-                </a>
-              </p>
-            </section>
-          )}
+                <h3 className="section-heading about-subsection">Source</h3>
+                <p className="about-source-copy">
+                  {insPack.source.attribution || insPack.source.database} ({insPack.source.version},{" "}
+                  {insPack.source.licence}):{" "}
+                  <a href={insPack.source.url} target="_blank" rel="noreferrer">
+                    {insPack.source.url}
+                  </a>
+                </p>
+              </section>
+            );
+          })}
 
           <section className="card" aria-label="Licence and attribution">
             <h2 className="section-heading">Licence and attribution</h2>

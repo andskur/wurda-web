@@ -2,6 +2,7 @@ import type {
   DescendantNode,
   EntryDetail,
   InscriptionResult,
+  InscriptionSourceInfo,
   SearchHit,
 } from "../wasm/pkg/web/types";
 import { WOTD_ALLOWED_POS, WOTD_EXCLUDED_IDS } from "./featured";
@@ -179,6 +180,7 @@ export interface CarvedEvidence {
   objectType: string | null;
   dating: string;
   translation: string | null;
+  source: InscriptionSourceInfo;
 }
 
 export function extractCarvedEvidence(
@@ -209,6 +211,7 @@ export function extractCarvedEvidence(
     objectType: att?.object_type_en ?? inscription.object.object_type_en ?? null,
     dating: att?.dating ?? inscription.dating.text,
     translation: englishReading,
+    source: att?.source ?? inscription.source,
   };
 }
 

@@ -171,3 +171,33 @@
     min-width: 0;
   }
 }
+
+.inscriptions-corpus-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.inscriptions-corpus-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-surface);
+  color: var(--wurda-color-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.inscriptions-corpus-btn.active {
+  background: var(--wurda-color-text-primary);
+  color: var(--wurda-color-bg-surface);
+  border-color: var(--wurda-color-text-primary);
+}
+
+.inscription-row-title {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--wurda-color-text-muted);
+}
