@@ -373,3 +373,8 @@ export function formatDictionarySource(source: string): string {
   if (source === "Zoega (1910)" || source === "zoega-1910") return "Zoëga (1910)";
   return source;
 }
+
+/** Where a spelling rests on, in words. Gothic letters are known from manuscripts. */
+export function basisNoun(pairing: string, kind: string): string {
+  return pairing === GOTHIC_PAIRING && kind === "inscriptions" ? "manuscripts" : kind;
+}

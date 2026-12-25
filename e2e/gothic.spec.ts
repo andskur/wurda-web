@@ -30,6 +30,8 @@ test("Gothic downloads on demand and searches by meaning, letters, and form", as
   ]) {
     await page.getByRole("searchbox").fill(query);
     await page.getByRole("button", { name: "Search", exact: true }).click();
+    // The form starts anew with each address, so wait for it before typing the next word.
+    await expect(page).toHaveURL((url) => url.searchParams.get("q") === query);
     await expect(results).toContainText(lemma, { timeout: 15_000 });
   }
 

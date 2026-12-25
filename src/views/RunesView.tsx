@@ -16,6 +16,7 @@ import {
   languageForEntryId,
   languageForPairing,
   orthographyKeyFamily,
+  basisNoun,
   pairingForLanguage,
   PGMC_PAIRING,
   PGMC_SCRIPT,
@@ -566,7 +567,8 @@ export function RunesView() {
 
               <div className="runes-example-foot">
                 <span className="runes-muted">
-                  {writeExample.written.pairing.id} · basis: {writeExample.written.basis.kind}
+                  {writeExample.written.pairing.id} · basis:{" "}
+                  {basisNoun(writeExample.written.pairing.id, writeExample.written.basis.kind)}
                 </span>
                 <button
                   type="button"
@@ -600,7 +602,7 @@ export function RunesView() {
               )}
               <div className="runes-meta-line">
                 <LabelPill label={writeRes.label} /> · {writeRes.pairing.id} · basis:{" "}
-                {writeRes.basis.kind} (draft spelling rules)
+                {basisNoun(writeRes.pairing.id, writeRes.basis.kind)} (draft spelling rules)
                 {visibleWriteOtherWarnings.length > 0 &&
                   ` · notes: ${visibleWriteOtherWarnings.map((w) => w.message).join("; ")}`}
               </div>
