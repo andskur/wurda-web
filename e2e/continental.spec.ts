@@ -29,7 +29,7 @@ test("partial inscriptions pack failure keeps surviving pack working and names m
           packSig: "missing-continental.wpk.minisig",
           manifest: "missing-continental.manifest.json",
           manifestSig: "missing-continental.manifest.json.minisig",
-          version: "2026.12.24-2",
+          version: "2026.12.25-1",
           size: 1000,
         },
       ],
@@ -129,5 +129,12 @@ test.describe("continental corpus (full pack)", () => {
     await expect(attested).toContainText("RunesDB.de");
     await expect(attested).not.toContainText("Rundata");
     await expect(attested).not.toContainText("Uppsala");
+
+    // alu entry: finds from both corpora, the southern ones linked by review
+    await page.goto("/entry/gem-pro%2Falu-1");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("alu");
+    for (const signum of ["IK 74", "KJ46", "SG-54"]) {
+      await expect(page.getByLabel("Attested in")).toContainText(signum);
+    }
   });
 });
