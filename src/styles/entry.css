@@ -50,6 +50,27 @@
   color: var(--wurda-color-text-muted);
 }
 
+.entry-runic-spellings {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--wurda-color-text-secondary);
+}
+
+.entry-runic-spellings-label {
+  font-weight: 500;
+  color: var(--wurda-color-text-primary);
+}
+
+.entry-runic-spelling-glyphs {
+  font-family: var(--wurda-font-family-runes);
+}
+
+.entry-runic-spellings a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .entry-label-row {
   display: flex;
   align-items: center;

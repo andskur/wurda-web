@@ -1109,9 +1109,12 @@ export function WordBrowseView({
                   disabled={count === 0}
                   aria-current={isCurrent ? "location" : undefined}
                   aria-label={letterAriaLabel(letter, count)}
+                  title={letter === "runes" ? "Runes and signs" : undefined}
                   onClick={() => handleJumpToLetter(letter)}
                 >
-                  <span className="word-alpha-char">{letter === "þ" ? "þ" : letter}</span>
+                  <span className="word-alpha-char">
+                    {letter === "runes" ? "ᚱ" : letter === "þ" ? "þ" : letter}
+                  </span>
                   <span className="word-alpha-count">{count.toLocaleString()}</span>
                 </button>
               );

@@ -213,6 +213,7 @@ export function chunkEntries<T>(items: readonly T[], size: number): T[][] {
 }
 
 export function formatLetterHeading(letter: string): string {
+  if (letter === "runes") return "Runes and signs";
   if (letter === "-") return "Suffixes (-)";
   if (letter === "þ") return "Þ";
   if (letter === "ð") return "Ð";
@@ -223,6 +224,7 @@ export function formatLetterHeading(letter: string): string {
 }
 
 export function letterHeadingId(letter: string): string {
+  if (letter === "runes") return "word-letter-runes";
   if (letter === "-") return "word-letter-suffix";
   if (letter === "þ") return "word-letter-thorn";
   if (letter === "ð") return "word-letter-eth";
@@ -231,6 +233,7 @@ export function letterHeadingId(letter: string): string {
 
 export function letterAriaLabel(letter: string, count: number): string {
   const noun = count === 1 ? "word" : "words";
+  if (letter === "runes") return `Runes and signs, ${count.toLocaleString()} ${noun}`;
   if (letter === "-") return `Suffixes, ${count.toLocaleString()} ${noun}`;
   return `Letter ${letter}, ${count.toLocaleString()} ${noun}`;
 }
