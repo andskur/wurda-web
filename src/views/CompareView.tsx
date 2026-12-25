@@ -11,7 +11,6 @@ import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { languageForEntryId } from "../lib/pairings";
-import { langParamForChoice } from "../lib/searchHelpers";
 import {
   MAX_COMPARE_WORDS,
   MIN_COMPARE_WORDS,
@@ -142,7 +141,7 @@ export function CompareView() {
         .search(
           buildSearchRequest({
             query: trimmed,
-            language: langParamForChoice(languageChoice) || undefined,
+            language: oldNorsePack.loaded ? undefined : languageChoice,
             limit: 6,
           }),
         )
@@ -163,7 +162,7 @@ export function CompareView() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [query, languageChoice, status, client, words.length]);
+  }, [query, languageChoice, oldNorsePack.loaded, status, client, words.length]);
 
   // Run Core::compare via the worker whenever there are 2-8 words.
   useEffect(() => {
