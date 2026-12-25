@@ -92,6 +92,27 @@ describe("wordBrowse", () => {
       "-",
     ]);
   });
+
+  it("filters entries by folded lemma or gloss while keeping 0-count letters disabled", () => {
+    const nonEntries: WordIndexEntry[] = [
+      { id: "non/ulfr-1", lemma: "úlfr", pos: "noun", class: "a-stem", gloss: "wolf", attested: true },
+      { id: "non/sverd-1", lemma: "sverð", pos: "noun", class: "a-stem", gloss: "sword", attested: true },
+      { id: "non/thegn-1", lemma: "þegn", pos: "noun", class: "a-stem", gloss: "thane, the free man", attested: true },
+      { id: "non/kalla-1", lemma: "kalla", pos: "verb", class: "verb.wk.2", gloss: "call", attested: true },
+    ];
+    expect(groupEntriesByLetter(nonEntries, null, "non", "ulfr").filteredCount).toBe(1);
+    expect(groupEntriesByLetter(nonEntries, null, "non", "sverd").filteredCount).toBe(1);
+    expect(groupEntriesByLetter(nonEntries, null, "non", "wolf").filteredCount).toBe(1);
+    // Exact non-ASCII þ only matches þegn, not English "the"
+    const thornMatch = groupEntriesByLetter(nonEntries, null, "non", "þ");
+    expect(thornMatch.filteredCount).toBe(1);
+    expect(thornMatch.sections.map((s) => s.letter)).toEqual(["þ"]);
+    expect(thornMatch.letterCounts.get("ú")).toBe(0);
+    expect(thornMatch.allLetters).toContain("ú");
+    // Combined kind + filter
+    expect(groupEntriesByLetter(nonEntries, "weak-verb", "non", "call").filteredCount).toBe(1);
+    expect(groupEntriesByLetter(nonEntries, "noun", "non", "call").filteredCount).toBe(0);
+  });
 });
 
 describe("addRecentEntryToList", () => {

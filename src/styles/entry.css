@@ -854,6 +854,162 @@
   min-width: 0;
 }
 
+.word-list-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--wurda-space-2);
+  padding: var(--wurda-space-3) var(--wurda-space-5);
+  border-bottom: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-surface);
+  border-top-left-radius: var(--wurda-radius-card);
+  border-top-right-radius: var(--wurda-radius-card);
+}
+
+.word-list-filter-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-nav-pill);
+  background: var(--wurda-color-bg-card);
+  color: var(--wurda-color-text-primary);
+  font-family: var(--wurda-font-family-ui);
+  font-size: var(--wurda-font-size-small);
+}
+
+.word-list-filter-input:focus-visible {
+  outline: 2px solid var(--wurda-color-focus);
+  outline-offset: 1px;
+  border-color: var(--wurda-color-focus);
+}
+
+.word-list-filter-clear {
+  flex-shrink: 0;
+}
+
+.word-loading-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wurda-space-2);
+  padding: var(--wurda-space-3) var(--wurda-space-4);
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-card);
+  background: var(--wurda-color-bg-surface);
+  font-size: var(--wurda-font-size-small);
+  color: var(--wurda-color-text-secondary);
+}
+
+.word-loading-text {
+  font-weight: var(--wurda-font-weight-medium);
+  color: var(--wurda-color-text-primary);
+}
+
+.word-loading-progress {
+  width: 100%;
+  max-width: 360px;
+}
+
+@keyframes wurda-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.word-skeleton-bar {
+  display: block;
+  border-radius: var(--wurda-radius-nav-pill);
+  background: var(--wurda-color-border);
+  animation: wurda-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.word-skeleton-alpha {
+  gap: 6px;
+  padding: var(--wurda-space-2);
+}
+
+.word-skeleton-alpha-pill {
+  height: 20px;
+  width: 100%;
+}
+
+.word-skeleton-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--wurda-space-3) var(--wurda-space-5);
+  border-bottom: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-surface);
+  border-top-left-radius: var(--wurda-radius-card);
+  border-top-right-radius: var(--wurda-radius-card);
+}
+
+.word-skeleton-heading-char {
+  width: 28px;
+  height: 20px;
+}
+
+.word-skeleton-heading-count {
+  width: 64px;
+  height: 14px;
+}
+
+.word-skeleton-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.word-skeleton-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 180px) minmax(0, 1fr);
+  gap: var(--wurda-space-3);
+  align-items: center;
+  padding: 13px var(--wurda-space-5);
+  border-bottom: 1px solid var(--wurda-color-border);
+}
+
+.word-skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+.word-skeleton-lemma {
+  height: 16px;
+}
+
+.word-skeleton-gloss {
+  height: 14px;
+}
+
+.word-skeleton-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wurda-space-2);
+}
+
+.word-skeleton-aside-title {
+  width: 120px;
+  height: 18px;
+  margin-bottom: var(--wurda-space-1);
+}
+
+.word-skeleton-kind-pill {
+  height: 30px;
+  width: 100%;
+}
+
+.word-virtual-list {
+  min-width: 0;
+}
+
+.word-virtual-spacer {
+  width: 100%;
+  pointer-events: none;
+}
+
 .word-filter-bar {
   display: flex;
   align-items: center;
@@ -862,8 +1018,6 @@
   padding: var(--wurda-space-3) var(--wurda-space-5);
   border-bottom: 1px solid var(--wurda-color-border);
   background: var(--wurda-color-bg-surface);
-  border-top-left-radius: var(--wurda-radius-card);
-  border-top-right-radius: var(--wurda-radius-card);
   font-size: var(--wurda-font-size-small);
   color: var(--wurda-color-text-secondary);
 }
@@ -944,7 +1098,6 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  content-visibility: auto;
 }
 
 .word-row {
@@ -1157,12 +1310,20 @@
     display: none;
   }
 
+  .word-list-toolbar,
   .word-filter-bar,
   .word-letter-heading,
   .word-row,
-  .word-list-attribution {
+  .word-list-attribution,
+  .word-skeleton-heading,
+  .word-skeleton-row {
     padding-left: var(--wurda-space-3);
     padding-right: var(--wurda-space-3);
+  }
+
+  .word-skeleton-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
 
   .word-row {
@@ -1177,5 +1338,9 @@
   .word-browse-page,
   .word-browse-page * {
     scroll-behavior: auto;
+  }
+
+  .word-skeleton-bar {
+    animation: none;
   }
 }
