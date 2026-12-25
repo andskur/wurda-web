@@ -14,7 +14,7 @@ import { Link, useLocation, useNavigationType, useSearchParams } from "react-rou
 import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import { entryHref, renderLemma } from "../lib/format";
-import { formatBytesMb, languageLabel } from "../lib/pairings";
+import { entryLanguageCode, formatBytesMb, languageLabel } from "../lib/pairings";
 import { readRecentEntries, type RecentEntry } from "../lib/recentEntries";
 import {
   countByWordKind,
@@ -46,6 +46,7 @@ import {
 } from "../lib/wordVirtualizer";
 import type { Label } from "../wasm/pkg/web/types";
 import { LabelPill } from "./LabelPill";
+import { LanguageBadge } from "./LanguageBadge";
 import { InscriptionAttribution } from "./InscriptionAttribution";
 
 const ESTIMATED_HEADING_HEIGHT = 45;
@@ -1239,6 +1240,9 @@ export function WordBrowseView({
                               <span className="word-row-gloss">{item.entry.gloss}</span>
                               {item.entry.attested && (
                                 <span className="word-row-badge">
+                                  {entryLanguageCode(item.entry.id) === "gmq-ogt" && (
+                                    <LanguageBadge language="gmq-ogt" compact />
+                                  )}
                                   <LabelPill label={ATTESTED_LABEL} showInscriptions={false} />
                                 </span>
                               )}

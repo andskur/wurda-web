@@ -27,7 +27,7 @@ import {
 import { formatDatingEn, inscriptionHref, splitBySpan } from "../lib/inscriptionsFormat";
 import {
   formatBytesMb,
-  languageForEntryId,
+  entryLanguageCode,
   languageLabel,
   type LanguageChoice,
 } from "../lib/pairings";
@@ -974,7 +974,7 @@ export function SearchView() {
                       )}
                     </span>
                     <span className="analyser-badges">
-                      <LanguageBadge language={languageForEntryId(hit.entry_id) ?? activeQuery.lang} compact />
+                      <LanguageBadge language={entryLanguageCode(hit.entry_id) ?? activeQuery.lang} compact />
                       <LabelPill label={hit.label} showInscriptions={false} />
                     </span>
                   </div>

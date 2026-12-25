@@ -683,6 +683,80 @@ async function handleInit(forceReload = false): Promise<void> {
   }
 }
 
+interface CompanionPack {
+  language: string;
+  meta: OptionalPackMeta;
+  downloaded: DownloadedRelease;
+}
+
+/**
+ * Downloads and verifies the packs that belong to an optional language, such as
+ * the words from Gotland beside Old Norse. A companion that cannot be used is
+ * left out, so it never keeps the language itself from opening.
+ */
+async function loadCompanionPacks(
+  language: string,
+  tracker: ProgressTracker,
+  fixtureBuild: boolean,
+  forceReload: boolean,
+): Promise<CompanionPack[]> {
+  const companions = Object.entries(loadedPackMeta?.optionalPacks ?? {}).filter(
+    ([, meta]) => meta.companionOf === language && Boolean(meta.file),
+  );
+  for (const [key, meta] of companions) {
+    if (typeof meta.size === "number" && meta.size > 0) {
+      tracker.setTotal(`opt-${key}-pack`, meta.size);
+    }
+  }
+  const loaded = await Promise.all(
+    companions.map(async ([key, meta]): Promise<CompanionPack | null> => {
+      try {
+        const signed = hasSignatures(meta);
+        if (!signed && !fixtureBuild) throw new Error("signature files are missing");
+        const fetchPart = (file: string, part: string) =>
+          fetchBytesWithProgress(`/packs/${file}`, `opt-${key}-${part}`, tracker, { forceReload });
+        const [pack, sigs] = await Promise.all([
+          fetchPart(meta.file, "pack"),
+          signed
+            ? Promise.all([
+                fetchPart(meta.manifest!, "manifest"),
+                fetchPart(meta.manifestSig!, "manifest-sig"),
+                fetchPart(meta.packSig!, "pack-sig"),
+              ])
+            : Promise.resolve(null),
+        ]);
+        if (sigs) {
+          const env = verifyRelease(
+            sigs[0].bytes,
+            decoder.decode(sigs[1].bytes),
+            pack.bytes,
+            decoder.decode(sigs[2].bytes),
+          );
+          if (!env.ok) throw new Error(`${env.error.code}: ${env.error.message}`);
+          if (meta.version && env.result.data_version !== meta.version) {
+            throw new Error(`version ${meta.version} !== verified ${env.result.data_version}`);
+          }
+        }
+        return {
+          language: key,
+          meta,
+          downloaded: {
+            packBytes: pack.bytes,
+            manifestBytes: sigs ? sigs[0].bytes : null,
+            manifestSigBytes: sigs ? sigs[1].bytes : null,
+            packSigBytes: sigs ? sigs[2].bytes : null,
+            fromCache: pack.fromCache && (!sigs || sigs.every((s) => s.fromCache)),
+          },
+        };
+      } catch (err) {
+        console.warn(`Companion pack ${key} was left out: ${errorMessage(err)}`);
+        return null;
+      }
+    }),
+  );
+  return loaded.filter((c): c is CompanionPack => c !== null);
+}
+
 async function handleLoadLanguage(language: string, forceReload = false): Promise<void> {
   if (!engine || !pgmcPackBytes || !loadedPackMeta) {
     postLanguageError(
@@ -742,6 +816,8 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
     tracker.setTotal(`opt-${language}-pack`, optMeta.size);
   }
   tracker.emit("downloading");
+
+  const companionsPromise = loadCompanionPacks(language, tracker, fixtureBuild, forceReload);
 
   let downloaded: DownloadedRelease;
   try {
@@ -834,26 +910,45 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
     verifyMs = Math.round((performance.now() - tVerify0) * 10) / 10;
   }
 
+  const companions = await companionsPromise;
   tracker.emit("opening");
-  const nextOptional = new Map(optionalPackBytes);
-  nextOptional.set(language, downloaded.packBytes);
 
   try {
     const t0 = performance.now();
-    const nextEngine = buildEngine(pgmcPackBytes, nextOptional, inscriptionsBytesListRef);
-    const infoEnv = nextEngine.info();
-    if (!infoEnv.ok) {
-      nextEngine.free();
-      throw new Error(`${infoEnv.error.code}: ${infoEnv.error.message}`);
+    const openWith = (extra: CompanionPack[]) => {
+      const optional = new Map(optionalPackBytes);
+      optional.set(language, downloaded.packBytes);
+      for (const c of extra) optional.set(c.language, c.downloaded.packBytes);
+      const core = buildEngine(pgmcPackBytes!, optional, inscriptionsBytesListRef);
+      const env = core.info();
+      if (!env.ok) {
+        core.free();
+        throw new Error(`${env.error.code}: ${env.error.message}`);
+      }
+      return { core, info: env.result };
+    };
+    let opened: ReturnType<typeof openWith>;
+    let usedCompanions = companions;
+    try {
+      opened = openWith(companions);
+    } catch (err) {
+      if (companions.length === 0) throw err;
+      console.warn(`Companion packs were left out: ${errorMessage(err)}`);
+      usedCompanions = [];
+      opened = openWith([]);
     }
     const openMs = Math.round((performance.now() - t0) * 10) / 10;
 
     // Only swap after construction succeeds so Proto-Germanic keeps working on failure.
     engine.free();
-    engine = nextEngine;
+    engine = opened.core;
     optionalPackBytes.set(language, downloaded.packBytes);
 
     void cacheVerifiedRelease(optMeta.file, optMeta, downloaded);
+    for (const c of usedCompanions) {
+      optionalPackBytes.set(c.language, c.downloaded.packBytes);
+      void cacheVerifiedRelease(c.meta.file, c.meta, c.downloaded);
+    }
 
     post({
       type: "language-ready",
@@ -863,7 +958,7 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
         openMs,
         verifyMs,
         verification,
-        info: infoEnv.result,
+        info: opened.info,
       },
     });
   } catch (err) {

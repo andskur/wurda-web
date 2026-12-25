@@ -14,6 +14,8 @@ export interface WordIndexData {
   language?: string;
   lexiconRelease: string | null;
   inscriptionsRelease: string | null;
+  /** Data versions of packs whose words are listed with this language. */
+  companionReleases?: Record<string, string>;
   count: number;
   entries: WordIndexEntry[];
 }
@@ -297,6 +299,13 @@ function defaultIsDev(): boolean {
   return Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
 }
 
+function readCompanionReleases(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object") return {};
+  return Object.fromEntries(
+    Object.entries(value).filter((e): e is [string, string] => typeof e[1] === "string"),
+  );
+}
+
 function expectedPackForLanguage(info: InfoResult, language?: string) {
   if (language) {
     return info.packs.find((p) => p.languages.includes(language)) ?? null;
@@ -360,6 +369,21 @@ export function parseAndValidateWordIndex(
     };
   }
 
+  const companionReleases = readCompanionReleases(obj.companionReleases);
+  const missingCompanions = new Set<string>();
+  for (const [code, version] of Object.entries(companionReleases)) {
+    const pack = info.packs.find((p) => p.languages.includes(code));
+    if (!pack) {
+      missingCompanions.add(code);
+    } else if (pack.data_version !== version) {
+      return {
+        status: "unavailable",
+        reason: "stale",
+        message: unavailableMessage("stale", isDev),
+      };
+    }
+  }
+
   if (obj.count !== obj.entries.length) {
     return {
       status: "unavailable",
@@ -377,6 +401,8 @@ export function parseAndValidateWordIndex(
         message: unavailableMessage("invalid", isDev),
       };
     }
+    // A companion pack that could not be loaded must not leave dead links.
+    if (missingCompanions.size > 0 && missingCompanions.has(row[0].split("/")[0])) continue;
     entries.push({
       id: row[0],
       lemma: row[1],
@@ -394,6 +420,7 @@ export function parseAndValidateWordIndex(
       language: typeof obj.language === "string" ? obj.language : language,
       lexiconRelease: obj.lexiconRelease,
       inscriptionsRelease: obj.inscriptionsRelease,
+      ...(Object.keys(companionReleases).length > 0 ? { companionReleases } : {}),
       count: entries.length,
       entries,
     },
@@ -449,7 +476,8 @@ function buildWordIndexCacheKey(
     language && language !== "gem-pro" ? "" : expectedInsVersions.join("+");
   const fileName = options?.file?.trim() || "word-index.json";
   const url = `/packs/${fileName}`;
-  const key = `${language ?? ""}\0${targetPack?.data_version ?? ""}\0${expectedIns}\0${fileName}`;
+  const packVersions = info.packs.map((p) => p.data_version).join("+");
+  const key = `${language ?? ""}\0${packVersions}\0${targetPack?.data_version ?? ""}\0${expectedIns}\0${fileName}`;
   return { key, url, fileName };
 }
 

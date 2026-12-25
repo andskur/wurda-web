@@ -9,7 +9,7 @@ export function LanguageBadge({
 }) {
   if (!language) return null;
   const cls =
-    language === "non"
+    language === "non" || language === "gmq-ogt"
       ? "lang-badge lang-badge-non"
       : language === "gem-pro"
         ? "lang-badge lang-badge-pgmc"

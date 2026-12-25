@@ -274,6 +274,33 @@ describe("parseAndValidateWordIndex and loadWordIndex", () => {
     expect(res.status).toBe("ready");
   });
 
+  it("keeps words of a companion pack only while that pack is open", () => {
+    const info = makeInfo("2026.10.01-2", "2026.12.20-1");
+    const payload = {
+      ...validPayload,
+      companionReleases: { "gmq-ogt": "2026.12.25-1" },
+      count: 3,
+      entries: [
+        ...validPayload.entries,
+        ["gmq-ogt/kexi-1", "kexi", "noun", null, "boathook", true],
+      ],
+    };
+    const without = parseAndValidateWordIndex(payload, info);
+    expect(without.status === "ready" && without.data.count).toBe(2);
+
+    const companion = (version: string): InfoResult => ({
+      ...info,
+      packs: [
+        ...info.packs,
+        { ...info.packs[0], languages: ["gmq-ogt"], data_version: version },
+      ],
+    });
+    const withPack = parseAndValidateWordIndex(payload, companion("2026.12.25-1"));
+    expect(withPack.status === "ready" && withPack.data.count).toBe(3);
+    const other = parseAndValidateWordIndex(payload, companion("2026.12.26-1"));
+    expect(other.status === "unavailable" && other.reason).toBe("stale");
+  });
+
   it("rejects mismatched lexicon release with dev and visitor messages", () => {
     const info = makeInfo("2026.10.01-3", "2026.12.20-1");
     const devRes = parseAndValidateWordIndex(validPayload, info, true);

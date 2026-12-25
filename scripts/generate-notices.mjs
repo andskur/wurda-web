@@ -347,6 +347,15 @@ function buildNoticesData(wurdaDir) {
         notice:
           "Supplementary Old Norse glosses in the Old Norse lexicon pack are drawn from Geir T. Zoëga, A Concise Dictionary of Old Icelandic (Oxford: Clarendon Press, 1910, public domain, https://archive.org/details/concisedictionar00zoeg), via the digital edition old-icelandic-zoega 1.2.5 (https://github.com/stscoundrel/old-icelandic-zoega).",
       },
+      {
+        name: "Guta lag och Guta saga jämte ordbok (Hugo Pipping, 1905-1907)",
+        provider: "Copenhagen (1905-1907); scan at archive.org",
+        url: "https://archive.org/details/gutalagochgutas00pippgoog",
+        license: "Public domain (text); English meanings CC BY-SA 4.0",
+        licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+        notice:
+          "The Old Gutnish lexicon pack is based on the dictionary in Hugo Pipping, Guta lag och Guta saga jämte ordbok (Copenhagen, 1905-1907, public domain). The English meanings are translated from Pipping's Swedish by Wurda contributors (CC BY-SA 4.0). The links to Old Norse words follow the sound rules in Adolf Noreen, Altschwedische Grammatik (Halle, 1904, public domain).",
+      },
     ],
     fonts: {
       license: "SIL Open Font License 1.1",

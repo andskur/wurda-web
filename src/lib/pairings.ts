@@ -107,18 +107,30 @@ export const RUNDATA_VARIANT_NOTE =
 export function languageLabel(code: string): string {
   if (code === "gem-pro") return "Proto-Germanic";
   if (code === "non") return "Old Norse";
+  if (code === "gmq-ogt") return "Old Gutnish";
   return code;
 }
 
 export function languageShortLabel(code: string): string {
   if (code === "gem-pro") return "PGmc";
   if (code === "non") return "Old Norse";
+  if (code === "gmq-ogt") return "Old Gutnish";
   return code;
 }
 
+/** The language an entry is written in, such as "gmq-ogt" for a word from Gotland. */
+export function entryLanguageCode(entryId: string | null | undefined): string | null {
+  const slash = entryId?.indexOf("/") ?? -1;
+  return slash > 0 ? entryId!.slice(0, slash) : null;
+}
+
+/**
+ * The dictionary choice an entry belongs to. Words from Gotland are loaded,
+ * browsed and written in runes with Old Norse.
+ */
 export function languageForEntryId(entryId: string | null | undefined): LanguageCode | null {
   if (!entryId) return null;
-  if (entryId.startsWith("non/")) return "non";
+  if (entryId.startsWith("non/") || entryId.startsWith("gmq-ogt/")) return "non";
   if (entryId.startsWith("gem-pro/")) return "gem-pro";
   return null;
 }
@@ -130,14 +142,24 @@ export function languageForPairing(pairingId: string | null | undefined): Langua
   return null;
 }
 
-export function languageForPath(pathname: string): LanguageCode | null {
+function entryIdFromPath(pathname: string): string | null {
   const match = pathname.match(/^\/entry\/(.+)$/);
   if (!match) return null;
   try {
-    return languageForEntryId(decodeURIComponent(match[1]));
+    return decodeURIComponent(match[1]);
   } catch {
-    return languageForEntryId(match[1]);
+    return match[1];
   }
+}
+
+export function languageForPath(pathname: string): LanguageCode | null {
+  return languageForEntryId(entryIdFromPath(pathname));
+}
+
+/** The language to name on a tab, such as "gmq-ogt" for a word from Gotland. */
+export function entryLanguageForPath(pathname: string): string | null {
+  const id = entryIdFromPath(pathname);
+  return languageForEntryId(id) ? entryLanguageCode(id) : null;
 }
 
 export function pairingForLanguage(
@@ -260,5 +282,6 @@ export function formatBytesMb(bytes: number): string {
 
 export function formatDictionarySource(source: string): string {
   if (source === "Zoega (1910)" || source === "zoega-1910") return "Zoëga (1910)";
+  if (source === "pipping-1905") return "Pipping (1905–1907)";
   return source;
 }

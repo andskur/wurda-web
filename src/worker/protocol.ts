@@ -50,6 +50,8 @@ export interface InscriptionsPackMeta {
 
 export interface OptionalPackMeta {
   language: string;
+  /** Set on a pack that is loaded together with another optional pack. */
+  companionOf?: string;
   file: string;
   packSig?: string;
   manifest?: string;

@@ -224,7 +224,8 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 old-icelandic-zoega
               </a>{" "}
-              1.2.5 · Inscriptions based on{" "}
+              1.2.5 · Old Gutnish from Pipping (1905&ndash;1907, public domain) · Inscriptions
+              based on{" "}
               <a
                 href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
                 target="_blank"

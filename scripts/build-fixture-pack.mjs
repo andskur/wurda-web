@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds deterministic fixture lexicon (Proto-Germanic and Old Norse) and
+// Builds deterministic fixture lexicon (Proto-Germanic, Old Norse and Old Gutnish) and
 // inscriptions packs from WURDA_DIR (or .cache/wurda) into gitignored
 // public/packs/ for CI and local fixture E2E runs.
 
@@ -48,6 +48,7 @@ const outWpk = path.join(outDir, "fixture.wpk");
 const outInsWpk = path.join(outDir, "fixture-inscriptions.wpk");
 const outV20Wpk = path.join(outDir, "fixture-v20.wpk");
 const outNonWpk = path.join(outDir, "fixture-non.wpk");
+const outOgtWpk = path.join(outDir, "fixture-ogt.wpk");
 
 execFileSync(
   process.execPath,
@@ -133,6 +134,8 @@ function buildNonFixture(destWpk) {
 }
 
 const nonInfo = buildNonFixture(outNonWpk);
+// Built once with the lexicon builder; see scripts/fixtures/ogt/README.md.
+fs.copyFileSync(path.join(rootDir, "scripts/fixtures/ogt/fixture-ogt.wpk"), outOgtWpk);
 const lexSize = fs.statSync(outWpk).size;
 const insSize = fs.statSync(outInsWpk).size;
 const nonSize = fs.statSync(outNonWpk).size;
@@ -157,10 +160,18 @@ fs.writeFileSync(
           size: nonSize,
           entryCount: nonInfo.entryCount,
         },
+        "gmq-ogt": {
+          language: "gmq-ogt",
+          companionOf: "non",
+          file: "fixture-ogt.wpk",
+          version: "2026.12.25-1",
+          size: fs.statSync(outOgtWpk).size,
+          entryCount: 8,
+        },
       },
     },
     null,
     2,
   ) + "\n",
 );
-console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions and Old Norse).");
+console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions, Old Norse and Old Gutnish).");
