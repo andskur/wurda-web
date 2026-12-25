@@ -21,7 +21,6 @@ function isRunesDbSource(src: InscriptionSourceInfo): boolean {
   const url = src.url.toLowerCase();
   return (
     db.includes("runesdb") ||
-    db.includes("runes") ||
     url.includes("runesdb.de") ||
     url.includes("zenodo.org/records/17531311")
   );
