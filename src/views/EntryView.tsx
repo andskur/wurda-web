@@ -458,6 +458,31 @@ export function EntryView() {
                 {formatPosLine(current.found.pos, current.found.gender, current.found.class)}
               </div>
               <div className="entry-id">{current.found.id}</div>
+              {current.found.runic_spellings && current.found.runic_spellings.length > 0 && (
+                <p className="entry-runic-spellings">
+                  <span className="entry-runic-spellings-label">
+                    Runic spellings in Wiktionary:{" "}
+                  </span>
+                  {current.found.runic_spellings.map((sp, idx) => (
+                    <Fragment key={`${sp.runes}-${idx}`}>
+                      {idx > 0 && ", "}
+                      <span className="entry-runic-spelling-item">
+                        <span className="entry-runic-spelling-glyphs">{sp.runes}</span> (
+                        {sp.source.url && sp.source.url.startsWith("https://") ? (
+                          <a href={sp.source.url} target="_blank" rel="noreferrer">
+                            {sp.source.kind === "wiktionary" ? "Wiktionary" : formatDictionarySource(sp.source.page ?? sp.source.work ?? sp.source.kind)}
+                          </a>
+                        ) : (
+                          <span>
+                            {sp.source.kind === "wiktionary" ? "Wiktionary" : formatDictionarySource(sp.source.page ?? sp.source.work ?? sp.source.kind)}
+                          </span>
+                        )}
+                        )
+                      </span>
+                    </Fragment>
+                  ))}
+                </p>
+              )}
             </div>
 
             {baseRunes && (
