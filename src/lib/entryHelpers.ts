@@ -55,28 +55,34 @@ export function foldTerm(term: string): string {
     .replace(/ǫ/g, "o");
 }
 
-/** Entries linked from this one, by language and spelling (with and without marks). */
+function crossLinkKey(language: string, term: string): string {
+  return `${language}\0${term}`;
+}
+
+/** Entries of the other dictionaries by language and spelling, for the family tree. */
 export function buildCrossLinkMap(crossLinks?: CrossLinkInfo[]): Map<string, string> {
   const map = new Map<string, string>();
   if (!crossLinks) return map;
   for (const link of crossLinks) {
     if (!isOptionalLanguage(link.language)) continue;
-    const lower = `${link.language} ${link.lemma.toLowerCase()}`;
+    const lower = crossLinkKey(link.language, link.lemma.toLowerCase());
     if (!map.has(lower)) map.set(lower, link.entry_id);
-    const folded = `${link.language} ${foldTerm(link.lemma)}`;
+    const folded = crossLinkKey(link.language, foldTerm(link.lemma));
     if (!map.has(folded)) map.set(folded, link.entry_id);
   }
   return map;
 }
 
 export function resolveDescendantTargetId(
-  node: Pick<DescendantNode, "lang" | "term" | "target_id">,
+  node: Pick<DescendantNode, "lang" | "term" | "target_id"> & { roman?: string | null },
   linkMap: ReadonlyMap<string, string>,
 ): string | null {
   if (node.target_id) return node.target_id;
+  // The tree gives Gothic in Gothic letters with its Latin spelling beside it.
+  const term = node.roman ?? node.term;
   return (
-    linkMap.get(`${node.lang} ${node.term.toLowerCase()}`) ??
-    linkMap.get(`${node.lang} ${foldTerm(node.term)}`) ??
+    linkMap.get(crossLinkKey(node.lang, term.toLowerCase())) ??
+    linkMap.get(crossLinkKey(node.lang, foldTerm(term))) ??
     null
   );
 }

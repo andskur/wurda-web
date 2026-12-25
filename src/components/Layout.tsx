@@ -105,7 +105,7 @@ export function Layout({ children }: { children: ReactNode }) {
               ᚹᚢᚱᛞᚨ
             </span>
             <span className="brand-name">Wurda</span>
-            <span className="brand-sub">Proto-Germanic, Old Norse and Old English</span>
+            <span className="brand-sub">Proto-Germanic, Old Norse, Gothic and Old English</span>
           </Link>
 
           <button
@@ -195,7 +195,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <span>{totalEntries.toLocaleString()} entries</span>
               </>
             ) : (
-              <span>Wurda Proto-Germanic, Old Norse and Old English dictionary</span>
+              <span>Wurda Proto-Germanic, Old Norse, Gothic and Old English dictionary</span>
             )}
             <span>Runs locally in your browser</span>
             <Link to="/licences" className="footer-link">
@@ -216,7 +216,11 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 CC BY-SA 4.0
               </a>
-              ) · Also Zoëga (1910) for Old Norse and Clark Hall (1916) for Old English, public domain · Inscriptions based on{" "}
+              ) · More words from Zoëga (1910) for Old Norse and Clark Hall (1916) for Old English, public domain · Gothic Bible verses from Streitberg (1919) and{" "}
+              <a href="https://www.wulfila.be/gothic/" target="_blank" rel="noreferrer">
+                Project Wulfila
+              </a>{" "}
+              · Inscriptions based on{" "}
               <a
                 href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
                 target="_blank"

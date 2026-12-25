@@ -9,10 +9,11 @@ import {
   draftSeparatorChar,
 } from "../lib/draft";
 import {
-  isStavelessPairing,
   languageLabel,
   pairingDisplayLabel,
   PGMC_PAIRING,
+  scriptClassForPairing,
+  signNoun,
 } from "../lib/pairings";
 import { normalizeLemmaForDisplay } from "../lib/format";
 import { buildWriteRequest } from "../lib/requests";
@@ -24,7 +25,6 @@ export function DraftBar() {
     useDraft();
   const { status, client, meta } = useWurda();
   const pairing = activeDraft.pairing ?? PGMC_PAIRING;
-  const staveless = isStavelessPairing(pairing);
 
   const isVisible = pathname !== "/draft" && activeDraft.items.length > 0;
   const cacheKey = useMemo(
@@ -100,13 +100,13 @@ export function DraftBar() {
         {isVisible && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", width: "100%" }}>
             <div className="draft-bar-content">
-              <span className={staveless ? "draft-bar-runes runes runes-staveless" : "draft-bar-runes runes"}>
+              <span className={`draft-bar-runes runes ${scriptClassForPairing(pairing)}`.trim()}>
                 {displayRunes}
               </span>
               <span className="pill pill-reconstructed">reconstructed</span>
               <span className="draft-bar-meta">
                 {current
-                  ? `${current.count} ${current.count === 1 ? "rune" : "runes"}`
+                  ? `${current.count} ${signNoun(pairing, current.count)}`
                   : `${activeDraft.items.length} ${activeDraft.items.length === 1 ? "word" : "words"}`}
               </span>
             </div>

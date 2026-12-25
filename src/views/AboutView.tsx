@@ -55,8 +55,8 @@ export function AboutView() {
         <h2 className="section-heading">Privacy</h2>
         <p className="about-copy">
           Searches and all dictionary tools run directly in your browser for Proto-Germanic, Old
-          Norse and Old English. The Old Norse and Old English packs download only when you first
-          choose that language or open one of its links. Your saved words and draft inscriptions
+          Norse, Gothic and Old English. The packs of the last three download only when you first
+          choose the language or open one of its links. Your saved words and draft inscriptions
           stay in this browser and are never uploaded. There are no analytics and no cookies.
           GitHub hosts this site and receives visitors&apos; IP addresses as for any website.
         </p>
@@ -364,12 +364,17 @@ export function AboutView() {
               </p>
             ))}
             <p className="about-muted">
-              Proto-Germanic, Old Norse and Old English dictionary entries come from English
+              Proto-Germanic, Old Norse, Gothic and Old English dictionary entries come from English
               Wiktionary (CC BY-SA 4.0). More Old Norse words and glosses come from Geir T. Zoëga,{" "}
               <em>A Concise Dictionary of Old Icelandic</em> (1910, public domain), and more Old
               English ones from J. R. Clark Hall, <em>A Concise Anglo-Saxon Dictionary</em> (second
-              edition, 1916, public domain; text from Project Gutenberg no. 31543). Staveless runes
-              are displayed using BabelStone Runic Staveless v3.002 (SIL Open Font License 1.1).
+              edition, 1916, public domain; text from Project Gutenberg no. 31543). Gothic Bible
+              verses come from W. Streitberg, <em>Die gotische Bibel</em> (2nd ed., 1919), in the
+              digital text of{" "}
+              <a href="https://www.wulfila.be/gothic/" target="_blank" rel="noreferrer">
+                Project Wulfila
+              </a>
+              . Staveless runes are displayed using BabelStone Runic Staveless v3.002 (SIL Open Font License 1.1).
               Signatures for released data packs are checked inside this browser with WebAssembly
               before the dictionary opens. See{" "}
               <Link to="/licences">Licences and third-party notices</Link> for full code, engine,

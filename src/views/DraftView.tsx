@@ -5,13 +5,15 @@ import { CopyButton } from "../components/CopyButton";
 import { LabelPill } from "../components/LabelPill";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useDraft } from "../context/DraftContext";
-import { useLanguage } from "../context/LanguageContext";
+import { useRequiredLanguages } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import {
   buildPairingOptions,
   isStavelessPairing,
-  isOptionalLanguage,
+  languageSettings,
+  scriptClassForPairing,
+  signNoun,
   languageForPairing,
   languageLabel,
   pairingDisplayLabel,
@@ -92,11 +94,13 @@ export function DraftView() {
     deleteDraft,
     restoreDraft,
   } = useDraft();
-  const { languagePacks, loadLanguage } = useLanguage();
 
   const pairing = activeDraft.pairing ?? PGMC_PAIRING;
   const draftLanguage = languageForPairing(pairing) ?? "gem-pro";
   const staveless = isStavelessPairing(pairing);
+  const scriptClass = scriptClassForPairing(pairing);
+  // Changing the script of a draft downloads the dictionary that goes with it.
+  useRequiredLanguages([draftLanguage]);
   const pairingOptions = useMemo(() => buildPairingOptions(meta), [meta]);
 
   const [dictQuery, setDictQuery] = useState("");
@@ -384,13 +388,6 @@ export function DraftView() {
 
   function handleScriptChange(nextPairing: string) {
     const nextLang = languageForPairing(nextPairing) ?? "gem-pro";
-    if (
-      isOptionalLanguage(nextLang) &&
-      languagePacks[nextLang].available &&
-      !languagePacks[nextLang].loaded
-    ) {
-      void loadLanguage(nextLang);
-    }
     if (activeDraft.items.length > 0 && nextLang !== draftLanguage) {
       setFeedback(
         `A draft uses one script (${pairingDisplayLabel(pairing, meta)}). Start a new draft to write in ${languageLabel(nextLang)}.`,
@@ -588,14 +585,20 @@ export function DraftView() {
           />
           {activeDraft.items.length > 0 && (
             <>
-              <button
-                type="button"
-                className="draft-btn draft-btn-primary"
-                onClick={handleCheckMetre}
-              >
-                Check metre
-              </button>
-              <CopyButton label="Copy runes" ariaLabel="Copy runes" text={allRunesText} />
+              {languageSettings(draftLanguage)?.hasProsody && (
+                <button
+                  type="button"
+                  className="draft-btn draft-btn-primary"
+                  onClick={handleCheckMetre}
+                >
+                  Check metre
+                </button>
+              )}
+              <CopyButton
+                label={`Copy ${signNoun(pairing, 2)}`}
+                ariaLabel={`Copy ${signNoun(pairing, 2)}`}
+                text={allRunesText}
+              />
               {staveless && (
                 <span className="entry-copy-note">
                   Copied text uses standard short-twig Unicode characters.
@@ -686,12 +689,8 @@ export function DraftView() {
         ) : (
           <div className="draft-preview-lines">
             <div
-              className={
-                staveless
-                  ? "draft-preview-runes runes runes-staveless"
-                  : "draft-preview-runes runes"
-              }
-              aria-label="Draft runes"
+              className={`draft-preview-runes runes ${scriptClass}`.trim()}
+              aria-label={`Draft ${signNoun(pairing, 2)}`}
             >
               {renderedRuneLines.map((line, idx) => (
                 <div key={idx}>{line || "…"}</div>
@@ -706,7 +705,7 @@ export function DraftView() {
         <div className="draft-preview-meta">
           <span className="pill pill-reconstructed">reconstructed</span>
           <span aria-label="Rune count">
-            {totalRunes} {totalRunes === 1 ? "rune" : "runes"} (without separators)
+            {totalRunes} {signNoun(pairing, totalRunes)} (without separators)
           </span>
         </div>
       </section>
@@ -820,7 +819,7 @@ export function DraftView() {
                         <span className="pill pill-mixed">not in the dictionary</span>
                       )}
                       {info?.runes && (
-                        <span className={staveless ? "runes runes-staveless" : "runes"}>
+                        <span className={`runes ${scriptClass}`.trim()}>
                           {info.runes}
                         </span>
                       )}
@@ -897,7 +896,7 @@ export function DraftView() {
                     )}
                     {info && (
                       <span>
-                        {info.runeCount} {info.runeCount === 1 ? "rune" : "runes"}
+                        {info.runeCount} {signNoun(pairing, info.runeCount)}
                       </span>
                     )}
                     {staveLabel && <span>stave: {staveLabel}</span>}

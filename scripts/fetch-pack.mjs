@@ -5,10 +5,11 @@
 // files under non-colliding versioned names into public/packs/, and refuses to
 // write anything on failure.
 //
-// For local work before a signed Old Norse or Old English release exists, pass
-// `--non-pack <path>` / `--ang-pack <path>` or set `WURDA_NON_PREVIEW_PACK` /
-// `WURDA_ANG_PREVIEW_PACK` to attach an unsigned preview `.wpk` under
-// `optionalPacks` (accepted only when built with `WURDA_FIXTURE_BUILD=1`).
+// Before a signed release of Old Norse, Gothic or Old English exists, pass
+// `--non-pack <path>`, `--got-pack <path>` or `--ang-pack <path>` (or set
+// `WURDA_NON_PREVIEW_PACK`, `WURDA_GOT_PREVIEW_PACK` or `WURDA_ANG_PREVIEW_PACK`) to
+// attach an unsigned preview `.wpk` under `optionalPacks` (accepted only when built with
+// `WURDA_FIXTURE_BUILD=1`).
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -31,21 +32,19 @@ if (!fs.existsSync(nodePkg)) {
 const { verifyRelease, Wurda } = require(nodePkg);
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-// Dictionaries the app downloads only when they are first needed.
-const OPTIONAL_LANGUAGES = [
-  { code: "non", label: "Old Norse", release: config.oldNorseDataRelease },
-  { code: "ang", label: "Old English", release: config.oldEnglishDataRelease },
+const OPTIONAL_DICTIONARIES = [
+  { language: "non", label: "Old Norse", release: config.oldNorseDataRelease },
+  { language: "got", label: "Gothic", release: config.gothicDataRelease },
+  { language: "ang", label: "Old English", release: config.oldEnglishDataRelease },
 ];
 
-function parsePreviewPaths(argv) {
-  const paths = new Map();
-  for (const { code } of OPTIONAL_LANGUAGES) {
-    const flagIdx = argv.indexOf(`--${code}-pack`);
-    const fromFlag = flagIdx >= 0 ? argv[flagIdx + 1] : null;
-    const chosen = fromFlag || process.env[`WURDA_${code.toUpperCase()}_PREVIEW_PACK`];
-    if (chosen) paths.set(code, chosen);
-  }
-  return paths;
+function previewPackPath(language) {
+  const flag = process.argv.indexOf(`--${language}-pack`);
+  return (
+    (flag > 0 && process.argv[flag + 1]) ||
+    process.env[`WURDA_${language.toUpperCase()}_PREVIEW_PACK`] ||
+    null
+  );
 }
 
 async function downloadBytes(baseUrl, filename) {
@@ -150,7 +149,6 @@ function inspectOptionalPack(bytes, label) {
   }
 }
 
-const previewPaths = parsePreviewPaths(process.argv.slice(2));
 const lexicon = await fetchAndVerify("Lexicon", config.dataRelease, LEXICON_MAGIC);
 const inscriptionsReleases = [];
 if (config.inscriptionsRelease) {
@@ -175,9 +173,12 @@ if (config.continentalInscriptionsRelease) {
     ),
   });
 }
-const optionalSigned = new Map();
-for (const { code, label, release } of OPTIONAL_LANGUAGES) {
-  if (release) optionalSigned.set(code, await fetchAndVerify(label, release, LEXICON_MAGIC));
+const optionalReleases = [];
+for (const dictionary of OPTIONAL_DICTIONARIES) {
+  const signed = dictionary.release
+    ? await fetchAndVerify(dictionary.label, dictionary.release, LEXICON_MAGIC)
+    : null;
+  optionalReleases.push({ ...dictionary, signed });
 }
 
 const outDir = path.join(rootDir, "public/packs");
@@ -198,7 +199,7 @@ const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) 
   size: release.bytes.byteLength,
 }));
 
-function attachPreviewPack({ code, label }, packPath) {
+function attachPreview(language, label, packPath) {
   const absPath = path.resolve(rootDir, packPath);
   if (!fs.existsSync(absPath)) {
     console.error(`Missing ${label} preview pack at ${absPath}.`);
@@ -206,21 +207,20 @@ function attachPreviewPack({ code, label }, packPath) {
   }
   const bytes = new Uint8Array(fs.readFileSync(absPath));
   const inspected = inspectOptionalPack(bytes, `${label} preview`);
-  if (!inspected.languages.includes(code)) {
+  if (!inspected.languages.includes(language)) {
     console.error(
-      `${label} preview pack ${absPath} does not declare language "${code}" (found ${inspected.languages.join(", ")}).`,
+      `${label} preview pack ${absPath} does not declare language "${language}" (found ${inspected.languages.join(", ")}).`,
     );
     process.exit(1);
   }
-  const destName = path.basename(absPath).includes("preview")
-    ? path.basename(absPath)
-    : `preview-${path.basename(absPath)}`;
+  const base = path.basename(absPath);
+  const destName = base.includes("preview") ? base : `preview-${base}`;
   writeAtomic(path.join(outDir, destName), bytes);
   console.log(
     `Attached UNSIGNED ${label} preview pack ${destName} (${inspected.version}, ${inspected.entryCount} entries, ${bytes.byteLength} bytes). Only WURDA_FIXTURE_BUILD=1 will open it.`,
   );
   return {
-    language: code,
+    language,
     file: destName,
     version: inspected.version,
     size: bytes.byteLength,
@@ -229,13 +229,12 @@ function attachPreviewPack({ code, label }, packPath) {
 }
 
 const optionalPacks = {};
-for (const language of OPTIONAL_LANGUAGES) {
-  const { code, label } = language;
-  const signed = optionalSigned.get(code);
+for (const { language, label, signed } of optionalReleases) {
+  const previewPath = previewPackPath(language);
   if (signed) {
     saveReleaseAssets(outDir, signed);
-    optionalPacks[code] = {
-      language: code,
+    optionalPacks[language] = {
+      language,
       file: signed.file,
       packSig: signed.packSigFile,
       manifest: signed.manifestFile,
@@ -244,8 +243,8 @@ for (const language of OPTIONAL_LANGUAGES) {
       size: signed.bytes.byteLength,
       entryCount: inspectOptionalPack(signed.bytes, label).entryCount,
     };
-  } else if (previewPaths.has(code)) {
-    optionalPacks[code] = attachPreviewPack(language, previewPaths.get(code));
+  } else if (previewPath) {
+    optionalPacks[language] = attachPreview(language, label, previewPath);
   }
 }
 
@@ -273,7 +272,8 @@ for (const { label, release } of inscriptionsReleases) {
     `Verified and saved ${release.file} [${label}] + manifest + signatures (${release.verification.data_version}, ${release.bytes.byteLength} bytes, sha256 ${release.verification.sha256})`,
   );
 }
-for (const signed of optionalSigned.values()) {
+for (const { signed } of optionalReleases) {
+  if (!signed) continue;
   console.log(
     `Verified and saved ${signed.file} + manifest + signatures (${signed.verification.data_version}, ${signed.bytes.byteLength} bytes, sha256 ${signed.verification.sha256})`,
   );

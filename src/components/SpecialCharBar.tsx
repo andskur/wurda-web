@@ -1,12 +1,6 @@
 import type { RefObject } from "react";
 
-import { languageLabel, type OptionalLanguage } from "../lib/pairings";
-
-// Letters that are hard to type, by language. The search also finds words without them.
-export const SPECIAL_CHARS: Readonly<Record<OptionalLanguage, readonly string[]>> = {
-  non: ["þ", "ð", "æ", "ø", "œ", "ǫ", "á", "é", "í", "ó", "ú", "ý"],
-  ang: ["þ", "ð", "æ", "ǣ", "ā", "ē", "ī", "ō", "ū", "ȳ", "ċ", "ġ"],
-};
+import { languageSettings } from "../lib/pairings";
 
 export function insertCharAtCaret(
   input: HTMLInputElement | HTMLTextAreaElement | null,
@@ -43,18 +37,19 @@ export function SpecialCharBar({
   inputRef: RefObject<HTMLInputElement | HTMLTextAreaElement | null>;
   value: string;
   onChange: (next: string) => void;
-  language: OptionalLanguage;
-  /** Added to the accessible name, for example " into search". */
+  language: string;
   labelSuffix?: string;
 }) {
-  const label = `Insert ${languageLabel(language)} letter${labelSuffix}`;
+  const settings = languageSettings(language);
+  if (!settings || settings.specialChars.length === 0) return null;
+  const label = `Insert ${settings.label} letter${labelSuffix}`;
   return (
     <div className="special-char-bar" role="group" aria-label={label}>
       <span className="special-char-label" aria-hidden="true">
         Letters:
       </span>
       <div className="special-char-list">
-        {SPECIAL_CHARS[language].map((ch) => (
+        {settings.specialChars.map((ch) => (
           <button
             key={ch}
             type="button"

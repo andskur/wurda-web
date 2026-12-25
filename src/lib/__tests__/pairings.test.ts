@@ -10,18 +10,40 @@ import {
   languageForPairing,
   languageForPath,
   languageLabel,
+  languageSettings,
   orthographyKeyFamily,
   pairingForLanguage,
+  scriptClassForPairing,
   scriptFontNote,
   scriptForPairing,
+  signNoun,
   yfVariantFromPairing,
 } from "../pairings";
 
 describe("pairings", () => {
+  it("knows both Gothic scripts and which tools Gothic has", () => {
+    expect(pairingForLanguage("got")).toBe("got.gothic");
+    expect(languageForPairing("got.elder-futhark")).toBe("got");
+    expect(scriptForPairing("got.gothic")).toBe("gothic");
+    expect(scriptForPairing("got.elder-futhark")).toBe("elder-futhark");
+    expect(scriptClassForPairing("got.gothic")).toBe("gothic-script");
+    expect(scriptClassForPairing("got.elder-futhark")).toBe("");
+    expect(signNoun("got.gothic", 2)).toBe("letters");
+    expect(signNoun("got.elder-futhark", 1)).toBe("rune");
+    expect(languageSettings("got")?.hasProsody).toBe(false);
+    expect(languageSettings("non")?.hasProsody).toBe(true);
+    expect(buildPairingOptions().map((p) => p.id)).toContain("got.gothic");
+  });
+
   it("maps entry IDs, paths, and pairings without defaulting across languages", () => {
     expect(languageForEntryId("gem-pro/wulfaz-1")).toBe("gem-pro");
     expect(languageForEntryId("non/ulfr-1")).toBe("non");
-    expect(languageForEntryId("got/wulfs-1")).toBeNull();
+    expect(languageForEntryId("got/wulfs-1")).toBe("got");
+    expect(languageForEntryId("ang/wulf-1")).toBe("ang");
+    expect(languageForEntryId("ofs/wulf-1")).toBeNull();
+    expect(languageForPairing("ang.futhorc")).toBe("ang");
+    expect(pairingForLanguage("ang")).toBe("ang.futhorc");
+    expect(languageForEntryId("constructor/x")).toBeNull();
     expect(languageForPath("/entry/non%2Fulfr-1")).toBe("non");
     expect(languageForPath("/entry/gem-pro%2Fwulfaz-1")).toBe("gem-pro");
     expect(languageForPath("/runes")).toBeNull();

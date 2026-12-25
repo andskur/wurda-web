@@ -53,8 +53,7 @@ const CASE_ROWS = [
 export function CompareView() {
   usePageTitle(formatPageTitle("Compare"));
   const [searchParams, setSearchParams] = useSearchParams();
-  const { languageChoice, languagePacks } = useLanguage();
-  const optionalLoaded = Object.values(languagePacks).some((pack) => pack.loaded);
+  const { languageChoice, packs } = useLanguage();
   const { status, client } = useWurda();
   const { savedWords } = useSaved();
   const { addEntryItem } = useDraft();
@@ -63,7 +62,9 @@ export function CompareView() {
   const wordsParam = searchParams.get("words");
   const words = useMemo(() => parseCompareWordsParam(wordsParam), [wordsParam]);
   const wordsKey = serializeCompareWordsParam(words);
-  const missingPack = useRequiredLanguages(words.map((w) => languageForEntryId(w)));
+  const waiting = useRequiredLanguages(words.map(languageForEntryId)) !== null;
+  // Suggestions cover every open dictionary once an optional one is open.
+  const anyOptionalLoaded = Object.values(packs).some((p) => p.loaded);
 
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<SearchHit[]>([]);
@@ -135,7 +136,7 @@ export function CompareView() {
         .search(
           buildSearchRequest({
             query: trimmed,
-            language: optionalLoaded ? undefined : languageChoice,
+            language: anyOptionalLoaded ? undefined : languageChoice,
             limit: 6,
           }),
         )
@@ -156,14 +157,14 @@ export function CompareView() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [query, languageChoice, optionalLoaded, status, client, words.length]);
+  }, [query, languageChoice, anyOptionalLoaded, status, client, words.length]);
 
   // Run Core::compare via the worker whenever there are 2-8 words.
   useEffect(() => {
     if (status !== "ready" || !client || words.length < MIN_COMPARE_WORDS) {
       return;
     }
-    if (missingPack) return;
+    if (waiting) return;
     let active = true;
 
     client
@@ -206,7 +207,7 @@ export function CompareView() {
     return () => {
       active = false;
     };
-  }, [status, client, words, wordsKey, missingPack]);
+  }, [status, client, words, wordsKey, waiting]);
 
   function handleAddQuerySubmit(event: FormEvent) {
     event.preventDefault();

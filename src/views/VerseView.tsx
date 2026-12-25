@@ -5,19 +5,21 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
-import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
+import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
-import { FEATURED, VERSE_EXAMPLE_SIGNUM } from "../lib/featured";
+import { VERSE_EXAMPLE_SIGNUM, VERSE_EXAMPLES_BY_LANGUAGE } from "../lib/featured";
 import { entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
 import {
   formatDatingEn,
   formatSummaryFindPlace,
   inscriptionHref,
 } from "../lib/inscriptionsFormat";
+import { NoProsodyNote } from "../components/NoProsodyNote";
 import {
-  LANGUAGES,
   isLanguageCode,
+  isOptionalLanguage,
   languageLabel,
+  languageSettings,
   type LanguageCode,
 } from "../lib/pairings";
 import { buildAlliterateRequest, buildEntryRequest, buildRhymeRequest } from "../lib/requests";
@@ -149,8 +151,10 @@ function StaveMarkedText({ text, staveChars }: { text: string; staveChars: reado
 export function VerseView() {
   usePageTitle(formatPageTitle("Verse"));
   const { status, client, meta } = useWurda();
-  const { languageChoice } = useLanguage();
-  const languages = getAvailableLanguages(meta?.info ?? null);
+  const { languageChoice, packs } = useLanguage();
+  const languages = getAvailableLanguages(meta?.info ?? null).filter(
+    (code) => languageSettings(code)?.hasProsody,
+  );
   const inscriptionsPacks =
     meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
       ? meta.info.inscriptions_packs
@@ -162,8 +166,10 @@ export function VerseView() {
 
   const [word, setWord] = useState("");
   const [lang, setLang] = useState("");
-  const effectiveLang: LanguageCode = isLanguageCode(lang) ? lang : languageChoice;
-  const languageReady = useRequiredLanguages([effectiveLang]) === null;
+  const noProsodyLanguage = languageSettings(languageChoice)?.hasProsody ? null : languageChoice;
+  const effectiveLang = lang || (noProsodyLanguage ? "gem-pro" : languageChoice);
+  const verseLang: LanguageCode = isLanguageCode(effectiveLang) ? effectiveLang : "gem-pro";
+  const dictionaryOpen = !isOptionalLanguage(verseLang) || packs[verseLang].loaded;
   const [pos, setPos] = useState<Pos | "">("");
   const [limit, setLimit] = useState(25);
   const [prefixSkip, setPrefixSkip] = useState(true);
@@ -182,23 +188,21 @@ export function VerseView() {
 
   useEffect(() => {
     if (status !== "ready" || !client) return;
-    if (!languageReady) return;
+    const example = VERSE_EXAMPLES_BY_LANGUAGE[verseLang];
+    if (!dictionaryOpen || !example) return;
+    const { entryId: workedId, easyToRhymeIds: easyIds } = example;
     let active = true;
 
     async function loadExamples() {
       if (!client) return;
 
       const insPromise =
-        effectiveLang === "gem-pro" && hasInscriptions
+        verseLang === "gem-pro" && hasInscriptions
           ? client
               .inscription(VERSE_EXAMPLE_SIGNUM)
               .then((env) => (env.ok ? env.result : null))
               .catch(() => null)
           : Promise.resolve(null);
-
-      const { verseExampleEntryId: workedId, verseEasyToRhymeIds: easyIds } =
-        FEATURED[effectiveLang];
-      const exLang = effectiveLang;
 
       const workedPromise = client
         .entry(buildEntryRequest({ idOrLemma: workedId }))
@@ -209,7 +213,7 @@ export function VerseView() {
             client.alliterate(
               buildAlliterateRequest({
                 word: entry.lemma,
-                language: exLang,
+                language: verseLang,
                 limit: 6,
                 prefixSkip: true,
               }),
@@ -217,7 +221,7 @@ export function VerseView() {
             client.rhyme(
               buildRhymeRequest({
                 word: entry.lemma,
-                language: exLang,
+                language: verseLang,
                 limit: 6,
                 prefixSkip: true,
               }),
@@ -238,7 +242,7 @@ export function VerseView() {
               client.alliterate(
                 buildAlliterateRequest({
                   word: entry.lemma,
-                  language: exLang,
+                  language: verseLang,
                   limit: 1,
                   prefixSkip: true,
                 }),
@@ -246,7 +250,7 @@ export function VerseView() {
               client.rhyme(
                 buildRhymeRequest({
                   word: entry.lemma,
-                  language: exLang,
+                  language: verseLang,
                   limit: 1,
                   prefixSkip: true,
                 }),
@@ -273,7 +277,7 @@ export function VerseView() {
     return () => {
       active = false;
     };
-  }, [status, client, hasInscriptions, effectiveLang, languageReady]);
+  }, [status, client, hasInscriptions, verseLang, dictionaryOpen]);
 
   function clearResults() {
     requestSeqRef.current += 1;
@@ -296,7 +300,7 @@ export function VerseView() {
         client.alliterate(
           buildAlliterateRequest({
             word: targetWord,
-            language: effectiveLang,
+            language: verseLang,
             pos: posList,
             limit: effectiveLimit,
             prefixSkip,
@@ -308,7 +312,7 @@ export function VerseView() {
         client.rhyme(
           buildRhymeRequest({
             word: targetWord,
-            language: effectiveLang,
+            language: verseLang,
             pos: posList,
             limit: effectiveLimit,
             prefixSkip,
@@ -374,6 +378,7 @@ export function VerseView() {
   return (
     <div className="verse-page">
       <h1 className="section-heading">Verse: Alliteration &amp; Rhyme</h1>
+      <NoProsodyNote language={noProsodyLanguage} what="Alliteration and rhyme are" />
 
       <form className="verse-form" onSubmit={handleSubmit}>
         <div className="verse-bar">
@@ -381,9 +386,7 @@ export function VerseView() {
             className="verse-input"
             type="text"
             aria-label="Word for alliteration and rhyme"
-            placeholder={
-              `Enter ${LANGUAGES.find((l) => l.code === effectiveLang)?.article} ${languageLabel(effectiveLang)} word…`
-            }
+            placeholder={`Enter ${languageSettings(effectiveLang)?.article ?? "a"} ${languageLabel(effectiveLang)} word…`}
             value={word}
             onChange={(e) => {
               const next = e.target.value;

@@ -22,6 +22,23 @@
   font-family: "BabelStone Runic Staveless", var(--wurda-font-family-runic);
 }
 
+:is(
+  .gothic-script,
+  .runes.gothic-script,
+  .runes-big.gothic-script,
+  .runes-example-big.gothic-script,
+  .entry-runes-large.gothic-script,
+  .glyph-char.gothic-script,
+  .palette-btn.gothic-script,
+  .form-runes.gothic-script,
+  .draft-preview-runes.gothic-script,
+  .draft-bar-runes.gothic-script,
+  .translit-output.gothic-script,
+  .runes-text-input.gothic-script
+) {
+  font-family: var(--wurda-font-family-gothic);
+}
+
 *,
 *::before,
 *::after {
@@ -651,6 +668,7 @@ a:hover {
 }
 
 .lang-badge-non,
+.lang-badge-got,
 .lang-badge-ang {
   border-color: var(--wurda-color-accent);
   color: var(--wurda-color-accent);

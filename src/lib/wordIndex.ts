@@ -94,22 +94,32 @@ export const NON_INDEX_LETTER_ORDER = [
   "-",
 ] as const;
 
+/** Gothic keeps ƕ and þ as letters of their own, after h and t. */
+export const GOT_INDEX_LETTER_ORDER = [
+  ...Array.from("abcdefgh"),
+  "ƕ",
+  ...Array.from("ijklmnopqrst"),
+  "þ",
+  ...Array.from("uvwxyz"),
+  "-",
+] as const;
+
 // Traditional dictionary order: æ after a, œ after o, þ after t. Long vowels go with short ones.
 export const ANG_INDEX_LETTER_ORDER = [
   ...Array.from("aæbcdefghijklmnoœpqrstþuvwxyz"),
   "-",
 ] as const;
 
-const LETTER_RANK = new Map<string, number>(INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
-const NON_LETTER_RANK = new Map<string, number>(NON_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
-
-const ANG_LETTER_RANK = new Map<string, number>(ANG_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
-
-function rankMapFor(language?: string): Map<string, number> {
-  if (language === "non") return NON_LETTER_RANK;
-  if (language === "ang") return ANG_LETTER_RANK;
-  return LETTER_RANK;
+function rankLetters(order: readonly string[]): ReadonlyMap<string, number> {
+  return new Map(order.map((ch, idx) => [ch, idx]));
 }
+
+const LETTER_RANK = rankLetters(INDEX_LETTER_ORDER);
+const LETTER_RANKS: Readonly<Record<string, ReadonlyMap<string, number>>> = {
+  non: rankLetters(NON_INDEX_LETTER_ORDER),
+  got: rankLetters(GOT_INDEX_LETTER_ORDER),
+  ang: rankLetters(ANG_INDEX_LETTER_ORDER),
+};
 
 /**
  * Maps a headword lemma to its index bucket letter ("a".."z", "þ", or "-" for suffixes).
@@ -127,7 +137,7 @@ export function indexLetterForLemma(lemma: string, language?: string): string {
   }
   const first = Array.from(cleaned)[0]?.toLowerCase() ?? "";
   if (first === "þ") return "þ";
-  if (first === "ƕ") return "h";
+  if (first === "ƕ") return language === "got" ? "ƕ" : "h";
   if (first === "æ") return "a";
   const decomposed = first.normalize("NFD").replace(/\p{M}/gu, "");
   const base = Array.from(decomposed)[0] ?? first;
@@ -167,14 +177,13 @@ export function angIndexLetterForLemma(lemma: string): string {
   const first = Array.from(cleaned.normalize("NFD"))[0]?.toLowerCase() ?? "";
   if (first === "ð") return "þ";
   if (first === "ƿ") return "w";
-  return ANG_LETTER_RANK.has(first) ? first : "-";
+  return LETTER_RANKS.ang.has(first) ? first : "-";
 }
 
 export function compareIndexLetters(a: string, b: string, language?: string): number {
-  const rankMap = rankMapFor(language);
-  const fallbackLen = rankMap.size;
-  const ra = rankMap.get(a) ?? fallbackLen - 1;
-  const rb = rankMap.get(b) ?? fallbackLen - 1;
+  const rankMap = (language && LETTER_RANKS[language]) || LETTER_RANK;
+  const ra = rankMap.get(a) ?? rankMap.size - 1;
+  const rb = rankMap.get(b) ?? rankMap.size - 1;
   if (ra !== rb) return ra - rb;
   return a < b ? -1 : a > b ? 1 : 0;
 }

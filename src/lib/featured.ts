@@ -208,13 +208,13 @@ export const NON_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
 ];
 
 // Checked against the Old English preview pack 2026.12.25-1.
-const ANG_SEARCH_TRY_CHIPS: readonly TryChip[] = [
+export const ANG_SEARCH_TRY_CHIPS: readonly TryChip[] = [
   { query: "wolf", label: "wolf", hint: "meaning" },
   { query: "cyning", label: "cyning", hint: "headword" },
   { query: "modor", label: "mōdor", hint: "without macron" },
 ];
 
-const ANG_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+export const ANG_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
   {
     name: "Family",
     entryIds: [
@@ -283,7 +283,7 @@ const ANG_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
   },
 ];
 
-const ANG_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
+export const ANG_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
   "ang/hring-1",
   "ang/land-1",
   "ang/stan-1",
@@ -291,38 +291,6 @@ const ANG_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
   "ang/wind-1",
   "ang/rand-1",
 ];
-
-export interface FeaturedContent {
-  tryChips: readonly TryChip[];
-  meaningGroups: readonly MeaningGroup[];
-  runesWriteExampleId: string;
-  verseExampleEntryId: string;
-  verseEasyToRhymeIds: readonly string[];
-}
-
-export const FEATURED: Readonly<Record<LanguageCode, FeaturedContent>> = {
-  "gem-pro": {
-    tryChips: SEARCH_TRY_CHIPS,
-    meaningGroups: BY_MEANING_GROUPS,
-    runesWriteExampleId: RUNES_WRITE_EXAMPLE_ID,
-    verseExampleEntryId: VERSE_EXAMPLE_ENTRY_ID,
-    verseEasyToRhymeIds: VERSE_EASY_TO_RHYME_IDS,
-  },
-  non: {
-    tryChips: NON_SEARCH_TRY_CHIPS,
-    meaningGroups: NON_BY_MEANING_GROUPS,
-    runesWriteExampleId: NON_RUNES_WRITE_EXAMPLE_ID,
-    verseExampleEntryId: NON_VERSE_EXAMPLE_ENTRY_ID,
-    verseEasyToRhymeIds: NON_VERSE_EASY_TO_RHYME_IDS,
-  },
-  ang: {
-    tryChips: ANG_SEARCH_TRY_CHIPS,
-    meaningGroups: ANG_BY_MEANING_GROUPS,
-    runesWriteExampleId: "ang/cyning-1",
-    verseExampleEntryId: "ang/land-1",
-    verseEasyToRhymeIds: ANG_VERSE_EASY_TO_RHYME_IDS,
-  },
-};
 
 export function allFeaturedEntryIds(): string[] {
   const ids = new Set<string>();
@@ -339,3 +307,111 @@ export function allFeaturedEntryIds(): string[] {
 export function allFeaturedSignums(): string[] {
   return Array.from(new Set([...CARVED_IN_RUNES.map((item) => item.signum), VERSE_EXAMPLE_SIGNUM]));
 }
+
+// Gothic entry IDs, checked in preview pack 2026.12.25-1.
+export const GOT_SEARCH_TRY_CHIPS: readonly TryChip[] = [
+  { query: "sword", label: "sword", hint: "meaning" },
+  { query: "𐍅𐌿𐌻𐍆𐍃", label: "𐍅𐌿𐌻𐍆𐍃", hint: "Gothic letters" },
+  { query: "hairjus", label: "hairjus", hint: "inflected form" },
+];
+
+export const GOT_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+  {
+    name: "Family",
+    entryIds: [
+      "got/atta-1",
+      "got/aithei-1",
+      "got/brothar-1",
+      "got/swistar-1",
+      "got/sunus-1",
+      "got/dauhtar-1",
+    ],
+  },
+  {
+    name: "Animals",
+    entryIds: [
+      "got/wulfs-1",
+      "got/ara-1",
+      "got/fisks-1",
+      "got/hunds-1",
+      "got/gaits-1",
+      "got/fula-1",
+    ],
+  },
+  {
+    name: "Sky and weather",
+    entryIds: [
+      "got/sunno-1",
+      "got/mena-1",
+      "got/stairno-1",
+      "got/himins-1",
+      "got/rign-1",
+      "got/winds-1",
+    ],
+  },
+  {
+    name: "War",
+    entryIds: [
+      "got/hairus-1",
+      "got/mekeis-1",
+      "got/skildus-1",
+      "got/hilms-1",
+      "got/harjis-1",
+      "got/waihjo-1",
+    ],
+  },
+  {
+    name: "Body",
+    entryIds: [
+      "got/handus-1",
+      "got/fotus-1",
+      "got/hairto-1",
+      "got/augo-1",
+      "got/auso-1",
+      "got/munths-1",
+    ],
+  },
+  {
+    name: "Time",
+    entryIds: [
+      "got/dags-1",
+      "got/nahts-1",
+      "got/jer-1",
+      "got/menoths-1",
+      "got/asans-1",
+      "got/wintrus-2",
+    ],
+  },
+];
+
+export const GOT_RUNES_WRITE_EXAMPLE_ID = "got/wulfs-1";
+
+export const SEARCH_TRY_CHIPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonly TryChip[]>> = {
+  "gem-pro": SEARCH_TRY_CHIPS,
+  non: NON_SEARCH_TRY_CHIPS,
+  got: GOT_SEARCH_TRY_CHIPS,
+  ang: ANG_SEARCH_TRY_CHIPS,
+};
+
+export const MEANING_GROUPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonly MeaningGroup[]>> = {
+  "gem-pro": BY_MEANING_GROUPS,
+  non: NON_BY_MEANING_GROUPS,
+  got: GOT_BY_MEANING_GROUPS,
+  ang: ANG_BY_MEANING_GROUPS,
+};
+
+export const RUNES_WRITE_EXAMPLE_BY_LANGUAGE: Readonly<Record<LanguageCode, string>> = {
+  "gem-pro": RUNES_WRITE_EXAMPLE_ID,
+  non: NON_RUNES_WRITE_EXAMPLE_ID,
+  got: GOT_RUNES_WRITE_EXAMPLE_ID,
+  ang: "ang/cyning-1",
+};
+
+/** Examples of the Verse page, for each language that has verse rules. */
+export const VERSE_EXAMPLES_BY_LANGUAGE: Readonly<
+  Partial<Record<LanguageCode, { entryId: string; easyToRhymeIds: readonly string[] }>>
+> = {
+  "gem-pro": { entryId: VERSE_EXAMPLE_ENTRY_ID, easyToRhymeIds: VERSE_EASY_TO_RHYME_IDS },
+  non: { entryId: NON_VERSE_EXAMPLE_ENTRY_ID, easyToRhymeIds: NON_VERSE_EASY_TO_RHYME_IDS },
+  ang: { entryId: "ang/land-1", easyToRhymeIds: ANG_VERSE_EASY_TO_RHYME_IDS },
+};

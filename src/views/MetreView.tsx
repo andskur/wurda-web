@@ -30,7 +30,13 @@ import {
   splitMetreResults,
   type MetreExample,
 } from "../lib/metre";
-import { LANGUAGES, isOptionalLanguage, languageForPairing } from "../lib/pairings";
+import {
+  LANGUAGES,
+  isOptionalLanguage,
+  languageForPairing,
+  languageSettings,
+} from "../lib/pairings";
+import { NoProsodyNote } from "../components/NoProsodyNote";
 import { buildMetreRequest } from "../lib/requests";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/metre.css";
@@ -217,7 +223,7 @@ function MetreCard({
 export function MetreView() {
   usePageTitle(formatPageTitle("Metre"));
   const { status, client, meta } = useWurda();
-  const { languageChoice, languagePacks, loadLanguage } = useLanguage();
+  const { languageChoice, packs, loadLanguage } = useLanguage();
   const { setActiveTabTitle } = useTabs();
   const { activeDraft } = useDraft();
   const location = useLocation();
@@ -230,7 +236,8 @@ export function MetreView() {
 
   const locState = (location.state as MetreLocationState | null) ?? null;
 
-  const defaultLang = languageChoice;
+  const noProsodyLanguage = languageSettings(languageChoice)?.hasProsody ? null : languageChoice;
+  const defaultLang = noProsodyLanguage ? "gem-pro" : languageChoice;
   const [text, setText] = useState("");
   const [language, setLanguage] = useState<string>(defaultLang);
   const [metre, setMetre] = useState<string>("");
@@ -250,10 +257,10 @@ export function MetreView() {
 
   // The dictionary gives the part of speech of each word, which the rules need, so a check waits
   // for it. If it cannot be downloaded the check runs without it and says which words it missed.
-  const packsRef = useRef(languagePacks);
+  const packsRef = useRef(packs);
   useEffect(() => {
-    packsRef.current = languagePacks;
-  }, [languagePacks]);
+    packsRef.current = packs;
+  }, [packs]);
   const openDictionary = useCallback(
     async (code: string) => {
       if (!isOptionalLanguage(code)) return;
@@ -644,6 +651,7 @@ export function MetreView() {
           Check Proto-Germanic, Old Norse or Old English verse lines against alliterative and skaldic metres.
         </p>
       </header>
+      <NoProsodyNote language={noProsodyLanguage} what="Metres are" />
 
       <section className="card" aria-label="Metre checker input">
         <form className="metre-form" onSubmit={handleSubmit}>
@@ -687,7 +695,7 @@ export function MetreView() {
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
               >
-                {LANGUAGES.map((opt) => (
+                {LANGUAGES.filter((l) => l.hasProsody).map((opt) => (
                   <option key={opt.code} value={opt.code}>
                     {opt.label}
                   </option>

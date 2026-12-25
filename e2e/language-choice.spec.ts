@@ -11,14 +11,14 @@ function loadNonPackFile(): string {
   return meta.optionalPacks?.non?.file ?? "fixture-non.wpk";
 }
 
-test("language choice has three options, no duplicate dropdown, and switches cleanly to Old Norse", async ({
+test("language choice has four options, no duplicate dropdown, and switches cleanly to Old Norse", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
 
   const langBar = page.getByRole("region", { name: "Dictionary" });
-  await expect(langBar.getByRole("radio")).toHaveCount(3);
+  await expect(langBar.getByRole("radio")).toHaveCount(4);
   await expect(langBar.getByRole("radio", { name: /Proto-Germanic|PGmc/i })).toHaveAttribute(
     "aria-checked",
     "true",
@@ -93,7 +93,7 @@ test("stored both language choice migrates to Proto-Germanic without errors or e
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
 
   const langBar = page.getByRole("region", { name: "Dictionary" });
-  await expect(langBar.getByRole("radio")).toHaveCount(3);
+  await expect(langBar.getByRole("radio")).toHaveCount(4);
   await expect(langBar.getByRole("radio", { name: /Proto-Germanic|PGmc/i })).toHaveAttribute(
     "aria-checked",
     "true",

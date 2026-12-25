@@ -30,7 +30,7 @@ export function choiceFromLangParam(param: string): LanguageChoice {
   return isLanguageCode(param) ? param : "gem-pro";
 }
 
-/** The dictionaries to try when a search in `lang` finds nothing. */
+/** The languages that a search in `lang` did not cover. */
 export function otherLanguages(lang: string): LanguageCode[] {
   if (!isLanguageCode(lang)) return [];
   return LANGUAGES.map((l) => l.code).filter((code) => code !== lang);

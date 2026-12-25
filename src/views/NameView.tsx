@@ -6,10 +6,10 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useLanguage } from "../context/LanguageContext";
+import { languageLabel } from "../lib/pairings";
 import { useWurda } from "../context/WurdaContext";
 import { normalizeLemmaForDisplay } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
-import { languageLabel } from "../lib/pairings";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/name.css";
 import type {
@@ -200,8 +200,8 @@ export function NameView() {
       {languageChoice !== "gem-pro" && (
         <div className="card" role="note" aria-label="Proto-Germanic only">
           <p className="name-muted">
-            The name builder currently covers Proto-Germanic names only. It does not build{" "}
-            {languageLabel(languageChoice)} names.
+            The name builder currently covers Proto-Germanic names only.{" "}
+            {languageLabel(languageChoice)} name building is not included.
           </p>
         </div>
       )}

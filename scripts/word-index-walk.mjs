@@ -36,13 +36,13 @@ export const NON_EXTRA_INITIAL_PREFIXES = [
   "ᛦ",
 ];
 
-// Base ASCII letters, un-folded Nordic letters (ø, œ), and space.
-// Accented letters fold to base letters in the lexicon engine, so splitting on
-// them would never terminate.
 // Letters outside the usual alphabet in Old English headwords: runic spellings, scribal
 // abbreviations, and barred b, which also stands second in three words.
 export const ANG_EXTRA_INITIAL_PREFIXES = ["ł", "ƀ", "aƀ", "ꝥ", "ꝧ", "⁊", "χ", "ᚦ", "ᚷ", "ᛣ"];
 
+// Base ASCII letters, un-folded Nordic letters (ø, œ), and space.
+// Accented letters fold to base letters in the lexicon engine, so splitting on
+// them would never terminate.
 export const CHILD_CHARS = Array.from("abcdefghijklmnopqrstuvwxyzøœ ");
 
 export const INDEX_LETTER_ORDER = [
@@ -93,11 +93,22 @@ export const NON_INDEX_LETTER_ORDER = [
   "-",
 ];
 
+// Gothic keeps ƕ and þ as letters of their own, after h and t.
+export const GOT_INDEX_LETTER_ORDER = [
+  ...Array.from("abcdefgh"),
+  "ƕ",
+  ...Array.from("ijklmnopqrst"),
+  "þ",
+  ...Array.from("uvwxyz"),
+  "-",
+];
+
+// Traditional dictionary order: æ after a, œ after o, þ after t.
 export const ANG_INDEX_LETTER_ORDER = [...Array.from("aæbcdefghijklmnoœpqrstþuvwxyz"), "-"];
 
 const LETTER_RANK = new Map(INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
 const NON_LETTER_RANK = new Map(NON_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
-
+const GOT_LETTER_RANK = new Map(GOT_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
 const ANG_LETTER_RANK = new Map(ANG_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
 
 /**
@@ -215,19 +226,35 @@ function nonSortKey(lemma) {
   return out;
 }
 
-const ORDER_BY_LANGUAGE = {
-  "gem-pro": { bucket: indexLetterForLemma, rank: LETTER_RANK, key: sortKey },
-  non: { bucket: nonIndexLetterForLemma, rank: NON_LETTER_RANK, key: nonSortKey },
-  ang: { bucket: angIndexLetterForLemma, rank: ANG_LETTER_RANK, key: angSortKey },
+/**
+ * Maps a Gothic headword lemma to its index bucket letter. Only ƕ differs from Proto-Germanic.
+ */
+export function gotIndexLetterForLemma(lemma) {
+  const cleaned = String(lemma).trim().replace(/^\*+/, "").toLowerCase();
+  return cleaned.startsWith("ƕ") ? "ƕ" : indexLetterForLemma(lemma);
+}
+
+function gotSortKey(lemma) {
+  return sortKey(String(lemma).replace(/ƕ/gi, "h\uffff"));
+}
+
+const INDEX_ORDERS = {
+  non: { bucketFn: nonIndexLetterForLemma, rankMap: NON_LETTER_RANK, keyFn: nonSortKey },
+  got: { bucketFn: gotIndexLetterForLemma, rankMap: GOT_LETTER_RANK, keyFn: gotSortKey },
+  ang: { bucketFn: angIndexLetterForLemma, rankMap: ANG_LETTER_RANK, keyFn: angSortKey },
+};
+const DEFAULT_INDEX_ORDER = {
+  bucketFn: indexLetterForLemma,
+  rankMap: LETTER_RANK,
+  keyFn: sortKey,
 };
 
 /**
- * Deterministically sorts index entries in the dictionary order of `options.language`
- * (Proto-Germanic by default).
+ * Deterministically sorts index entries in the letter order of `options.language`,
+ * or in Proto-Germanic order when the language has none of its own.
  */
 export function sortWordIndexEntries(entries, options = {}) {
-  const order = ORDER_BY_LANGUAGE[options.language] ?? ORDER_BY_LANGUAGE["gem-pro"];
-  const { bucket: bucketFn, rank: rankMap, key: keyFn } = order;
+  const { bucketFn, rankMap, keyFn } = INDEX_ORDERS[options.language] ?? DEFAULT_INDEX_ORDER;
   const orderLen = rankMap.size;
 
   return [...entries].sort((a, b) => {

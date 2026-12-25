@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds deterministic fixture lexicon (Proto-Germanic, Old Norse, and Old English) and
+// Builds deterministic fixture lexicon (Proto-Germanic, Old Norse, Gothic, and Old English) and
 // inscriptions packs from WURDA_DIR (or .cache/wurda) into gitignored
 // public/packs/ for CI and local fixture E2E runs.
 
@@ -48,6 +48,7 @@ fs.mkdirSync(outDir, { recursive: true });
 const outWpk = path.join(outDir, "fixture.wpk");
 const outInsWpk = path.join(outDir, "fixture-inscriptions.wpk");
 const outV20Wpk = path.join(outDir, "fixture-v20.wpk");
+const outGotWpk = path.join(outDir, "fixture-got.wpk");
 
 execFileSync(
   process.execPath,
@@ -138,6 +139,17 @@ function buildLanguageFixture(lang, label, version, extraArgs = () => []) {
 }
 
 const nonInfo = buildLanguageFixture("non", "Old Norse", "2026.12.24-1");
+execFileSync(
+  process.execPath,
+  [
+    path.join(wurdaDir, "wasm/tests/build-gothic-fixture.mjs"),
+    cliBin,
+    outGotWpk,
+    "--cross-pack",
+    outWpk,
+  ],
+  { stdio: "inherit" },
+);
 const angInfo = buildLanguageFixture("ang", "Old English", "2026.12.25-1", (dir) => [
   "--cross-pack",
   outWpk,
@@ -165,6 +177,8 @@ fs.writeFileSync(
       },
       optionalPacks: {
         non: nonInfo,
+        // build-index.mjs fills in the version and the number of entries.
+        got: { language: "got", file: "fixture-got.wpk", size: fs.statSync(outGotWpk).size },
         ang: angInfo,
       },
     },
@@ -172,4 +186,4 @@ fs.writeFileSync(
     2,
   ) + "\n",
 );
-console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions, Old Norse, and Old English).");
+console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions, Old Norse, Gothic, and Old English).");

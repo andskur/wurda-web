@@ -1,12 +1,11 @@
 {
   "siteUrl": "https://app.wurda.net",
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "22e304a494fa15a860b73b31d3d539d5c2cf6185",
+  "wurdaSha": "7cba418a67f8a6c55771872495ca9475b0465eb8",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
   "oldNorseStageNote": "OLD-NORSE-STAGE-DEP: pin released wurda and signed oldNorseDataRelease before merging to main",
-  "oldEnglishStageNote": "OLD-ENGLISH-STAGE-DEP: pin released wurda and signed oldEnglishDataRelease before merging to main",
   "dataRelease": {
     "repo": "andskur/wurda-lexicon-data",
     "tag": "2026.10.01-3",
@@ -17,6 +16,9 @@
     "packSig": "wurda-lexicon-gem-pro-2026.10.01-3.wpk.minisig"
   },
   "oldNorseDataRelease": null,
+  "gothicStageNote": "GOTHIC-STAGE-DEP: pin released wurda and signed gothicDataRelease before merging to main",
+  "gothicDataRelease": null,
+  "oldEnglishStageNote": "OLD-ENGLISH-STAGE-DEP: pin released wurda and signed oldEnglishDataRelease before merging to main",
   "oldEnglishDataRelease": null,
   "inscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions",

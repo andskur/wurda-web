@@ -9,11 +9,11 @@ import {
 } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
+import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import { entryHref, renderLemma } from "../lib/format";
-import { isOptionalLanguage } from "../lib/pairings";
 import { readRecentEntries, type RecentEntry } from "../lib/recentEntries";
+import { isOptionalLanguage } from "../lib/pairings";
 import {
   chunkEntries,
   countByWordKind,
@@ -114,14 +114,17 @@ export function WordBrowseView({
   onLookupSubmit: (event: FormEvent) => void;
 }) {
   const { status, meta } = useWurda();
-  const { languageChoice } = useLanguage();
+  const { languageChoice, packs } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const [indexState, setIndexState] = useState<WordIndexLoadResult | null>(null);
   const [indexAttempt, setIndexAttempt] = useState(0);
   const [recentEntries] = useState<RecentEntry[]>(() => readRecentEntries());
   const [stickyOffset, setStickyOffset] = useState<number>(() => getStickyOffset());
 
-  const missingPack = useRequiredLanguages([languageChoice]);
+  // The language bar already starts the download of the chosen dictionary.
+  const chosenPack = isOptionalLanguage(languageChoice) ? packs[languageChoice] : null;
+  const waitingPack = chosenPack && !chosenPack.loaded ? chosenPack : null;
+  const waiting = waitingPack !== null;
   const groupLanguage = languageChoice;
 
   const activeKind = parseWordKind(searchParams.get("kind"));
@@ -154,7 +157,7 @@ export function WordBrowseView({
 
   useEffect(() => {
     if (status !== "ready" || !meta) return;
-    if (missingPack) return;
+    if (waiting) return;
     let active = true;
 
     const loadAll = async (): Promise<WordIndexLoadResult> => {
@@ -179,7 +182,7 @@ export function WordBrowseView({
     return () => {
       active = false;
     };
-  }, [status, meta, languageChoice, missingPack, indexAttempt]);
+  }, [status, meta, languageChoice, waiting, indexAttempt]);
 
   const data = indexState?.status === "ready" ? indexState.data : null;
 
@@ -469,7 +472,7 @@ export function WordBrowseView({
 
   if (
     status === "loading" ||
-    (missingPack && missingPack.state.status !== "error") ||
+    (waitingPack !== null && waitingPack.state.status !== "error") ||
     (status === "ready" && !indexState)
   ) {
     return (

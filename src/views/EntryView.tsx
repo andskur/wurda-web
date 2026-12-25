@@ -15,7 +15,13 @@ import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
-import { LONG_GLOSS_LIMIT, PRINTED_DICTIONARIES, isSenseFromWork, printedDictionaryOf, truncateGloss } from "../lib/entryHelpers";
+import {
+  LONG_GLOSS_LIMIT,
+  PRINTED_DICTIONARIES,
+  isSenseFromWork,
+  printedDictionaryOf,
+  truncateGloss,
+} from "../lib/entryHelpers";
 import { displayLemma, entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
 import {
   formatCompactAttestationPlace,
@@ -25,14 +31,18 @@ import {
   splitBySpan,
 } from "../lib/inscriptionsFormat";
 import {
+  GOTHIC_RUNES_NOTE,
+  GOTHIC_RUNES_PAIRING,
   YOUNGER_FUTHARK_VARIANTS,
   formatDictionarySource,
+  isGothicPairing,
   isStavelessPairing,
-  isOptionalLanguage,
   languageForEntryId,
   languageLabel,
   pairingForLanguage,
+  scriptClassForPairing,
 } from "../lib/pairings";
+import { formatPlaces } from "../lib/verses";
 import { recordRecentEntry } from "../lib/recentEntries";
 import {
   buildEntryRequest,
@@ -118,11 +128,7 @@ interface VariantWriteState {
 export function EntryView() {
   const params = useParams();
   const navigate = useNavigate();
-  const {
-    yfVariant,
-    setYfVariant,
-    loadLanguage,
-  } = useLanguage();
+  const { yfVariant, setYfVariant, loadLanguage } = useLanguage();
   const { status, client } = useWurda();
   const { setActiveTabTitle } = useTabs();
   const { isSaved, toggleSavedWord } = useSaved();
@@ -137,7 +143,9 @@ export function EntryView() {
   }
 
   const targetLang = languageForEntryId(targetId);
-  const missingPack = useRequiredLanguages([targetLang]);
+  // A direct link to an entry downloads its dictionary first.
+  const waitingPack = useRequiredLanguages([targetLang]);
+  const waiting = waitingPack !== null;
 
   const [depth, setDepth] = useState(2);
   const [lookup, setLookup] = useState("");
@@ -148,7 +156,7 @@ export function EntryView() {
 
   useEffect(() => {
     if (!targetId || status !== "ready" || !client) return;
-    if (missingPack) return;
+    if (waiting) return;
     let active = true;
 
     client
@@ -211,7 +219,7 @@ export function EntryView() {
     return () => {
       active = false;
     };
-  }, [status, client, targetId, stateKey, missingPack, setActiveTabTitle]);
+  }, [status, client, targetId, stateKey, waiting, setActiveTabTitle]);
 
   const current = entryState?.key === stateKey ? entryState : null;
   const foundId = current?.found?.id ?? null;
@@ -320,6 +328,12 @@ export function EntryView() {
   const activeRunesLabel = fetchedVariant?.label ?? baseRunes?.label ?? null;
   const activeRunesBasis = fetchedVariant?.basis ?? baseRunes?.basis ?? null;
   const isStaveless = isStavelessPairing(activePairing);
+  const shownPairing = activePairing ?? baseRunes?.pairing.id;
+  const isGothicScript = isGothicPairing(shownPairing);
+  // Gothic words show both scripts at once: the alphabet, and runes as a convention.
+  const conventionRunes = isGothicScript
+    ? baseRunes?.variants?.find((v) => v.pairing_id === GOTHIC_RUNES_PAIRING)
+    : undefined;
   const runesHref =
     current?.found && foundLang === "non" && activePairing
       ? `/runes?write=${encodeURIComponent(current.found.id)}&pairing=${encodeURIComponent(activePairing)}`
@@ -341,38 +355,38 @@ export function EntryView() {
         ← Back to Search
       </Link>
 
-      {missingPack && missingPack.state.status === "loading" && (
+      {waitingPack?.state.status === "loading" && (
         <p className="entry-muted" role="status">
-          Loading {languageLabel(missingPack.language)} dictionary for this entry…
+          Loading {languageLabel(waitingPack.language)} dictionary for this entry…
         </p>
       )}
 
-      {missingPack && missingPack.state.status === "error" && (
+      {waitingPack?.state.status === "error" && (
         <section className="card">
           <p className="entry-muted" style={{ marginBottom: "10px" }}>
-            Could not load the {languageLabel(missingPack.language)} dictionary right now.
+            Could not load the {languageLabel(waitingPack.language)} dictionary right now.
             Proto-Germanic continues to work normally.
           </p>
           <button
             type="button"
             className="btn-primary"
-            onClick={() => void loadLanguage(missingPack.language, true)}
+            onClick={() => void loadLanguage(waitingPack.language, true)}
           >
             Try again
           </button>
         </section>
       )}
 
-      {missingPack && !missingPack.available && status === "ready" && (
+      {waitingPack && !waitingPack.available && status === "ready" && (
         <ErrorBanner
           code="not_available"
-          message={`The ${languageLabel(missingPack.language)} dictionary pack is not configured in this build.`}
+          message={`The ${languageLabel(waitingPack.language)} dictionary pack is not configured in this build.`}
         />
       )}
 
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
-      {!current && !missingPack && status === "ready" && (
+      {!current && !waiting && status === "ready" && (
         <p className="entry-muted" role="status">
           Loading entry…
         </p>
@@ -444,7 +458,7 @@ export function EntryView() {
               )}
               <div className="entry-label-row">
                 <LabelPill label={current.found.label} showInscriptions={false} />
-                {isOptionalLanguage(current.found.language) && (
+                {current.found.language !== "gem-pro" && (
                   <LanguageBadge language={current.found.language} compact />
                 )}
               </div>
@@ -460,10 +474,22 @@ export function EntryView() {
                 </div>
               )}
               <div className="entry-id">{current.found.id}</div>
+              {current.found.in_text && (
+                <p className="entry-in-text">
+                  <strong>In the {current.found.in_text.text}:</strong>{" "}
+                  {formatPlaces(current.found.in_text)}
+                  {current.found.in_text.fit === "several_words"
+                    ? " (another word has the same spelling)"
+                    : ""}
+                </p>
+              )}
             </div>
 
             {baseRunes && (
-              <div className="rune-panel entry-rune-panel" aria-label="Runic spelling">
+              <div
+                className="rune-panel entry-rune-panel"
+                aria-label={isGothicScript ? "Gothic spelling" : "Runic spelling"}
+              >
                 {foundLang === "non" && (
                   <div
                     className="entry-variant-bar"
@@ -490,11 +516,7 @@ export function EntryView() {
                   </div>
                 )}
                 <div
-                  className={
-                    isStaveless
-                      ? "entry-runes-large runes-staveless"
-                      : "entry-runes-large"
-                  }
+                  className={`entry-runes-large ${scriptClassForPairing(shownPairing)}`.trim()}
                 >
                   {activeRunesText}
                 </div>
@@ -502,13 +524,18 @@ export function EntryView() {
                 {activeRunesLabel && activeRunesBasis && (
                   <div className="entry-rune-meta">
                     <LabelPill label={activeRunesLabel} showInscriptions={false} />
-                    <span>basis: {activeRunesBasis.kind} (draft spelling rules)</span>
+                    <span>
+                      {isGothicScript
+                        ? "Gothic alphabet, letter for letter from the Latin spelling"
+                        : `basis: ${activeRunesBasis.kind} (draft spelling rules)`}
+                    </span>
                   </div>
                 )}
                 {current.found.label.kind === "attested" &&
-                  activeRunesLabel?.kind === "reconstructed" && (
+                  activeRunesLabel?.kind === "reconstructed" &&
+                  !isGothicScript && (
                     <p className="entry-rune-note">
-                      {isOptionalLanguage(foundLang)
+                      {foundLang === "non" || foundLang === "ang"
                         ? `Dictionary headword spelling in ${foundLang === "non" ? "Younger Futhark" : "Anglo-Saxon runes"}.`
                         : "Headword spelling (see Attested in for what is carved)."}
                     </p>
@@ -524,6 +551,15 @@ export function EntryView() {
                       <li key={`${w.kind}-${idx}`}>{w.message}</li>
                     ))}
                   </ul>
+                )}
+                {conventionRunes && (
+                  <div className="entry-convention-runes" aria-label="Elder Futhark convention">
+                    <div className="entry-convention-head">
+                      <span className="runes">{conventionRunes.text}</span>
+                      <span className="pill pill-reconstructed">convention</span>
+                    </div>
+                    <p className="entry-rune-note">{GOTHIC_RUNES_NOTE}</p>
+                  </div>
                 )}
                 <Link to={runesHref} className="entry-rune-link">
                   Open in Runes →
@@ -793,6 +829,8 @@ export function EntryView() {
                   entryId={current.found.id}
                   language={current.found.language}
                   pairingOverride={foundLang === "non" ? activePairing : undefined}
+                  otherForms={current.paradigm?.other_forms}
+                  textSource={current.paradigm?.text}
                   noTableReason={
                     current.paradigm?.no_table_reason ?? current.found.no_table_reason
                   }

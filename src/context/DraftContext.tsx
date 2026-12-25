@@ -24,8 +24,8 @@ import {
   languageForEntryId,
   languageForPairing,
   pairingForLanguage,
-  type LanguageCode,
   PGMC_PAIRING,
+  type LanguageCode,
 } from "../lib/pairings";
 import {
   generateId,

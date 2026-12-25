@@ -40,7 +40,7 @@ export interface SavedWordRecord {
   savedAt: string;
 }
 
-export type StoredLanguageChoice = "gem-pro" | "non" | "ang";
+export type StoredLanguageChoice = "gem-pro" | "non" | "got" | "ang";
 export type StoredYoungerFutharkVariant = "long-branch" | "short-twig" | "staveless";
 
 export interface StoredData {
@@ -172,7 +172,7 @@ export function isDraftItemValid(value: unknown): boolean {
 
 const VALID_SEPARATORS = new Set(["none", "space", "single-dot", "double-dot", "cross"]);
 
-const VALID_LANGUAGE_CHOICES = new Set<StoredLanguageChoice>(["gem-pro", "non", "ang"]);
+const VALID_LANGUAGE_CHOICES = new Set<StoredLanguageChoice>(["gem-pro", "non", "got", "ang"]);
 const VALID_YF_VARIANTS = new Set<StoredYoungerFutharkVariant>([
   "long-branch",
   "short-twig",

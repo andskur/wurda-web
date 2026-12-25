@@ -6,7 +6,7 @@ test("initial Proto-Germanic visit does not download another language's pack or 
   const optionalRequests: string[] = [];
   page.on("request", (req) => {
     const url = req.url();
-    if (/fixture-(non|ang)\.wpk|preview-.*(non|ang).*\.wpk|word-index-(non|ang)/i.test(url)) {
+    if (/fixture-(non|got|ang)\.wpk|preview-.*(non|got|ang).*\.wpk|word-index-(non|got|ang)/i.test(url)) {
       optionalRequests.push(url);
     }
   });

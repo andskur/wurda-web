@@ -1,4 +1,4 @@
-import { isOptionalLanguage, languageLabel, languageShortLabel } from "../lib/pairings";
+import { languageLabel, languageSettings, languageShortLabel } from "../lib/pairings";
 
 export function LanguageBadge({
   language,
@@ -8,7 +8,7 @@ export function LanguageBadge({
   compact?: boolean;
 }) {
   if (!language) return null;
-  const cls = isOptionalLanguage(language) ? `lang-badge lang-badge-${language}` : "lang-badge";
+  const cls = ["lang-badge", languageSettings(language)?.badgeClass].filter(Boolean).join(" ");
   const text = compact ? languageShortLabel(language) : languageLabel(language);
   const full = languageLabel(language);
   return (

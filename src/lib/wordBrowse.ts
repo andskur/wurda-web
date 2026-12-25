@@ -144,6 +144,7 @@ export function letterHeadingId(letter: string): string {
   if (letter === "-") return "word-letter-suffix";
   if (letter === "þ") return "word-letter-thorn";
   if (letter === "ð") return "word-letter-eth";
+  if (letter === "ƕ") return "word-letter-hwair";
   return `word-letter-${encodeURIComponent(letter)}`;
 }
 
