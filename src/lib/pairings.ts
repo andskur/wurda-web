@@ -3,13 +3,19 @@
 // outputs when available, keeping stable fallback IDs for early rendering.
 
 import type { PairingSummary, ProfileSummary, ScriptSummary } from "../wasm/pkg/web/types";
+import {
+  languageForEntryId,
+  languageForPairing,
+  languageLabel,
+  type LanguageCode,
+} from "./languages";
 
-export type LanguageCode = "gem-pro" | "non";
-export type LanguageChoice = "gem-pro" | "non";
 export type YoungerFutharkVariant = "long-branch" | "short-twig" | "staveless";
 
 export const PGMC_PAIRING = "gem-pro.elder-futhark";
 export const PGMC_SCRIPT = "elder-futhark";
+export const OFS_PAIRING = "ofs.anglo-frisian-futhorc";
+export const OFS_SCRIPT = "anglo-frisian-futhorc";
 
 export interface PairingMetadataSource {
   pairings?: readonly PairingSummary[];
@@ -74,6 +80,12 @@ export const ALL_PAIRINGS: readonly {
     language: "non" as const,
     label: `Younger Futhark, ${v.label} (Old Norse)`,
   })),
+  {
+    id: OFS_PAIRING,
+    scriptId: OFS_SCRIPT,
+    language: "ofs",
+    label: "Anglo-Saxon futhorc (Old Frisian)",
+  },
 ];
 
 export const SCRIPT_DESCRIPTIONS: Readonly<
@@ -99,36 +111,15 @@ export const SCRIPT_DESCRIPTIONS: Readonly<
       "The 16-rune simplified Viking Age variant without vertical staves (Hälsinge runes). Because Unicode has no separate code points for staveless shapes, this app displays them with the bundled BabelStone Runic Staveless font (OFL 1.1).",
     source: "Rundata 3.1 (ODbL); L2/24-129; BabelStone Runic Staveless v3.002",
   },
+  [OFS_SCRIPT]: {
+    summary:
+      "The runes of England and Frisia, 31 of them known from inscriptions. The Frisian finds are from about 400 to 950, and Old Frisian is known from manuscripts of about 1200 to 1550, so writing Old Frisian words in these runes is a convention of Wurda. No find shows it.",
+    source: "RuneS find data (Zenodo 17531311, CC BY-SA 4.0); Unicode Runic block",
+  },
 };
 
 export const RUNDATA_VARIANT_NOTE =
   "Rundata records a specific Younger Futhark variant label for only a small number of inscriptions, so this app does not claim how common one variant was compared with another.";
-
-export function languageLabel(code: string): string {
-  if (code === "gem-pro") return "Proto-Germanic";
-  if (code === "non") return "Old Norse";
-  return code;
-}
-
-export function languageShortLabel(code: string): string {
-  if (code === "gem-pro") return "PGmc";
-  if (code === "non") return "Old Norse";
-  return code;
-}
-
-export function languageForEntryId(entryId: string | null | undefined): LanguageCode | null {
-  if (!entryId) return null;
-  if (entryId.startsWith("non/")) return "non";
-  if (entryId.startsWith("gem-pro/")) return "gem-pro";
-  return null;
-}
-
-export function languageForPairing(pairingId: string | null | undefined): LanguageCode | null {
-  if (!pairingId) return null;
-  if (pairingId.startsWith("non.")) return "non";
-  if (pairingId.startsWith("gem-pro.")) return "gem-pro";
-  return null;
-}
 
 export function languageForPath(pathname: string): LanguageCode | null {
   const match = pathname.match(/^\/entry\/(.+)$/);
@@ -149,6 +140,7 @@ export function pairingForLanguage(
     const found = YOUNGER_FUTHARK_VARIANTS.find((v) => v.id === yfVariant);
     return found ? found.pairingId : YOUNGER_FUTHARK_VARIANTS[0].pairingId;
   }
+  if (language === "ofs") return OFS_PAIRING;
   return undefined;
 }
 
@@ -260,5 +252,6 @@ export function formatBytesMb(bytes: number): string {
 
 export function formatDictionarySource(source: string): string {
   if (source === "Zoega (1910)" || source === "zoega-1910") return "Zoëga (1910)";
+  if (source === "richthofen-1840") return "Richthofen (1840)";
   return source;
 }

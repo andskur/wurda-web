@@ -1,4 +1,4 @@
-import { languageLabel, languageShortLabel } from "../lib/pairings";
+import { languageInfo, languageLabel, languageShortLabel } from "../lib/languages";
 
 export function LanguageBadge({
   language,
@@ -8,12 +8,8 @@ export function LanguageBadge({
   compact?: boolean;
 }) {
   if (!language) return null;
-  const cls =
-    language === "non"
-      ? "lang-badge lang-badge-non"
-      : language === "gem-pro"
-        ? "lang-badge lang-badge-pgmc"
-        : "lang-badge";
+  const badgeClass = languageInfo(language)?.badgeClass;
+  const cls = badgeClass ? `lang-badge ${badgeClass}` : "lang-badge";
   const text = compact ? languageShortLabel(language) : languageLabel(language);
   const full = languageLabel(language);
   return (

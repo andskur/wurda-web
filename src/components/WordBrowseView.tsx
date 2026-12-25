@@ -9,7 +9,7 @@ import {
 } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { useLanguage } from "../context/LanguageContext";
+import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import { entryHref, renderLemma } from "../lib/format";
 import { readRecentEntries, type RecentEntry } from "../lib/recentEntries";
@@ -28,6 +28,7 @@ import { loadWordIndex, type WordIndexLoadResult } from "../lib/wordIndex";
 import type { Label } from "../wasm/pkg/web/types";
 import { LabelPill } from "./LabelPill";
 import { InscriptionAttribution } from "./InscriptionAttribution";
+import { PRIMARY_LANGUAGE } from "../lib/languages";
 
 const CHUNK_SIZE = 50;
 const ESTIMATED_ROW_HEIGHT = 44;
@@ -113,22 +114,16 @@ export function WordBrowseView({
   onLookupSubmit: (event: FormEvent) => void;
 }) {
   const { status, meta } = useWurda();
-  const { languageChoice, oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
+  const { languageChoice, packs } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const [indexState, setIndexState] = useState<WordIndexLoadResult | null>(null);
   const [indexAttempt, setIndexAttempt] = useState(0);
   const [recentEntries] = useState<RecentEntry[]>(() => readRecentEntries());
   const [stickyOffset, setStickyOffset] = useState<number>(() => getStickyOffset());
 
-  const needsOldNorse = languageChoice === "non" && !oldNorsePack.loaded;
+  const pack = packs[languageChoice];
+  const needsPack = useRequiredLanguages([languageChoice]).length > 0;
   const groupLanguage = languageChoice;
-
-  useEffect(() => {
-    if (!needsOldNorse || status !== "ready") return;
-    if (!oldNorsePack.available) return;
-    if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
-    void loadOldNorse();
-  }, [needsOldNorse, status, oldNorsePack.available, oldNorseState.status, loadOldNorse]);
 
   const activeKind = parseWordKind(searchParams.get("kind"));
   const urlLetter = searchParams.get("letter");
@@ -160,15 +155,16 @@ export function WordBrowseView({
 
   useEffect(() => {
     if (status !== "ready" || !meta) return;
-    if (languageChoice === "non" && !oldNorsePack.loaded) return;
+    if (needsPack) return;
     let active = true;
-    const nonFile = meta.packMeta.optionalPacks?.non?.wordIndex ?? "word-index-non.json";
 
     const loadAll = async (): Promise<WordIndexLoadResult> => {
-      if (languageChoice === "non") {
+      if (languageChoice !== PRIMARY_LANGUAGE) {
         return loadWordIndex(meta.info, fetch, {
-          file: nonFile,
-          language: "non",
+          file:
+            meta.packMeta.optionalPacks?.[languageChoice]?.wordIndex ??
+            `word-index-${languageChoice}.json`,
+          language: languageChoice,
           forceReload: indexAttempt > 0,
         });
       }
@@ -184,7 +180,7 @@ export function WordBrowseView({
     return () => {
       active = false;
     };
-  }, [status, meta, languageChoice, oldNorsePack.loaded, indexAttempt]);
+  }, [status, meta, languageChoice, needsPack, indexAttempt]);
 
   const data = indexState?.status === "ready" ? indexState.data : null;
 
@@ -474,7 +470,7 @@ export function WordBrowseView({
 
   if (
     status === "loading" ||
-    (languageChoice === "non" && needsOldNorse && oldNorseState.status !== "error") ||
+    (needsPack && pack.available && pack.state.status !== "error") ||
     (status === "ready" && !indexState)
   ) {
     return (

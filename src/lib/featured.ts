@@ -1,6 +1,8 @@
 // Hand-picked entry IDs, group names, inscription signums, and try-chip queries.
 // Holds identifiers only. Glosses, runes, readings, and dates come from the open packs.
 
+import type { LanguageCode } from "./languages";
+
 export interface TryChip {
   query: string;
   label: string;
@@ -204,6 +206,101 @@ export const NON_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
   "non/dagr-1",
   "non/skip-1",
 ];
+
+// Old Frisian entry IDs from preview pack 2026.12.25-1.
+export const OFS_SEARCH_TRY_CHIPS: readonly TryChip[] = [
+  { query: "king", label: "king", hint: "meaning" },
+  { query: "asega", label: "āsega", hint: "without accent" },
+  { query: "schwert", label: "schwert", hint: "German meaning" },
+];
+
+export const OFS_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+  {
+    name: "Family",
+    entryIds: [
+      "ofs/feder-1",
+      "ofs/moder-1",
+      "ofs/brother-1",
+      "ofs/swester-1",
+      "ofs/sunu-1",
+      "ofs/dochter-1",
+    ],
+  },
+  {
+    name: "Animals",
+    entryIds: ["ofs/hund-1", "ofs/hors-1", "ofs/ku-1", "ofs/skep-1", "ofs/fugel-1", "ofs/wolf-1"],
+  },
+  {
+    name: "Law and land",
+    entryIds: [
+      "ofs/asega-1",
+      "ofs/kening-1",
+      "ofs/lond-1",
+      "ofs/hus-1",
+      "ofs/swerd-1",
+      "ofs/skeld-1",
+    ],
+  },
+  {
+    name: "Sky and weather",
+    entryIds: [
+      "ofs/sunne-1",
+      "ofs/mona-1",
+      "ofs/stera-4",
+      "ofs/thuner-1",
+      "ofs/sne-1",
+      "ofs/wind-1",
+    ],
+  },
+  {
+    name: "Body",
+    entryIds: [
+      "ofs/haved-1",
+      "ofs/hond-1",
+      "ofs/fot-1",
+      "ofs/herte-1",
+      "ofs/age-1",
+      "ofs/muth-1",
+    ],
+  },
+  {
+    name: "Time",
+    entryIds: [
+      "ofs/dei-1",
+      "ofs/nacht-1",
+      "ofs/jer-1",
+      "ofs/monath-1",
+      "ofs/sumur-1",
+      "ofs/winter-1",
+    ],
+  },
+];
+
+export const OFS_RUNES_WRITE_EXAMPLE_ID = "ofs/kening-1";
+
+export interface LanguageExamples {
+  tryChips: readonly TryChip[];
+  meaningGroups: readonly MeaningGroup[];
+  runesWriteId: string;
+}
+
+export const EXAMPLES_BY_LANGUAGE: Readonly<Record<LanguageCode, LanguageExamples>> = {
+  "gem-pro": {
+    tryChips: SEARCH_TRY_CHIPS,
+    meaningGroups: BY_MEANING_GROUPS,
+    runesWriteId: RUNES_WRITE_EXAMPLE_ID,
+  },
+  non: {
+    tryChips: NON_SEARCH_TRY_CHIPS,
+    meaningGroups: NON_BY_MEANING_GROUPS,
+    runesWriteId: NON_RUNES_WRITE_EXAMPLE_ID,
+  },
+  ofs: {
+    tryChips: OFS_SEARCH_TRY_CHIPS,
+    meaningGroups: OFS_BY_MEANING_GROUPS,
+    runesWriteId: OFS_RUNES_WRITE_EXAMPLE_ID,
+  },
+};
 
 export function allFeaturedEntryIds(): string[] {
   const ids = new Set<string>();

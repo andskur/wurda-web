@@ -1,6 +1,6 @@
 # wurda-web
 
-Proto-Germanic and Old Norse dictionary web app running the Wurda engines as WebAssembly in a browser Web Worker against the signed `2026.10.01-3` Proto-Germanic lexicon release, the optional signed `2026.12.20-1` inscriptions pack, and (on demand) the Old Norse lexicon pack. No server, no API, no analytics, and no cookies.
+Proto-Germanic, Old Norse and Old Frisian dictionary web app running the Wurda engines as WebAssembly in a browser Web Worker against the signed `2026.10.01-3` Proto-Germanic lexicon release, the optional signed `2026.12.20-1` inscriptions pack, and (on demand) the Old Norse and Old Frisian lexicon packs. No server, no API, no analytics, and no cookies.
 
 Live site: **https://app.wurda.net** (published from `main` to GitHub Pages via GitHub Actions).
 
@@ -35,7 +35,7 @@ Open the localhost URL printed by Vite.
 - `npm run wasm`: compile `wurda/wasm` for `web` and `nodejs` into `src/wasm/pkg/`
 - `npm run fetch-pack`: download and verify both the signed `2026.10.01-2` lexicon release and the signed `2026.12.20-1` inscriptions release (packs, manifests, and `.minisig` files) into `public/packs/`
 - `npm run build-index`: build the gitignored `public/packs/word-index.json` from the open packs in `public/packs/` by walking base headword prefixes with the Node wasm build (fails if the entry count does not match the pack)
-- `npm run fixture-pack`: build the offline test fixture lexicon pack (`fixture.wpk`), inscriptions pack (`fixture-inscriptions.wpk`), and matching `word-index.json` into `public/packs/`
+- `npm run fixture-pack`: build the offline test fixture lexicon pack (`fixture.wpk`), inscriptions pack (`fixture-inscriptions.wpk`), the small Old Norse and Old Frisian packs, and matching `word-index.json` into `public/packs/`
 - `npm run generate-notices`: regenerate `THIRD_PARTY_NOTICES.md` and `src/generated/notices.json` from the Cargo and npm lockfiles
 - `npm run check-notices`: fail if `THIRD_PARTY_NOTICES.md` or `src/generated/notices.json` is out of date
 - `npm run setup`: run `check-prereqs`, `wasm`, `fetch-pack`, and `build-index`
@@ -58,6 +58,7 @@ The production build injects a strict own-origin Content Security Policy `<meta>
 ## Discovery and Browse Views
 
 - **Old Norse (optional pack)**: defaults to Proto-Germanic so first-time visitors download nothing extra. Choosing **Old Norse**, accepting the search offer, or opening an `/entry/non%2F...` link loads the Old Norse pack (4,946,554 B preview pack `2026.12.24-1`, 30,761 entries) and caches it in the browser. Examples from a release build of `old-norse` with both packs: `non/ulfr-1` (`ulfr`, `ᚢᛚᚠᛦ`) links to `gem-pro/wulfaz-1` and back; `non/konungr-1` writes `ᚴᚢᚾᚢᚴᛦ` (long-branch), `ᚴᚢᚿᚢᚴᛧ` (short-twig), and `ᚴᚢᚿᚢᚴᛦ` (staveless, rendered with the bundled BabelStone Runic Staveless v3.002 font).
+- **Old Frisian (optional pack)**: works like Old Norse: nothing downloads until someone chooses **Old Frisian** or opens an `/entry/ofs%2F...` link (917,753 B preview pack `2026.12.25-1`, 9,034 entries). Words come from English Wiktionary and from Karl von Richthofen's *Altfriesisches Wörterbuch* (1840), whose meanings are German and are shown as `German: …`. Entries list other spellings. Runes use the Anglo-Saxon futhorc and are marked as a convention, because Old Frisian is known from manuscripts only. There are no verse rules for Old Frisian, and the Verse, Metre and Draft pages say so. `npm run fetch-pack -- --ofs-pack <path>` attaches a local preview pack until a signed data release is pinned in `wurda.config.json`.
 - **Search**: before typing, shows a local-date word of the day from the attested entries (with its inscription, living descendants, and Rundata credit), six carved-in-runes words, six curated meaning groups, and Try chips (`wolf`, `hurną`, `gastimaz`). When Old Norse is selected, Try chips (`wolf`, `konungr`, `hǫnd`) and meaning groups use Old Norse entries. When a finished search returns no hits, the No results card shows up to five close words from shorter prefixes, search tips, and a link into the word index.
 - **Entry (no word open)**: loads `public/packs/word-index.json` lazily to browse all words with a side alphabet jump bar and counts, kind filters, and recently opened entries kept in this browser.
 - **Verse (no query)**: shows the Gallehus horn (`DR 12`) alliteration example with Rundata credit, a worked example for `hurną`, and six easy-to-rhyme starter words with computed counts.
@@ -86,4 +87,4 @@ Lexicon and inscriptions `.wpk` packs, manifests, `.minisig` files, `public/pack
 
 ## Licence
 
-The code is under the MIT License, see [LICENSE](LICENSE). The bundled fonts (Inter, Source Serif 4, Noto Sans Runic, Noto Sans Gothic, and BabelStone Runic Staveless v3.002) keep their own SIL Open Font License 1.1, the Wurda engines are under MPL-2.0, and the dictionary and inscription sources keep their own licences: English Wiktionary via kaikki.org (CC BY-SA 4.0), Geir T. Zoëga's *A Concise Dictionary of Old Icelandic* (1910, public domain), and the Scandinavian Runic-text Database / Rundata 3.1 (ODbL 1.0 and DbCL 1.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the in-app `/licences` page.
+The code is under the MIT License, see [LICENSE](LICENSE). The bundled fonts (Inter, Source Serif 4, Noto Sans Runic, Noto Sans Gothic, and BabelStone Runic Staveless v3.002) keep their own SIL Open Font License 1.1, the Wurda engines are under MPL-2.0, and the dictionary and inscription sources keep their own licences: English Wiktionary via kaikki.org (CC BY-SA 4.0), Geir T. Zoëga's *A Concise Dictionary of Old Icelandic* (1910, public domain), Karl von Richthofen's *Altfriesisches Wörterbuch* (1840, public domain), and the Scandinavian Runic-text Database / Rundata 3.1 (ODbL 1.0 and DbCL 1.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the in-app `/licences` page.

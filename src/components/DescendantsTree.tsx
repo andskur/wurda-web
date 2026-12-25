@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { buildNonCrossLinkMap, resolveDescendantTargetId } from "../lib/entryHelpers";
+import { buildCrossLinkMap, resolveDescendantTargetId } from "../lib/entryHelpers";
 import { entryHref, normalizeLemmaForDisplay, scriptFontClass } from "../lib/format";
 import { flattenDescendants } from "../lib/paradigmGrid";
 import type { CrossLinkInfo, DescendantNode } from "../wasm/pkg/web/types";
@@ -15,7 +15,7 @@ export function DescendantsTree({
 }) {
   const [expanded, setExpanded] = useState(false);
 
-  const nonLinkMap = useMemo(() => buildNonCrossLinkMap(crossLinks), [crossLinks]);
+  const linkMap = useMemo(() => buildCrossLinkMap(crossLinks), [crossLinks]);
 
   if (nodes.length === 0) {
     return <p className="entry-muted">No descendants recorded.</p>;
@@ -31,7 +31,7 @@ export function DescendantsTree({
       <ul className="desc-list">
         {items.map(({ node, depth, key }) => {
           const fontCls = scriptFontClass(node.lang);
-          const resolvedTargetId = resolveDescendantTargetId(node, nonLinkMap);
+          const resolvedTargetId = resolveDescendantTargetId(node, linkMap);
           return (
             <li key={key} className="desc-item" style={{ paddingLeft: `${depth * 14}px` }}>
               <span className="desc-lang">{node.lang}</span>{" "}

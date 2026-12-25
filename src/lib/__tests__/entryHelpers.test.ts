@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  buildNonCrossLinkMap,
-  foldOldNorseTerm,
+  buildCrossLinkMap,
+  foldTerm,
   isZoegaSense,
   resolveDescendantTargetId,
   truncateGloss,
@@ -48,12 +48,12 @@ describe("entryHelpers", () => {
     expect(long[cut.length - 1]).toBe(" ");
   });
 
-  it("folds Old Norse terms and resolves non descendants via cross_links", () => {
-    expect(foldOldNorseTerm("úlfr")).toBe("ulfr");
-    expect(foldOldNorseTerm("þegn")).toBe("thegn");
-    expect(foldOldNorseTerm("maðr")).toBe("madr");
-    expect(foldOldNorseTerm("hǫnd")).toBe("hond");
-    expect(foldOldNorseTerm("ævi")).toBe("aevi");
+  it("folds terms and resolves descendants of the same language via cross_links", () => {
+    expect(foldTerm("úlfr")).toBe("ulfr");
+    expect(foldTerm("þegn")).toBe("thegn");
+    expect(foldTerm("maðr")).toBe("madr");
+    expect(foldTerm("hǫnd")).toBe("hond");
+    expect(foldTerm("ævi")).toBe("aevi");
 
     const crossLinks: CrossLinkInfo[] = [
       {
@@ -62,6 +62,15 @@ describe("entryHelpers", () => {
         lemma: "ulfr",
         pos: "noun",
         gloss_preview: "wolf",
+        direction: "incoming",
+        relation: "inherited",
+      },
+      {
+        entry_id: "ofs/asega-1",
+        language: "ofs",
+        lemma: "āsega",
+        pos: "noun",
+        gloss_preview: "lawman",
         direction: "incoming",
         relation: "inherited",
       },
@@ -75,7 +84,7 @@ describe("entryHelpers", () => {
         relation: "inherited",
       },
     ];
-    const map = buildNonCrossLinkMap(crossLinks);
+    const map = buildCrossLinkMap(crossLinks);
 
     expect(resolveDescendantTargetId({ lang: "non", term: "ulfr", target_id: null }, map)).toBe(
       "non/ulfr-1",
@@ -83,6 +92,10 @@ describe("entryHelpers", () => {
     expect(resolveDescendantTargetId({ lang: "non", term: "úlfr", target_id: null }, map)).toBe(
       "non/ulfr-1",
     );
+    expect(resolveDescendantTargetId({ lang: "ofs", term: "asega", target_id: null }, map)).toBe(
+      "ofs/asega-1",
+    );
+    expect(resolveDescendantTargetId({ lang: "ofs", term: "ulfr", target_id: null }, map)).toBeNull();
     expect(
       resolveDescendantTargetId({ lang: "non", term: "ulfr", target_id: "non/custom-1" }, map),
     ).toBe("non/custom-1");

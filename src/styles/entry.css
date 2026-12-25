@@ -302,6 +302,16 @@
   flex-wrap: wrap;
 }
 
+.entry-spellings {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--wurda-color-text-secondary);
+}
+
+.gloss-language {
+  color: var(--wurda-color-text-secondary);
+}
+
 .gloss-text {
   font-size: 15px;
   color: var(--wurda-color-text-primary);

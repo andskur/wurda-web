@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import { languageForEntryId, languageForPairing, languageLabel } from "../languages";
 import {
+  OFS_PAIRING,
   PGMC_PAIRING,
   buildPairingOptions,
   formatBytesMb,
   formatDictionarySource,
   isStavelessPairing,
-  languageForEntryId,
-  languageForPairing,
   languageForPath,
-  languageLabel,
   orthographyKeyFamily,
   pairingForLanguage,
   scriptFontNote,
@@ -30,6 +29,11 @@ describe("pairings", () => {
     expect(pairingForLanguage("non", "long-branch")).toBe("non.younger-futhark.long-branch");
     expect(pairingForLanguage("non", "short-twig")).toBe("non.younger-futhark.short-twig");
     expect(pairingForLanguage("non", "staveless")).toBe("non.younger-futhark.staveless");
+    expect(pairingForLanguage("ofs", "short-twig")).toBe(OFS_PAIRING);
+    expect(languageForPairing(OFS_PAIRING)).toBe("ofs");
+    expect(languageForPath("/entry/ofs%2Fkening-1")).toBe("ofs");
+    expect(scriptForPairing(OFS_PAIRING)).toBe("anglo-frisian-futhorc");
+    expect(formatDictionarySource("richthofen-1840")).toBe("Richthofen (1840)");
     expect(pairingForLanguage("unknown")).toBeUndefined();
 
     expect(languageForPairing("non.younger-futhark.short-twig")).toBe("non");

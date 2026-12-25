@@ -17,6 +17,7 @@ import type {
   NameElementsResult,
   NameResult,
 } from "../wasm/pkg/web/types";
+import { PRIMARY_LANGUAGE, languageLabel } from "../lib/languages";
 
 interface NameError {
   code: string;
@@ -196,11 +197,11 @@ export function NameView() {
         </p>
       </header>
 
-      {languageChoice === "non" && (
+      {languageChoice !== PRIMARY_LANGUAGE && (
         <div className="card" role="note" aria-label="Proto-Germanic only">
           <p className="name-muted">
-            The name builder currently covers Proto-Germanic names only. Old Norse name building is
-            not included.
+            The name builder currently covers Proto-Germanic names only.{" "}
+            {languageLabel(languageChoice)} name building is not included.
           </p>
         </div>
       )}

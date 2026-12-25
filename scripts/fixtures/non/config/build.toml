@@ -17,12 +17,33 @@ skip_form_of = true
 dictionary_attested = true
 shared_rune_key_family = "younger-futhark"
 head_templates = ["non-noun", "non-proper noun", "non-prop"]
+table_reader = "old-norse"
+head_gender = true
+plus_etymology_templates = true
 
 [language.non.slug_replacements]
 "ð" = "d"
 "ø" = "oe"
 "œ" = "oe"
 "ǫ" = "o"
+
+[language.non.spelling_replacements]
+"ā" = "á"
+"ē" = "é"
+"ī" = "í"
+"ō" = "ó"
+"ū" = "ú"
+"ȳ" = "ý"
+"ǣ" = "æ"
+"ę" = "e"
+"Ā" = "Á"
+"Ē" = "É"
+"Ī" = "Í"
+"Ō" = "Ó"
+"Ū" = "Ú"
+"Ȳ" = "Ý"
+"Ǣ" = "Æ"
+"Ę" = "E"
 
 [release]
 min_sdk = "0.1.0"

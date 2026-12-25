@@ -1,20 +1,5 @@
 import type { RefObject } from "react";
 
-export const OLD_NORSE_SPECIAL_CHARS = [
-  "þ",
-  "ð",
-  "æ",
-  "ø",
-  "œ",
-  "ǫ",
-  "á",
-  "é",
-  "í",
-  "ó",
-  "ú",
-  "ý",
-] as const;
-
 export function insertCharAtCaret(
   input: HTMLInputElement | HTMLTextAreaElement | null,
   char: string,
@@ -44,12 +29,14 @@ export function SpecialCharBar({
   inputRef,
   value,
   onChange,
-  label = "Insert Old Norse letter",
+  chars,
+  label,
 }: {
   inputRef: RefObject<HTMLInputElement | HTMLTextAreaElement | null>;
   value: string;
   onChange: (next: string) => void;
-  label?: string;
+  chars: readonly string[];
+  label: string;
 }) {
   return (
     <div className="special-char-bar" role="group" aria-label={label}>
@@ -57,7 +44,7 @@ export function SpecialCharBar({
         Letters:
       </span>
       <div className="special-char-list">
-        {OLD_NORSE_SPECIAL_CHARS.map((ch) => (
+        {chars.map((ch) => (
           <button
             key={ch}
             type="button"

@@ -5,12 +5,15 @@ import { useDraft } from "../context/DraftContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
+import { LANGUAGES, joinNames } from "../lib/languages";
 import type { WorkerProgress } from "../worker/protocol";
 import { DraftBar } from "./DraftBar";
 import { ErrorBanner } from "./ErrorBanner";
 import { LanguageChoiceBar } from "./LanguageChoiceBar";
-import { OldNorseLoadBanner } from "./OldNorseLoadBanner";
+import { LanguageLoadBanner } from "./LanguageLoadBanner";
 import { TabStrip } from "./TabStrip";
+
+const LANGUAGE_NAMES = joinNames(LANGUAGES.map((l) => l.label));
 
 const NAV_ITEMS = [
   { to: "/", label: "Search", end: true },
@@ -105,7 +108,7 @@ export function Layout({ children }: { children: ReactNode }) {
               ᚹᚢᚱᛞᚨ
             </span>
             <span className="brand-name">Wurda</span>
-            <span className="brand-sub">Proto-Germanic and Old Norse</span>
+            <span className="brand-sub">{LANGUAGE_NAMES}</span>
           </Link>
 
           <button
@@ -148,7 +151,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <main id="main-content" className="main-container">
         <LanguageChoiceBar />
-        <OldNorseLoadBanner />
+        <LanguageLoadBanner />
         {storageWarning && (
           <div className="storage-warning-banner" role="status" aria-live="polite">
             {storageWarning}
@@ -195,7 +198,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <span>{totalEntries.toLocaleString()} entries</span>
               </>
             ) : (
-              <span>Wurda Proto-Germanic and Old Norse dictionary</span>
+              <span>Wurda {LANGUAGE_NAMES} dictionary</span>
             )}
             <span>Runs locally in your browser</span>
             <Link to="/licences" className="footer-link">
@@ -216,7 +219,7 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 CC BY-SA 4.0
               </a>
-              ) · Old Norse supplementary glosses from Zoëga (1910), public domain · Inscriptions based on{" "}
+              ) · Old Norse supplementary glosses from Zoëga (1910), public domain · Old Frisian words and German meanings from Richthofen (1840), public domain · Inscriptions based on{" "}
               <a
                 href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
                 target="_blank"

@@ -5,11 +5,8 @@ import { normalizeLemmaForDisplay } from "../lib/format";
 import { useDraft } from "../context/DraftContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
-import {
-  isStavelessPairing,
-  languageForEntryId,
-  pairingForLanguage,
-} from "../lib/pairings";
+import { languageForEntryId } from "../lib/languages";
+import { isStavelessPairing, pairingForLanguage } from "../lib/pairings";
 import {
   buildParadigmView,
   formatLeftoverAsTsv,

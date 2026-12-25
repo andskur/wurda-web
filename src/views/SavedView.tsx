@@ -13,6 +13,7 @@ import { buildEntryRequest } from "../lib/requests";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/saved.css";
 import type { EntryDetail } from "../wasm/pkg/web/types";
+import { primaryGloss } from "../lib/glosses";
 
 type ResolvedEntry =
   | { status: "found"; detail: EntryDetail }
@@ -210,7 +211,7 @@ export function SavedView() {
               if (entry?.status === "found") {
                 const detail = entry.detail;
                 const display = renderLemma(detail.lemma, detail.label);
-                const firstGloss = detail.senses[0]?.glosses[0]?.text ?? "";
+                const firstGloss = primaryGloss(detail);
                 return (
                   <li key={item.entryId} className="saved-row">
                     <div className="saved-row-main">

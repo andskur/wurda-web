@@ -5,6 +5,7 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { NoVerseRulesNote } from "../components/NoVerseRulesNote";
 import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import {
@@ -15,12 +16,18 @@ import {
   VERSE_EXAMPLE_SIGNUM,
 } from "../lib/featured";
 import { entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
+import { primaryGloss } from "../lib/glosses";
 import {
   formatDatingEn,
   formatSummaryFindPlace,
   inscriptionHref,
 } from "../lib/inscriptionsFormat";
-import { languageLabel } from "../lib/pairings";
+import {
+  PRIMARY_LANGUAGE,
+  languageInfo,
+  languageLabel,
+  verseLanguage,
+} from "../lib/languages";
 import { buildAlliterateRequest, buildEntryRequest, buildRhymeRequest } from "../lib/requests";
 import { filterDefined } from "../lib/searchEmpty";
 import { getAvailableLanguages } from "../lib/searchHelpers";
@@ -126,10 +133,6 @@ function formatRhymeHeader(res: RhymeResult): string {
   return `${label} ${rime} · ${res.total} word${res.total === 1 ? "" : "s"}`;
 }
 
-function primaryGloss(entry: EntryDetail): string {
-  return entry.senses[0]?.glosses[0]?.text ?? "";
-}
-
 function StaveMarkedText({ text, staveChars }: { text: string; staveChars: readonly string[] }) {
   const parts = markStaveWords(text, staveChars);
   return (
@@ -150,8 +153,10 @@ function StaveMarkedText({ text, staveChars }: { text: string; staveChars: reado
 export function VerseView() {
   usePageTitle(formatPageTitle("Verse"));
   const { status, client, meta } = useWurda();
-  const { languageChoice, oldNorsePack } = useLanguage();
-  const languages = getAvailableLanguages(meta?.info ?? null);
+  const { languageChoice, packs } = useLanguage();
+  const languages = getAvailableLanguages(meta?.info ?? null).filter(
+    (code) => languageInfo(code)?.hasVerseRules ?? true,
+  );
   const inscriptionsPacks =
     meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
       ? meta.info.inscriptions_packs
@@ -163,7 +168,8 @@ export function VerseView() {
 
   const [word, setWord] = useState("");
   const [lang, setLang] = useState("");
-  const effectiveLang = lang || (languageChoice === "non" ? "non" : "gem-pro");
+  const defaultLang = verseLanguage(languageChoice);
+  const effectiveLang = lang || defaultLang;
   const isOldNorseMode = effectiveLang === "non";
   const [pos, setPos] = useState<Pos | "">("");
   const [limit, setLimit] = useState(25);
@@ -183,7 +189,7 @@ export function VerseView() {
 
   useEffect(() => {
     if (status !== "ready" || !client) return;
-    if (isOldNorseMode && !oldNorsePack.loaded) return;
+    if (isOldNorseMode && !packs.non.loaded) return;
     let active = true;
 
     async function loadExamples() {
@@ -274,7 +280,7 @@ export function VerseView() {
     return () => {
       active = false;
     };
-  }, [status, client, hasInscriptions, isOldNorseMode, oldNorsePack.loaded]);
+  }, [status, client, hasInscriptions, isOldNorseMode, packs.non.loaded]);
 
   function clearResults() {
     requestSeqRef.current += 1;
@@ -297,7 +303,7 @@ export function VerseView() {
         client.alliterate(
           buildAlliterateRequest({
             word: targetWord,
-            language: lang || (languageChoice === "non" ? "non" : undefined),
+            language: lang || (defaultLang === PRIMARY_LANGUAGE ? undefined : defaultLang),
             pos: posList,
             limit: effectiveLimit,
             prefixSkip,
@@ -309,7 +315,7 @@ export function VerseView() {
         client.rhyme(
           buildRhymeRequest({
             word: targetWord,
-            language: lang || (languageChoice === "non" ? "non" : undefined),
+            language: lang || (defaultLang === PRIMARY_LANGUAGE ? undefined : defaultLang),
             pos: posList,
             limit: effectiveLimit,
             prefixSkip,
@@ -375,6 +381,8 @@ export function VerseView() {
   return (
     <div className="verse-page">
       <h1 className="section-heading">Verse: Alliteration &amp; Rhyme</h1>
+
+      <NoVerseRulesNote />
 
       <form className="verse-form" onSubmit={handleSubmit}>
         <div className="verse-bar">

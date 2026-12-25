@@ -18,7 +18,8 @@ export function truncateGloss(text: string, limit = ZOEGA_TRUNCATE_LIMIT): strin
   return `${cut.trimEnd()}…`;
 }
 
-export function foldOldNorseTerm(term: string): string {
+/** Spelling of a term without marks and special letters, for comparing it with a headword. */
+export function foldTerm(term: string): string {
   return term
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -30,28 +31,26 @@ export function foldOldNorseTerm(term: string): string {
     .replace(/ǫ/g, "o");
 }
 
-export function buildNonCrossLinkMap(crossLinks?: CrossLinkInfo[]): Map<string, string> {
+/** Entry IDs of the cross links by language and term, for the descendants of a word. */
+export function buildCrossLinkMap(crossLinks?: CrossLinkInfo[]): Map<string, string> {
   const map = new Map<string, string>();
-  if (!crossLinks) return map;
-  for (const link of crossLinks) {
-    if (link.language !== "non") continue;
-    const lower = link.lemma.toLowerCase();
-    if (!map.has(lower)) map.set(lower, link.entry_id);
-    const folded = foldOldNorseTerm(link.lemma);
-    if (!map.has(folded)) map.set(folded, link.entry_id);
+  for (const link of crossLinks ?? []) {
+    for (const term of [link.lemma.toLowerCase(), foldTerm(link.lemma)]) {
+      const key = `${link.language}\0${term}`;
+      if (!map.has(key)) map.set(key, link.entry_id);
+    }
   }
   return map;
 }
 
 export function resolveDescendantTargetId(
   node: Pick<DescendantNode, "lang" | "term" | "target_id">,
-  nonLinkMap: ReadonlyMap<string, string>,
+  linkMap: ReadonlyMap<string, string>,
 ): string | null {
   if (node.target_id) return node.target_id;
-  if (node.lang !== "non") return null;
   return (
-    nonLinkMap.get(node.term.toLowerCase()) ??
-    nonLinkMap.get(foldOldNorseTerm(node.term)) ??
+    linkMap.get(`${node.lang}\0${node.term.toLowerCase()}`) ??
+    linkMap.get(`${node.lang}\0${foldTerm(node.term)}`) ??
     null
   );
 }

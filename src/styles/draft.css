@@ -130,6 +130,8 @@
 }
 
 .draft-toolbar {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: var(--wurda-space-2);
@@ -148,6 +150,10 @@
   color: var(--wurda-color-text-primary);
   font-family: var(--wurda-font-family-ui);
   font-size: var(--wurda-font-size-small);
+}
+
+.draft-select {
+  max-width: 100%;
 }
 
 .draft-name-input {

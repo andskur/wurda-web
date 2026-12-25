@@ -21,11 +21,12 @@ import {
   type DraftSeparator,
 } from "../lib/draft";
 import {
+  PRIMARY_LANGUAGE,
   languageForEntryId,
   languageForPairing,
-  pairingForLanguage,
-  PGMC_PAIRING,
-} from "../lib/pairings";
+  type LanguageCode,
+} from "../lib/languages";
+import { pairingForLanguage, PGMC_PAIRING } from "../lib/pairings";
 import {
   generateId,
   readStoredData,
@@ -35,7 +36,7 @@ import {
 
 export interface PendingDraftLanguageSwitch {
   currentPairing: string;
-  targetLanguage: "gem-pro" | "non";
+  targetLanguage: LanguageCode;
   targetPairing: string;
   entryId: string;
   form: string;
@@ -221,7 +222,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
           : null;
       const currentDraft = existing ?? state.scratch;
       const currentPairing = currentDraft.pairing ?? PGMC_PAIRING;
-      const currentLang = languageForPairing(currentPairing) ?? "gem-pro";
+      const currentLang = languageForPairing(currentPairing) ?? PRIMARY_LANGUAGE;
 
       if (entryLang && currentDraft.items.length > 0 && entryLang !== currentLang) {
         const stored = readStoredData();

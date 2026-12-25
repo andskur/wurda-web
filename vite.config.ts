@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import { OPTIONAL_DICTIONARIES } from "./scripts/optional-dictionaries.mjs";
+
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 const PRODUCTION_CSP = [
@@ -20,6 +22,13 @@ const PRODUCTION_CSP = [
   "form-action 'self'",
 ].join("; ");
 
+interface SignedRelease {
+  manifest?: string;
+  manifestSig?: string;
+  pack?: string;
+  packSig?: string;
+}
+
 function validateDeployPacks(fixtureBuild: boolean): void {
   if (fixtureBuild) {
     throw new Error("Refusing to create a deploy build with WURDA_FIXTURE_BUILD=1.");
@@ -31,16 +40,7 @@ function validateDeployPacks(fixtureBuild: boolean): void {
   }
   const config = JSON.parse(fs.readFileSync(path.join(rootDir, "wurda.config.json"), "utf8")) as {
     inscriptionsRelease?: unknown;
-    oldNorseDataRelease?: {
-      repo?: string;
-      tag?: string;
-      baseUrl?: string;
-      manifest?: string;
-      manifestSig?: string;
-      pack?: string;
-      packSig?: string;
-    } | null;
-  };
+  } & Partial<Record<string, SignedRelease | null>>;
   const meta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as {
     file?: string;
     packSig?: string;
@@ -102,39 +102,43 @@ function validateDeployPacks(fixtureBuild: boolean): void {
       }
     }
   }
-  const nonRel = config.oldNorseDataRelease;
-  const nonMeta = meta.optionalPacks?.non;
-  if (
-    !nonRel ||
-    !nonRel.pack ||
-    !nonRel.packSig ||
-    !nonRel.manifest ||
-    !nonRel.manifestSig ||
-    !nonMeta ||
-    !nonMeta.file ||
-    !nonMeta.packSig ||
-    !nonMeta.manifest ||
-    !nonMeta.manifestSig
-  ) {
-    throw new Error(
-      "Deploy build requires a signed and pinned Old Norse release in wurda.config.json and public/packs/pack-meta.json.",
-    );
-  }
-  if (/fixture|preview/i.test(nonMeta.file)) {
-    throw new Error(`Deploy build refuses non-release Old Norse pack "${nonMeta.file}".`);
-  }
-  for (const name of [nonMeta.file, nonMeta.packSig, nonMeta.manifest, nonMeta.manifestSig]) {
-    if (!fs.existsSync(path.join(packsDir, name))) {
-      throw new Error(`Deploy build is missing required Old Norse pack asset: public/packs/${name}`);
+  for (const { code, label, configKey } of OPTIONAL_DICTIONARIES) {
+    const rel = config[configKey];
+    const pack = meta.optionalPacks?.[code];
+    if (
+      !rel?.pack ||
+      !rel.packSig ||
+      !rel.manifest ||
+      !rel.manifestSig ||
+      !pack?.file ||
+      !pack.packSig ||
+      !pack.manifest ||
+      !pack.manifestSig
+    ) {
+      throw new Error(
+        `Deploy build requires a signed and pinned ${label} release in wurda.config.json and public/packs/pack-meta.json.`,
+      );
     }
-  }
-  if (!nonMeta.wordIndex || !fs.existsSync(path.join(packsDir, nonMeta.wordIndex))) {
-    throw new Error(
-      "Deploy build requires a built Old Norse wordIndex file referenced by public/packs/pack-meta.json.",
-    );
-  }
-  if (/fixture|preview/i.test(nonMeta.wordIndex)) {
-    throw new Error(`Deploy build refuses non-release Old Norse word index "${nonMeta.wordIndex}".`);
+    if (/fixture|preview/i.test(pack.file)) {
+      throw new Error(`Deploy build refuses non-release ${label} pack "${pack.file}".`);
+    }
+    for (const name of [pack.file, pack.packSig, pack.manifest, pack.manifestSig]) {
+      if (!fs.existsSync(path.join(packsDir, name))) {
+        throw new Error(
+          `Deploy build is missing required ${label} pack asset: public/packs/${name}`,
+        );
+      }
+    }
+    if (!pack.wordIndex || !fs.existsSync(path.join(packsDir, pack.wordIndex))) {
+      throw new Error(
+        `Deploy build requires a built ${label} wordIndex file referenced by public/packs/pack-meta.json.`,
+      );
+    }
+    if (/fixture|preview/i.test(pack.wordIndex)) {
+      throw new Error(
+        `Deploy build refuses non-release ${label} word index "${pack.wordIndex}".`,
+      );
+    }
   }
 }
 

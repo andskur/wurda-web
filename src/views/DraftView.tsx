@@ -8,11 +8,16 @@ import { useDraft } from "../context/DraftContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
+import { primaryGloss } from "../lib/glosses";
+import {
+  PRIMARY_LANGUAGE,
+  languageForPairing,
+  languageInfo,
+  languageLabel,
+} from "../lib/languages";
 import {
   buildPairingOptions,
   isStavelessPairing,
-  languageForPairing,
-  languageLabel,
   pairingDisplayLabel,
   PGMC_PAIRING,
 } from "../lib/pairings";
@@ -91,10 +96,11 @@ export function DraftView() {
     deleteDraft,
     restoreDraft,
   } = useDraft();
-  const { loadOldNorse, oldNorsePack } = useLanguage();
+  const { packs, loadLanguage } = useLanguage();
 
   const pairing = activeDraft.pairing ?? PGMC_PAIRING;
-  const draftLanguage = languageForPairing(pairing) ?? "gem-pro";
+  const draftLanguage = languageForPairing(pairing) ?? PRIMARY_LANGUAGE;
+  const draftInfo = languageInfo(draftLanguage);
   const staveless = isStavelessPairing(pairing);
   const pairingOptions = useMemo(() => buildPairingOptions(meta), [meta]);
 
@@ -382,9 +388,9 @@ export function DraftView() {
   }
 
   function handleScriptChange(nextPairing: string) {
-    const nextLang = languageForPairing(nextPairing) ?? "gem-pro";
-    if (nextLang === "non" && !oldNorsePack.loaded && oldNorsePack.available) {
-      void loadOldNorse();
+    const nextLang = languageForPairing(nextPairing) ?? PRIMARY_LANGUAGE;
+    if (!packs[nextLang].loaded && packs[nextLang].available) {
+      void loadLanguage(nextLang);
     }
     if (activeDraft.items.length > 0 && nextLang !== draftLanguage) {
       setFeedback(
@@ -583,13 +589,15 @@ export function DraftView() {
           />
           {activeDraft.items.length > 0 && (
             <>
-              <button
-                type="button"
-                className="draft-btn draft-btn-primary"
-                onClick={handleCheckMetre}
-              >
-                Check metre
-              </button>
+              {draftInfo?.hasVerseRules && (
+                <button
+                  type="button"
+                  className="draft-btn draft-btn-primary"
+                  onClick={handleCheckMetre}
+                >
+                  Check metre
+                </button>
+              )}
               <CopyButton label="Copy runes" ariaLabel="Copy runes" text={allRunesText} />
               {staveless && (
                 <span className="entry-copy-note">
@@ -881,7 +889,7 @@ export function DraftView() {
                   <div className="draft-word-meta">
                     {item.kind === "entry" && entry && (
                       <>
-                        <span>{entry.detail.senses[0]?.glosses[0]?.text ?? ""}</span>
+                        <span>{primaryGloss(entry.detail)}</span>
                         <Link to={entryHref(item.entryId)}>
                           {renderLemma(entry.detail.lemma, entry.detail.label)}
                         </Link>
@@ -989,7 +997,9 @@ export function DraftView() {
         <h2 className="section-heading">Sound</h2>
         {staveGroups.length === 0 ? (
           <p className="draft-muted">
-            No two words in this draft share an alliterative stave yet.
+            {draftInfo && !draftInfo.hasVerseRules
+              ? `Wurda has no verse rules for ${draftInfo.label} yet, so it can't compare the sound of these words.`
+              : "No two words in this draft share an alliterative stave yet."}
           </p>
         ) : (
           <ul className="draft-list">

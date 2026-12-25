@@ -36,6 +36,12 @@ export const NON_EXTRA_INITIAL_PREFIXES = [
   "ᛦ",
 ];
 
+const EXTRA_INITIAL_PREFIXES = {
+  non: NON_EXTRA_INITIAL_PREFIXES,
+  // One headword is given in runes: the reading of a find.
+  ofs: ["ᚳ"],
+};
+
 // Base ASCII letters, un-folded Nordic letters (ø, œ), and space.
 // Accented letters fold to base letters in the lexicon engine, so splitting on
 // them would never terminate.
@@ -224,10 +230,10 @@ export function walkWordIndex(searchHeadwords, expectedCount, options = {}) {
   const limit = options.limit ?? 100;
   const maxDepth = options.maxDepth ?? 24;
   const visited = new Set();
-  const defaultInitials =
-    options.language === "non"
-      ? [...INITIAL_PREFIXES, ...NON_EXTRA_INITIAL_PREFIXES]
-      : INITIAL_PREFIXES;
+  const defaultInitials = [
+    ...INITIAL_PREFIXES,
+    ...(EXTRA_INITIAL_PREFIXES[options.language] ?? []),
+  ];
   const queue = [...(options.initialPrefixes ?? defaultInitials)];
   const childChars = options.childChars ?? CHILD_CHARS;
   const entriesById = new Map();

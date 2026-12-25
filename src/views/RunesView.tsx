@@ -5,16 +5,22 @@ import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { SpecialCharBar } from "../components/SpecialCharBar";
-import { useLanguage } from "../context/LanguageContext";
+import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
-import { NON_RUNES_WRITE_EXAMPLE_ID, RUNES_WRITE_EXAMPLE_ID } from "../lib/featured";
+import { EXAMPLES_BY_LANGUAGE } from "../lib/featured";
 import { entryHref, renderLemma } from "../lib/format";
+import { primaryGloss } from "../lib/glosses";
+import {
+  PRIMARY_LANGUAGE,
+  languageForEntryId,
+  languageForPairing,
+  languageInfo,
+  languageLabel,
+} from "../lib/languages";
 import {
   buildPairingOptions,
   isStavelessPairing,
   isStavelessScript,
-  languageForEntryId,
-  languageForPairing,
   orthographyKeyFamily,
   pairingForLanguage,
   PGMC_PAIRING,
@@ -57,14 +63,10 @@ interface WriteExampleData {
 const SEPARATORS: Separator[] = ["none", "space", "single-dot", "double-dot", "cross"];
 const DIRECTIONS: Direction[] = ["ltr", "rtl", "boustrophedon"];
 
-function primaryGloss(entry: EntryDetail): string {
-  return entry.senses[0]?.glosses[0]?.text ?? "";
-}
-
 export function RunesView() {
   usePageTitle(formatPageTitle("Runes"));
   const { status, client, meta } = useWurda();
-  const { languageChoice, yfVariant, oldNorsePack, loadOldNorse } = useLanguage();
+  const { languageChoice, yfVariant, packs } = useLanguage();
   const [searchParams] = useSearchParams();
   const initialWrite = searchParams.get("write") ?? "";
   const initialPairing = searchParams.get("pairing") ?? "";
@@ -74,7 +76,7 @@ export function RunesView() {
   const scripts = meta?.scripts ?? [];
 
   const contextDefaultPairing =
-    (languageChoice === "non" ? pairingForLanguage("non", yfVariant) : PGMC_PAIRING) ??
+    pairingForLanguage(languageForEntryId(initialWrite) ?? languageChoice, yfVariant) ??
     PGMC_PAIRING;
   const fallbackWritePairing = initialPairing || contextDefaultPairing;
   const defaultScript =
@@ -106,7 +108,7 @@ export function RunesView() {
   const [translitErr, setTranslitErr] = useState<SimpleError | null>(null);
 
   const effectiveWritePairing = writePairing || fallbackWritePairing;
-  const effectiveWriteLang = languageForPairing(effectiveWritePairing) ?? "gem-pro";
+  const effectiveWriteLang = languageForPairing(effectiveWritePairing) ?? PRIMARY_LANGUAGE;
   const effectiveWriteScriptId = scriptForPairing(effectiveWritePairing, meta) ?? defaultScript;
   const effectiveWriteScript = scripts.find((s) => s.id === effectiveWriteScriptId);
   const writeStaveless = isStavelessPairing(effectiveWritePairing);
@@ -131,20 +133,19 @@ export function RunesView() {
   const translitOutputIsRunes = translitReverse;
   const translitStaveless = translitOutputIsRunes && isStavelessScript(effectiveTranslitScript);
 
-  const needsOldNorse =
-    (effectiveWriteLang === "non" ||
-      languageForEntryId(initialWrite) === "non" ||
-      languageForPairing(effectiveReadPairing) === "non") &&
-    !oldNorsePack.loaded;
-
-  useEffect(() => {
-    if (!needsOldNorse || status !== "ready" || !oldNorsePack.available) return;
-    void loadOldNorse();
-  }, [needsOldNorse, status, oldNorsePack.available, loadOldNorse]);
+  const initialLang = languageForEntryId(initialWrite);
+  const missingLanguages = useRequiredLanguages([
+    effectiveWriteLang,
+    initialLang,
+    languageForPairing(effectiveReadPairing),
+  ]);
+  const initialNeedsPack = initialLang !== null && missingLanguages.includes(initialLang);
+  const writeNeedsPack = missingLanguages.includes(effectiveWriteLang);
+  const writeSpecialChars = languageInfo(effectiveWriteLang)?.specialChars ?? [];
 
   useEffect(() => {
     if (!initialWrite || status !== "ready" || !client) return;
-    if (languageForEntryId(initialWrite) === "non" && !oldNorsePack.loaded) return;
+    if (initialNeedsPack) return;
     let active = true;
     const reqPairing = initialPairing || fallbackWritePairing;
     void client
@@ -179,15 +180,14 @@ export function RunesView() {
     return () => {
       active = false;
     };
-  }, [initialWrite, initialPairing, fallbackWritePairing, oldNorsePack.loaded, status, client]);
+  }, [initialWrite, initialPairing, fallbackWritePairing, initialNeedsPack, status, client]);
 
   useEffect(() => {
     if (status !== "ready" || !client) return;
-    const isNon = effectiveWriteLang === "non";
-    if (isNon && !oldNorsePack.loaded) return;
+    if (writeNeedsPack) return;
     let active = true;
 
-    const exId = isNon ? NON_RUNES_WRITE_EXAMPLE_ID : RUNES_WRITE_EXAMPLE_ID;
+    const exId = EXAMPLES_BY_LANGUAGE[effectiveWriteLang].runesWriteId;
     const writeExPromise = client
       .entry(buildEntryRequest({ idOrLemma: exId }))
       .then(async (env): Promise<WriteExampleData | null> => {
@@ -215,7 +215,7 @@ export function RunesView() {
     return () => {
       active = false;
     };
-  }, [status, client, effectiveWriteLang, effectiveWritePairing, oldNorsePack.loaded]);
+  }, [status, client, effectiveWriteLang, effectiveWritePairing, writeNeedsPack]);
 
   useEffect(() => {
     if (status !== "ready" || !client || !isElderPalette) return;
@@ -251,7 +251,7 @@ export function RunesView() {
   useEffect(() => {
     const hasFinalRNote = Boolean(writeRes?.warnings.some((w) => w.subject === "yf.r"));
     const isPlainWord = writeInput.trim().length > 0 && !writeInput.includes("/");
-    if (!hasFinalRNote || !isPlainWord || !client || status !== "ready" || !oldNorsePack.loaded) {
+    if (!hasFinalRNote || !isPlainWord || !client || status !== "ready" || !packs.non.loaded) {
       return;
     }
     let active = true;
@@ -274,7 +274,7 @@ export function RunesView() {
     return () => {
       active = false;
     };
-  }, [writeRes, writeInput, client, status, oldNorsePack.loaded]);
+  }, [writeRes, writeInput, client, status, packs.non.loaded]);
 
   async function runWrite(target: string, overridePairing?: string) {
     if (!client || !target.trim()) return;
@@ -412,9 +412,9 @@ export function RunesView() {
                 type="text"
                 aria-label="Text or entry ID to write in runes"
                 placeholder={
-                  effectiveWriteLang === "non"
-                    ? "Old Norse word or entry ID…"
-                    : "Latin lemma or entry ID…"
+                  effectiveWriteLang === PRIMARY_LANGUAGE
+                    ? "Latin lemma or entry ID…"
+                    : `${languageLabel(effectiveWriteLang)} word or entry ID…`
                 }
                 value={writeInput}
                 onChange={(e) => {
@@ -432,12 +432,13 @@ export function RunesView() {
               </button>
             </div>
 
-            {effectiveWriteLang === "non" && (
+            {writeSpecialChars.length > 0 && (
               <SpecialCharBar
+                chars={writeSpecialChars}
                 inputRef={writeInputRef}
                 value={writeInput}
                 onChange={setWriteInput}
-                label="Insert Old Norse letter"
+                label={`Insert ${languageLabel(effectiveWriteLang)} letter`}
               />
             )}
 
@@ -451,9 +452,6 @@ export function RunesView() {
                     const next = e.target.value;
                     setWritePairing(next);
                     setRSuggestionHits([]);
-                    if (languageForPairing(next) === "non" && !oldNorsePack.loaded && oldNorsePack.available) {
-                      void loadOldNorse();
-                    }
                     if (writeInput.trim()) {
                       void runWrite(writeInput, next);
                     }

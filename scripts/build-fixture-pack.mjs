@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Builds deterministic fixture lexicon (Proto-Germanic and Old Norse) and
-// inscriptions packs from WURDA_DIR (or .cache/wurda) into gitignored
+// Builds deterministic fixture lexicon (Proto-Germanic, Old Norse and Old
+// Frisian) and inscriptions packs from WURDA_DIR (or .cache/wurda) into gitignored
 // public/packs/ for CI and local fixture E2E runs.
 
 import { execFileSync } from "node:child_process";
@@ -47,7 +47,12 @@ fs.mkdirSync(outDir, { recursive: true });
 const outWpk = path.join(outDir, "fixture.wpk");
 const outInsWpk = path.join(outDir, "fixture-inscriptions.wpk");
 const outV20Wpk = path.join(outDir, "fixture-v20.wpk");
-const outNonWpk = path.join(outDir, "fixture-non.wpk");
+
+// Fixture packs of the optional dictionaries, from scripts/fixtures/<code>.
+const OPTIONAL_FIXTURES = [
+  { code: "non", label: "Old Norse", version: "2026.12.24-1", buildDate: "2026-12-24" },
+  { code: "ofs", label: "Old Frisian", version: "2026.12.25-1", buildDate: "2026-12-25" },
+];
 
 execFileSync(
   process.execPath,
@@ -66,23 +71,28 @@ execFileSync(
   { stdio: "inherit" },
 );
 
-function buildNonFixture(destWpk) {
-  const fixDir = path.join(rootDir, "scripts/fixtures/non");
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "wurda-web-non-fixture-"));
+function buildOptionalFixture({ code, label, version, buildDate }) {
+  const destWpk = path.join(outDir, `fixture-${code}.wpk`);
+  const fixDir = path.join(rootDir, "scripts/fixtures", code);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `wurda-web-${code}-fixture-`));
   try {
-    const raw = fs.readFileSync(path.join(fixDir, "non-subset.jsonl"));
-    const gzPath = path.join(tmpDir, "non-subset.jsonl.gz");
+    const raw = fs.readFileSync(path.join(fixDir, `${code}-subset.jsonl`));
+    const gzPath = path.join(tmpDir, `${code}-subset.jsonl.gz`);
     fs.writeFileSync(gzPath, gzipSync(raw, { mtime: 0 }));
 
     const repoDir = path.join(tmpDir, "repo");
     fs.mkdirSync(path.join(repoDir, "config"), { recursive: true });
     fs.mkdirSync(path.join(repoDir, "ids"), { recursive: true });
+    for (const dir of ["data", "sources"]) {
+      const from = path.join(fixDir, dir);
+      if (fs.existsSync(from)) fs.cpSync(from, path.join(repoDir, dir), { recursive: true });
+    }
 
-    const zstPath = path.join(repoDir, "non-subset.jsonl.zst");
+    const zstPath = path.join(repoDir, `${code}-subset.jsonl.zst`);
     const exOut = JSON.parse(
       execFileSync(
         cliBin,
-        ["--json", "--lang", "non", "data", "extract", "--dump", gzPath, "--out", zstPath],
+        ["--json", "--lang", code, "data", "extract", "--dump", gzPath, "--out", zstPath],
         { encoding: "utf8" },
       ),
     );
@@ -103,16 +113,16 @@ function buildNonFixture(destWpk) {
         [
           "--json",
           "--lang",
-          "non",
+          code,
           "build",
           "lexicon",
           "--config",
           cfgPath,
           "--preview",
           "--data-version",
-          "2026.12.24-1",
+          version,
           "--build-date",
-          "2026-12-24",
+          buildDate,
           "--out",
           distDir,
         ],
@@ -121,10 +131,13 @@ function buildNonFixture(destWpk) {
     );
     fs.copyFileSync(buildOut.result.pack_path, destWpk);
     console.log(
-      `Built fixture Old Norse pack: ${destWpk} (entries=${buildOut.result.entries}, forms=${buildOut.result.forms})`,
+      `Built fixture ${label} pack: ${destWpk} (entries=${buildOut.result.entries}, forms=${buildOut.result.forms})`,
     );
     return {
-      version: "2026.12.24-1",
+      language: code,
+      file: path.basename(destWpk),
+      version,
+      size: fs.statSync(destWpk).size,
       entryCount: buildOut.result.entries,
     };
   } finally {
@@ -132,10 +145,11 @@ function buildNonFixture(destWpk) {
   }
 }
 
-const nonInfo = buildNonFixture(outNonWpk);
+const optionalPacks = Object.fromEntries(
+  OPTIONAL_FIXTURES.map((fixture) => [fixture.code, buildOptionalFixture(fixture)]),
+);
 const lexSize = fs.statSync(outWpk).size;
 const insSize = fs.statSync(outInsWpk).size;
-const nonSize = fs.statSync(outNonWpk).size;
 
 // Fixture mode is controlled exclusively at build time via WURDA_FIXTURE_BUILD=1,
 // never by a field in pack-meta.json.
@@ -149,18 +163,10 @@ fs.writeFileSync(
         file: "fixture-inscriptions.wpk",
         size: insSize,
       },
-      optionalPacks: {
-        non: {
-          language: "non",
-          file: "fixture-non.wpk",
-          version: nonInfo.version,
-          size: nonSize,
-          entryCount: nonInfo.entryCount,
-        },
-      },
+      optionalPacks,
     },
     null,
     2,
   ) + "\n",
 );
-console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions and Old Norse).");
+console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions, Old Norse and Old Frisian).");

@@ -11,12 +11,13 @@ import { ParadigmTable } from "../components/ParadigmTable";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { WordBrowseView } from "../components/WordBrowseView";
 import { useDraft } from "../context/DraftContext";
-import { useLanguage } from "../context/LanguageContext";
+import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { ZOEGA_TRUNCATE_LIMIT, isZoegaSense, truncateGloss } from "../lib/entryHelpers";
 import { displayLemma, entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
+import { glossLanguageName, primaryGloss } from "../lib/glosses";
 import {
   formatCompactAttestationPlace,
   formatDatingEn,
@@ -24,11 +25,11 @@ import {
   inscriptionHref,
   splitBySpan,
 } from "../lib/inscriptionsFormat";
+import { PRIMARY_LANGUAGE, languageForEntryId, languageLabel } from "../lib/languages";
 import {
   YOUNGER_FUTHARK_VARIANTS,
   formatDictionarySource,
   isStavelessPairing,
-  languageForEntryId,
   pairingForLanguage,
 } from "../lib/pairings";
 import { recordRecentEntry } from "../lib/recentEntries";
@@ -44,6 +45,7 @@ import type {
   EntryDetail,
   EntrySummary,
   EtymologyResult,
+  GlossItem,
   ParadigmResult,
   SourceInfo,
   WriteResult,
@@ -61,7 +63,8 @@ function writeLastEntry(id: string): void {
 
 function SourceRef({ source }: { source: SourceInfo }) {
   const rawLabel = source.page ?? source.work ?? source.citation ?? source.inscription ?? source.kind;
-  const label = formatDictionarySource(rawLabel);
+  const page = source.kind === "work" && source.locator?.startsWith("p.") ? source.locator : null;
+  const label = [formatDictionarySource(rawLabel), page].filter(Boolean).join(", ");
   if (source.url) {
     return (
       <a href={source.url} target="_blank" rel="noreferrer">
@@ -70,6 +73,16 @@ function SourceRef({ source }: { source: SourceInfo }) {
     );
   }
   return <span>{label}</span>;
+}
+
+function GlossLine({ gloss }: { gloss: GlossItem }) {
+  const language = glossLanguageName(gloss);
+  return (
+    <span className="gloss-text">
+      {language && <span className="gloss-language">{language}: </span>}
+      <span lang={gloss.lang || undefined}>{gloss.text}</span>
+    </span>
+  );
 }
 
 function ZoegaGlossText({ text }: { text: string }) {
@@ -119,9 +132,8 @@ export function EntryView() {
   const {
     yfVariant,
     setYfVariant,
-    oldNorsePack,
-    oldNorseState,
-    loadOldNorse,
+    packs,
+    loadLanguage,
   } = useLanguage();
   const { status, client } = useWurda();
   const { setActiveTabTitle } = useTabs();
@@ -137,7 +149,10 @@ export function EntryView() {
   }
 
   const targetLang = languageForEntryId(targetId);
-  const needsOldNorse = targetLang === "non" && !oldNorsePack.loaded;
+  const targetPack = targetLang ? packs[targetLang] : null;
+  const targetLabel = targetLang ? languageLabel(targetLang) : "";
+  // A direct link to an entry of an optional dictionary loads its pack.
+  const needsPack = useRequiredLanguages([targetLang]).length > 0;
 
   const [depth, setDepth] = useState(2);
   const [lookup, setLookup] = useState("");
@@ -146,17 +161,9 @@ export function EntryView() {
   const [variantState, setVariantState] = useState<VariantWriteState | null>(null);
   const stateKey = targetId;
 
-  // Auto-load Old Norse when opening an Old Norse deep link directly.
-  useEffect(() => {
-    if (!needsOldNorse || status !== "ready") return;
-    if (!oldNorsePack.available) return;
-    if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
-    void loadOldNorse();
-  }, [needsOldNorse, status, oldNorsePack.available, oldNorseState.status, loadOldNorse]);
-
   useEffect(() => {
     if (!targetId || status !== "ready" || !client) return;
-    if (needsOldNorse) return;
+    if (needsPack) return;
     let active = true;
 
     client
@@ -188,7 +195,7 @@ export function EntryView() {
         recordRecentEntry({
           id: detail.id,
           lemma: detail.lemma,
-          gloss: detail.senses[0]?.glosses[0]?.text ?? "",
+          gloss: primaryGloss(detail),
           attested: detail.label.kind === "attested",
         });
         setActiveTabTitle(renderLemma(detail.lemma, detail.label));
@@ -219,7 +226,7 @@ export function EntryView() {
     return () => {
       active = false;
     };
-  }, [status, client, targetId, stateKey, needsOldNorse, oldNorsePack.loaded, setActiveTabTitle]);
+  }, [status, client, targetId, stateKey, needsPack, setActiveTabTitle]);
 
   const current = entryState?.key === stateKey ? entryState : null;
   const foundId = current?.found?.id ?? null;
@@ -328,9 +335,13 @@ export function EntryView() {
   const activeRunesLabel = fetchedVariant?.label ?? baseRunes?.label ?? null;
   const activeRunesBasis = fetchedVariant?.basis ?? baseRunes?.basis ?? null;
   const isStaveless = isStavelessPairing(activePairing);
+  const linkPairing =
+    foundLang && foundLang !== PRIMARY_LANGUAGE
+      ? pairingForLanguage(foundLang, yfVariant)
+      : undefined;
   const runesHref =
-    current?.found && foundLang === "non" && activePairing
-      ? `/runes?write=${encodeURIComponent(current.found.id)}&pairing=${encodeURIComponent(activePairing)}`
+    current?.found && linkPairing
+      ? `/runes?write=${encodeURIComponent(current.found.id)}&pairing=${encodeURIComponent(linkPairing)}`
       : current?.found
         ? `/runes?write=${encodeURIComponent(current.found.id)}`
         : "/runes";
@@ -348,37 +359,38 @@ export function EntryView() {
         ← Back to Search
       </Link>
 
-      {needsOldNorse && oldNorseState.status === "loading" && (
+      {needsPack && targetPack?.state.status === "loading" && (
         <p className="entry-muted" role="status">
-          Loading Old Norse dictionary for this entry…
+          Loading {targetLabel} dictionary for this entry…
         </p>
       )}
 
-      {needsOldNorse && oldNorseState.status === "error" && (
+      {needsPack && targetPack?.state.status === "error" && (
         <section className="card">
           <p className="entry-muted" style={{ marginBottom: "10px" }}>
-            Could not load the Old Norse dictionary right now. Proto-Germanic continues to work normally.
+            Could not load the {targetLabel} dictionary right now. Proto-Germanic continues to work
+            normally.
           </p>
           <button
             type="button"
             className="btn-primary"
-            onClick={() => void loadOldNorse(true)}
+            onClick={() => targetLang && void loadLanguage(targetLang, true)}
           >
             Try again
           </button>
         </section>
       )}
 
-      {needsOldNorse && !oldNorsePack.available && status === "ready" && (
+      {needsPack && !targetPack?.available && status === "ready" && (
         <ErrorBanner
           code="not_available"
-          message="The Old Norse dictionary pack is not configured in this build."
+          message={`The ${targetLabel} dictionary pack is not configured in this build.`}
         />
       )}
 
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
-      {!current && !needsOldNorse && status === "ready" && (
+      {!current && !needsPack && status === "ready" && (
         <p className="entry-muted" role="status">
           Loading entry…
         </p>
@@ -450,13 +462,19 @@ export function EntryView() {
               )}
               <div className="entry-label-row">
                 <LabelPill label={current.found.label} showInscriptions={false} />
-                {current.found.language === "non" && (
+                {current.found.language !== PRIMARY_LANGUAGE && (
                   <LanguageBadge language={current.found.language} compact />
                 )}
               </div>
               <div className="entry-class-line">
                 {formatPosLine(current.found.pos, current.found.gender, current.found.class)}
               </div>
+              {current.found.spellings && current.found.spellings.length > 0 && (
+                <div className="entry-spellings">
+                  Also spelled:{" "}
+                  <span className="lemma">{current.found.spellings.join(", ")}</span>
+                </div>
+              )}
               <div className="entry-id">{current.found.id}</div>
             </div>
 
@@ -508,7 +526,9 @@ export function EntryView() {
                     <p className="entry-rune-note">
                       {foundLang === "non"
                         ? "Dictionary headword spelling in Younger Futhark."
-                        : "Headword spelling (see Attested in for what is carved)."}
+                        : foundLang === "ofs"
+                          ? "Old Frisian is known from manuscripts, not from runes. This spelling is a convention."
+                          : "Headword spelling (see Attested in for what is carved)."}
                     </p>
                   )}
                 {isStaveless && (
@@ -643,7 +663,7 @@ export function EntryView() {
                             )}
                             {sense.glosses.map((g, gidx) => (
                               <div key={`${sense.id}-${gidx}`} className="gloss-row">
-                                <span className="gloss-text">{g.text}</span>
+                                <GlossLine gloss={g} />
                                 <span className="gloss-source">
                                   <SourceRef source={g.source} />
                                 </span>
@@ -703,7 +723,7 @@ export function EntryView() {
                       <li key={`${link.direction}-${link.entry_id}`} className="cross-link-item">
                         <LanguageBadge language={link.language} compact />
                         <Link to={entryHref(link.entry_id)} className="lemma">
-                          {link.language === "gem-pro"
+                          {link.language === PRIMARY_LANGUAGE
                             ? normalizeLemmaForDisplay(
                                 link.lemma.startsWith("*") ? link.lemma : `*${link.lemma}`,
                               )

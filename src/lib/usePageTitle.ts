@@ -2,8 +2,9 @@ import { useEffect } from "react";
 
 import type { EntryDetail } from "../wasm/pkg/web/types";
 import { displayLemma } from "./format";
+import { primaryGloss } from "./glosses";
 
-export const DEFAULT_PAGE_TITLE = "Wurda · Proto-Germanic and Old Norse dictionary";
+export const DEFAULT_PAGE_TITLE = "Wurda · Proto-Germanic, Old Norse and Old Frisian dictionary";
 
 export function formatPageTitle(section: string): string {
   const clean = section.trim();
@@ -12,7 +13,7 @@ export function formatPageTitle(section: string): string {
 
 export function formatEntryPageTitle(entry: EntryDetail): string {
   const lemma = displayLemma(entry.lemma, entry.label);
-  const rawGloss = entry.senses[0]?.glosses[0]?.text?.trim() ?? "";
+  const rawGloss = primaryGloss(entry).trim();
   const shortGloss = rawGloss.split(/[;,]/)[0]?.trim() ?? "";
   if (!shortGloss) return formatPageTitle(lemma);
   const capped = shortGloss.length > 48 ? `${shortGloss.slice(0, 45).trimEnd()}…` : shortGloss;

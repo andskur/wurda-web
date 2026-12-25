@@ -8,12 +8,8 @@ import {
   draftItemText,
   draftSeparatorChar,
 } from "../lib/draft";
-import {
-  isStavelessPairing,
-  languageLabel,
-  pairingDisplayLabel,
-  PGMC_PAIRING,
-} from "../lib/pairings";
+import { languageLabel } from "../lib/languages";
+import { isStavelessPairing, pairingDisplayLabel, PGMC_PAIRING } from "../lib/pairings";
 import { normalizeLemmaForDisplay } from "../lib/format";
 import { buildWriteRequest } from "../lib/requests";
 import "../styles/draft.css";

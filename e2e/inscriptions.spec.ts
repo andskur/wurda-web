@@ -147,8 +147,7 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
   if (FULL_PACK) {
     await expect(rows).toHaveCount(429);
   } else {
-    const count = await rows.count();
-    expect(count).toBeGreaterThanOrEqual(2);
+    await expect(rows.nth(1)).toBeVisible();
   }
 
   // Filter "Vimose" finds DR 207 and clicking it opens its page.
