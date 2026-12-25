@@ -63,13 +63,13 @@ test.describe("continental corpus (full pack)", () => {
     await waitForPackReady(page);
 
     const list = page.getByLabel("Inscriptions list");
-    const count = page.locator(".inscriptions-count");
+    const count = page.locator(".inscriptions-count[role='status']");
 
     await expect(count).toContainText("Showing 429 of 429 inscriptions");
     await expect(list).toContainText("Scandinavian Runic-text Database");
     await expect(list).toContainText("RunesDB.de");
 
-    await page.getByRole("button", { name: "Scandinavia", exact: true }).click();
+    await page.getByRole("button", { name: "Scandinavia (Proto-Norse)", exact: true }).click();
     await expect(count).toContainText("Showing 278 of 429 inscriptions");
     await expect(list).toContainText("Scandinavian Runic-text Database");
     await expect(list).not.toContainText("RunesDB.de");
