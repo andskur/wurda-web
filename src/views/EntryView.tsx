@@ -117,7 +117,6 @@ export function EntryView() {
   const params = useParams();
   const navigate = useNavigate();
   const {
-    languageChoice,
     yfVariant,
     setYfVariant,
     oldNorsePack,
@@ -451,7 +450,7 @@ export function EntryView() {
               )}
               <div className="entry-label-row">
                 <LabelPill label={current.found.label} showInscriptions={false} />
-                {(current.found.language === "non" || languageChoice === "both") && (
+                {current.found.language === "non" && (
                   <LanguageBadge language={current.found.language} compact />
                 )}
               </div>

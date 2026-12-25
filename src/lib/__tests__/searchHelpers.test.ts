@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  choiceFromLangParam,
   formatMatchReason,
   getAvailableLanguages,
+  langParamForChoice,
   parseSearchParams,
   toSearchParams,
 } from "../searchHelpers";
@@ -92,5 +94,14 @@ describe("searchHelpers", () => {
     };
     expect(getAvailableLanguages(info)).toEqual(["ang", "gem-pro", "non"]);
     expect(getAvailableLanguages(null)).toEqual([]);
+  });
+
+  it("maps language choices to two options and falls back from both or empty", () => {
+    expect(langParamForChoice("gem-pro")).toBe("gem-pro");
+    expect(langParamForChoice("non")).toBe("non");
+    expect(choiceFromLangParam("non")).toBe("non");
+    expect(choiceFromLangParam("gem-pro")).toBe("gem-pro");
+    expect(choiceFromLangParam("both")).toBe("gem-pro");
+    expect(choiceFromLangParam("")).toBe("gem-pro");
   });
 });

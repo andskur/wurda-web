@@ -4,7 +4,6 @@ import { formatBytesMb, type LanguageChoice } from "../lib/pairings";
 const CHOICES: readonly { id: LanguageChoice; label: string; shortLabel: string }[] = [
   { id: "gem-pro", label: "Proto-Germanic", shortLabel: "PGmc" },
   { id: "non", label: "Old Norse", shortLabel: "Old Norse" },
-  { id: "both", label: "Both", shortLabel: "Both" },
 ];
 
 export function LanguageChoiceBar() {

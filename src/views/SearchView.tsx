@@ -44,10 +44,7 @@ import {
   type SimpleDescendant,
 } from "../lib/searchEmpty";
 import {
-  choiceFromLangParam,
   formatMatchReason,
-  getAvailableLanguages,
-  langParamForChoice,
   oppositeLanguage,
   parseSearchParams,
   toSearchParams,
@@ -104,14 +101,12 @@ function primaryGloss(entry: EntryDetail): string {
 
 function SearchForm({
   initial,
-  languages,
   disabled,
   hasInscriptions,
   showSpecialChars,
   onSubmit,
 }: {
   initial: SearchQueryState;
-  languages: string[];
   disabled: boolean;
   hasInscriptions: boolean;
   showSpecialChars: boolean;
@@ -120,13 +115,12 @@ function SearchForm({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [inputQ, setInputQ] = useState(initial.q);
   const [mode, setMode] = useState<SearchMode>(initial.mode);
-  const [lang, setLang] = useState(initial.lang);
   const [typos, setTypos] = useState(initial.typos);
   const [attestedOnly, setAttestedOnly] = useState(initial.attestedOnly);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    onSubmit({ q: inputQ, mode, lang, typos, attestedOnly });
+    onSubmit({ q: inputQ, mode, lang: initial.lang, typos, attestedOnly });
   }
 
   return (
@@ -152,24 +146,6 @@ function SearchForm({
           <option value="auto">Auto</option>
           <option value="headword">Headword</option>
           <option value="gloss">Gloss</option>
-        </select>
-
-        <select
-          className="search-select"
-          aria-label="Language"
-          value={lang}
-          onChange={(e) => {
-            const nextLang = e.target.value;
-            setLang(nextLang);
-            onSubmit({ q: inputQ, mode, lang: nextLang, typos, attestedOnly });
-          }}
-        >
-          <option value="">Both languages</option>
-          {languages.map((code) => (
-            <option key={code} value={code}>
-              {languageLabel(code)}
-            </option>
-          ))}
         </select>
 
         <button className="btn-primary search-submit" type="submit" disabled={disabled}>
@@ -205,7 +181,7 @@ function SearchForm({
               onChange={(e) => {
                 const next = e.target.checked;
                 setAttestedOnly(next);
-                onSubmit({ q: inputQ, mode, lang, typos, attestedOnly: next });
+                onSubmit({ q: inputQ, mode, lang: initial.lang, typos, attestedOnly: next });
               }}
             />
             <span>
@@ -217,10 +193,10 @@ function SearchForm({
 
         <div className="example-links" aria-label="Try searches">
           <span>Try:</span>
-          {(lang === "non" ? NON_SEARCH_TRY_CHIPS : SEARCH_TRY_CHIPS).map((chip) => (
+          {(initial.lang === "non" ? NON_SEARCH_TRY_CHIPS : SEARCH_TRY_CHIPS).map((chip) => (
             <Link
               key={chip.query}
-              to={`/?${toSearchParams({ q: chip.query, mode: "auto", lang, typos, attestedOnly: false }).toString()}`}
+              to={`/?${toSearchParams({ q: chip.query, mode: "auto", lang: initial.lang, typos, attestedOnly: false }).toString()}`}
               className="example-btn"
               title={`Search by ${chip.hint}`}
               draggable={false}
@@ -279,18 +255,19 @@ export function SearchView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const parsed = parseSearchParams(searchParams);
   const hasExplicitLang = searchParams.has("lang");
-  const effectiveLang = hasExplicitLang ? parsed.lang : langParamForChoice(languageChoice);
+  const explicitLang: LanguageChoice | null =
+    parsed.lang === "non" ? "non" : parsed.lang === "gem-pro" ? "gem-pro" : null;
+  const effectiveLang: LanguageChoice = explicitLang ?? languageChoice;
   const prevChoiceRef = useRef(languageChoice);
 
-  // When the visitor switches the Dictionary bar after mount, clear/sync any
-  // stale ?lang= URL param so the active search immediately follows their choice.
+  // When the visitor switches the Dictionary bar after mount, sync any
+  // explicit ?lang= URL param so the active search immediately follows their choice.
   useEffect(() => {
     if (prevChoiceRef.current === languageChoice) return;
     prevChoiceRef.current = languageChoice;
     if (!hasExplicitLang) return;
-    const nextLang = langParamForChoice(languageChoice);
-    if (parsed.lang !== nextLang) {
-      setSearchParams(toSearchParams({ ...parsed, lang: nextLang }), { replace: true });
+    if (parsed.lang !== languageChoice) {
+      setSearchParams(toSearchParams({ ...parsed, lang: languageChoice }), { replace: true });
     }
   }, [languageChoice, hasExplicitLang, parsed, setSearchParams]);
   const activeQuery: SearchQueryState = { ...parsed, lang: effectiveLang };
@@ -305,10 +282,10 @@ export function SearchView() {
   const inscriptionsSources = inscriptionsPacks.map((p) => p.source);
   const hasInscriptions = inscriptionsPacks.length > 0;
   const shouldSearch = Boolean(trimmedQuery) || activeQuery.attestedOnly;
-  const needsNon = effectiveLang === "non" || effectiveLang === "";
+  const needsNon = effectiveLang === "non";
   const nonReady = loadedLanguages.includes("non");
-  const queryKey = `${trimmedQuery}\0${activeQuery.mode}\0${activeQuery.lang}\0${activeQuery.typos}\0${activeQuery.attestedOnly}\0${nonReady ? "non" : "pg"}`;
-  const formKey = `${trimmedQuery}\0${activeQuery.mode}\0${activeQuery.lang}\0${activeQuery.typos}\0${activeQuery.attestedOnly}`;
+  const formKey = `${trimmedQuery}\0${activeQuery.mode}\0${activeQuery.typos}\0${activeQuery.attestedOnly}`;
+  const queryKey = `${formKey}\0${activeQuery.lang}\0${nonReady ? "non" : "pg"}`;
 
   const [emptyData, setEmptyData] = useState<EmptyScreenData | null>(null);
   const [outcome, setOutcome] = useState<QueryOutcome | null>(null);
@@ -318,12 +295,8 @@ export function SearchView() {
     language: "gem-pro" | "non";
     count: number;
   } | null>(null);
-  const availableLoaded = getAvailableLanguages(meta?.info ?? null);
-  const languages = oldNorsePack.available
-    ? Array.from(new Set([...availableLoaded, "gem-pro", "non"])).sort()
-    : availableLoaded;
 
-  // Ensure Old Norse loads when a URL directly requests ?lang=non or ?lang=
+  // Ensure Old Norse loads when a URL directly requests ?lang=non
   useEffect(() => {
     if (status !== "ready" || !hasExplicitLang || !needsNon || nonReady || !oldNorsePack.available) {
       return;
@@ -586,15 +559,10 @@ export function SearchView() {
       <SearchForm
         key={formKey}
         initial={activeQuery}
-        languages={languages}
         disabled={status !== "ready"}
         hasInscriptions={hasInscriptions}
-        showSpecialChars={activeQuery.lang === "non" || activeQuery.lang === ""}
+        showSpecialChars={activeQuery.lang === "non"}
         onSubmit={(next) => {
-          const nextChoice: LanguageChoice = choiceFromLangParam(next.lang);
-          if (nextChoice !== languageChoice) {
-            setLanguageChoice(nextChoice);
-          }
           setSearchParams(toSearchParams(next));
         }}
       />
@@ -614,9 +582,9 @@ export function SearchView() {
           <button
             type="button"
             className="btn-primary old-norse-offer-btn"
-            onClick={() => setLanguageChoice("both")}
+            onClick={() => setLanguageChoice("non")}
           >
-            Enable Old Norse
+            Switch to Old Norse
           </button>
         </section>
       )}
