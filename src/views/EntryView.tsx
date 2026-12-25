@@ -124,7 +124,7 @@ export function EntryView() {
     oldNorseState,
     loadOldNorse,
   } = useLanguage();
-  const { status, client } = useWurda();
+  const { status, client, inscriptionsRevision } = useWurda();
   const { setActiveTabTitle } = useTabs();
   const { isSaved, toggleSavedWord } = useSaved();
   const { addEntryItem } = useDraft();
@@ -225,6 +225,36 @@ export function EntryView() {
   const current = entryState?.key === stateKey ? entryState : null;
   const foundId = current?.found?.id ?? null;
   const foundLang = current?.found?.language ?? null;
+
+  // Refresh Old Norse entry silently once deferred medieval inscriptions finish loading
+  // so words attested only in medieval inscriptions reveal CarvedOnSection in place.
+  useEffect(() => {
+    if (
+      inscriptionsRevision === 0 ||
+      foundLang !== "non" ||
+      !foundId ||
+      status !== "ready" ||
+      !client
+    ) {
+      return;
+    }
+    let active = true;
+    client
+      .entry(buildEntryRequest({ idOrLemma: foundId, language: foundLang, withRunes: true }))
+      .then((env) => {
+        if (!active || !env.ok || !("found" in env.result)) return;
+        const refreshed = env.result.found;
+        setEntryState((prev) =>
+          prev && prev.key === stateKey && prev.found?.id === refreshed.id
+            ? { ...prev, found: refreshed }
+            : prev,
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [inscriptionsRevision, foundLang, foundId, status, client, stateKey]);
   const activePairing =
     foundLang === "non" ? pairingForLanguage("non", yfVariant) : undefined;
   const baseRunes = current?.found?.runes ?? null;
@@ -492,7 +522,7 @@ export function EntryView() {
                   <div
                     className="entry-variant-bar"
                     role="radiogroup"
-                    aria-label="Younger Futhark variant"
+                    aria-label="Rune variant"
                   >
                     {YOUNGER_FUTHARK_VARIANTS.map((v) => {
                       const active = yfVariant === v.id;
@@ -533,7 +563,9 @@ export function EntryView() {
                   activeRunesLabel?.kind === "reconstructed" && (
                     <p className="entry-rune-note">
                       {foundLang === "non"
-                        ? "Dictionary headword spelling in Younger Futhark."
+                        ? yfVariant === "medieval"
+                          ? "Dictionary headword spelling in medieval (dotted) runes (c. 1100 to 1500)."
+                          : "Dictionary headword spelling in Younger Futhark."
                         : "Headword spelling (see Attested in for what is carved)."}
                     </p>
                   )}

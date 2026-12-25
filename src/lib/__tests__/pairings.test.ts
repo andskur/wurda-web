@@ -30,14 +30,18 @@ describe("pairings", () => {
     expect(pairingForLanguage("non", "long-branch")).toBe("non.younger-futhark.long-branch");
     expect(pairingForLanguage("non", "short-twig")).toBe("non.younger-futhark.short-twig");
     expect(pairingForLanguage("non", "staveless")).toBe("non.younger-futhark.staveless");
+    expect(pairingForLanguage("non", "medieval")).toBe("non.medieval-runes");
     expect(pairingForLanguage("unknown")).toBeUndefined();
 
     expect(languageForPairing("non.younger-futhark.short-twig")).toBe("non");
+    expect(languageForPairing("non.medieval-runes")).toBe("non");
     expect(languageForPairing(PGMC_PAIRING)).toBe("gem-pro");
     expect(scriptForPairing("non.younger-futhark.staveless")).toBe("younger-futhark.staveless");
+    expect(scriptForPairing("non.medieval-runes")).toBe("medieval-runes");
     expect(isStavelessPairing("non.younger-futhark.staveless")).toBe(true);
     expect(isStavelessPairing("non.younger-futhark.short-twig")).toBe(false);
     expect(yfVariantFromPairing("non.younger-futhark.short-twig")).toBe("short-twig");
+    expect(yfVariantFromPairing("non.medieval-runes")).toBe("medieval");
     expect(yfVariantFromPairing(PGMC_PAIRING)).toBeNull();
     expect(languageLabel("non")).toBe("Old Norse");
     expect(languageLabel("gem-pro")).toBe("Proto-Germanic");
