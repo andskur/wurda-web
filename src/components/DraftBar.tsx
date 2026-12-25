@@ -9,6 +9,8 @@ import {
   draftItemWriteArgs,
   draftSeparatorChar,
 } from "../lib/draft";
+import { resolveDraftItemForWrite } from "../lib/draftResolve";
+import type { ParadigmResult } from "../wasm/pkg/web/types";
 import {
   isStavelessPairing,
   languageLabel,
@@ -21,8 +23,13 @@ import "../styles/draft.css";
 
 export function DraftBar() {
   const { pathname } = useLocation();
-  const { activeDraft, pendingLanguageSwitch, confirmLanguageSwitch, cancelLanguageSwitch } =
-    useDraft();
+  const {
+    activeDraft,
+    pendingLanguageSwitch,
+    confirmLanguageSwitch,
+    cancelLanguageSwitch,
+    updateItemForm,
+  } = useDraft();
   const { status, client, meta } = useWurda();
   const pairing = activeDraft.pairing ?? PGMC_PAIRING;
   const staveless = isStavelessPairing(pairing);
@@ -32,7 +39,7 @@ export function DraftBar() {
     () =>
       `${pairing}\0${activeDraft.separator}\0${activeDraft.items
         .map((it) => {
-          const args = draftItemWriteArgs(it);
+          const args = draftItemWriteArgs(it, pairing);
           return `${args.textOrId}:${args.slot ?? ""}`;
         })
         .join("\0")}`,
@@ -47,10 +54,19 @@ export function DraftBar() {
     let active = true;
     const sepChar = draftSeparatorChar(activeDraft.separator);
 
+    const paradigmCache = new Map<string, ParadigmResult | null>();
     Promise.all(
       activeDraft.items.map(async (item) => {
         try {
-          const args = draftItemWriteArgs(item);
+          const { args, resolved } = await resolveDraftItemForWrite(
+            client,
+            item,
+            pairing,
+            paradigmCache,
+          );
+          if (active && resolved && item.kind === "entry") {
+            updateItemForm(item.id, item.form, resolved.slot, resolved.runicText);
+          }
           const env = await client.write(
             buildWriteRequest({
               ...args,
@@ -75,7 +91,7 @@ export function DraftBar() {
     return () => {
       active = false;
     };
-  }, [isVisible, status, client, pairing, activeDraft.items, activeDraft.separator, cacheKey]);
+  }, [isVisible, status, client, pairing, activeDraft.items, activeDraft.separator, cacheKey, updateItemForm]);
 
   const switchBanner = pendingLanguageSwitch ? (
     <div className="draft-switch-banner" role="alertdialog" aria-label="Start new draft">

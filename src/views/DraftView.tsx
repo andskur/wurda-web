@@ -21,7 +21,6 @@ import {
   buildDraftStaveGroups,
   countRunesWithoutSeparators,
   draftItemText,
-  draftItemWriteArgs,
   draftSeparatorChar,
   findSharedInscriptions,
   formatDraftTransliteration,
@@ -40,6 +39,7 @@ import {
   buildWriteRequest,
 } from "../lib/requests";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
+import { resolveDraftItemForWrite } from "../lib/draftResolve";
 import "../styles/draft.css";
 import type {
   AttestsResult,
@@ -172,7 +172,14 @@ export function DraftView() {
 
   // Compute runes and stave for every item in the active draft.
   const itemsSignature = useMemo(
-    () => activeDraft.items.map((item) => `${item.id}:${draftItemText(item)}`).join("|"),
+    () =>
+      activeDraft.items
+        .map((item) =>
+          item.kind === "entry"
+            ? `${item.id}:${item.form}:${item.slot ?? ""}:${item.runicText ?? ""}`
+            : `${item.id}:${item.text}`,
+        )
+        .join("|"),
     [activeDraft.items],
   );
 
@@ -182,10 +189,19 @@ export function DraftView() {
 
     async function computeItems() {
       const updates: Record<string, ItemEnrichment> = {};
+      const paradigmCache = new Map<string, ParadigmResult | null>();
       await Promise.all(
         activeDraft.items.map(async (item) => {
           const text = draftItemText(item);
-          const args = draftItemWriteArgs(item);
+          const { args, resolved } = await resolveDraftItemForWrite(
+            client!,
+            item,
+            pairing,
+            paradigmCache,
+          );
+          if (active && resolved && item.kind === "entry") {
+            updateItemForm(item.id, item.form, resolved.slot, resolved.runicText);
+          }
           const key = `${item.id}:${text}`;
           let runes: string | null = null;
           let stave: StaveInfo | null = null;
@@ -231,7 +247,7 @@ export function DraftView() {
     return () => {
       active = false;
     };
-  }, [status, client, pairing, draftLanguage, activeDraft.items, itemsSignature]);
+  }, [status, client, pairing, draftLanguage, activeDraft.items, itemsSignature, updateItemForm]);
 
   // Fetch entry detail, paradigm forms, and accepted attestations for dictionary items.
   const uniqueEntryIds = useMemo(() => {

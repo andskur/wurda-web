@@ -216,7 +216,7 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 CC BY-SA 4.0
               </a>
-              ) · Old Norse supplementary glosses from Zoëga (1910, public domain) via{" "}
+              ) · Old Norse supplementary glosses from Zoëga (1910 book, public domain) via{" "}
               <a
                 href="https://github.com/stscoundrel/old-icelandic-zoega"
                 target="_blank"
@@ -224,7 +224,7 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 old-icelandic-zoega
               </a>{" "}
-              1.2.5 · Old Gutnish from Pipping (1905&ndash;1907, public domain) · Inscriptions
+              1.2.5 (see <Link to="/licences">Licences</Link>) · Old Gutnish from Pipping (1905&ndash;1907, public domain) · Inscriptions
               based on{" "}
               <a
                 href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"

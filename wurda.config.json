@@ -18,6 +18,7 @@
   "oldNorseDataRelease": null,
   "oldGutnishDataRelease": null,
   "vikingInscriptionsRelease": null,
+  "medievalInscriptionsRelease": null,
   "gotlandInscriptionsRelease": null,
   "inscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions",

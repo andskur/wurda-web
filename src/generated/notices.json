@@ -895,11 +895,11 @@
     },
     {
       "name": "A Concise Dictionary of Old Icelandic (Geir T. Zoëga, 1910) via old-icelandic-zoega 1.2.5",
-      "provider": "Oxford: Clarendon Press (1910); digital edition by old-icelandic-zoega 1.2.5",
+      "provider": "Oxford: Clarendon Press (1910); scans by Sean Crist (Germanic Lexicon Project); digital text via Northvegr, Tim Stridmann, and old-icelandic-zoega 1.2.5",
       "url": "https://github.com/stscoundrel/old-icelandic-zoega",
-      "license": "Public domain",
-      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
-      "notice": "Supplementary Old Norse glosses in the Old Norse lexicon pack are drawn from Geir T. Zoëga, A Concise Dictionary of Old Icelandic (Oxford: Clarendon Press, 1910, public domain, https://archive.org/details/concisedictionar00zoeg). Page scans by Sean Crist for the Germanic Lexicon Project (https://germanic-lexicon-project.org/texts/oi_zoega_about.html); digital text via Northvegr, Tim Stridmann (https://norroen.info/dct/zoega/), and old-icelandic-zoega 1.2.5 (https://github.com/stscoundrel/old-icelandic-zoega)."
+      "license": "Public domain (1910 book); digital text licence not stated",
+      "licenseUrl": "https://germanic-lexicon-project.org/texts/oi_zoega_about.html",
+      "notice": "Supplementary Old Norse glosses in the Old Norse lexicon pack are drawn from Geir T. Zoëga, A Concise Dictionary of Old Icelandic (Oxford: Clarendon Press, 1910, public domain, https://archive.org/details/concisedictionar00zoeg). Page scans by Sean Crist for the Germanic Lexicon Project (https://germanic-lexicon-project.org/texts/oi_zoega_about.html); digital text via Northvegr, Tim Stridmann (https://norroen.info/dct/zoega/), and old-icelandic-zoega 1.2.5 (https://github.com/stscoundrel/old-icelandic-zoega). No licence is stated for the typed digital text; it is published here with full credit by the maintainer's decision of 2026-12-25."
     },
     {
       "name": "Guta lag och Guta saga jämte ordbok (Hugo Pipping, 1905-1907)",

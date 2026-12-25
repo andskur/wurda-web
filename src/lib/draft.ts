@@ -6,8 +6,40 @@
 // a draft-level separator matching the engine's Separator enum.
 
 import type { Separator, StaveInfo } from "../wasm/pkg/web/types";
+import { languageForEntryId } from "./pairings";
 
 export type DraftSeparator = Separator;
+
+export const MEDIEVAL_PAIRING_ID = "non.medieval-runes";
+
+/** Case labels stored by Compare before the paradigm row slot is resolved. */
+export const CASE_LABEL_TO_SLOT_TAG: Readonly<Record<string, string>> = {
+  nominative: "Case=Nom",
+  accusative: "Case=Acc",
+  genitive: "Case=Gen",
+  dative: "Case=Dat",
+};
+
+/** Preference order when a case form matches more than one paradigm slot. */
+export function compareSlotRank(slot: string): number {
+  let rank = 0;
+  if (slot.includes("Number=Sing")) rank += 4;
+  if (slot.includes("Definite=Ind")) rank += 2;
+  if (slot.includes("Strength=Strong")) rank += 1;
+  return rank;
+}
+
+/**
+ * True when an Old Norse dictionary draft item was saved without its runic
+ * spelling (for example, an early click on Compare before tables loaded, or a
+ * draft saved by an earlier version) and cannot be resolved by entry ID + slot.
+ */
+export function needsRunicResolution(item: DraftItem): boolean {
+  if (item.kind !== "entry") return false;
+  if (languageForEntryId(item.entryId) !== "non") return false;
+  if (item.runicText) return false;
+  return item.slot !== null && !item.slot.includes("=");
+}
 
 export const DRAFT_SEPARATORS: readonly { value: DraftSeparator; label: string; glyph: string }[] = [
   { value: "none", label: "None", glyph: "" },
@@ -65,15 +97,21 @@ export function draftItemText(item: DraftItem): string {
 /**
  * Arguments for `write()` that keep Old Norse yr runes (ᛦ) consistent with
  * the dictionary entry and table, while keeping old saved drafts working.
+ * Under `non.medieval-runes`, the engine expects the plain Latin spelling or
+ * entry ID + slot (not the Younger Futhark `ʀ` spelling).
  */
-export function draftItemWriteArgs(item: DraftItem): {
+export function draftItemWriteArgs(
+  item: DraftItem,
+  pairing?: string,
+): {
   textOrId: string;
   slot?: string | null;
 } {
   if (item.kind === "free") {
     return { textOrId: item.text };
   }
-  if (item.runicText) {
+  const isMedieval = pairing === MEDIEVAL_PAIRING_ID;
+  if (!isMedieval && item.runicText) {
     return { textOrId: item.runicText };
   }
   if (item.slot && item.slot.includes("=")) {

@@ -366,8 +366,8 @@ export function AboutView() {
             <p className="about-muted">
               Proto-Germanic and Old Norse dictionary entries come from English Wiktionary (CC
               BY-SA 4.0). Supplementary Old Norse glosses come from Geir T. Zoëga,{" "}
-              <em>A Concise Dictionary of Old Icelandic</em> (1910, public domain), via the digital
-              edition{" "}
+              <em>A Concise Dictionary of Old Icelandic</em> (1910 book, public domain), via
+              Sean Crist and the Germanic Lexicon Project, Northvegr, Tim Stridmann, and{" "}
               <a
                 href="https://github.com/stscoundrel/old-icelandic-zoega"
                 target="_blank"
@@ -375,7 +375,7 @@ export function AboutView() {
               >
                 old-icelandic-zoega
               </a>{" "}
-              1.2.5. Words from Gotland (Old Gutnish) come from Hugo Pipping,{" "}
+              1.2.5 (no licence stated for the digital text). Words from Gotland (Old Gutnish) come from Hugo Pipping,{" "}
               <em>Guta lag och Guta saga jämte ordbok</em> (1905&ndash;1907, public domain), with
               English meanings translated by Wurda from its Swedish. Staveless runes
               are displayed using BabelStone Runic Staveless v3.002 (SIL Open Font License 1.1).
