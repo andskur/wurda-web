@@ -192,6 +192,11 @@
   margin: 0;
 }
 
+.regional-carved .entry-muted a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .regional-carved-heading {
   font-size: 14px;
   font-weight: 600;

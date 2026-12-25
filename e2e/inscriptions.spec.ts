@@ -152,7 +152,10 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
 
   const rows = page.getByLabel("Inscriptions list").locator("tbody tr");
   if (FULL_PACK) {
-    await expect(rows).toHaveCount(429);
+    await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+      "Showing 429 of 429 inscriptions",
+    );
+    await expect(rows).toHaveCount(50);
   } else {
     const count = await rows.count();
     expect(count).toBeGreaterThanOrEqual(2);

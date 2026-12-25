@@ -198,7 +198,7 @@ test.describe("Old Norse full-pack checks", () => {
     // 4. Old Norse Entry word list groups remaining 8 rune/sign entries under Runes and signs.
     await page.goto("/entry");
     await page.getByRole("region", { name: "Search in" }).getByRole("radio", { name: /Old Norse/i }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("30,738", {
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("32,249", {
       timeout: 20_000,
     });
     const nav = page.getByRole("navigation", { name: "Jump to letter" });

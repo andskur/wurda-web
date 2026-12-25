@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
+
 test("an Old Norse word shows its form on Gotland with places and its own meaning", async ({
   page,
 }) => {
@@ -11,8 +13,8 @@ test("an Old Norse word shows its form on Gotland with places and its own meanin
   await expect(card).toContainText("Why linked:");
   await expect(card).toContainText("Guta lag");
 
-  // The Old Norse part of the page is not mixed with it.
-  await expect(page.locator(".cross-links-list", { hasText: "stain" })).toHaveCount(0);
+  // The Old Norse part of the page is not mixed with Old Gutnish links.
+  await expect(page.locator('.cross-links-list a[href*="/entry/gmq-ogt"]')).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
@@ -61,13 +63,16 @@ test("search and the word list find Gutnish words with Old Norse", async ({ page
   await page.goto("/");
   await page.getByRole("radio", { name: "Old Norse" }).first().click();
   await page.goto("/entry");
-  const row = page.locator(".word-row", { hasText: "boathook" });
+  if (FULL_PACK) {
+    await page.getByRole("searchbox", { name: "Filter this word list" }).fill("boathook");
+  }
+  const row = page.locator(".word-row", { hasText: "boathook" }).filter({ hasText: "kexi" });
   await expect(row).toContainText("kexi", { timeout: 20_000 });
   await expect(row).toContainText("Old Gutnish");
 });
 
 test("Old Norse opens without the Gotland pack", async ({ page }) => {
-  await page.route("**/packs/fixture-ogt.wpk", (route) => route.abort());
+  await page.route(/\/packs\/.*ogt.*\.wpk$/, (route) => route.abort());
   await page.goto("/entry/non%2Fsteinn-1");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("steinn", {
     timeout: 20_000,
@@ -80,25 +85,45 @@ test("carved words from Gotland stand on the entry and lead to the inscription",
 }) => {
   await page.goto("/entry/non%2Fsteinn-1");
   const card = page.getByRole("region", { name: "On Gotland" });
-  await expect(card.locator(".regional-carved")).toContainText("6 inscriptions", {
+  const ogtSteinnCount = FULL_PACK ? 45 : 6;
+  const allSteinnCount = FULL_PACK ? 980 : 8;
+  await expect(card.locator(".regional-carved")).toContainText(`${ogtSteinnCount} inscriptions`, {
     timeout: 20_000,
   });
 
   // The whole-corpus list counts them together with the Viking Age ones.
   const carved = page.getByRole("region", { name: "Carved on" });
-  await expect(carved).toContainText("8 inscriptions");
+  await expect(carved).toContainText(`${allSteinnCount} inscriptions`);
   await carved.getByRole("button", { name: "Browse and filter" }).click();
-  await expect(carved.locator(".attestation-card")).toHaveCount(8, { timeout: 15_000 });
+  if (FULL_PACK) {
+    await expect(carved).toContainText(`Showing 1 to 10 of ${allSteinnCount} inscriptions`, {
+      timeout: 15_000,
+    });
+    await expect(carved.locator(".attestation-card")).toHaveCount(10);
+  } else {
+    await expect(carved.locator(".attestation-card")).toHaveCount(allSteinnCount, {
+      timeout: 15_000,
+    });
+  }
   await expect(carved).toContainText("Scandinavian Runic-text Database");
 
   await card.getByRole("link", { name: "stain", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("stain");
   const own = page.getByRole("region", { name: "Carved on" });
   await expect(own).toContainText("G 1");
-  await expect(own).toContainText("6 inscriptions");
+  await expect(own).toContainText(`${ogtSteinnCount} inscriptions`);
   await own.getByRole("button", { name: "Browse and filter" }).click();
-  await expect(own.locator(".attestation-card")).toHaveCount(6, { timeout: 15_000 });
-  await expect(own).toContainText("6 inscriptions");
+  if (FULL_PACK) {
+    await expect(own).toContainText(`Showing 1 to 10 of ${ogtSteinnCount} inscriptions`, {
+      timeout: 15_000,
+    });
+    await expect(own.locator(".attestation-card")).toHaveCount(10);
+  } else {
+    await expect(own.locator(".attestation-card")).toHaveCount(ogtSteinnCount, {
+      timeout: 15_000,
+    });
+  }
+  await expect(own).toContainText(`${ogtSteinnCount} inscriptions`);
 });
 
 test("a medieval inscription opens from its address with its medieval runes", async ({
@@ -121,13 +146,29 @@ test("the inscriptions of Old Norse can be browsed by period", async ({ page }) 
   await page.getByRole("radio", { name: "Old Norse" }).first().click();
   await page.goto("/inscriptions");
   await page.getByRole("button", { name: "Gotland (Middle Ages)" }).click({ timeout: 20_000 });
-  await expect(page.locator(".inscriptions-row")).toHaveCount(6);
+  if (FULL_PACK) {
+    await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+      "Showing 302 of 6593 inscriptions",
+    );
+    await expect(page.locator(".inscriptions-row")).toHaveCount(50);
+  } else {
+    await expect(page.locator(".inscriptions-row")).toHaveCount(6);
+  }
   await page.getByRole("button", { name: "Viking Age", exact: true }).click();
-  await expect(page.locator(".inscriptions-row")).toHaveCount(3);
+  if (FULL_PACK) {
+    await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+      "Showing 3400 of 6593 inscriptions",
+    );
+    await expect(page.locator(".inscriptions-row")).toHaveCount(50);
+  } else {
+    await expect(page.locator(".inscriptions-row")).toHaveCount(3);
+  }
 });
 
 test("Old Norse opens without the inscriptions packs", async ({ page }) => {
-  await page.route(/fixture-(viking-age|gotland-medieval)\.wpk/, (route) => route.abort());
+  await page.route(/\/packs\/.*(viking-age|medieval|gotland-medieval).*\.wpk$/, (route) =>
+    route.abort(),
+  );
   await page.goto("/entry/non%2Fsteinn-1");
   const card = page.getByRole("region", { name: "On Gotland" });
   await expect(card).toContainText("Guta lag", { timeout: 20_000 });
