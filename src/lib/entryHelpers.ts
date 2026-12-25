@@ -1,4 +1,5 @@
 import type { CrossLinkInfo, DescendantNode, SenseItem } from "../wasm/pkg/web/types";
+import { isOptionalLanguage } from "./pairings";
 
 export const ZOEGA_TRUNCATE_LIMIT = 240;
 
@@ -30,28 +31,34 @@ export function foldOldNorseTerm(term: string): string {
     .replace(/ǫ/g, "o");
 }
 
-export function buildNonCrossLinkMap(crossLinks?: CrossLinkInfo[]): Map<string, string> {
+function crossLinkKey(language: string, term: string): string {
+  return `${language}\0${term}`;
+}
+
+/** Entries of the other dictionaries by language and spelling, for the family tree. */
+export function buildCrossLinkMap(crossLinks?: CrossLinkInfo[]): Map<string, string> {
   const map = new Map<string, string>();
   if (!crossLinks) return map;
   for (const link of crossLinks) {
-    if (link.language !== "non") continue;
-    const lower = link.lemma.toLowerCase();
+    if (!isOptionalLanguage(link.language)) continue;
+    const lower = crossLinkKey(link.language, link.lemma.toLowerCase());
     if (!map.has(lower)) map.set(lower, link.entry_id);
-    const folded = foldOldNorseTerm(link.lemma);
+    const folded = crossLinkKey(link.language, foldOldNorseTerm(link.lemma));
     if (!map.has(folded)) map.set(folded, link.entry_id);
   }
   return map;
 }
 
 export function resolveDescendantTargetId(
-  node: Pick<DescendantNode, "lang" | "term" | "target_id">,
-  nonLinkMap: ReadonlyMap<string, string>,
+  node: Pick<DescendantNode, "lang" | "term" | "target_id"> & { roman?: string | null },
+  linkMap: ReadonlyMap<string, string>,
 ): string | null {
   if (node.target_id) return node.target_id;
-  if (node.lang !== "non") return null;
+  // The tree gives Gothic in Gothic letters with its Latin spelling beside it.
+  const term = node.roman ?? node.term;
   return (
-    nonLinkMap.get(node.term.toLowerCase()) ??
-    nonLinkMap.get(foldOldNorseTerm(node.term)) ??
+    linkMap.get(crossLinkKey(node.lang, term.toLowerCase())) ??
+    linkMap.get(crossLinkKey(node.lang, foldOldNorseTerm(term))) ??
     null
   );
 }

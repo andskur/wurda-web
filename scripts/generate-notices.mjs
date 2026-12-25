@@ -336,7 +336,7 @@ function buildNoticesData(wurdaDir) {
         license: "CC BY-SA 4.0",
         licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
         notice:
-          "The Wurda Proto-Germanic and Old Norse lexicon packs are derived from English Wiktionary via kaikki.org (wiktextract), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
+          "The Wurda Proto-Germanic, Old Norse and Gothic lexicon packs are derived from English Wiktionary via kaikki.org (wiktextract), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
       },
       {
         name: "A Concise Dictionary of Old Icelandic (Geir T. Zoëga, 1910)",
@@ -346,6 +346,15 @@ function buildNoticesData(wurdaDir) {
         licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
         notice:
           "Supplementary Old Norse glosses in the Old Norse lexicon pack are drawn from Geir T. Zoëga, A Concise Dictionary of Old Icelandic (Oxford: Clarendon Press, 1910), which is in the public domain.",
+      },
+      {
+        name: "Die gotische Bibel (Wilhelm Streitberg, 2nd ed. 1919), digital text of Project Wulfila",
+        provider: "Heidelberg: Carl Winter (1919); Project Wulfila, University of Antwerp",
+        url: "https://www.wulfila.be/gothic/",
+        license: "Printed text in the public domain",
+        licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
+        notice:
+          "The Gothic lexicon pack records which spellings occur in the Gothic Bible, the first verse of each and the number of verses. It holds neither the running text nor the annotations of Project Wulfila. The pack is not released before Project Wulfila has agreed to this use.",
       },
     ],
     fonts: {

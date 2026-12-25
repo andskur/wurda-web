@@ -4,12 +4,85 @@
 
 import type { PairingSummary, ProfileSummary, ScriptSummary } from "../wasm/pkg/web/types";
 
-export type LanguageCode = "gem-pro" | "non";
-export type LanguageChoice = "gem-pro" | "non" | "both";
+export type LanguageCode = "gem-pro" | "non" | "got";
+export type LanguageChoice = LanguageCode;
+/** Languages whose dictionary downloads only when somebody asks for it. */
+export type OptionalLanguage = Exclude<LanguageCode, "gem-pro">;
 export type YoungerFutharkVariant = "long-branch" | "short-twig" | "staveless";
 
 export const PGMC_PAIRING = "gem-pro.elder-futhark";
 export const PGMC_SCRIPT = "elder-futhark";
+export const GOTHIC_PAIRING = "got.gothic";
+export const GOTHIC_RUNES_PAIRING = "got.elder-futhark";
+export const GOTHIC_SCRIPT = "gothic";
+
+export interface LanguageSettings {
+  code: LanguageCode;
+  label: string;
+  shortLabel: string;
+  /** "a" or "an", for sentences such as "Enter an Old Norse word". */
+  article: "a" | "an";
+  badgeClass: string;
+  /** Names, alliteration, rhyme and metre. */
+  hasProsody: boolean;
+  /** Inscriptions are linked to words of this language, so "Attested only" can filter. */
+  hasCarvedWords: boolean;
+  /** Letters that a common keyboard does not have. */
+  specialChars: readonly string[];
+  /** One short fact beside the offer to download the dictionary. */
+  offerNote: string | null;
+}
+
+const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
+  "gem-pro": {
+    code: "gem-pro",
+    label: "Proto-Germanic",
+    shortLabel: "PGmc",
+    article: "a",
+    badgeClass: "lang-badge-pgmc",
+    hasProsody: true,
+    hasCarvedWords: true,
+    specialChars: [],
+    offerNote: null,
+  },
+  non: {
+    code: "non",
+    label: "Old Norse",
+    shortLabel: "Old Norse",
+    article: "an",
+    badgeClass: "lang-badge-non",
+    hasProsody: true,
+    hasCarvedWords: true,
+    specialChars: ["þ", "ð", "æ", "ø", "œ", "ǫ", "á", "é", "í", "ó", "ú", "ý"],
+    offerNote: "Younger Futhark in three variants",
+  },
+  got: {
+    code: "got",
+    label: "Gothic",
+    shortLabel: "Gothic",
+    article: "a",
+    badgeClass: "lang-badge-got",
+    hasProsody: false,
+    hasCarvedWords: false,
+    specialChars: ["þ", "ƕ", "ē", "ō", "ū"],
+    offerNote: "Gothic alphabet, with verses from the Gothic Bible",
+  },
+};
+
+export const LANGUAGES: readonly LanguageSettings[] = Object.values(LANGUAGE_SETTINGS);
+export const OPTIONAL_LANGUAGES: readonly OptionalLanguage[] = ["non", "got"];
+
+export function isLanguageCode(code: string | null | undefined): code is LanguageCode {
+  return typeof code === "string" && Object.hasOwn(LANGUAGE_SETTINGS, code);
+}
+
+export function isOptionalLanguage(code: string | null | undefined): code is OptionalLanguage {
+  return isLanguageCode(code) && code !== "gem-pro";
+}
+
+export function languageSettings(code: string | null | undefined): LanguageSettings | null {
+  return isLanguageCode(code) ? LANGUAGE_SETTINGS[code] : null;
+}
 
 export interface PairingMetadataSource {
   pairings?: readonly PairingSummary[];
@@ -74,6 +147,18 @@ export const ALL_PAIRINGS: readonly {
     language: "non" as const,
     label: `Younger Futhark, ${v.label} (Old Norse)`,
   })),
+  {
+    id: GOTHIC_PAIRING,
+    scriptId: GOTHIC_SCRIPT,
+    language: "got",
+    label: "Gothic alphabet (Gothic)",
+  },
+  {
+    id: GOTHIC_RUNES_PAIRING,
+    scriptId: PGMC_SCRIPT,
+    language: "got",
+    label: "Elder Futhark (Gothic)",
+  },
 ];
 
 export const SCRIPT_DESCRIPTIONS: Readonly<
@@ -99,36 +184,37 @@ export const SCRIPT_DESCRIPTIONS: Readonly<
       "The 16-rune simplified Viking Age variant without vertical staves (Hälsinge runes). Because Unicode has no separate code points for staveless shapes, this app displays them with the bundled BabelStone Runic Staveless font (OFL 1.1).",
     source: "Rundata 3.1 (ODbL); L2/24-129; BabelStone Runic Staveless v3.002",
   },
+  gothic: {
+    summary:
+      "The alphabet that bishop Wulfila made in the 4th century for his Bible translation. The surviving manuscripts are mostly from the 6th century. The spelling leaves out vowel length.",
+    source: "W. Braune, Gotische Grammatik (1883); Unicode Gothic block",
+  },
 };
+
+export const GOTHIC_RUNES_NOTE =
+  "The Elder Futhark spelling is a convention of Wurda. Only three runic finds are widely accepted as Gothic or East Germanic.";
 
 export const RUNDATA_VARIANT_NOTE =
   "Rundata records a specific Younger Futhark variant label for only a small number of inscriptions, so this app does not claim how common one variant was compared with another.";
 
 export function languageLabel(code: string): string {
-  if (code === "gem-pro") return "Proto-Germanic";
-  if (code === "non") return "Old Norse";
-  if (code === "both") return "Both languages";
-  return code;
+  return languageSettings(code)?.label ?? code;
 }
 
 export function languageShortLabel(code: string): string {
-  if (code === "gem-pro") return "PGmc";
-  if (code === "non") return "Old Norse";
-  return code;
+  return languageSettings(code)?.shortLabel ?? code;
 }
 
 export function languageForEntryId(entryId: string | null | undefined): LanguageCode | null {
-  if (!entryId) return null;
-  if (entryId.startsWith("non/")) return "non";
-  if (entryId.startsWith("gem-pro/")) return "gem-pro";
-  return null;
+  if (!entryId || !entryId.includes("/")) return null;
+  const code = entryId.slice(0, entryId.indexOf("/"));
+  return isLanguageCode(code) ? code : null;
 }
 
 export function languageForPairing(pairingId: string | null | undefined): LanguageCode | null {
   if (!pairingId) return null;
-  if (pairingId.startsWith("non.")) return "non";
-  if (pairingId.startsWith("gem-pro.")) return "gem-pro";
-  return null;
+  const code = pairingId.split(".")[0];
+  return isLanguageCode(code) ? code : null;
 }
 
 export function languageForPath(pathname: string): LanguageCode | null {
@@ -146,6 +232,7 @@ export function pairingForLanguage(
   yfVariant: YoungerFutharkVariant = "long-branch",
 ): string | undefined {
   if (language === "gem-pro") return PGMC_PAIRING;
+  if (language === "got") return GOTHIC_PAIRING;
   if (language === "non") {
     const found = YOUNGER_FUTHARK_VARIANTS.find((v) => v.id === yfVariant);
     return found ? found.pairingId : YOUNGER_FUTHARK_VARIANTS[0].pairingId;
@@ -225,6 +312,29 @@ export function buildPairingOptions(meta?: PairingMetadataSource | null): Pairin
 
 export function isStavelessPairing(pairingId: string | null | undefined): boolean {
   return pairingId === "non.younger-futhark.staveless";
+}
+
+export function isGothicPairing(pairingId: string | null | undefined): boolean {
+  return pairingId === GOTHIC_PAIRING;
+}
+
+/** Class for text in the script of a pairing, or "" when the runic font fits. */
+export function scriptClassForPairing(pairingId: string | null | undefined): string {
+  if (isStavelessPairing(pairingId)) return "runes-staveless";
+  if (isGothicPairing(pairingId)) return "gothic-script";
+  return "";
+}
+
+export function scriptClassForScript(scriptId: string | null | undefined): string {
+  if (isStavelessScript(scriptId)) return "runes-staveless";
+  if (scriptId === GOTHIC_SCRIPT) return "gothic-script";
+  return "";
+}
+
+/** What one sign of the script is called: "rune" or "letter". */
+export function signNoun(pairingId: string | null | undefined, count = 1): string {
+  const noun = isGothicPairing(pairingId) ? "letter" : "rune";
+  return count === 1 ? noun : `${noun}s`;
 }
 
 export function isStavelessScript(scriptId: string | null | undefined): boolean {

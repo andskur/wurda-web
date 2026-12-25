@@ -3,19 +3,30 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
 
-import type { LanguageChoice, YoungerFutharkVariant } from "../lib/pairings";
+import {
+  OPTIONAL_LANGUAGES,
+  isOptionalLanguage,
+  type LanguageChoice,
+  type LanguageCode,
+  type OptionalLanguage,
+  type YoungerFutharkVariant,
+} from "../lib/pairings";
 import { readStoredData, writeStoredData } from "../lib/storage";
 import { useWurda, type LanguageLoadState } from "./WurdaContext";
 
-export interface OldNorsePackSummary {
+/** The dictionary of one optional language: what this build offers, and what is open. */
+export interface LanguagePack {
+  language: OptionalLanguage;
   available: boolean;
   sizeBytes: number | null;
   entryCount: number | null;
   loaded: boolean;
+  state: LanguageLoadState;
 }
 
 export interface LanguageContextValue {
@@ -23,9 +34,8 @@ export interface LanguageContextValue {
   setLanguageChoice: (choice: LanguageChoice) => void;
   yfVariant: YoungerFutharkVariant;
   setYfVariant: (variant: YoungerFutharkVariant) => void;
-  oldNorseState: LanguageLoadState;
-  oldNorsePack: OldNorsePackSummary;
-  loadOldNorse: (forceReload?: boolean) => Promise<boolean>;
+  packs: Readonly<Record<OptionalLanguage, LanguagePack>>;
+  loadLanguage: (language: OptionalLanguage, forceReload?: boolean) => Promise<boolean>;
 }
 
 const IDLE_STATE: LanguageLoadState = {
@@ -39,14 +49,27 @@ const IDLE_STATE: LanguageLoadState = {
   totalLoadMs: null,
 };
 
+function buildPacks(
+  describe: (language: OptionalLanguage) => Omit<LanguagePack, "language">,
+): Record<OptionalLanguage, LanguagePack> {
+  return Object.fromEntries(
+    OPTIONAL_LANGUAGES.map((language) => [language, { language, ...describe(language) }]),
+  ) as Record<OptionalLanguage, LanguagePack>;
+}
+
 const LanguageContext = createContext<LanguageContextValue>({
   languageChoice: "gem-pro",
   setLanguageChoice: () => {},
   yfVariant: "long-branch",
   setYfVariant: () => {},
-  oldNorseState: IDLE_STATE,
-  oldNorsePack: { available: false, sizeBytes: null, entryCount: null, loaded: false },
-  loadOldNorse: async () => false,
+  packs: buildPacks(() => ({
+    available: false,
+    sizeBytes: null,
+    entryCount: null,
+    loaded: false,
+    state: IDLE_STATE,
+  })),
+  loadLanguage: async () => false,
 });
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
@@ -62,14 +85,28 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return stored.youngerFutharkVariant ?? "long-branch";
   });
 
-  const nonMeta = meta?.packMeta.optionalPacks?.non;
-  const nonLoaded = loadedLanguages.includes("non");
-  const oldNorseState = languageStates.non ?? (nonLoaded ? { ...IDLE_STATE, status: "ready" } : IDLE_STATE);
+  const optionalPacks = meta?.packMeta.optionalPacks;
+  const packs = useMemo(
+    () =>
+      buildPacks((language) => {
+        const packMeta = optionalPacks?.[language];
+        const loaded = loadedLanguages.includes(language);
+        return {
+          available: Boolean(packMeta?.file) || loaded,
+          sizeBytes: typeof packMeta?.size === "number" ? packMeta.size : null,
+          entryCount: typeof packMeta?.entryCount === "number" ? packMeta.entryCount : null,
+          loaded,
+          state:
+            languageStates[language] ?? (loaded ? { ...IDLE_STATE, status: "ready" } : IDLE_STATE),
+        };
+      }),
+    [optionalPacks, loadedLanguages, languageStates],
+  );
 
-  const loadOldNorse = useCallback(
-    (forceReload = false) => {
+  const loadLanguage = useCallback(
+    (language: OptionalLanguage, forceReload = false) => {
       if (status !== "ready") return Promise.resolve(false);
-      return ensureLanguage("non", { forceReload });
+      return ensureLanguage(language, { forceReload });
     },
     [status, ensureLanguage],
   );
@@ -86,23 +123,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     writeStoredData({ ...latest, youngerFutharkVariant: variant });
   }, []);
 
-  // Automatically load the Old Norse pack when the user's persisted or selected
-  // language choice needs it and the engine is ready.
-  useEffect(() => {
-    if (status !== "ready") return;
-    if (languageChoice !== "non" && languageChoice !== "both") return;
-    if (nonLoaded) return;
-    if (!nonMeta) return;
-    if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
-    void ensureLanguage("non");
-  }, [status, languageChoice, nonLoaded, nonMeta, oldNorseState.status, ensureLanguage]);
-
-  const oldNorsePack: OldNorsePackSummary = {
-    available: Boolean(nonMeta?.file) || nonLoaded,
-    sizeBytes: typeof nonMeta?.size === "number" ? nonMeta.size : null,
-    entryCount: typeof nonMeta?.entryCount === "number" ? nonMeta.entryCount : null,
-    loaded: nonLoaded,
-  };
+  // Automatically load the dictionary that the persisted or selected language
+  // choice needs, once the engine is ready.
+  const chosenPack = isOptionalLanguage(languageChoice) ? packs[languageChoice] : null;
+  useAutoLoad(chosenPack ? [chosenPack] : [], status === "ready", loadLanguage);
 
   return (
     <LanguageContext.Provider
@@ -111,9 +135,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         setLanguageChoice,
         yfVariant,
         setYfVariant,
-        oldNorseState,
-        oldNorsePack,
-        loadOldNorse,
+        packs,
+        loadLanguage,
       }}
     >
       {children}
@@ -121,6 +144,46 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   );
 }
 
+function useAutoLoad(
+  packs: readonly LanguagePack[],
+  ready: boolean,
+  load: LanguageContextValue["loadLanguage"],
+): void {
+  const due = ready
+    ? packs
+        .filter(
+          (p) =>
+            !p.loaded &&
+            p.available &&
+            p.state.status !== "loading" &&
+            p.state.status !== "error",
+        )
+        .map((p) => p.language)
+        .join(" ")
+    : "";
+  useEffect(() => {
+    for (const language of due.split(" ")) {
+      if (isOptionalLanguage(language)) void load(language);
+    }
+  }, [due, load]);
+}
+
 export function useLanguage(): LanguageContextValue {
   return useContext(LanguageContext);
+}
+
+/**
+ * Downloads the dictionaries that a page needs, and names the first one that is
+ * not open yet. Proto-Germanic is always open, so it never waits.
+ */
+export function useRequiredLanguages(
+  languages: readonly (LanguageCode | null | undefined)[],
+): LanguagePack | null {
+  const { status } = useWurda();
+  const { packs, loadLanguage } = useLanguage();
+  const missing = OPTIONAL_LANGUAGES.filter(
+    (language) => languages.includes(language) && !packs[language].loaded,
+  ).map((language) => packs[language]);
+  useAutoLoad(missing, status === "ready", loadLanguage);
+  return missing[0] ?? null;
 }

@@ -40,7 +40,7 @@ export interface SavedWordRecord {
   savedAt: string;
 }
 
-export type StoredLanguageChoice = "gem-pro" | "non" | "both";
+export type StoredLanguageChoice = "gem-pro" | "non" | "got";
 export type StoredYoungerFutharkVariant = "long-branch" | "short-twig" | "staveless";
 
 export interface StoredData {
@@ -172,7 +172,7 @@ export function isDraftItemValid(value: unknown): boolean {
 
 const VALID_SEPARATORS = new Set(["none", "space", "single-dot", "double-dot", "cross"]);
 
-const VALID_LANGUAGE_CHOICES = new Set<StoredLanguageChoice>(["gem-pro", "non", "both"]);
+const VALID_LANGUAGE_CHOICES = new Set<StoredLanguageChoice>(["gem-pro", "non", "got"]);
 const VALID_YF_VARIANTS = new Set<StoredYoungerFutharkVariant>([
   "long-branch",
   "short-twig",
@@ -262,11 +262,13 @@ export function validateStoredData(raw: unknown): StoredData | null {
     }
   }
 
-  const languageChoice =
-    typeof raw.languageChoice === "string" &&
-    VALID_LANGUAGE_CHOICES.has(raw.languageChoice as StoredLanguageChoice)
-      ? (raw.languageChoice as StoredLanguageChoice)
-      : undefined;
+  const languageChoice: StoredLanguageChoice | undefined =
+    raw.languageChoice === "both"
+      ? "gem-pro"
+      : typeof raw.languageChoice === "string" &&
+          VALID_LANGUAGE_CHOICES.has(raw.languageChoice as StoredLanguageChoice)
+        ? (raw.languageChoice as StoredLanguageChoice)
+        : undefined;
 
   const youngerFutharkVariant =
     typeof raw.youngerFutharkVariant === "string" &&

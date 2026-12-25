@@ -1,5 +1,5 @@
 import type { InfoResult, SearchMatchKind, SearchMode } from "../wasm/pkg/web/types";
-import type { LanguageChoice } from "./pairings";
+import { LANGUAGES, isLanguageCode, type LanguageChoice, type LanguageCode } from "./pairings";
 
 export interface SearchQueryState {
   q: string;
@@ -23,20 +23,17 @@ export function getAvailableLanguages(info: InfoResult | null): string[] {
 }
 
 export function langParamForChoice(choice: LanguageChoice): string {
-  if (choice === "both") return "";
   return choice;
 }
 
 export function choiceFromLangParam(param: string): LanguageChoice {
-  if (param === "non") return "non";
-  if (param === "gem-pro") return "gem-pro";
-  return "both";
+  return isLanguageCode(param) ? param : "gem-pro";
 }
 
-export function oppositeLanguage(lang: string): "gem-pro" | "non" | null {
-  if (lang === "gem-pro") return "non";
-  if (lang === "non") return "gem-pro";
-  return null;
+/** The languages that a search in `lang` did not cover. */
+export function otherLanguages(lang: string): LanguageCode[] {
+  if (!isLanguageCode(lang)) return [];
+  return LANGUAGES.map((l) => l.code).filter((code) => code !== lang);
 }
 
 export function formatMatchReason(matched: SearchMatchKind): string {

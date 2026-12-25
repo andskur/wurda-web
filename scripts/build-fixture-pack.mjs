@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds deterministic fixture lexicon (Proto-Germanic and Old Norse) and
+// Builds deterministic fixture lexicon (Proto-Germanic, Old Norse and Gothic) and
 // inscriptions packs from WURDA_DIR (or .cache/wurda) into gitignored
 // public/packs/ for CI and local fixture E2E runs.
 
@@ -48,6 +48,7 @@ const outWpk = path.join(outDir, "fixture.wpk");
 const outInsWpk = path.join(outDir, "fixture-inscriptions.wpk");
 const outV20Wpk = path.join(outDir, "fixture-v20.wpk");
 const outNonWpk = path.join(outDir, "fixture-non.wpk");
+const outGotWpk = path.join(outDir, "fixture-got.wpk");
 
 execFileSync(
   process.execPath,
@@ -133,9 +134,21 @@ function buildNonFixture(destWpk) {
 }
 
 const nonInfo = buildNonFixture(outNonWpk);
+execFileSync(
+  process.execPath,
+  [
+    path.join(wurdaDir, "wasm/tests/build-gothic-fixture.mjs"),
+    cliBin,
+    outGotWpk,
+    "--cross-pack",
+    outWpk,
+  ],
+  { stdio: "inherit" },
+);
 const lexSize = fs.statSync(outWpk).size;
 const insSize = fs.statSync(outInsWpk).size;
 const nonSize = fs.statSync(outNonWpk).size;
+const gotSize = fs.statSync(outGotWpk).size;
 
 // Fixture mode is controlled exclusively at build time via WURDA_FIXTURE_BUILD=1,
 // never by a field in pack-meta.json.
@@ -157,10 +170,12 @@ fs.writeFileSync(
           size: nonSize,
           entryCount: nonInfo.entryCount,
         },
+        // build-index.mjs fills in the version and the number of entries.
+        got: { language: "got", file: "fixture-got.wpk", size: gotSize },
       },
     },
     null,
     2,
   ) + "\n",
 );
-console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions and Old Norse).");
+console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions, Old Norse and Gothic).");

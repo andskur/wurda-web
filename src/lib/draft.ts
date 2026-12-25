@@ -152,11 +152,15 @@ export function formatDraftTransliteration(items: readonly DraftItem[]): string 
  * Counts Elder Futhark / Runic code points (U+16A0..U+16FF), excluding
  * separators, punctuation, and whitespace.
  */
+/** Counts runes and Gothic letters. */
 export function countRunesWithoutSeparators(runesText: string): number {
   let count = 0;
   for (const ch of runesText) {
     const code = ch.codePointAt(0) ?? 0;
-    if (code >= 0x16a0 && code <= 0x16ff && code !== 0x16eb && code !== 0x16ec && code !== 0x16ed) {
+    const isRune =
+      code >= 0x16a0 && code <= 0x16ff && code !== 0x16eb && code !== 0x16ec && code !== 0x16ed;
+    const isGothicLetter = code >= 0x10330 && code <= 0x1034a;
+    if (isRune || isGothicLetter) {
       count += 1;
     }
   }

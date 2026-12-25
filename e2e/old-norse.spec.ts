@@ -17,8 +17,12 @@ test.describe("Old Norse full-pack checks", () => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize(vp);
 
-        // First visit defaults to Proto-Germanic and searches wolf + sword.
+        // First visit defaults to Proto-Germanic with three options and no duplicate dropdown.
         await page.goto("/?q=wolf");
+        const langBar = page.getByRole("region", { name: "Dictionary" });
+        await expect(langBar.getByRole("radio")).toHaveCount(3);
+        await expect(langBar.getByRole("radio", { name: "Both" })).toHaveCount(0);
+        await expect(page.getByRole("search").getByLabel("Language")).toHaveCount(0);
         const results = page.getByLabel("Search results");
         await expect(results).toContainText("wulfaz", { timeout: 20_000 });
 
@@ -27,19 +31,18 @@ test.describe("Old Norse full-pack checks", () => {
 
         // Switch to Old Norse and measure load-to-first-result time.
         const t0 = Date.now();
-        await page.getByRole("radio", { name: /Old Norse/i }).click();
+        await langBar.getByRole("radio", { name: /Old Norse/i }).click();
         await expect(results).toContainText("sverð", { timeout: 30_000 });
         const nonLoadMs = Date.now() - t0;
         console.log(`OLD_NORSE_FIRST_RESULT_MS=${nonLoadMs} (${vp.width}px ${scheme})`);
 
-        // Search wolf in Old Norse and Both.
+        // Search wolf in Old Norse, then switch back to Proto-Germanic.
         await page.getByRole("searchbox").fill("wolf");
         await page.getByRole("button", { name: "Search", exact: true }).click();
         await expect(results).toContainText("ulfr");
 
-        await page.getByRole("radio", { name: "Both" }).click();
+        await langBar.getByRole("radio", { name: /Proto-Germanic|PGmc/i }).click();
         await expect(results).toContainText("wulfaz");
-        await expect(results).toContainText("ulfr");
 
         // Bidirectional navigation: ulfr -> *wulfaz -> ulfr (via cross-links and family tree).
         await page.goto("/entry/non%2Fulfr-1");
@@ -148,10 +151,12 @@ test.describe("Old Norse full-pack checks", () => {
     await context.setOffline(true);
     try {
       await page.getByRole("link", { name: "Search", exact: true }).click();
-      await page.getByRole("radio", { name: "Both" }).click();
+      const langBar = page.getByRole("region", { name: "Dictionary" });
+      await langBar.getByRole("radio", { name: /Old Norse/i }).click();
       await page.getByRole("searchbox").fill("wolf");
       await page.getByRole("button", { name: "Search", exact: true }).click();
       await expect(page.getByLabel("Search results")).toContainText("ulfr");
+      await langBar.getByRole("radio", { name: /Proto-Germanic|PGmc/i }).click();
       await expect(page.getByLabel("Search results")).toContainText("wulfaz");
       await page.getByRole("link", { name: "Runes", exact: true }).click();
       await expect(page.getByRole("heading", { level: 1 })).toContainText("Runes");

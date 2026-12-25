@@ -20,7 +20,8 @@ import {
   formatSummaryFindPlace,
   inscriptionHref,
 } from "../lib/inscriptionsFormat";
-import { languageLabel } from "../lib/pairings";
+import { NoProsodyNote } from "../components/NoProsodyNote";
+import { languageLabel, languageSettings } from "../lib/pairings";
 import { buildAlliterateRequest, buildEntryRequest, buildRhymeRequest } from "../lib/requests";
 import { filterDefined } from "../lib/searchEmpty";
 import { getAvailableLanguages } from "../lib/searchHelpers";
@@ -150,8 +151,10 @@ function StaveMarkedText({ text, staveChars }: { text: string; staveChars: reado
 export function VerseView() {
   usePageTitle(formatPageTitle("Verse"));
   const { status, client, meta } = useWurda();
-  const { languageChoice, oldNorsePack } = useLanguage();
-  const languages = getAvailableLanguages(meta?.info ?? null);
+  const { languageChoice, packs } = useLanguage();
+  const languages = getAvailableLanguages(meta?.info ?? null).filter(
+    (code) => languageSettings(code)?.hasProsody,
+  );
   const inscriptionsPacks =
     meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
       ? meta.info.inscriptions_packs
@@ -163,7 +166,9 @@ export function VerseView() {
 
   const [word, setWord] = useState("");
   const [lang, setLang] = useState("");
-  const effectiveLang = lang || (languageChoice === "non" ? "non" : "gem-pro");
+  const noProsodyLanguage = languageSettings(languageChoice)?.hasProsody ? null : languageChoice;
+  const effectiveLang = lang || (noProsodyLanguage ? "gem-pro" : languageChoice);
+  const oldNorsePack = packs.non;
   const isOldNorseMode = effectiveLang === "non";
   const [pos, setPos] = useState<Pos | "">("");
   const [limit, setLimit] = useState(25);
@@ -375,6 +380,7 @@ export function VerseView() {
   return (
     <div className="verse-page">
       <h1 className="section-heading">Verse: Alliteration &amp; Rhyme</h1>
+      <NoProsodyNote language={noProsodyLanguage} what="Alliteration and rhyme are" />
 
       <form className="verse-form" onSubmit={handleSubmit}>
         <div className="verse-bar">

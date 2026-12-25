@@ -5,10 +5,10 @@
 // files under non-colliding versioned names into public/packs/, and refuses to
 // write anything on failure.
 //
-// For local Old Norse development before a signed Old Norse release exists,
-// pass `--non-pack <path>` or set `WURDA_NON_PREVIEW_PACK=<path>` to attach an
-// unsigned preview `.wpk` under `optionalPacks.non` (accepted only when built
-// with `WURDA_FIXTURE_BUILD=1`).
+// Before a signed Old Norse or Gothic release exists, pass `--non-pack <path>` or
+// `--got-pack <path>` (or set `WURDA_NON_PREVIEW_PACK` or `WURDA_GOT_PREVIEW_PACK`)
+// to attach an unsigned preview `.wpk` under `optionalPacks` (accepted only when
+// built with `WURDA_FIXTURE_BUILD=1`).
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -31,15 +31,18 @@ if (!fs.existsSync(nodePkg)) {
 const { verifyRelease, Wurda } = require(nodePkg);
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-function parseCliArgs(argv) {
-  let nonPackPath = process.env.WURDA_NON_PREVIEW_PACK || null;
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === "--non-pack" && argv[i + 1]) {
-      nonPackPath = argv[i + 1];
-      i += 1;
-    }
-  }
-  return { nonPackPath };
+const OPTIONAL_DICTIONARIES = [
+  { language: "non", label: "Old Norse", release: config.oldNorseDataRelease },
+  { language: "got", label: "Gothic", release: config.gothicDataRelease },
+];
+
+function previewPackPath(language) {
+  const flag = process.argv.indexOf(`--${language}-pack`);
+  return (
+    (flag > 0 && process.argv[flag + 1]) ||
+    process.env[`WURDA_${language.toUpperCase()}_PREVIEW_PACK`] ||
+    null
+  );
 }
 
 async function downloadBytes(baseUrl, filename) {
@@ -144,7 +147,6 @@ function inspectOptionalPack(bytes, label) {
   }
 }
 
-const { nonPackPath } = parseCliArgs(process.argv.slice(2));
 const lexicon = await fetchAndVerify("Lexicon", config.dataRelease, LEXICON_MAGIC);
 const inscriptionsReleases = [];
 if (config.inscriptionsRelease) {
@@ -169,9 +171,13 @@ if (config.continentalInscriptionsRelease) {
     ),
   });
 }
-const oldNorseSigned = config.oldNorseDataRelease
-  ? await fetchAndVerify("Old Norse", config.oldNorseDataRelease, LEXICON_MAGIC)
-  : null;
+const optionalReleases = [];
+for (const dictionary of OPTIONAL_DICTIONARIES) {
+  const signed = dictionary.release
+    ? await fetchAndVerify(dictionary.label, dictionary.release, LEXICON_MAGIC)
+    : null;
+  optionalReleases.push({ ...dictionary, signed });
+}
 
 const outDir = path.join(rootDir, "public/packs");
 fs.mkdirSync(outDir, { recursive: true });
@@ -191,48 +197,53 @@ const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) 
   size: release.bytes.byteLength,
 }));
 
-const optionalPacks = {};
-if (oldNorseSigned) {
-  saveReleaseAssets(outDir, oldNorseSigned);
-  const inspected = inspectOptionalPack(oldNorseSigned.bytes, "Old Norse");
-  optionalPacks.non = {
-    language: "non",
-    file: oldNorseSigned.file,
-    packSig: oldNorseSigned.packSigFile,
-    manifest: oldNorseSigned.manifestFile,
-    manifestSig: oldNorseSigned.manifestSigFile,
-    version: oldNorseSigned.verification.data_version,
-    size: oldNorseSigned.bytes.byteLength,
-    entryCount: inspected.entryCount,
-  };
-} else if (nonPackPath) {
-  const absPath = path.resolve(rootDir, nonPackPath);
+function attachPreview(language, label, packPath) {
+  const absPath = path.resolve(rootDir, packPath);
   if (!fs.existsSync(absPath)) {
-    console.error(`Missing Old Norse preview pack at ${absPath}.`);
+    console.error(`Missing ${label} preview pack at ${absPath}.`);
     process.exit(1);
   }
-  const nonBytes = new Uint8Array(fs.readFileSync(absPath));
-  const inspected = inspectOptionalPack(nonBytes, "Old Norse preview");
-  if (!inspected.languages.includes("non")) {
+  const bytes = new Uint8Array(fs.readFileSync(absPath));
+  const inspected = inspectOptionalPack(bytes, `${label} preview`);
+  if (!inspected.languages.includes(language)) {
     console.error(
-      `Old Norse preview pack ${absPath} does not declare language "non" (found ${inspected.languages.join(", ")}).`,
+      `${label} preview pack ${absPath} does not declare language "${language}" (found ${inspected.languages.join(", ")}).`,
     );
     process.exit(1);
   }
-  const destName = path.basename(absPath).includes("preview")
-    ? path.basename(absPath)
-    : `preview-${path.basename(absPath)}`;
-  writeAtomic(path.join(outDir, destName), nonBytes);
-  optionalPacks.non = {
-    language: "non",
+  const base = path.basename(absPath);
+  const destName = base.includes("preview") ? base : `preview-${base}`;
+  writeAtomic(path.join(outDir, destName), bytes);
+  console.log(
+    `Attached UNSIGNED ${label} preview pack ${destName} (${inspected.version}, ${inspected.entryCount} entries, ${bytes.byteLength} bytes). Only WURDA_FIXTURE_BUILD=1 will open it.`,
+  );
+  return {
+    language,
     file: destName,
     version: inspected.version,
-    size: nonBytes.byteLength,
+    size: bytes.byteLength,
     entryCount: inspected.entryCount,
   };
-  console.log(
-    `Attached UNSIGNED Old Norse preview pack ${destName} (${inspected.version}, ${inspected.entryCount} entries, ${nonBytes.byteLength} bytes). Only WURDA_FIXTURE_BUILD=1 will open it.`,
-  );
+}
+
+const optionalPacks = {};
+for (const { language, label, signed } of optionalReleases) {
+  const previewPath = previewPackPath(language);
+  if (signed) {
+    saveReleaseAssets(outDir, signed);
+    optionalPacks[language] = {
+      language,
+      file: signed.file,
+      packSig: signed.packSigFile,
+      manifest: signed.manifestFile,
+      manifestSig: signed.manifestSigFile,
+      version: signed.verification.data_version,
+      size: signed.bytes.byteLength,
+      entryCount: inspectOptionalPack(signed.bytes, label).entryCount,
+    };
+  } else if (previewPath) {
+    optionalPacks[language] = attachPreview(language, label, previewPath);
+  }
 }
 
 // pack-meta.json lists versioned filenames and byte sizes only.
@@ -259,8 +270,9 @@ for (const { label, release } of inscriptionsReleases) {
     `Verified and saved ${release.file} [${label}] + manifest + signatures (${release.verification.data_version}, ${release.bytes.byteLength} bytes, sha256 ${release.verification.sha256})`,
   );
 }
-if (oldNorseSigned) {
+for (const { signed } of optionalReleases) {
+  if (!signed) continue;
   console.log(
-    `Verified and saved ${oldNorseSigned.file} + manifest + signatures (${oldNorseSigned.verification.data_version}, ${oldNorseSigned.bytes.byteLength} bytes, sha256 ${oldNorseSigned.verification.sha256})`,
+    `Verified and saved ${signed.file} + manifest + signatures (${signed.verification.data_version}, ${signed.bytes.byteLength} bytes, sha256 ${signed.verification.sha256})`,
   );
 }

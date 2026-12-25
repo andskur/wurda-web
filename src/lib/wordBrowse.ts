@@ -86,9 +86,7 @@ export function groupEntriesByLetter(
   let filteredCount = 0;
 
   for (const entry of allEntries) {
-    const entryLang =
-      language === "both" ? (entry.id.startsWith("non/") ? "non" : "gem-pro") : language;
-    const letter = indexLetterForLemma(entry.lemma, entryLang);
+    const letter = indexLetterForLemma(entry.lemma, language);
     letterSet.add(letter);
     if (matcher && !matcher(entry)) {
       continue;
@@ -102,8 +100,7 @@ export function groupEntriesByLetter(
     list.push(entry);
   }
 
-  const sortLang = language === "both" ? "non" : language;
-  const allLetters = Array.from(letterSet).sort((a, b) => compareIndexLetters(a, b, sortLang));
+  const allLetters = Array.from(letterSet).sort((a, b) => compareIndexLetters(a, b, language));
   const letterCounts = new Map<string, number>();
   const sections: LetterSection[] = [];
 
@@ -146,6 +143,7 @@ export function letterHeadingId(letter: string): string {
   if (letter === "-") return "word-letter-suffix";
   if (letter === "þ") return "word-letter-thorn";
   if (letter === "ð") return "word-letter-eth";
+  if (letter === "ƕ") return "word-letter-hwair";
   return `word-letter-${encodeURIComponent(letter)}`;
 }
 

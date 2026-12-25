@@ -9,7 +9,7 @@ import type { WorkerProgress } from "../worker/protocol";
 import { DraftBar } from "./DraftBar";
 import { ErrorBanner } from "./ErrorBanner";
 import { LanguageChoiceBar } from "./LanguageChoiceBar";
-import { OldNorseLoadBanner } from "./OldNorseLoadBanner";
+import { LanguageLoadBanner } from "./LanguageLoadBanner";
 import { TabStrip } from "./TabStrip";
 
 const NAV_ITEMS = [
@@ -105,7 +105,7 @@ export function Layout({ children }: { children: ReactNode }) {
               ᚹᚢᚱᛞᚨ
             </span>
             <span className="brand-name">Wurda</span>
-            <span className="brand-sub">Proto-Germanic and Old Norse</span>
+            <span className="brand-sub">Proto-Germanic, Old Norse and Gothic</span>
           </Link>
 
           <button
@@ -148,7 +148,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <main id="main-content" className="main-container">
         <LanguageChoiceBar />
-        <OldNorseLoadBanner />
+        <LanguageLoadBanner />
         {storageWarning && (
           <div className="storage-warning-banner" role="status" aria-live="polite">
             {storageWarning}
@@ -195,7 +195,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <span>{totalEntries.toLocaleString()} entries</span>
               </>
             ) : (
-              <span>Wurda Proto-Germanic and Old Norse dictionary</span>
+              <span>Wurda Proto-Germanic, Old Norse and Gothic dictionary</span>
             )}
             <span>Runs locally in your browser</span>
             <Link to="/licences" className="footer-link">
@@ -216,7 +216,11 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 CC BY-SA 4.0
               </a>
-              ) · Old Norse supplementary glosses from Zoëga (1910), public domain · Inscriptions based on{" "}
+              ) · Old Norse supplementary glosses from Zoëga (1910), public domain · Gothic Bible verses from Streitberg (1919) and{" "}
+              <a href="https://www.wulfila.be/gothic/" target="_blank" rel="noreferrer">
+                Project Wulfila
+              </a>{" "}
+              · Inscriptions based on{" "}
               <a
                 href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
                 target="_blank"

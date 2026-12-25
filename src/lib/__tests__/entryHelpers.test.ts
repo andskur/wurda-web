@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  buildNonCrossLinkMap,
+  buildCrossLinkMap,
   foldOldNorseTerm,
   isZoegaSense,
   resolveDescendantTargetId,
@@ -75,7 +75,7 @@ describe("entryHelpers", () => {
         relation: "inherited",
       },
     ];
-    const map = buildNonCrossLinkMap(crossLinks);
+    const map = buildCrossLinkMap(crossLinks);
 
     expect(resolveDescendantTargetId({ lang: "non", term: "ulfr", target_id: null }, map)).toBe(
       "non/ulfr-1",
@@ -87,6 +87,18 @@ describe("entryHelpers", () => {
       resolveDescendantTargetId({ lang: "non", term: "ulfr", target_id: "non/custom-1" }, map),
     ).toBe("non/custom-1");
     expect(resolveDescendantTargetId({ lang: "got", term: "𐍅𐌿𐌻𐍆𐍃", target_id: null }, map)).toBeNull();
+    const withGothic = buildCrossLinkMap([
+      { ...crossLinks[0], entry_id: "got/wulfs-1", language: "got", lemma: "wulfs" },
+    ]);
+    expect(
+      resolveDescendantTargetId(
+        { lang: "got", term: "𐍅𐌿𐌻𐍆𐍃", roman: "wulfs", target_id: null },
+        withGothic,
+      ),
+    ).toBe("got/wulfs-1");
+    expect(
+      resolveDescendantTargetId({ lang: "non", term: "wulfs", target_id: null }, withGothic),
+    ).toBeNull();
     expect(resolveDescendantTargetId({ lang: "non", term: "wulfaz", target_id: null }, map)).toBeNull();
   });
 });

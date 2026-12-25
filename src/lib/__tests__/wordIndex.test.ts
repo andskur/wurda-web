@@ -10,6 +10,7 @@ import {
 import type { InfoResult } from "../../wasm/pkg/web/types";
 import {
   NON_INDEX_LETTER_ORDER,
+  compareIndexLetters,
   indexLetterForLemma,
   loadWordIndex,
   nonIndexLetterForLemma,
@@ -228,6 +229,25 @@ describe("indexLetterForLemma", () => {
       { language: "non" },
     );
     expect(sorted.map((e) => e.lemma)).toEqual(["armr", "á", "þegn", "ævi", "øx", "ǫl", "-ligr"]);
+  });
+});
+
+describe("Gothic letter order", () => {
+  it("keeps ƕ after h and þ after t, in the walk and in the app", () => {
+    const lemmas = ["þiudans", "ƕas", "tagl", "hairus", "iudaius", "ūt", "-isks"];
+    const entries = lemmas.map((lemma) => ({
+      id: `got/${lemma}`,
+      lemma,
+      pos: "noun",
+      class: null,
+      gloss: "",
+      attested: true,
+    }));
+    const sorted = sortWordIndexEntries(entries, { language: "got" }).map((e) => e.lemma);
+    expect(sorted).toEqual(["hairus", "ƕas", "iudaius", "tagl", "þiudans", "ūt", "-isks"]);
+    const letters = sorted.map((lemma) => indexLetterForLemma(lemma, "got"));
+    expect(letters).toEqual(["h", "ƕ", "i", "t", "þ", "u", "-"]);
+    expect([...letters].sort((a, b) => compareIndexLetters(a, b, "got"))).toEqual(letters);
   });
 });
 
