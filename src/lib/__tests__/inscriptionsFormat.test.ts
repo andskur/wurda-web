@@ -379,6 +379,14 @@ describe("inscriptionsFormat", () => {
     expect(
       formatDatingWithYears({ text: "M", year_from: null, year_to: null }),
     ).toBe("Medieval period");
+    expect(
+      formatDatingWithYears({
+        text: "U 375/400–460/470 (Imer 2007)",
+        period: "proto_norse",
+        year_from: 375,
+        year_to: 470,
+      }),
+    ).toBe("Proto-Norse period, 375/400–460/470 (Imer 2007)");
   });
 
   it("labels Norwegian-only readings clearly", () => {

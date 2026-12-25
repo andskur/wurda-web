@@ -379,10 +379,19 @@ export function formatLinkBasis(basis: string): string {
 
 export function formatDatingWithYears(dating: {
   text: string;
+  period?: string | null;
   year_from?: number | null;
   year_to?: number | null;
 }): string {
   const words = formatDatingEn(dating.text);
+  const period = dating.period ?? "";
+  if (
+    period === "proto_norse" ||
+    period === "proto_norse_uncertain" ||
+    words.startsWith("Proto-Norse")
+  ) {
+    return words;
+  }
   const yf = dating.year_from ?? null;
   const yt = dating.year_to ?? null;
   if (yf !== null && yt !== null) {

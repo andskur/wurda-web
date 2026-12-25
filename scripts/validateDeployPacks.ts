@@ -24,6 +24,7 @@ export interface DeployPackMeta {
   manifestSig?: string;
   wordIndex?: string;
   inscriptions?: DeployPackAsset | null;
+  inscriptionsPacks?: DeployPackAsset[];
   optionalPacks?: Record<string, DeployOptionalPackMeta>;
 }
 
@@ -87,6 +88,13 @@ export function validateDeployPacksFromDir(rootDir: string, fixtureBuild: boolea
 
   if (config.inscriptionsRelease || meta.inscriptions) {
     assertSignedPackAsset(packsDir, "inscriptions pack", meta.inscriptions);
+  }
+  for (const ins of meta.inscriptionsPacks ?? []) {
+    assertSignedPackAsset(
+      packsDir,
+      `inscriptions pack "${ins.corpus ?? ins.file ?? "unknown"}"`,
+      ins,
+    );
   }
 
   const nonRel = config.oldNorseDataRelease;
