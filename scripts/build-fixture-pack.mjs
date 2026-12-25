@@ -48,6 +48,7 @@ const outWpk = path.join(outDir, "fixture.wpk");
 const outInsWpk = path.join(outDir, "fixture-inscriptions.wpk");
 const outV20Wpk = path.join(outDir, "fixture-v20.wpk");
 const outNonWpk = path.join(outDir, "fixture-non.wpk");
+const outVikingWpk = path.join(outDir, "fixture-viking-age.wpk");
 
 execFileSync(
   process.execPath,
@@ -132,10 +133,50 @@ function buildNonFixture(destWpk) {
   }
 }
 
+function buildVikingFixture(nonWpk, destWpk) {
+  const fixDir = path.join(rootDir, "scripts/fixtures/viking-age");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "wurda-web-viking-fixture-"));
+  try {
+    const buildOut = JSON.parse(
+      execFileSync(
+        cliBin,
+        [
+          "--json",
+          "build",
+          "inscriptions",
+          "--corpus",
+          fixDir,
+          "--source-config",
+          path.join(fixDir, "config/viking-age.json"),
+          "--inscriptions-dir",
+          "inscriptions-viking",
+          "--lexicon",
+          nonWpk,
+          "--out",
+          tmpDir,
+          "--data-version",
+          "2026.12.25-1",
+          "--compress",
+        ],
+        { encoding: "utf8" },
+      ),
+    );
+    fs.copyFileSync(buildOut.result.pack_path, destWpk);
+    console.log(
+      `Built fixture Viking Age inscriptions pack: ${destWpk} (inscriptions=${buildOut.result.inscriptions}, format=${buildOut.result.format})`,
+    );
+    return { version: "2026.12.25-1" };
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 const nonInfo = buildNonFixture(outNonWpk);
+const vikingInfo = buildVikingFixture(outNonWpk, outVikingWpk);
 const lexSize = fs.statSync(outWpk).size;
 const insSize = fs.statSync(outInsWpk).size;
 const nonSize = fs.statSync(outNonWpk).size;
+const vikingSize = fs.statSync(outVikingWpk).size;
 
 // Fixture mode is controlled exclusively at build time via WURDA_FIXTURE_BUILD=1,
 // never by a field in pack-meta.json.
@@ -146,6 +187,8 @@ fs.writeFileSync(
       file: "fixture.wpk",
       size: lexSize,
       inscriptions: {
+        corpus: "scandinavia",
+        label: "Scandinavia",
         file: "fixture-inscriptions.wpk",
         size: insSize,
       },
@@ -156,6 +199,15 @@ fs.writeFileSync(
           version: nonInfo.version,
           size: nonSize,
           entryCount: nonInfo.entryCount,
+          inscriptionsPacks: [
+            {
+              corpus: "viking-age",
+              label: "Scandinavia (Viking Age)",
+              file: "fixture-viking-age.wpk",
+              version: vikingInfo.version,
+              size: vikingSize,
+            },
+          ],
         },
       },
     },
@@ -163,4 +215,4 @@ fs.writeFileSync(
     2,
   ) + "\n",
 );
-console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions and Old Norse).");
+console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions, Old Norse, and Viking Age).");

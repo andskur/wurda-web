@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { CarvedOnSection } from "../components/CarvedOnSection";
 import { CopyButton } from "../components/CopyButton";
 import { DescendantsTree } from "../components/DescendantsTree";
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -555,8 +556,16 @@ export function EntryView() {
             )}
           </header>
 
-          {current.found.attestations && current.found.attestations.length > 0 && (
-            <section className="card attested-in-card" aria-label="Attested in">
+          {current.found.carved_on && current.found.carved_on.count > 0 ? (
+            <CarvedOnSection
+              entryId={current.found.id}
+              language={current.found.language}
+              summary={current.found.carved_on}
+            />
+          ) : (
+            current.found.attestations &&
+            current.found.attestations.length > 0 && (
+              <section className="card attested-in-card" aria-label="Attested in">
               <h2 className="section-heading">Attested in</h2>
               <div className="attestation-list">
                 {current.found.attestations.map((att, idx) => {
@@ -640,6 +649,7 @@ export function EntryView() {
                 sources={current.found.attestations.map((att) => att.source)}
               />
             </section>
+            )
           )}
 
           <div className="entry-grid">

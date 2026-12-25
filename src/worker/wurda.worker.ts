@@ -19,8 +19,9 @@ const PACK_CACHE_NAME = "wurda-packs-v1";
 let engine: Wurda | null = null;
 let loadedPackMeta: PackMeta | null = null;
 let pgmcPackBytes: Uint8Array | null = null;
-let inscriptionsBytesListRef: Uint8Array[] = [];
+let baseInscriptionsBytesList: Uint8Array[] = [];
 const optionalPackBytes = new Map<string, Uint8Array>();
+const optionalInscriptionsBytes = new Map<string, Uint8Array[]>();
 
 function post(msg: WorkerResponseMessage): void {
   ctx.postMessage(msg);
@@ -239,6 +240,7 @@ function listConfiguredInscriptionsPacks(packMeta: PackMeta): InscriptionsPackMe
 function inscriptionsPackLabel(meta: InscriptionsPackMeta): string {
   if (meta.label) return meta.label;
   if (meta.corpus === "continental") return "Germany and neighbours";
+  if (meta.corpus === "viking-age") return "Viking Age Scandinavia";
   if (meta.corpus === "scandinavia") return "Scandinavia";
   return meta.file;
 }
@@ -642,8 +644,9 @@ async function handleInit(forceReload = false): Promise<void> {
     engine?.free();
     engine = nextEngine;
     pgmcPackBytes = lexDownloaded.packBytes;
-    inscriptionsBytesListRef = verifiedInsBytes;
+    baseInscriptionsBytesList = verifiedInsBytes;
     optionalPackBytes.clear();
+    optionalInscriptionsBytes.clear();
 
     const inscriptionsWarning = formatMissingInscriptionsWarning(missingIns, verifiedInsBytes.length);
     const effectiveMeta: PackMeta = {
@@ -735,15 +738,29 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
     return;
   }
 
-  const tracker = new ProgressTracker(typeof optMeta.size === "number" ? optMeta.size : 0, (p) =>
+  const optInsMetas = Array.isArray(optMeta.inscriptionsPacks) ? optMeta.inscriptionsPacks : [];
+  const expectedTotal =
+    (typeof optMeta.size === "number" ? optMeta.size : 0) +
+    optInsMetas.reduce((sum, p) => sum + (typeof p.size === "number" ? p.size : 0), 0);
+  const tracker = new ProgressTracker(expectedTotal, (p) =>
     post({ type: "language-progress", language, progress: p }),
   );
   if (typeof optMeta.size === "number" && optMeta.size > 0) {
     tracker.setTotal(`opt-${language}-pack`, optMeta.size);
   }
+  optInsMetas.forEach((p, idx) => {
+    if (typeof p.size === "number" && p.size > 0) {
+      tracker.setTotal(`opt-${language}-ins-${idx}-pack`, p.size);
+    }
+  });
   tracker.emit("downloading");
 
   let downloaded: DownloadedRelease;
+  let optInsDownloads: Array<{
+    downloaded: DownloadedRelease | null;
+    signed: boolean;
+    missing: { label: string; reason: "load" | "verify" | "mismatch" } | null;
+  }>;
   try {
     const fetchOpts = { forceReload };
     const packPromise = fetchBytesWithProgress(
@@ -774,7 +791,19 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
             fetchOpts,
           ),
         ]);
-    const [packRes, sigRes] = await Promise.all([packPromise, sigPromise]);
+    const optInsPromise = Promise.all(
+      optInsMetas.map((ins, idx) =>
+        downloadOneInscriptionsRelease(
+          ins,
+          `opt-${language}-ins-${idx}`,
+          tracker,
+          fixtureBuild,
+          forceReload,
+        ),
+      ),
+    );
+    const [packRes, sigRes, insRes] = await Promise.all([packPromise, sigPromise, optInsPromise]);
+    optInsDownloads = insRes;
     downloaded = {
       packBytes: packRes.bytes,
       manifestBytes: sigRes ? sigRes[0].bytes : null,
@@ -834,13 +863,54 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
     verifyMs = Math.round((performance.now() - tVerify0) * 10) / 10;
   }
 
+  const verifiedOptInsBytes: Uint8Array[] = [];
+  const missingOptIns: Array<{ label: string; reason: "load" | "verify" | "mismatch" }> = [];
+  for (const item of optInsDownloads) {
+    if (item.missing) {
+      missingOptIns.push(item.missing);
+      continue;
+    }
+    const dl = item.downloaded;
+    if (!dl || !dl.meta) continue;
+    const label = inscriptionsPackLabel(dl.meta);
+    if (!item.signed) {
+      if (fixtureBuild) {
+        verifiedOptInsBytes.push(dl.packBytes);
+      } else {
+        missingOptIns.push({ label, reason: "verify" });
+      }
+      continue;
+    }
+    try {
+      const insManifestSig = decoder.decode(dl.manifestSigBytes!);
+      const insPackSig = decoder.decode(dl.packSigBytes!);
+      const insEnv = verifyRelease(dl.manifestBytes!, insManifestSig, dl.packBytes, insPackSig);
+      if (!insEnv.ok) {
+        missingOptIns.push({ label, reason: "verify" });
+      } else if (dl.meta.version && insEnv.result.data_version !== dl.meta.version) {
+        missingOptIns.push({ label, reason: "mismatch" });
+      } else {
+        verifiedOptInsBytes.push(dl.packBytes);
+        void cacheVerifiedRelease(dl.meta.file, dl.meta, dl);
+      }
+    } catch {
+      missingOptIns.push({ label, reason: "verify" });
+    }
+  }
+
   tracker.emit("opening");
   const nextOptional = new Map(optionalPackBytes);
   nextOptional.set(language, downloaded.packBytes);
+  const nextOptIns = new Map(optionalInscriptionsBytes);
+  nextOptIns.set(language, verifiedOptInsBytes);
+  const nextAllIns = [...baseInscriptionsBytesList];
+  for (const list of nextOptIns.values()) {
+    nextAllIns.push(...list);
+  }
 
   try {
     const t0 = performance.now();
-    const nextEngine = buildEngine(pgmcPackBytes, nextOptional, inscriptionsBytesListRef);
+    const nextEngine = buildEngine(pgmcPackBytes, nextOptional, nextAllIns);
     const infoEnv = nextEngine.info();
     if (!infoEnv.ok) {
       nextEngine.free();
@@ -852,8 +922,10 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
     engine.free();
     engine = nextEngine;
     optionalPackBytes.set(language, downloaded.packBytes);
+    optionalInscriptionsBytes.set(language, verifiedOptInsBytes);
 
     void cacheVerifiedRelease(optMeta.file, optMeta, downloaded);
+    const optInsWarning = formatMissingInscriptionsWarning(missingOptIns, nextAllIns.length);
 
     post({
       type: "language-ready",
@@ -863,6 +935,7 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
         openMs,
         verifyMs,
         verification,
+        inscriptionsWarning: optInsWarning,
         info: infoEnv.result,
       },
     });
@@ -897,7 +970,7 @@ function dispatch(w: Wurda, method: WorkerMethod, arg: unknown): unknown {
     case "analyse":
       return w.analyse(arg as Parameters<Wurda["analyse"]>[0]);
     case "attestations":
-      return w.attestations(arg as string);
+      return w.attestations(arg as Parameters<Wurda["attestations"]>[0]);
     case "inscription":
       return w.inscription(arg as string);
     case "inscriptions":
