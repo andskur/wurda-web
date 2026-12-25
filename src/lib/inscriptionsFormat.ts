@@ -381,7 +381,6 @@ const YEAR_PREFIX_PERIODS = new Set([
   "viking",
   "viking_uncertain",
   "viking_and_medieval",
-  "proto_norse_and_viking",
   "medieval",
   "medieval_uncertain",
 ]);
