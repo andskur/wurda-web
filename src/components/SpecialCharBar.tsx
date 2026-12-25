@@ -1,19 +1,12 @@
 import type { RefObject } from "react";
 
-export const OLD_NORSE_SPECIAL_CHARS = [
-  "þ",
-  "ð",
-  "æ",
-  "ø",
-  "œ",
-  "ǫ",
-  "á",
-  "é",
-  "í",
-  "ó",
-  "ú",
-  "ý",
-] as const;
+import { languageLabel, type OptionalLanguage } from "../lib/pairings";
+
+// Letters that are hard to type, by language. The search also finds words without them.
+export const SPECIAL_CHARS: Readonly<Record<OptionalLanguage, readonly string[]>> = {
+  non: ["þ", "ð", "æ", "ø", "œ", "ǫ", "á", "é", "í", "ó", "ú", "ý"],
+  ang: ["þ", "ð", "æ", "ǣ", "ā", "ē", "ī", "ō", "ū", "ȳ", "ċ", "ġ"],
+};
 
 export function insertCharAtCaret(
   input: HTMLInputElement | HTMLTextAreaElement | null,
@@ -44,20 +37,24 @@ export function SpecialCharBar({
   inputRef,
   value,
   onChange,
-  label = "Insert Old Norse letter",
+  language,
+  labelSuffix = "",
 }: {
   inputRef: RefObject<HTMLInputElement | HTMLTextAreaElement | null>;
   value: string;
   onChange: (next: string) => void;
-  label?: string;
+  language: OptionalLanguage;
+  /** Added to the accessible name, for example " into search". */
+  labelSuffix?: string;
 }) {
+  const label = `Insert ${languageLabel(language)} letter${labelSuffix}`;
   return (
     <div className="special-char-bar" role="group" aria-label={label}>
       <span className="special-char-label" aria-hidden="true">
         Letters:
       </span>
       <div className="special-char-list">
-        {OLD_NORSE_SPECIAL_CHARS.map((ch) => (
+        {SPECIAL_CHARS[language].map((ch) => (
           <button
             key={ch}
             type="button"

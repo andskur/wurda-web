@@ -20,7 +20,7 @@ test.describe("Old Norse full-pack checks", () => {
         // First visit defaults to Proto-Germanic with two options and no duplicate dropdown.
         await page.goto("/?q=wolf");
         const langBar = page.getByRole("region", { name: "Dictionary" });
-        await expect(langBar.getByRole("radio")).toHaveCount(2);
+        await expect(langBar.getByRole("radio")).toHaveCount(3);
         await expect(langBar.getByRole("radio", { name: "Both" })).toHaveCount(0);
         await expect(page.getByRole("search").getByLabel("Language")).toHaveCount(0);
         const results = page.getByLabel("Search results");

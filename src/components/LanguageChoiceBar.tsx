@@ -1,18 +1,13 @@
 import { useLanguage } from "../context/LanguageContext";
-import { formatBytesMb, type LanguageChoice } from "../lib/pairings";
-
-const CHOICES: readonly { id: LanguageChoice; label: string; shortLabel: string }[] = [
-  { id: "gem-pro", label: "Proto-Germanic", shortLabel: "PGmc" },
-  { id: "non", label: "Old Norse", shortLabel: "Old Norse" },
-];
+import { LANGUAGES, formatBytesMb, languageLabel } from "../lib/pairings";
 
 export function LanguageChoiceBar() {
-  const { languageChoice, setLanguageChoice, oldNorsePack, oldNorseState } = useLanguage();
+  const { languageChoice, setLanguageChoice, languagePacks } = useLanguage();
 
-  const sizeHint =
-    !oldNorsePack.loaded && oldNorsePack.available && oldNorsePack.sizeBytes
-      ? formatBytesMb(oldNorsePack.sizeBytes)
-      : null;
+  const downloads = Object.values(languagePacks).filter(
+    (pack) =>
+      pack.available && !pack.loaded && pack.sizeBytes !== null && pack.state.status !== "loading",
+  );
 
   return (
     <div className="language-bar" role="region" aria-label="Dictionary">
@@ -20,26 +15,29 @@ export function LanguageChoiceBar() {
         Dictionary
       </span>
       <div className="language-segmented" role="radiogroup" aria-labelledby="lang-choice-label">
-        {CHOICES.map((choice) => {
-          const active = languageChoice === choice.id;
+        {LANGUAGES.map(({ code, label, shortLabel }) => {
+          const active = languageChoice === code;
           return (
             <button
-              key={choice.id}
+              key={code}
               type="button"
               role="radio"
               aria-checked={active}
               className={active ? "lang-choice-btn active" : "lang-choice-btn"}
-              onClick={() => setLanguageChoice(choice.id)}
+              onClick={() => setLanguageChoice(code)}
             >
-              <span className="lang-choice-full">{choice.label}</span>
-              <span className="lang-choice-short">{choice.shortLabel}</span>
+              <span className="lang-choice-full">{label}</span>
+              <span className="lang-choice-short">{shortLabel}</span>
             </button>
           );
         })}
       </div>
-      {sizeHint && oldNorseState.status !== "loading" && (
+      {downloads.length > 0 && (
         <span className="language-bar-hint">
-          Old Norse downloads once ({sizeHint})
+          {downloads.length === 1 ? "Downloads once: " : "Each downloads once: "}
+          {downloads
+            .map((pack) => `${languageLabel(pack.language)} ${formatBytesMb(pack.sizeBytes ?? 0)}`)
+            .join(", ")}
         </span>
       )}
     </div>

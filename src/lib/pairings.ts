@@ -4,12 +4,61 @@
 
 import type { PairingSummary, ProfileSummary, ScriptSummary } from "../wasm/pkg/web/types";
 
-export type LanguageCode = "gem-pro" | "non";
-export type LanguageChoice = "gem-pro" | "non";
+export type LanguageCode = "gem-pro" | "non" | "ang";
+export type LanguageChoice = LanguageCode;
+/** Languages whose dictionary downloads only when it is first needed. */
+export type OptionalLanguage = Exclude<LanguageCode, "gem-pro">;
 export type YoungerFutharkVariant = "long-branch" | "short-twig" | "staveless";
 
 export const PGMC_PAIRING = "gem-pro.elder-futhark";
 export const PGMC_SCRIPT = "elder-futhark";
+export const OLD_ENGLISH_PAIRING = "ang.futhorc";
+export const OLD_ENGLISH_SCRIPT = "anglo-frisian-futhorc";
+
+export interface LanguageInfo {
+  code: LanguageCode;
+  label: string;
+  shortLabel: string;
+  /** One line about the script, shown where the dictionary is offered. */
+  scriptNote: string;
+  /** "a" or "an" before the label. */
+  article: "a" | "an";
+}
+
+// In the order of the dictionary choice.
+export const LANGUAGES: readonly LanguageInfo[] = [
+  {
+    code: "gem-pro",
+    label: "Proto-Germanic",
+    shortLabel: "PGmc",
+    scriptNote: "Elder Futhark",
+    article: "a",
+  },
+  {
+    code: "non",
+    label: "Old Norse",
+    shortLabel: "Old Norse",
+    scriptNote: "Younger Futhark in three variants",
+    article: "an",
+  },
+  {
+    code: "ang",
+    label: "Old English",
+    shortLabel: "Old English",
+    scriptNote: "Anglo-Saxon runes",
+    article: "an",
+  },
+];
+
+export const OPTIONAL_LANGUAGES: readonly OptionalLanguage[] = ["non", "ang"];
+
+export function isLanguageCode(value: string | null | undefined): value is LanguageCode {
+  return LANGUAGES.some((l) => l.code === value);
+}
+
+export function isOptionalLanguage(value: string | null | undefined): value is OptionalLanguage {
+  return isLanguageCode(value) && value !== "gem-pro";
+}
 
 export interface PairingMetadataSource {
   pairings?: readonly PairingSummary[];
@@ -74,6 +123,12 @@ export const ALL_PAIRINGS: readonly {
     language: "non" as const,
     label: `Younger Futhark, ${v.label} (Old Norse)`,
   })),
+  {
+    id: OLD_ENGLISH_PAIRING,
+    scriptId: OLD_ENGLISH_SCRIPT,
+    language: "ang",
+    label: "Anglo-Saxon futhorc (Old English)",
+  },
 ];
 
 export const SCRIPT_DESCRIPTIONS: Readonly<
@@ -99,35 +154,32 @@ export const SCRIPT_DESCRIPTIONS: Readonly<
       "The 16-rune simplified Viking Age variant without vertical staves (Hälsinge runes). Because Unicode has no separate code points for staveless shapes, this app displays them with the bundled BabelStone Runic Staveless font (OFL 1.1).",
     source: "Rundata 3.1 (ODbL); L2/24-129; BabelStone Runic Staveless v3.002",
   },
+  "anglo-frisian-futhorc": {
+    summary:
+      "The runes of Anglo-Saxon England: the Elder Futhark with changed and added signs for the sounds of Old English. It has 31 signs known from inscriptions, in the order of Codex Vindobonensis 795, with ᛣ, ᛤ and ᚸ added at the end.",
+    source: "Codex Vindobonensis 795; R. I. Page (1984); Unicode Runic block",
+  },
 };
 
 export const RUNDATA_VARIANT_NOTE =
   "Rundata records a specific Younger Futhark variant label for only a small number of inscriptions, so this app does not claim how common one variant was compared with another.";
 
 export function languageLabel(code: string): string {
-  if (code === "gem-pro") return "Proto-Germanic";
-  if (code === "non") return "Old Norse";
-  return code;
+  return LANGUAGES.find((l) => l.code === code)?.label ?? code;
 }
 
 export function languageShortLabel(code: string): string {
-  if (code === "gem-pro") return "PGmc";
-  if (code === "non") return "Old Norse";
-  return code;
+  return LANGUAGES.find((l) => l.code === code)?.shortLabel ?? code;
 }
 
 export function languageForEntryId(entryId: string | null | undefined): LanguageCode | null {
   if (!entryId) return null;
-  if (entryId.startsWith("non/")) return "non";
-  if (entryId.startsWith("gem-pro/")) return "gem-pro";
-  return null;
+  return LANGUAGES.find((l) => entryId.startsWith(`${l.code}/`))?.code ?? null;
 }
 
 export function languageForPairing(pairingId: string | null | undefined): LanguageCode | null {
   if (!pairingId) return null;
-  if (pairingId.startsWith("non.")) return "non";
-  if (pairingId.startsWith("gem-pro.")) return "gem-pro";
-  return null;
+  return LANGUAGES.find((l) => pairingId.startsWith(`${l.code}.`))?.code ?? null;
 }
 
 export function languageForPath(pathname: string): LanguageCode | null {
@@ -145,6 +197,7 @@ export function pairingForLanguage(
   yfVariant: YoungerFutharkVariant = "long-branch",
 ): string | undefined {
   if (language === "gem-pro") return PGMC_PAIRING;
+  if (language === "ang") return OLD_ENGLISH_PAIRING;
   if (language === "non") {
     const found = YOUNGER_FUTHARK_VARIANTS.find((v) => v.id === yfVariant);
     return found ? found.pairingId : YOUNGER_FUTHARK_VARIANTS[0].pairingId;
@@ -260,5 +313,6 @@ export function formatBytesMb(bytes: number): string {
 
 export function formatDictionarySource(source: string): string {
   if (source === "Zoega (1910)" || source === "zoega-1910") return "Zoëga (1910)";
+  if (source === "clark-hall-1916") return "Clark Hall (1916)";
   return source;
 }

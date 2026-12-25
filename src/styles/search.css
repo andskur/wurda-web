@@ -126,7 +126,13 @@
   color: var(--wurda-color-text-primary);
 }
 
-.old-norse-offer-card {
+.language-offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+}
+
+.language-offer-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -134,7 +140,7 @@
   flex-wrap: wrap;
 }
 
-.old-norse-offer-text {
+.language-offer-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -142,11 +148,11 @@
   color: var(--wurda-color-text-secondary);
 }
 
-.old-norse-offer-text strong {
+.language-offer-text strong {
   color: var(--wurda-color-text-primary);
 }
 
-.old-norse-offer-btn,
+.language-offer-btn,
 .search-other-lang-btn {
   min-height: 38px;
   padding: 0 16px;

@@ -11,6 +11,7 @@ import { useWurda } from "../context/WurdaContext";
 import {
   buildPairingOptions,
   isStavelessPairing,
+  isOptionalLanguage,
   languageForPairing,
   languageLabel,
   pairingDisplayLabel,
@@ -91,7 +92,7 @@ export function DraftView() {
     deleteDraft,
     restoreDraft,
   } = useDraft();
-  const { loadOldNorse, oldNorsePack } = useLanguage();
+  const { languagePacks, loadLanguage } = useLanguage();
 
   const pairing = activeDraft.pairing ?? PGMC_PAIRING;
   const draftLanguage = languageForPairing(pairing) ?? "gem-pro";
@@ -383,8 +384,12 @@ export function DraftView() {
 
   function handleScriptChange(nextPairing: string) {
     const nextLang = languageForPairing(nextPairing) ?? "gem-pro";
-    if (nextLang === "non" && !oldNorsePack.loaded && oldNorsePack.available) {
-      void loadOldNorse();
+    if (
+      isOptionalLanguage(nextLang) &&
+      languagePacks[nextLang].available &&
+      !languagePacks[nextLang].loaded
+    ) {
+      void loadLanguage(nextLang);
     }
     if (activeDraft.items.length > 0 && nextLang !== draftLanguage) {
       setFeedback(

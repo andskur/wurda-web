@@ -1,3 +1,5 @@
+import type { LanguageCode } from "./pairings";
+
 // Hand-picked entry IDs, group names, inscription signums, and try-chip queries.
 // Holds identifiers only. Glosses, runes, readings, and dates come from the open packs.
 
@@ -204,6 +206,123 @@ export const NON_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
   "non/dagr-1",
   "non/skip-1",
 ];
+
+// Checked against the Old English preview pack 2026.12.25-1.
+const ANG_SEARCH_TRY_CHIPS: readonly TryChip[] = [
+  { query: "wolf", label: "wolf", hint: "meaning" },
+  { query: "cyning", label: "cyning", hint: "headword" },
+  { query: "modor", label: "mōdor", hint: "without macron" },
+];
+
+const ANG_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+  {
+    name: "Family",
+    entryIds: [
+      "ang/faeder-1",
+      "ang/modor-1",
+      "ang/brothor-1",
+      "ang/sweostor-1",
+      "ang/sunu-1",
+      "ang/dohtor-1",
+    ],
+  },
+  {
+    name: "Animals",
+    entryIds: [
+      "ang/wulf-1",
+      "ang/bera-2",
+      "ang/hraefn-2",
+      "ang/earn-1",
+      "ang/hund-1",
+      "ang/hors-1",
+    ],
+  },
+  {
+    name: "Sky and weather",
+    entryIds: [
+      "ang/sunne-1",
+      "ang/mona-1",
+      "ang/steorra-1",
+      "ang/thunor-2",
+      "ang/snaw-1",
+      "ang/wind-1",
+    ],
+  },
+  {
+    name: "War",
+    entryIds: [
+      "ang/sweord-1",
+      "ang/gar-1",
+      "ang/scield-1",
+      "ang/helm-1",
+      "ang/here-1",
+      "ang/guth-1",
+    ],
+  },
+  {
+    name: "Body",
+    entryIds: [
+      "ang/hand-1",
+      "ang/fot-1",
+      "ang/heorte-1",
+      "ang/eage-1",
+      "ang/eare-1",
+      "ang/muth-1",
+    ],
+  },
+  {
+    name: "Time",
+    entryIds: [
+      "ang/daeg-1",
+      "ang/niht-1",
+      "ang/gear-1",
+      "ang/monath-1",
+      "ang/sumor-1",
+      "ang/winter-2",
+    ],
+  },
+];
+
+const ANG_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
+  "ang/hring-1",
+  "ang/land-1",
+  "ang/stan-1",
+  "ang/hand-1",
+  "ang/wind-1",
+  "ang/rand-1",
+];
+
+export interface FeaturedContent {
+  tryChips: readonly TryChip[];
+  meaningGroups: readonly MeaningGroup[];
+  runesWriteExampleId: string;
+  verseExampleEntryId: string;
+  verseEasyToRhymeIds: readonly string[];
+}
+
+export const FEATURED: Readonly<Record<LanguageCode, FeaturedContent>> = {
+  "gem-pro": {
+    tryChips: SEARCH_TRY_CHIPS,
+    meaningGroups: BY_MEANING_GROUPS,
+    runesWriteExampleId: RUNES_WRITE_EXAMPLE_ID,
+    verseExampleEntryId: VERSE_EXAMPLE_ENTRY_ID,
+    verseEasyToRhymeIds: VERSE_EASY_TO_RHYME_IDS,
+  },
+  non: {
+    tryChips: NON_SEARCH_TRY_CHIPS,
+    meaningGroups: NON_BY_MEANING_GROUPS,
+    runesWriteExampleId: NON_RUNES_WRITE_EXAMPLE_ID,
+    verseExampleEntryId: NON_VERSE_EXAMPLE_ENTRY_ID,
+    verseEasyToRhymeIds: NON_VERSE_EASY_TO_RHYME_IDS,
+  },
+  ang: {
+    tryChips: ANG_SEARCH_TRY_CHIPS,
+    meaningGroups: ANG_BY_MEANING_GROUPS,
+    runesWriteExampleId: "ang/cyning-1",
+    verseExampleEntryId: "ang/land-1",
+    verseEasyToRhymeIds: ANG_VERSE_EASY_TO_RHYME_IDS,
+  },
+};
 
 export function allFeaturedEntryIds(): string[] {
   const ids = new Set<string>();

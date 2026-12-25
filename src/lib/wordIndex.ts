@@ -94,8 +94,22 @@ export const NON_INDEX_LETTER_ORDER = [
   "-",
 ] as const;
 
+// Traditional dictionary order: æ after a, œ after o, þ after t. Long vowels go with short ones.
+export const ANG_INDEX_LETTER_ORDER = [
+  ...Array.from("aæbcdefghijklmnoœpqrstþuvwxyz"),
+  "-",
+] as const;
+
 const LETTER_RANK = new Map<string, number>(INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
 const NON_LETTER_RANK = new Map<string, number>(NON_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
+
+const ANG_LETTER_RANK = new Map<string, number>(ANG_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
+
+function rankMapFor(language?: string): Map<string, number> {
+  if (language === "non") return NON_LETTER_RANK;
+  if (language === "ang") return ANG_LETTER_RANK;
+  return LETTER_RANK;
+}
 
 /**
  * Maps a headword lemma to its index bucket letter ("a".."z", "þ", or "-" for suffixes).
@@ -103,6 +117,9 @@ const NON_LETTER_RANK = new Map<string, number>(NON_INDEX_LETTER_ORDER.map((ch, 
 export function indexLetterForLemma(lemma: string, language?: string): string {
   if (language === "non") {
     return nonIndexLetterForLemma(lemma);
+  }
+  if (language === "ang") {
+    return angIndexLetterForLemma(lemma);
   }
   const cleaned = lemma.trim().replace(/^\*+/, "");
   if (!cleaned || cleaned.startsWith("-")) {
@@ -144,9 +161,18 @@ export function nonIndexLetterForLemma(lemma: string): string {
   return base || "-";
 }
 
+/** Maps an Old English headword to its index letter: marks are left out, ð and ƿ are þ and w. */
+export function angIndexLetterForLemma(lemma: string): string {
+  const cleaned = lemma.trim().replace(/^\*+/, "");
+  const first = Array.from(cleaned.normalize("NFD"))[0]?.toLowerCase() ?? "";
+  if (first === "ð") return "þ";
+  if (first === "ƿ") return "w";
+  return ANG_LETTER_RANK.has(first) ? first : "-";
+}
+
 export function compareIndexLetters(a: string, b: string, language?: string): number {
-  const rankMap = language === "non" ? NON_LETTER_RANK : LETTER_RANK;
-  const fallbackLen = language === "non" ? NON_INDEX_LETTER_ORDER.length : INDEX_LETTER_ORDER.length;
+  const rankMap = rankMapFor(language);
+  const fallbackLen = rankMap.size;
   const ra = rankMap.get(a) ?? fallbackLen - 1;
   const rb = rankMap.get(b) ?? fallbackLen - 1;
   if (ra !== rb) return ra - rb;

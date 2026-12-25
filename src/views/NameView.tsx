@@ -9,6 +9,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import { normalizeLemmaForDisplay } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
+import { languageLabel } from "../lib/pairings";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/name.css";
 import type {
@@ -196,11 +197,11 @@ export function NameView() {
         </p>
       </header>
 
-      {languageChoice === "non" && (
+      {languageChoice !== "gem-pro" && (
         <div className="card" role="note" aria-label="Proto-Germanic only">
           <p className="name-muted">
-            The name builder currently covers Proto-Germanic names only. Old Norse name building is
-            not included.
+            The name builder currently covers Proto-Germanic names only. It does not build{" "}
+            {languageLabel(languageChoice)} names.
           </p>
         </div>
       )}

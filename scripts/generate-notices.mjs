@@ -336,7 +336,7 @@ function buildNoticesData(wurdaDir) {
         license: "CC BY-SA 4.0",
         licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
         notice:
-          "The Wurda Proto-Germanic and Old Norse lexicon packs are derived from English Wiktionary via kaikki.org (wiktextract), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
+          "The Wurda Proto-Germanic, Old Norse and Old English lexicon packs are derived from English Wiktionary via kaikki.org (wiktextract), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
       },
       {
         name: "A Concise Dictionary of Old Icelandic (Geir T. Zoëga, 1910)",
@@ -346,6 +346,15 @@ function buildNoticesData(wurdaDir) {
         licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
         notice:
           "Supplementary Old Norse glosses in the Old Norse lexicon pack are drawn from Geir T. Zoëga, A Concise Dictionary of Old Icelandic (Oxford: Clarendon Press, 1910), which is in the public domain.",
+      },
+      {
+        name: "A Concise Anglo-Saxon Dictionary (J. R. Clark Hall, second edition, 1916)",
+        provider: "Cambridge: University Press (1916), text from Project Gutenberg no. 31543",
+        url: "https://www.gutenberg.org/ebooks/31543",
+        license: "Public domain",
+        licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
+        notice:
+          "Words and glosses in the Old English lexicon pack are also drawn from J. R. Clark Hall, A Concise Anglo-Saxon Dictionary, second edition (Cambridge: University Press, 1916), which is in the public domain.",
       },
     ],
     fonts: {

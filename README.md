@@ -1,6 +1,6 @@
 # wurda-web
 
-Proto-Germanic and Old Norse dictionary web app running the Wurda engines as WebAssembly in a browser Web Worker against the signed `2026.10.01-3` Proto-Germanic lexicon release, the optional signed `2026.12.20-1` inscriptions pack, and (on demand) the Old Norse lexicon pack. No server, no API, no analytics, and no cookies.
+Proto-Germanic, Old Norse and Old English dictionary web app running the Wurda engines as WebAssembly in a browser Web Worker against the signed `2026.10.01-3` Proto-Germanic lexicon release, the optional signed `2026.12.20-1` inscriptions pack, and (on demand) the Old Norse and Old English lexicon packs. No server, no API, no analytics, and no cookies.
 
 Live site: **https://app.wurda.net** (published from `main` to GitHub Pages via GitHub Actions).
 
@@ -58,10 +58,11 @@ The production build injects a strict own-origin Content Security Policy `<meta>
 ## Discovery and Browse Views
 
 - **Old Norse (optional pack)**: defaults to Proto-Germanic so first-time visitors download nothing extra. Choosing **Old Norse**, accepting the search offer, or opening an `/entry/non%2F...` link loads the Old Norse pack (4,946,554 B preview pack `2026.12.24-1`, 30,761 entries) and caches it in the browser. Examples from a release build of `old-norse` with both packs: `non/ulfr-1` (`ulfr`, `ᚢᛚᚠᛦ`) links to `gem-pro/wulfaz-1` and back; `non/konungr-1` writes `ᚴᚢᚾᚢᚴᛦ` (long-branch), `ᚴᚢᚿᚢᚴᛧ` (short-twig), and `ᚴᚢᚿᚢᚴᛦ` (staveless, rendered with the bundled BabelStone Runic Staveless v3.002 font).
+- **Old English (optional pack)**: works the same way as Old Norse, with `/entry/ang%2F...` links. The preview pack `2026.12.25-1` is 6,930,725 B with 34,511 entries from English Wiktionary and J. R. Clark Hall's *A Concise Anglo-Saxon Dictionary* (1916). `ang/wulf-1` writes `ᚹᚢᛚᚠ` in the Anglo-Saxon futhorc. Senses that come from Clark Hall stand in their own section of the entry.
 - **Search**: before typing, shows a local-date word of the day from the attested entries (with its inscription, living descendants, and Rundata credit), six carved-in-runes words, six curated meaning groups, and Try chips (`wolf`, `hurną`, `gastimaz`). When Old Norse is selected, Try chips (`wolf`, `konungr`, `hǫnd`) and meaning groups use Old Norse entries. When a finished search returns no hits, the No results card shows up to five close words from shorter prefixes, search tips, and a link into the word index.
 - **Entry (no word open)**: loads `public/packs/word-index.json` lazily to browse all words with a side alphabet jump bar and counts, kind filters, and recently opened entries kept in this browser.
 - **Verse (no query)**: shows the Gallehus horn (`DR 12`) alliteration example with Rundata credit, a worked example for `hurną`, and six easy-to-rhyme starter words with computed counts.
-- **Metre (`/metre`)**: checks Proto-Germanic or Old Norse verse lines against the loaded metres (`Wurda.metre` and `Wurda.metres`), with cleared empty-state examples (Gallehus horn, Vǫluspá 3, Hávamál 77, Karlevi stanza), non-colour stave and rhyme markings, raw and resolved syllable counts, visible notes and assumptions, and **Check metre** links from both Draft and Inscription pages.
+- **Metre (`/metre`)**: checks Proto-Germanic, Old Norse or Old English verse lines against the loaded metres (`Wurda.metre` and `Wurda.metres`), with cleared empty-state examples (Gallehus horn, Beowulf 199, Vǫluspá 3, Hávamál 77, Karlevi stanza), non-colour stave and rhyme markings, raw and resolved syllable counts, visible notes and assumptions, and **Check metre** links from both Draft and Inscription pages.
 - **Runes (no query)**: shows a written example in the Write card and the 24 Elder Futhark runes in Kylver stone (`G 88`) order in the Read card. Clicking a rune appends it to the Read box. Names come only from pack entries whose gloss names the rune; `ᚢ`, `ᚲ`, and `ᛈ` show `no entry names it`.
 - **Licences (`/licences`)**: serves the full third-party notices for data sources, fonts, the web app, the Wurda engines, Rust crates compiled into WebAssembly, and bundled npm packages.
 

@@ -1,0 +1,61 @@
+# Fixture Old English (ang) build config for CI and offline E2E runs. The language settings are
+# those of config/ang.toml in wurda-lexicon-data.
+
+[source]
+name = "English Wiktionary via kaikki.org (wiktextract)"
+dump_date = "2026-10-01"
+extracted = "2026-10-30"
+wiktextract_commit = "19f9a30"
+extract = "ang-subset.jsonl.zst"
+extract_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+extract_content_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+
+[language.ang]
+pairings = ["ang.futhorc"]
+disambiguate_duplicate_keys = true
+skip_form_of = true
+dictionary_attested = true
+head_templates = ["ang-noun", "ang-proper noun", "ang-prop"]
+table_reader = "old-english"
+# Page titles leave out the length marks and the dots of ċ and ġ. The headword line has them.
+headword = "canonical"
+# 7,000 pages are only another spelling of a word: they find the word and are no entries.
+search_spellings = true
+head_gender = true
+plus_etymology_templates = true
+# Old English names the default spelling only; the futhorc has several signs for c, g and h.
+default_rune_keys_only = true
+
+# Letters in entry ids: ċ and ġ lose their dot like all marks, the rest follow the usual spelling
+# of Old English names in English.
+[language.ang.slug_replacements]
+"æ" = "ae"
+"œ" = "oe"
+"þ" = "th"
+"ð" = "th"
+"ƿ" = "w"
+
+# Marks and foreign letters that only matter for the rune spelling: a breve over a macron means
+# "long or short", and a few pages have a phonetic ɑ or the marks of a foreign name.
+[language.ang.spelling_replacements]
+"\u0306" = ""
+"\u0303" = ""
+"\uFE00" = ""
+"ɑ" = "a"
+"ä" = "æ"
+"ë" = "e"
+"á" = "ā"
+"é" = "ē"
+"í" = "ī"
+"ó" = "ō"
+"ú" = "ū"
+"ü" = "y"
+"ý" = "ȳ"
+
+[release]
+min_sdk = "0.1.0"
+# English Wiktionary and Clark Hall in one pack need more room than the 5 MB of other languages.
+max_pack_bytes = 7000000
+# Wiktionary tables lead, and every stored form is checked against them. The differences between
+# the regular endings of Morphology and the tables are listed in the build report.
+fail_on_unexplained_form_differences = false

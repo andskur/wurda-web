@@ -135,6 +135,7 @@ export function formatLetterHeading(letter: string): string {
   if (letter === "ð") return "Ð";
   if (letter === "æ") return "Æ";
   if (letter === "ø") return "Ø";
+  if (letter === "œ") return "Œ";
   if (letter === "ǫ") return "Ǫ";
   return letter.toUpperCase();
 }

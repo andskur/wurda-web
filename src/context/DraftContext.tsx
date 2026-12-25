@@ -24,6 +24,7 @@ import {
   languageForEntryId,
   languageForPairing,
   pairingForLanguage,
+  type LanguageCode,
   PGMC_PAIRING,
 } from "../lib/pairings";
 import {
@@ -35,7 +36,7 @@ import {
 
 export interface PendingDraftLanguageSwitch {
   currentPairing: string;
-  targetLanguage: "gem-pro" | "non";
+  targetLanguage: LanguageCode;
   targetPairing: string;
   entryId: string;
   form: string;

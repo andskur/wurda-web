@@ -11,14 +11,14 @@ function loadNonPackFile(): string {
   return meta.optionalPacks?.non?.file ?? "fixture-non.wpk";
 }
 
-test("language choice has two options, no duplicate dropdown, and switches cleanly to Old Norse", async ({
+test("language choice has three options, no duplicate dropdown, and switches cleanly to Old Norse", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
 
   const langBar = page.getByRole("region", { name: "Dictionary" });
-  await expect(langBar.getByRole("radio")).toHaveCount(2);
+  await expect(langBar.getByRole("radio")).toHaveCount(3);
   await expect(langBar.getByRole("radio", { name: /Proto-Germanic|PGmc/i })).toHaveAttribute(
     "aria-checked",
     "true",
@@ -57,15 +57,15 @@ test("language choice has two options, no duplicate dropdown, and switches clean
   await expect(results).toContainText("PGmc");
 });
 
-test("stored both language choice migrates to Proto-Germanic without errors or Old Norse download", async ({
+test("stored both language choice migrates to Proto-Germanic without errors or extra downloads", async ({
   page,
 }) => {
-  const nonRequests: string[] = [];
+  const optionalRequests: string[] = [];
   const errors: string[] = [];
   page.on("request", (req) => {
     const url = req.url();
-    if (/fixture-non\.wpk|preview-.*non.*\.wpk|word-index-non/i.test(url)) {
-      nonRequests.push(url);
+    if (/fixture-(non|ang)\.wpk|preview-.*(non|ang).*\.wpk|word-index-(non|ang)/i.test(url)) {
+      optionalRequests.push(url);
     }
   });
   page.on("pageerror", (err) => errors.push(err.message));
@@ -93,12 +93,12 @@ test("stored both language choice migrates to Proto-Germanic without errors or O
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
 
   const langBar = page.getByRole("region", { name: "Dictionary" });
-  await expect(langBar.getByRole("radio")).toHaveCount(2);
+  await expect(langBar.getByRole("radio")).toHaveCount(3);
   await expect(langBar.getByRole("radio", { name: /Proto-Germanic|PGmc/i })).toHaveAttribute(
     "aria-checked",
     "true",
   );
-  expect(nonRequests).toEqual([]);
+  expect(optionalRequests).toEqual([]);
   expect(errors).toEqual([]);
 });
 
