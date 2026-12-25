@@ -186,7 +186,7 @@ if (packMeta.optionalPacks && typeof packMeta.optionalPacks === "object") {
     };
     const companions = Object.entries(packMeta.optionalPacks)
       .filter(
-        ([, meta]) => meta?.file && meta.companionOf === lang && meta.kind !== "inscriptions",
+        ([, meta]) => meta?.file && meta.companionOf === lang,
       )
       .map(([code, meta]) => readOptional(code, meta));
     const built = buildPackIndex(readOptional(lang, optMeta), [], {

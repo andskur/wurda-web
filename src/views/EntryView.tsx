@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { CarvedOnSection } from "../components/CarvedOnSection";
 import { CopyButton } from "../components/CopyButton";
 import { DescendantsTree } from "../components/DescendantsTree";
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -60,7 +61,6 @@ function writeLastEntry(id: string): void {
   }
 }
 
-const ATTESTATIONS_SHOWN = 5;
 function SourceRef({ source }: { source: SourceInfo }) {
   const rawLabel = source.page ?? source.work ?? source.citation ?? source.inscription ?? source.kind;
   const locator = source.work === "pipping-1905" && source.locator ? `, ${source.locator}` : "";
@@ -144,7 +144,6 @@ export function EntryView() {
 
   const [depth, setDepth] = useState(2);
   const [lookup, setLookup] = useState("");
-  const [allAttestationsFor, setAllAttestationsFor] = useState<string | null>(null);
   const [entryState, setEntryState] = useState<EntryState | null>(null);
   const [etymState, setEtymState] = useState<EtymologyState | null>(null);
   const [variantState, setVariantState] = useState<VariantWriteState | null>(null);
@@ -232,12 +231,6 @@ export function EntryView() {
     ? (languageForEntryId(current.found.id) ?? current.found.language)
     : null;
   const textEvidence = current?.found?.text_evidence ?? null;
-  const attestations = current?.found?.attestations ?? [];
-  // Common Old Norse words stand on dozens of stones.
-  const canFoldAttestations = foundLang === "non" && attestations.length > ATTESTATIONS_SHOWN;
-  const allAttestations = foundId !== null && allAttestationsFor === foundId;
-  const shownAttestations =
-    canFoldAttestations && !allAttestations ? attestations.slice(0, ATTESTATIONS_SHOWN) : attestations;
   const activePairing =
     foundLang === "non" ? pairingForLanguage("non", yfVariant) : undefined;
   const baseRunes = current?.found?.runes ?? null;
@@ -487,6 +480,31 @@ export function EntryView() {
                   No runes: there is no sourced rule for how this spelling was carved.
                 </p>
               )}
+              {current.found.runic_spellings && current.found.runic_spellings.length > 0 && (
+                <p className="entry-runic-spellings">
+                  <span className="entry-runic-spellings-label">
+                    Runic spellings in Wiktionary:{" "}
+                  </span>
+                  {current.found.runic_spellings.map((sp, idx) => (
+                    <Fragment key={`${sp.runes}-${idx}`}>
+                      {idx > 0 && ", "}
+                      <span className="entry-runic-spelling-item">
+                        <span className="entry-runic-spelling-glyphs">{sp.runes}</span> (
+                        {sp.source.url && sp.source.url.startsWith("https://") ? (
+                          <a href={sp.source.url} target="_blank" rel="noreferrer">
+                            {sp.source.kind === "wiktionary" ? "Wiktionary" : formatDictionarySource(sp.source.page ?? sp.source.work ?? sp.source.kind)}
+                          </a>
+                        ) : (
+                          <span>
+                            {sp.source.kind === "wiktionary" ? "Wiktionary" : formatDictionarySource(sp.source.page ?? sp.source.work ?? sp.source.kind)}
+                          </span>
+                        )}
+                        )
+                      </span>
+                    </Fragment>
+                  ))}
+                </p>
+              )}
             </div>
 
             {baseRunes && (
@@ -561,11 +579,19 @@ export function EntryView() {
             )}
           </header>
 
-          {current.found.attestations && current.found.attestations.length > 0 && (
-            <section className="card attested-in-card" aria-label="Attested in">
+          {current.found.carved_on && current.found.carved_on.count > 0 ? (
+            <CarvedOnSection
+              entryId={current.found.id}
+              language={current.found.language}
+              summary={current.found.carved_on}
+            />
+          ) : (
+            current.found.attestations &&
+            current.found.attestations.length > 0 && (
+              <section className="card attested-in-card" aria-label="Attested in">
               <h2 className="section-heading">Attested in</h2>
               <div className="attestation-list">
-                {shownAttestations.map((att, idx) => {
+                {current.found.attestations.map((att, idx) => {
                   const place = formatCompactAttestationPlace(att.signum, att.find_place);
                   const metaParts = [att.object_type_en, place, formatDatingEn(att.dating)].filter(
                     Boolean,
@@ -642,19 +668,11 @@ export function EntryView() {
                   );
                 })}
               </div>
-              {canFoldAttestations && (
-                <button
-                  type="button"
-                  className="link-btn text-form-toggle"
-                  onClick={() => setAllAttestationsFor(allAttestations ? null : foundId)}
-                >
-                  {allAttestations
-                    ? "Show fewer inscriptions"
-                    : `Show all ${attestations.length} inscriptions`}
-                </button>
-              )}
-              <InscriptionAttribution sources={attestations.map((att) => att.source)} />
+              <InscriptionAttribution
+                sources={current.found.attestations.map((att) => att.source)}
+              />
             </section>
+            )
           )}
 
           <div className="entry-grid">

@@ -5,10 +5,25 @@ import type {
 } from "../wasm/pkg/web/types";
 
 const COUNTRY_NAMES: Record<string, string> = {
-  DK: "Denmark",
-  SE: "Sweden",
-  NO: "Norway",
+  BY: "Belarus",
   DE: "Germany",
+  DK: "Denmark",
+  EE: "Estonia",
+  FI: "Finland",
+  FO: "Faroe Islands",
+  GB: "United Kingdom",
+  GL: "Greenland",
+  IE: "Ireland",
+  IM: "Isle of Man",
+  IS: "Iceland",
+  LV: "Latvia",
+  NL: "Netherlands",
+  NO: "Norway",
+  PL: "Poland",
+  RU: "Russia",
+  SE: "Sweden",
+  TR: "Turkey",
+  UA: "Ukraine",
 };
 
 const SWEDISH_PROVINCES: Record<string, string> = {
@@ -16,6 +31,7 @@ const SWEDISH_PROVINCES: Record<string, string> = {
   D: "Dalarna",
   Ds: "Dalsland",
   G: "Gotland",
+  Gs: "Gästrikland",
   Hr: "Härjedalen",
   Hs: "Hälsingland",
   J: "Jämtland",
@@ -27,6 +43,7 @@ const SWEDISH_PROVINCES: Record<string, string> = {
   U: "Uppland",
   Vg: "Västergötland",
   Vr: "Värmland",
+  Vs: "Västmanland",
   Ån: "Ångermanland",
   Ög: "Östergötland",
   Öl: "Öland",
@@ -34,6 +51,49 @@ const SWEDISH_PROVINCES: Record<string, string> = {
 
 export function countryName(code: string): string {
   return COUNTRY_NAMES[code] ?? code;
+}
+
+export function extractCountryCodeFromFindPlace(findPlace: string | null): string | null {
+  if (!findPlace) return null;
+  const parts = findPlace.split(",").map((t) => t.trim()).filter(Boolean);
+  if (parts.length === 0) return null;
+  const last = parts[parts.length - 1];
+  return /^[A-Z]{2}$/.test(last) ? last : null;
+}
+
+export function matchesAttestationFilter(
+  att: { inscription_id?: string; signum: string; find_place: string | null },
+  country: string,
+  regionQuery: string,
+  engineMatchedIds?: ReadonlySet<string>,
+): boolean {
+  const code = extractCountryCodeFromFindPlace(att.find_place);
+  if (country && code !== country) {
+    return false;
+  }
+  const needle = regionQuery.trim().toLowerCase();
+  if (!needle) {
+    return true;
+  }
+  if (att.inscription_id && engineMatchedIds?.has(att.inscription_id)) {
+    return true;
+  }
+  const candidates: string[] = [];
+  if (att.find_place) {
+    candidates.push(att.find_place.toLowerCase());
+  }
+  const prov = swedishProvinceFromSignum(att.signum);
+  if (prov) {
+    candidates.push(prov.toLowerCase());
+  }
+  if (code) {
+    candidates.push(countryName(code).toLowerCase());
+  }
+  const needles = [needle];
+  if (needle.includes("jutland")) {
+    needles.push(needle.replaceAll("jutland", "jylland"));
+  }
+  return candidates.some((c) => needles.some((n) => c.includes(n)));
 }
 
 export function swedishProvinceFromSignum(signum: string): string | null {
@@ -176,6 +236,7 @@ function formatDatingRemainder(rest: string): string {
     )
     .replaceAll("oviss datering", "uncertain dating")
     .replaceAll("osäker datering", "uncertain dating")
+    .replaceAll("efter-Jelling", "after Jelling")
     .replaceAll("ej äldre än", "not older than")
     .replaceAll("något yngre än", "slightly younger than")
     .replaceAll("s 400-t - b 500-t", "late 400s\u2013early 500s")

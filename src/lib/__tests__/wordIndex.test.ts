@@ -210,12 +210,16 @@ describe("indexLetterForLemma", () => {
       ["ǫl", "ǫ"],
       ["öx", "ǫ"],
       ["-ligr", "-"],
+      ["ᚢᛁᚦᛒᛁᛅᚱᚾ", "runes"],
+      ["-ᚱ", "runes"],
+      ["ꝥ", "runes"],
+      ["ꝧ", "runes"],
     ];
     for (const [input, expected] of cases) {
       expect(walkNonIndexLetter(input)).toBe(expected);
       expect(nonIndexLetterForLemma(input)).toBe(expected);
     }
-    expect(NON_INDEX_LETTER_ORDER.slice(-5)).toEqual(["þ", "æ", "ø", "ǫ", "-"]);
+    expect(NON_INDEX_LETTER_ORDER.slice(-6)).toEqual(["þ", "æ", "ø", "ǫ", "-", "runes"]);
 
     const sorted = sortWordIndexEntries(
       [

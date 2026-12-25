@@ -80,20 +80,20 @@ test("carved words from Gotland stand on the entry and lead to the inscription",
 }) => {
   await page.goto("/entry/non%2Fsteinn-1");
   const card = page.getByRole("region", { name: "On Gotland" });
-  await expect(card.locator(".regional-carved")).toContainText("8 inscriptions", {
+  await expect(card.locator(".regional-carved")).toContainText("6 inscriptions", {
     timeout: 20_000,
   });
 
-  // Many stones carry this word, so the list is folded.
-  const attested = page.getByRole("region", { name: "Attested in" });
-  await expect(attested.locator(".attestation-card")).toHaveCount(5);
-  await attested.getByRole("button", { name: "Show all 8 inscriptions" }).click();
-  await expect(attested.locator(".attestation-card")).toHaveCount(8);
-  await expect(attested).toContainText("Scandinavian Runic-text Database");
+  // The whole-corpus list counts them together with the Viking Age ones.
+  const carved = page.getByRole("region", { name: "Carved on" });
+  await expect(carved).toContainText("8 inscriptions");
+  await carved.getByRole("button", { name: "Browse and filter" }).click();
+  await expect(carved.locator(".attestation-card")).toHaveCount(8, { timeout: 15_000 });
+  await expect(carved).toContainText("Scandinavian Runic-text Database");
 
   await card.getByRole("link", { name: "stain", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("stain");
-  await expect(page.getByRole("region", { name: "Attested in" })).toContainText("G 1");
+  await expect(page.getByRole("region", { name: "Carved on" })).toContainText("G 1");
 });
 
 test("a medieval inscription opens from its address and says why it has no runes", async ({
@@ -116,7 +116,7 @@ test("the inscriptions of Old Norse can be browsed by period", async ({ page }) 
   await page.goto("/inscriptions");
   await page.getByRole("button", { name: "Gotland (Middle Ages)" }).click({ timeout: 20_000 });
   await expect(page.locator(".inscriptions-row")).toHaveCount(6);
-  await page.getByRole("button", { name: "Viking Age Scandinavia" }).click();
+  await page.getByRole("button", { name: "Viking Age", exact: true }).click();
   await expect(page.locator(".inscriptions-row")).toHaveCount(3);
 });
 

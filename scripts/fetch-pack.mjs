@@ -10,9 +10,9 @@
 // unsigned preview `.wpk` under `optionalPacks.non` (accepted only when built
 // with `WURDA_FIXTURE_BUILD=1`). `--ogt-pack <path>` or
 // `WURDA_OGT_PREVIEW_PACK=<path>` attaches the words from Gotland (Old Gutnish)
-// beside it in the same way. `--viking-finds-pack <path>`
-// (`WURDA_VIKING_FINDS_PREVIEW_PACK`) and `--gotland-finds-pack <path>`
-// (`WURDA_GOTLAND_FINDS_PREVIEW_PACK`) attach the Viking Age inscriptions and
+// beside it in the same way. `--viking-pack <path>`
+// (`WURDA_VIKING_PREVIEW_PACK`) and `--gotland-pack <path>`
+// (`WURDA_GOTLAND_PREVIEW_PACK`) attach the Viking Age inscriptions and
 // Gotland's medieval ones, which are also downloaded only with Old Norse.
 
 import fs from "node:fs";
@@ -39,8 +39,8 @@ const decoder = new TextDecoder("utf-8", { fatal: true });
 const PREVIEW_FLAGS = {
   "--non-pack": "WURDA_NON_PREVIEW_PACK",
   "--ogt-pack": "WURDA_OGT_PREVIEW_PACK",
-  "--viking-finds-pack": "WURDA_VIKING_FINDS_PREVIEW_PACK",
-  "--gotland-finds-pack": "WURDA_GOTLAND_FINDS_PREVIEW_PACK",
+  "--viking-pack": "WURDA_VIKING_PREVIEW_PACK",
+  "--gotland-pack": "WURDA_GOTLAND_PREVIEW_PACK",
 };
 
 /** Paths of preview packs by flag, from the command line or the environment. */
@@ -201,19 +201,17 @@ const optionalLanguages = [
   },
   {
     language: "viking-age",
-    label: "Viking Age inscriptions",
-    companionOf: "non",
+    label: "Viking Age Scandinavia",
     kind: "inscriptions",
     release: config.vikingInscriptionsRelease,
-    preview: previewPaths["--viking-finds-pack"],
+    preview: previewPaths["--viking-pack"],
   },
   {
     language: "gotland-medieval",
-    label: "Medieval inscriptions from Gotland",
-    companionOf: "non",
+    label: "Gotland (Middle Ages)",
     kind: "inscriptions",
     release: config.gotlandInscriptionsRelease,
-    preview: previewPaths["--gotland-finds-pack"],
+    preview: previewPaths["--gotland-pack"],
   },
 ];
 for (const opt of optionalLanguages) {
@@ -240,22 +238,41 @@ const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) 
 }));
 
 const optionalPacks = {};
-for (const { language, label, companionOf, kind, signed, preview } of optionalLanguages) {
-  const companion = { ...(companionOf ? { companionOf } : {}), ...(kind ? { kind } : {}) };
+/** Adds a pack to pack-meta.json. Inscriptions are listed under Old Norse and load with it. */
+function addOptionalPack({ language, label, companionOf, kind }, meta, entryCount) {
+  if (kind !== "inscriptions") {
+    optionalPacks[language] = {
+      language,
+      ...(companionOf ? { companionOf } : {}),
+      ...meta,
+      entryCount,
+    };
+    return;
+  }
+  if (!optionalPacks.non) {
+    console.error(`Cannot attach the ${label} inscriptions without an Old Norse lexicon pack (--non-pack).`);
+    process.exit(1);
+  }
+  (optionalPacks.non.inscriptionsPacks ??= []).push({ corpus: language, label, ...meta });
+}
+
+for (const opt of optionalLanguages) {
+  const { language, label, kind, signed, preview } = opt;
   if (signed) {
     saveReleaseAssets(outDir, signed);
     const inspected = inspectOptionalPack(signed.bytes, label, kind);
-    optionalPacks[language] = {
-      language,
-      ...companion,
-      file: signed.file,
-      packSig: signed.packSigFile,
-      manifest: signed.manifestFile,
-      manifestSig: signed.manifestSigFile,
-      version: signed.verification.data_version,
-      size: signed.bytes.byteLength,
-      entryCount: inspected.entryCount,
-    };
+    addOptionalPack(
+      opt,
+      {
+        file: signed.file,
+        packSig: signed.packSigFile,
+        manifest: signed.manifestFile,
+        manifestSig: signed.manifestSigFile,
+        version: signed.verification.data_version,
+        size: signed.bytes.byteLength,
+      },
+      inspected.entryCount,
+    );
   } else if (preview) {
     const absPath = path.resolve(rootDir, preview);
     if (!fs.existsSync(absPath)) {
@@ -274,14 +291,11 @@ for (const { language, label, companionOf, kind, signed, preview } of optionalLa
       ? path.basename(absPath)
       : `preview-${path.basename(absPath)}`;
     writeAtomic(path.join(outDir, destName), bytes);
-    optionalPacks[language] = {
-      language,
-      ...companion,
-      file: destName,
-      version: inspected.version,
-      size: bytes.byteLength,
-      entryCount: inspected.entryCount,
-    };
+    addOptionalPack(
+      opt,
+      { file: destName, version: inspected.version, size: bytes.byteLength },
+      inspected.entryCount,
+    );
     console.log(
       `Attached UNSIGNED ${label} preview pack ${destName} (${inspected.version}, ${inspected.entryCount} entries, ${bytes.byteLength} bytes). Only WURDA_FIXTURE_BUILD=1 will open it.`,
     );

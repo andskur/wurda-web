@@ -63,6 +63,13 @@ function validateDeployPacks(fixtureBuild: boolean): void {
         manifest?: string;
         manifestSig?: string;
         wordIndex?: string;
+        inscriptionsPacks?: Array<{
+          corpus?: string;
+          file?: string;
+          packSig?: string;
+          manifest?: string;
+          manifestSig?: string;
+        }>;
       }
     >;
   };
@@ -148,6 +155,25 @@ function validateDeployPacks(fixtureBuild: boolean): void {
   }
   if (/fixture|preview/i.test(nonMeta.wordIndex)) {
     throw new Error(`Deploy build refuses non-release Old Norse word index "${nonMeta.wordIndex}".`);
+  }
+  for (const ins of nonMeta.inscriptionsPacks ?? []) {
+    if (!ins.file || !ins.packSig || !ins.manifest || !ins.manifestSig) {
+      throw new Error(
+        `Deploy build requires signed assets (file, packSig, manifest, manifestSig) for Old Norse inscriptions pack "${ins.corpus ?? ins.file ?? "unknown"}".`,
+      );
+    }
+    if (/fixture|preview/i.test(ins.file)) {
+      throw new Error(
+        `Deploy build refuses non-release Old Norse inscriptions pack "${ins.file}".`,
+      );
+    }
+    for (const name of [ins.file, ins.packSig, ins.manifest, ins.manifestSig]) {
+      if (!fs.existsSync(path.join(packsDir, name))) {
+        throw new Error(
+          `Deploy build is missing required Old Norse inscriptions pack asset: public/packs/${name}`,
+        );
+      }
+    }
   }
 }
 

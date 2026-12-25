@@ -99,6 +99,7 @@ export const NON_INDEX_LETTER_ORDER = [
   "ø",
   "ǫ",
   "-",
+  "runes",
 ] as const;
 
 const LETTER_RANK = new Map<string, number>(INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
@@ -134,12 +135,30 @@ export function indexLetterForLemma(lemma: string, language?: string): string {
   return base || "-";
 }
 
+const RUNIC_RE = /[\u{16A0}-\u{16FF}]/u;
+
+/**
+ * Returns true when an Old Norse lemma belongs in the trailing "Runes and signs"
+ * group (contains any Unicode Runic code point U+16A0..=U+16FF or starts with the
+ * scribal abbreviation signs ꝥ / ꝧ).
+ */
+export function isRuneOrSignLemma(lemma: string): boolean {
+  const trimmed = lemma.trim().replace(/^\*+/, "");
+  if (!trimmed) return false;
+  if (RUNIC_RE.test(trimmed)) return true;
+  const first = Array.from(trimmed)[0];
+  return first === "ꝥ" || first === "ꝧ";
+}
+
 /**
  * Maps an Old Norse headword lemma to its index bucket letter in traditional
- * Old Norse order: a, á, b, c, d, ð, e, é, f, ..., þ, æ, ø, ǫ, -.
+ * Old Norse order: a, á, b, c, d, ð, e, é, f, ..., þ, æ, ø, ǫ, -, runes.
  */
 export function nonIndexLetterForLemma(lemma: string): string {
   const trimmed = lemma.trim().replace(/^\*+/, "");
+  if (isRuneOrSignLemma(trimmed)) {
+    return "runes";
+  }
   if (!trimmed || trimmed.startsWith("-")) {
     return "-";
   }

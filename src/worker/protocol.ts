@@ -3,6 +3,7 @@ import type {
   AlliterateResult,
   AnalyseRequest,
   AnalyseResult,
+  AttestsRequest,
   AttestsResult,
   CompareRequest,
   CompareResult,
@@ -49,12 +50,9 @@ export interface InscriptionsPackMeta {
 }
 
 export interface OptionalPackMeta {
-  /** Language of a dictionary pack, or the corpus of an inscriptions pack. */
   language: string;
-  /** Set on a pack that is loaded together with another optional pack. */
+  /** Set on a dictionary that is loaded together with another optional one. */
   companionOf?: string;
-  /** What the pack holds. A pack without it holds dictionary words. */
-  kind?: "lexicon" | "inscriptions";
   file: string;
   packSig?: string;
   manifest?: string;
@@ -63,6 +61,7 @@ export interface OptionalPackMeta {
   version?: string;
   size?: number;
   entryCount?: number;
+  inscriptionsPacks?: InscriptionsPackMeta[];
 }
 
 export interface PackMeta {
@@ -115,6 +114,7 @@ export interface LanguageReadyPayload {
   openMs: number;
   verifyMs: number | null;
   verification: VerifyReleaseResult | null;
+  inscriptionsWarning?: string | null;
   info: InfoResult;
 }
 
@@ -128,7 +128,7 @@ export interface WorkerMethodMap {
   etymology: { arg: EtymologyRequest; env: Envelope<EtymologyResult, "etymology"> };
   paradigm: { arg: ParadigmRequest | string; env: Envelope<ParadigmResult, "forms"> };
   analyse: { arg: AnalyseRequest; env: Envelope<AnalyseResult, "analyse"> };
-  attestations: { arg: string; env: Envelope<AttestsResult, "attests"> };
+  attestations: { arg: AttestsRequest | string; env: Envelope<AttestsResult, "attests"> };
   inscription: { arg: string; env: Envelope<InscriptionResult, "inscription"> };
   inscriptions: { arg: undefined; env: Envelope<InscriptionsListResult, "inscriptions"> };
   buildName: { arg: { first: string; second: string; female?: boolean }; env: Envelope<NameResult, "name"> };

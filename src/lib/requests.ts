@@ -1,6 +1,7 @@
 import type {
   AlliterateRequest,
   AnalyseRequest,
+  AttestsRequest,
   CompareRequest,
   Direction,
   EntryRequest,
@@ -67,6 +68,26 @@ export function buildAnalyseRequest(input: { form: string; language?: string | n
   const req: AnalyseRequest = { form: input.form.trim() };
   const lang = cleanOpt(input.language);
   if (lang) req.language = lang;
+  return req;
+}
+
+export function buildAttestsRequest(input: {
+  idOrLemma: string;
+  language?: string | null;
+  country?: string | null;
+  region?: string | null;
+  limit?: number;
+  offset?: number;
+}): AttestsRequest {
+  const req: AttestsRequest = { id_or_lemma: input.idOrLemma.trim() };
+  const lang = cleanOpt(input.language);
+  if (lang) req.language = lang;
+  const country = cleanOpt(input.country);
+  if (country) req.country = country;
+  const region = cleanOpt(input.region);
+  if (region) req.region = region;
+  if (input.limit !== undefined) req.limit = input.limit;
+  if (input.offset !== undefined) req.offset = input.offset;
   return req;
 }
 

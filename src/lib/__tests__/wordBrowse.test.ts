@@ -6,6 +6,8 @@ import {
   countByWordKind,
   formatLetterHeading,
   groupEntriesByLetter,
+  letterAriaLabel,
+  letterHeadingId,
   parseWordKind,
 } from "../wordBrowse";
 import type { WordIndexEntry } from "../wordIndex";
@@ -69,8 +71,10 @@ describe("wordBrowse", () => {
     expect(formatLetterHeading("a")).toBe("A");
   });
 
-  it("orders Old Norse browse buckets with á, ð, þ, æ, ø, ǫ, and suffixes", () => {
+  it("orders Old Norse browse buckets with á, ð, þ, æ, ø, ǫ, suffixes, and Runes and signs", () => {
     const nonEntries: WordIndexEntry[] = [
+      { id: "non/entry-9", lemma: "ᚢᛁᚦᛒᛁᛅᚱᚾ", pos: "propn", class: null, gloss: "a male given name", attested: false },
+      { id: "non/entry-31", lemma: "ꝥ", pos: "pron", class: null, gloss: "abbreviation of þat", attested: false },
       { id: "non/ol-1", lemma: "ǫl", pos: "noun", class: null, gloss: "ale", attested: true },
       { id: "non/ox-1", lemma: "øx", pos: "noun", class: null, gloss: "axe", attested: true },
       { id: "non/aevi-1", lemma: "ævi", pos: "noun", class: null, gloss: "lifetime", attested: true },
@@ -90,7 +94,13 @@ describe("wordBrowse", () => {
       "ø",
       "ǫ",
       "-",
+      "runes",
     ]);
+    expect(grouped.letterCounts.get("runes")).toBe(2);
+    expect(formatLetterHeading("runes")).toBe("Runes and signs");
+    expect(letterHeadingId("runes")).toBe("word-letter-runes");
+    expect(letterAriaLabel("runes", 8)).toBe("Runes and signs, 8 words");
+    expect(letterAriaLabel("runes", 1)).toBe("Runes and signs, 1 word");
   });
 
   it("filters entries by folded lemma or gloss while keeping 0-count letters disabled", () => {

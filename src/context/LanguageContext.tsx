@@ -104,7 +104,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     available: Boolean(nonMeta?.file) || nonLoaded,
     sizeBytes:
       typeof nonMeta?.size === "number"
-        ? nonMeta.size + companionMetas.reduce((sum, m) => sum + (m.size ?? 0), 0)
+        ? [...companionMetas, ...(nonMeta.inscriptionsPacks ?? [])].reduce(
+            (sum, m) => sum + (m.size ?? 0),
+            nonMeta.size,
+          )
         : null,
     entryCount: typeof nonMeta?.entryCount === "number" ? nonMeta.entryCount : null,
     loaded: nonLoaded,

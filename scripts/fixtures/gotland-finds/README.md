@@ -1,6 +1,6 @@
 # Gotland Inscriptions Fixture
 
-Nine records from `wurda-inscriptions`: three Viking Age inscriptions (`inscriptions-viking/`) and six medieval ones from Gotland (`inscriptions-gotland/`). Only the links to *steinn* are kept, because the Old Norse fixture pack holds few other words.
+Six medieval inscriptions from Gotland, from `wurda-inscriptions`. Only the links to *steinn* are kept, because the Old Norse fixture pack holds few other words.
 
 - Source: Scandinavian Runic-text Database (Rundata 3.1), Uppsala University
 - Licence: [Open Data Commons Open Database License (ODbL) v1.0](https://opendatacommons.org/licenses/odbl/1-0/), individual contents under the [Database Contents License (DbCL) v1.0](https://opendatacommons.org/licenses/dbcl/1-0/)

@@ -17,17 +17,15 @@ import type { InscriptionsListResult, InscriptionSummary } from "../wasm/pkg/web
 
 type SortMode = "signature" | "dating";
 
-const ALL_CORPORA = "all";
-/** Rows added to the table at a time. */
-const ROWS_STEP = 300;
-
-/** Tabs in this order. Other corpora follow with the name from their pack. */
+/** Tabs in this order. Other collections follow with the name from their pack. */
 const CORPUS_LABELS = new Map([
-  ["scandinavia", "Scandinavia"],
-  ["viking-age", "Viking Age Scandinavia"],
+  ["scandinavia", "Scandinavia (Proto-Norse)"],
+  ["viking-age", "Viking Age"],
   ["gotland-medieval", "Gotland (Middle Ages)"],
   ["continental", "Germany and neighbours"],
 ]);
+
+const PAGE_SIZE = 50;
 
 const NATURAL_COLLATOR = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
@@ -58,23 +56,27 @@ function formatRowPlace(ins: InscriptionSummary): string {
 export function InscriptionsView() {
   usePageTitle(formatPageTitle("Inscriptions"));
   const { status, client, meta, retry } = useWurda();
-  const { oldNorsePack } = useLanguage();
+  const { oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
   const hasPack =
     (meta?.info.inscriptions_packs?.length ?? 0) > 0 || Boolean(meta?.info.inscriptions_pack);
+  const hasVikingAvailable =
+    !oldNorsePack.loaded &&
+    Boolean(meta?.packMeta.optionalPacks?.non?.inscriptionsPacks?.length);
 
   const [data, setData] = useState<InscriptionsListResult | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
 
-  const [corpus, setCorpus] = useState(ALL_CORPORA);
+  const [corpus, setCorpus] = useState("all");
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("");
   const [objectType, setObjectType] = useState("");
   const [sort, setSort] = useState<SortMode>("signature");
   const [onlyAttesting, setOnlyAttesting] = useState(false);
-
-  const [rowLimit, setRowLimit] = useState(ROWS_STEP);
+  const [page, setPage] = useState(0);
 
   const loading = status === "ready" && hasPack && !data && !error;
+  const loadedPackCount =
+    meta?.info.inscriptions_packs?.length ?? (meta?.info.inscriptions_pack ? 1 : 0);
 
   useEffect(() => {
     if (status !== "ready" || !client || !hasPack) return;
@@ -100,7 +102,7 @@ export function InscriptionsView() {
     return () => {
       active = false;
     };
-  }, [status, client, hasPack, oldNorsePack.loaded]);
+  }, [status, client, hasPack, loadedPackCount]);
 
   const availableCorpora = useMemo(() => {
     if (!data) return [];
@@ -116,9 +118,11 @@ export function InscriptionsView() {
 
   const corpusScoped = useMemo(() => {
     if (!data) return [];
-    if (corpus === ALL_CORPORA || availableCorpora.length <= 1) return data.inscriptions;
+    if (corpus === "all" || availableCorpora.length <= 1) return data.inscriptions;
     return data.inscriptions.filter((ins) => recordCorpus(ins) === corpus);
   }, [data, corpus, availableCorpora.length]);
+
+  const hasMedieval = availableCorpora.some(([id]) => id === "gotland-medieval");
 
   const countries = useMemo(() => {
     const codes = new Set<string>();
@@ -186,7 +190,7 @@ export function InscriptionsView() {
         <header className="inscriptions-header">
           <h1 className="inscriptions-title">Inscriptions</h1>
           <p className="inscriptions-sub">
-            Browse runic inscriptions from Scandinavia, Germany, and neighbouring regions.
+            Browse early runic inscriptions from Scandinavia, Germany, and neighbouring regions.
           </p>
         </header>
         <section className="card" aria-label="Inscriptions pack not loaded">
@@ -216,9 +220,30 @@ export function InscriptionsView() {
       <header className="inscriptions-header">
         <h1 className="inscriptions-title">Inscriptions</h1>
         <p className="inscriptions-sub">
-          Browse runic inscriptions from Scandinavia, Germany, and neighbouring regions.
+          Browse {hasMedieval ? "early, Viking Age, and medieval" : "early and Viking Age"} runic
+          inscriptions from Scandinavia, Germany, and neighbouring regions.
         </p>
       </header>
+
+      {hasVikingAvailable && (
+        <section className="card inscriptions-viking-prompt" aria-label="Viking Age stones">
+          <div className="inscriptions-viking-prompt-row">
+            <p className="inscriptions-empty-copy">
+              Viking Age inscriptions download together with the Old Norse dictionary.
+            </p>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={oldNorseState.status === "loading"}
+              onClick={() => void loadOldNorse()}
+            >
+              {oldNorseState.status === "loading"
+                ? "Loading Old Norse..."
+                : "Load Old Norse and Viking Age stones"}
+            </button>
+          </div>
+        </section>
+      )}
 
       {error && error.code !== "not_available" && (
         <ErrorBanner code={error.code} message={error.message} />
@@ -227,23 +252,24 @@ export function InscriptionsView() {
       <section className="card inscriptions-controls" aria-label="Filter inscriptions">
         {availableCorpora.length > 1 && (
           <div className="inscriptions-corpus-tabs" role="group" aria-label="Region">
-            {[[ALL_CORPORA, "All"], ...availableCorpora].map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className={
-                  corpus === value
-                    ? "inscriptions-corpus-btn active"
-                    : "inscriptions-corpus-btn"
-                }
-                aria-pressed={corpus === value}
-                onClick={() => {
-                  setCorpus(value);
-                  setCountry("");
-                }}
-              >
-                {label}
-              </button>
+            {[["all", "All"], ...availableCorpora].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={
+                    corpus === value
+                      ? "inscriptions-corpus-btn active"
+                      : "inscriptions-corpus-btn"
+                  }
+                  aria-pressed={corpus === value}
+                  onClick={() => {
+                    setCorpus(value);
+                    setCountry("");
+                    setPage(0);
+                  }}
+                >
+                  {label}
+                </button>
             ))}
           </div>
         )}
@@ -256,7 +282,10 @@ export function InscriptionsView() {
               className="inscriptions-input"
               placeholder="Signature, find place, title, or word in reading..."
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(0);
+              }}
             />
           </label>
 
@@ -266,7 +295,10 @@ export function InscriptionsView() {
               <select
                 className="inscriptions-select"
                 value={country}
-                onChange={(e) => setCountry(e.target.value)}
+                onChange={(e) => {
+                  setCountry(e.target.value);
+                  setPage(0);
+                }}
               >
                 <option value="">All countries</option>
                 {countries.map((code) => (
@@ -283,7 +315,10 @@ export function InscriptionsView() {
             <select
               className="inscriptions-select"
               value={objectType}
-              onChange={(e) => setObjectType(e.target.value)}
+              onChange={(e) => {
+                setObjectType(e.target.value);
+                setPage(0);
+              }}
             >
               <option value="">All objects</option>
               {objectTypes.map((t) => (
@@ -312,7 +347,10 @@ export function InscriptionsView() {
             <input
               type="checkbox"
               checked={onlyAttesting}
-              onChange={(e) => setOnlyAttesting(e.target.checked)}
+              onChange={(e) => {
+                setOnlyAttesting(e.target.checked);
+                setPage(0);
+              }}
             />
             <span>Only those that attest a word</span>
           </label>
@@ -349,7 +387,7 @@ export function InscriptionsView() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.slice(0, rowLimit).map((ins) => (
+                {filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((ins) => (
                   <tr key={ins.id} className="inscriptions-row">
                     <td>
                       <Link to={inscriptionHref(ins.id)} className="inscription-row-signum">
@@ -358,9 +396,17 @@ export function InscriptionsView() {
                       {ins.title_en && <div className="inscription-row-title">{ins.title_en}</div>}
                     </td>
                     <td>{formatRowPlace(ins)}</td>
-                    <td>{ins.object_type_en ?? "—"}</td>
+                    <td>{ins.object_type_en ?? "-"}</td>
                     <td>{formatDatingEn(ins.dating.text)}</td>
-                    <td className="runes inscription-row-runes">{ins.runes ?? "—"}</td>
+                    <td
+                      className={
+                        ins.rune_variant?.includes("staveless")
+                          ? "runes runes-staveless inscription-row-runes"
+                          : "runes inscription-row-runes"
+                      }
+                    >
+                      {ins.runes ?? "-"}
+                    </td>
                     <td className="inscription-row-count">{ins.attests_count}</td>
                   </tr>
                 ))}
@@ -368,14 +414,29 @@ export function InscriptionsView() {
             </table>
           </div>
         )}
-        {data && filtered.length > rowLimit && (
-          <button
-            type="button"
-            className="link-btn text-form-toggle"
-            onClick={() => setRowLimit((prev) => prev + ROWS_STEP)}
-          >
-            Show {Math.min(ROWS_STEP, filtered.length - rowLimit)} more of {filtered.length}
-          </button>
+
+        {data && filtered.length > PAGE_SIZE && (
+          <div className="carved-pagination">
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={page === 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+            >
+              Previous
+            </button>
+            <span className="inscriptions-count">
+              Page {page + 1} of {Math.ceil(filtered.length / PAGE_SIZE)}
+            </span>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={(page + 1) * PAGE_SIZE >= filtered.length}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+            </button>
+          </div>
         )}
 
         {data && <InscriptionAttribution sources={visibleSources} />}
