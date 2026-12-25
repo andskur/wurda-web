@@ -7,8 +7,6 @@ import { expect, test } from "@playwright/test";
 import { buildParadigmView } from "../src/lib/paradigmGrid";
 import type { Envelope, InfoResult, ParadigmForm, ParadigmResult, SearchResult } from "../src/wasm/pkg/web/types";
 
-const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
-
 interface NodeWurdaInstance {
   info(): Envelope<InfoResult, "info">;
   search(req: { query: string; mode: "headword"; limit: number }): Envelope<SearchResult, "search">;
@@ -29,9 +27,7 @@ function loadPackMeta(): { file: string } {
 
 test("every form in every pack entry appears exactly once across tables and leftover", () => {
   test.setTimeout(120_000);
-  const packFile = FULL_PACK
-    ? "wurda-lexicon-gem-pro-2026.10.01-2.wpk"
-    : loadPackMeta().file;
+  const packFile = loadPackMeta().file;
   const packPath = path.resolve(process.cwd(), "public/packs", packFile);
   expect(fs.existsSync(packPath), `Missing pack at ${packPath}`).toBe(true);
 

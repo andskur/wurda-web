@@ -26,6 +26,7 @@ interface NodeWurdaInstance {
 interface NodeWurdaModule {
   Wurda: {
     withInscriptions(packs: Uint8Array[], inscriptionsPack: Uint8Array): NodeWurdaInstance;
+    withInscriptionsPacks(packs: Uint8Array[], inscriptionsPacks: Uint8Array[]): NodeWurdaInstance;
   };
 }
 
@@ -159,11 +160,44 @@ test("Word of the day pool lists only living Germanic descendants in the full pa
   }
 });
 
-test("Word of the day on 2026-12-22 (talgijaną) excludes Proto-Norse from Living descendants", async ({
+test("Word of the day for talgijaną excludes Proto-Norse from Living descendants", async ({
   page,
 }) => {
   test.skip(!FULL_PACK, "Full pack validation runs only with WURDA_FULL_PACK=1");
-  await page.clock.setFixedTime(new Date("2026-12-22T12:00:00Z"));
+  const packsDir = path.resolve(process.cwd(), "public/packs");
+  const meta = JSON.parse(fs.readFileSync(path.join(packsDir, "pack-meta.json"), "utf8")) as {
+    file: string;
+    inscriptions?: { file: string } | null;
+    inscriptionsPacks?: Array<{ file: string }>;
+  };
+  const insFiles =
+    meta.inscriptionsPacks && meta.inscriptionsPacks.length > 0
+      ? meta.inscriptionsPacks.map((p) => p.file)
+      : meta.inscriptions?.file
+        ? [meta.inscriptions.file]
+        : [];
+  const { Wurda } = require(path.resolve(process.cwd(), "src/wasm/pkg/nodejs/wurda_wasm.js")) as NodeWurdaModule;
+  const lexBytes = new Uint8Array(fs.readFileSync(path.join(packsDir, meta.file)));
+  const insBytesList = insFiles.map((file) => new Uint8Array(fs.readFileSync(path.join(packsDir, file))));
+  const core = Wurda.withInscriptionsPacks([lexBytes], insBytesList);
+
+  let targetDate: Date;
+  try {
+    const searchEnv = core.search({ query: "", attested_only: true, limit: 100 });
+    expect(searchEnv.ok).toBe(true);
+    if (!searchEnv.ok) return;
+    expect(searchEnv.result.truncated).toBe(false);
+    const pool = filterWordOfTheDayPool(searchEnv.result.hits);
+    const idx = pool.findIndex((item) => item.entry_id === "gem-pro/talgijana-1");
+    expect(idx).toBeGreaterThanOrEqual(0);
+    const baseDay = Math.floor(Date.UTC(2026, 11, 22) / 86_400_000);
+    const targetDay = baseDay + ((idx - (baseDay % pool.length) + pool.length) % pool.length);
+    targetDate = new Date(targetDay * 86_400_000 + 12 * 3_600_000);
+  } finally {
+    core.free();
+  }
+
+  await page.clock.setFixedTime(targetDate);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   await waitForPackReady(page);
