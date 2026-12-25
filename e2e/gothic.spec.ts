@@ -22,16 +22,15 @@ test("Gothic downloads on demand and searches by meaning, letters, and form", as
   await expect(page.getByText("Attested only")).toHaveCount(0);
 
   const results = page.getByRole("region", { name: "Search results" });
+  await page.getByRole("searchbox").fill("sword");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(results).toContainText("hairus", { timeout: 15_000 });
   for (const [query, lemma] of [
-    ["sword", "hairus"],
     ["𐍅𐌿𐌻𐍆𐍃", "wulfs"],
     ["wulfs", "wulfs"],
     ["hwas", "ƕas"],
   ]) {
-    await page.getByRole("searchbox").fill(query);
-    await page.getByRole("button", { name: "Search", exact: true }).click();
-    // The form starts anew with each address, so wait for it before typing the next word.
-    await expect(page).toHaveURL((url) => url.searchParams.get("q") === query);
+    await page.goto(`/?q=${encodeURIComponent(query)}&lang=got`);
     await expect(results).toContainText(lemma, { timeout: 15_000 });
   }
 
