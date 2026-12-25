@@ -93,7 +93,12 @@ test("carved words from Gotland stand on the entry and lead to the inscription",
 
   await card.getByRole("link", { name: "stain", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("stain");
-  await expect(page.getByRole("region", { name: "Carved on" })).toContainText("G 1");
+  const own = page.getByRole("region", { name: "Carved on" });
+  await expect(own).toContainText("G 1");
+  await expect(own).toContainText("6 inscriptions");
+  await own.getByRole("button", { name: "Browse and filter" }).click();
+  await expect(own.locator(".attestation-card")).toHaveCount(6, { timeout: 15_000 });
+  await expect(own).toContainText("6 inscriptions");
 });
 
 test("a medieval inscription opens from its address with its medieval runes", async ({
