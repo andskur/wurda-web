@@ -39,7 +39,7 @@ describe("InscriptionPhotoSection", () => {
   });
 
   it("links a picture on Wikimedia to its file page", () => {
-    const url = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/U_1.jpg/960px-U_1.jpg";
+    const url = "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/U_1.jpg/960px-U_1.jpg";
     const html = renderToStaticMarkup(
       <InscriptionPhotoSection
         signum="U 1"

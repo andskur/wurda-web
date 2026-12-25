@@ -54,7 +54,7 @@ Merges to `main` build the wasm module, check generated notices, fetch and verif
 
 Fixed pages (`/entry`, `/inscriptions`, `/runes`, `/compare`, `/draft`, `/about`, `/licences`, and so on) receive their own `index.html` copy and answer with HTTP 200. Dynamic deep links such as `/entry/gem-pro%2Fwulfaz-1` and `/inscription/dr-207` are served from `404.html`: GitHub Pages responds with HTTP status 404 while the browser renders the full page normally. Unknown addresses also show the Page not found view with a link to search.
 
-The production build injects a strict own-origin Content Security Policy `<meta>` tag (allowing `'wasm-unsafe-eval'` for WebAssembly) and never loads scripts, styles or fonts from another host. The only pictures from another host are inscription photos from Wikimedia Commons (`https://upload.wikimedia.org`), which the page loads only when an inscription shows one.
+The production build injects a strict own-origin Content Security Policy `<meta>` tag (allowing `'wasm-unsafe-eval'` for WebAssembly) and never loads scripts, styles or fonts from another host. The only pictures from another host are inscription photos from Wikimedia Commons (`https://thumb.wikimedia.org` and `https://upload.wikimedia.org`), which the page loads only when an inscription shows one.
 
 ## Discovery and Browse Views
 

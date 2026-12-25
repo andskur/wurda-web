@@ -19,7 +19,7 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const outDir = path.join(rootDir, "public/photos");
 const FORMAT_VERSION = 1;
 const PHOTO_FILE = /^[a-z0-9-]+\.webp$/;
-const REMOTE_PHOTO = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/[^?#\s"<>]+$/;
+const REMOTE_PHOTO = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/[^?#\s"<>]+$/;
 
 function sha256(bytes) {
   return crypto.createHash("sha256").update(bytes).digest("hex");

@@ -31,8 +31,8 @@ export interface PhotoIndexMeta {
 type Shard = Record<string, InscriptionPhotoEntry>;
 
 const PHOTO_FILE = /^[a-z0-9-]+\.webp$/;
-// The content security policy in vite.config.ts allows pictures from this host only.
-const REMOTE_PHOTO = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/[^?#\s"<>]+$/;
+// The content security policy in vite.config.ts allows pictures from these hosts only.
+const REMOTE_PHOTO = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/[^?#\s"<>]+$/;
 
 /** The index is split by the first part of the inscription ID: "u-164" is in "u". */
 export function photoShard(inscriptionId: string): string {

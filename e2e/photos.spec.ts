@@ -24,7 +24,7 @@ function photo(file: string | null) {
   };
 }
 
-const REMOTE = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Comb.jpg/960px-Comb.jpg";
+const REMOTE = "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Comb.jpg/960px-Comb.jpg";
 
 async function servePhotos(page: Page, photos = [photo("dr-207-1.webp"), photo("dr-207-2.webp")]) {
   await page.route("**/photos/**", async (route) => {

@@ -58,7 +58,7 @@ describe("photo helpers", () => {
   });
 
   it("loads uncopied pictures from Wikimedia only", () => {
-    const url = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/960px-X.jpg";
+    const url = "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/960px-X.jpg";
     expect(photoSrc({ ...PHOTO, file: null, remote_url: url })).toBe(url);
     expect(photoSrc({ ...PHOTO, file: null, remote_url: "https://example.org/x.jpg" })).toBeNull();
     expect(photoSrc({ ...PHOTO, file: null, remote_url: null })).toBeNull();
