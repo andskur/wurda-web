@@ -11,11 +11,13 @@ const COUNTRY_NAMES: Record<string, string> = {
   EE: "Estonia",
   FI: "Finland",
   FO: "Faroe Islands",
+  FR: "France",
   GB: "United Kingdom",
   GL: "Greenland",
   IE: "Ireland",
   IM: "Isle of Man",
   IS: "Iceland",
+  IT: "Italy",
   LV: "Latvia",
   NL: "Netherlands",
   NO: "Norway",
@@ -375,7 +377,65 @@ export function formatLinkBasis(basis: string): string {
   return basis === "translated_word_list" ? "word list" : basis;
 }
 
-export function formatReadingLabel(kind: string): string {
+const YEAR_PREFIX_PERIODS = new Set([
+  "viking",
+  "viking_uncertain",
+  "viking_and_medieval",
+  "medieval",
+  "medieval_uncertain",
+]);
+
+export function formatDatingWithYears(dating: {
+  text: string;
+  period?: string | null;
+  year_from?: number | null;
+  year_to?: number | null;
+}): string {
+  const words = formatDatingEn(dating.text);
+  const period = dating.period ?? "";
+  if (!YEAR_PREFIX_PERIODS.has(period)) {
+    return words;
+  }
+  const yf = dating.year_from ?? null;
+  const yt = dating.year_to ?? null;
+  if (yf !== null && yt !== null) {
+    const span = yf === yt ? `${yf}` : `${yf}\u2013${yt}`;
+    return `${span} (${words})`;
+  }
+  if (yf !== null) return `from ${yf} (${words})`;
+  if (yt !== null) return `to ${yt} (${words})`;
+  return words;
+}
+
+/**
+ * Groups counted or fragmentary object descriptions (such as "2 fragments of a grave slab"
+ * or "3 joining fragments of a runestone") under their base object name for the filter menu.
+ */
+export function objectTypeGroup(objectTypeEn: string): string {
+  let s = objectTypeEn.trim();
+  // Strip leading count + fragment/part/piece qualifiers.
+  s = s.replace(
+    /^\d+\s+(?:joining\s+|joined\s+|carved\s+)?(?:fragments?|parts?|pieces?)\s+(?:\([^)]*\)\s+)?of\s+(?:an?\s+|the\s+)?/i,
+    "",
+  );
+  s = s.replace(
+    /^(?:many|small|two|three|four)\s+fragments?\s+of\s+(?:an?\s+|the\s+)?/i,
+    "",
+  );
+  s = s.replace(/^fragment\s+of\s+(?:an?\s+|the\s+)?/i, "");
+  // Strip trailing parentheticals, comma clauses, and uncertainty markers.
+  s = s.split(",")[0] ?? s;
+  s = s.replace(/\s*\([^)]*\)\s*$/g, "").replace(/\?+$/, "").trim();
+  // Normalise simple plural heads produced after "fragments of ...".
+  if (s.endsWith("grave slabs")) s = "grave slab";
+  if (s.endsWith("runestones")) s = "runestone";
+  // Group "runestone shaped as ..." / "runestone in ..." under "runestone".
+  const baseMatch = s.match(/^(grave slab|runestone|stone cross|bowl|comb|amulet)\b/i);
+  if (baseMatch) return baseMatch[1].toLowerCase();
+  return s || objectTypeEn.trim();
+}
+
+export function formatReadingLabel(kind: string, text?: string): string {
   switch (kind) {
     case "fornspr":
       return "Normalisation (National Old Nordic)";
@@ -383,6 +443,9 @@ export function formatReadingLabel(kind: string): string {
       return "Normalisation (Old West Norse)";
     case "english":
     case "translation_en":
+      if (text && text.trimStart().startsWith("[Norska]")) {
+        return "Translation (Norwegian only; no English translation in source)";
+      }
       return "Translation (English)";
     case "translation_de":
       return "Translation (German)";
