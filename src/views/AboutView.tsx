@@ -7,7 +7,7 @@ import "../styles/about.css";
 
 const REPO_URL = "https://github.com/andskur/wurda-web";
 const ENGINE_URL = `https://github.com/andskur/wurda/tree/${config.wurdaSha}`;
-const DOCS_URL = "https://andskur.com/wurda/";
+const DOCS_URL = "https://wurda.net/docs/";
 const ISSUES_URL = "https://github.com/andskur/wurda-web/issues";
 const LEXICON_RELEASE_URL = `https://github.com/${config.dataRelease.repo}/releases/tag/${config.dataRelease.tag}`;
 const INSCRIPTIONS_RELEASE_URL = `https://github.com/${config.inscriptionsRelease.repo}/releases/tag/${config.inscriptionsRelease.tag}`;
@@ -80,7 +80,7 @@ export function AboutView() {
           <li>
             Documentation:{" "}
             <a href={DOCS_URL} target="_blank" rel="noreferrer">
-              andskur.com/wurda
+              wurda.net/docs
             </a>
           </li>
           <li>

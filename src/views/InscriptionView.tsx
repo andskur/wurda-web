@@ -54,7 +54,7 @@ function formatRunesBasisNote(
 export function InscriptionView() {
   const navigate = useNavigate();
   const params = useParams();
-  const { status, client, meta } = useWurda();
+  const { status, client, meta, inscriptionsRevision, deferredInscriptionsLoading } = useWurda();
   const { oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
   const { setActiveTabTitle } = useTabs();
 
@@ -71,7 +71,10 @@ export function InscriptionView() {
     meta?.info.inscriptions_packs?.length ?? (meta?.info.inscriptions_pack ? 1 : 0);
   const canTryLoadViking =
     !oldNorsePack.loaded &&
-    Boolean(meta?.packMeta.optionalPacks?.non?.inscriptionsPacks?.length);
+    Boolean(
+      meta?.packMeta.optionalPacks?.non?.inscriptionsPacks?.length ||
+        meta?.packMeta.optionalPacks?.non?.deferredInscriptionsPacks?.length,
+    );
   const loadedSignum = state?.key === target ? state.detail?.signum : null;
   usePageTitle(
     loadedSignum
@@ -99,6 +102,9 @@ export function InscriptionView() {
         if (oldNorseState.status === "loading") {
           return;
         }
+      }
+      if (!env.ok && env.error.code === "not_found" && deferredInscriptionsLoading) {
+        return;
       }
       if (!env.ok) {
         setState({ key: target, detail: null, entryLabels: {}, error: env.error });
@@ -148,12 +154,17 @@ export function InscriptionView() {
     oldNorseState.status,
     loadOldNorse,
     setActiveTabTitle,
+    inscriptionsRevision,
+    deferredInscriptionsLoading,
   ]);
 
   const current = state?.key === target ? state : null;
   const detail = current?.detail ?? null;
   const continental = detail ? isContinentalRecord(detail) : false;
   const vikingAge = detail?.corpus === "viking-age";
+  const medieval = detail?.corpus === "medieval" || detail?.corpus === "gotland-medieval";
+  const detailLanguage = (detail as (InscriptionResult & { language?: string | null }) | null)
+    ?.language;
   const isStaveless = Boolean(detail?.rune_variant?.includes("staveless"));
 
   const linkedRows = detail
@@ -264,7 +275,7 @@ export function InscriptionView() {
                   ariaLabel="Copy signum and transliteration"
                   text={`${detail.signum} (${detail.transliteration})`}
                 />
-                {!continental && !vikingAge && (
+                {!continental && !vikingAge && !medieval && (
                   <button
                     type="button"
                     className="inscription-metre-btn"
@@ -475,6 +486,12 @@ export function InscriptionView() {
                 )}
                 <dt>Dating</dt>
                 <dd>{formatDatingEn(detail.dating.text)}</dd>
+                {detailLanguage && (
+                  <>
+                    <dt>Language</dt>
+                    <dd>{detailLanguage}</dd>
+                  </>
+                )}
                 {detail.rune_variant && detail.rune_variant.length > 0 && (
                   <>
                     <dt>Rune variant</dt>
@@ -508,7 +525,7 @@ export function InscriptionView() {
             </section>
           </div>
 
-          {vikingAge && detail.sections && detail.sections.length > 1 && (
+          {(vikingAge || medieval) && detail.sections && detail.sections.length > 1 && (
             <section className="card" aria-label="Sections">
               <h2 className="section-heading">Sections</h2>
               <div className="inscription-sections-list">

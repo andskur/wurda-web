@@ -6,7 +6,11 @@ import type { PairingSummary, ProfileSummary, ScriptSummary } from "../wasm/pkg/
 
 export type LanguageCode = "gem-pro" | "non";
 export type LanguageChoice = "gem-pro" | "non";
-export type YoungerFutharkVariant = "long-branch" | "short-twig" | "staveless";
+export type YoungerFutharkVariant =
+  | "long-branch"
+  | "short-twig"
+  | "staveless"
+  | "medieval";
 
 export const PGMC_PAIRING = "gem-pro.elder-futhark";
 export const PGMC_SCRIPT = "elder-futhark";
@@ -54,6 +58,13 @@ export const YOUNGER_FUTHARK_VARIANTS: readonly {
     pairingId: "non.younger-futhark.staveless",
     scriptId: "younger-futhark.staveless",
   },
+  {
+    id: "medieval",
+    label: "Medieval (c. 1100 to 1500)",
+    shortLabel: "Medieval",
+    pairingId: "non.medieval-runes",
+    scriptId: "medieval-runes",
+  },
 ];
 
 export const ALL_PAIRINGS: readonly {
@@ -72,7 +83,10 @@ export const ALL_PAIRINGS: readonly {
     id: v.pairingId,
     scriptId: v.scriptId,
     language: "non" as const,
-    label: `Younger Futhark, ${v.label} (Old Norse)`,
+    label:
+      v.id === "medieval"
+        ? "Medieval runes (Old Norse)"
+        : `Younger Futhark, ${v.label} (Old Norse)`,
   })),
 ];
 
@@ -98,6 +112,11 @@ export const SCRIPT_DESCRIPTIONS: Readonly<
     summary:
       "The 16-rune simplified Viking Age variant without vertical staves (Hälsinge runes). Because Unicode has no separate code points for staveless shapes, this app displays them with the bundled BabelStone Runic Staveless font (OFL 1.1).",
     source: "Rundata 3.1 (ODbL); L2/24-129; BabelStone Runic Staveless v3.002",
+  },
+  "medieval-runes": {
+    summary:
+      "The expanded medieval (dotted) rune row used in Scandinavia and the North Atlantic from about 1100 to 1500, adding distinct signs for e, g, d, p, y, ø, æ, o, and others. Inscriptions vary by region: Norwegian sticks swap s/c and y/R compared with Denmark and Sweden, and Maeshowe on Orkney swaps ø and o.",
+    source: "Scandinavian Runic-text Database, Uppsala University (ODbL), bskr_rdm.pdf pp. 4-5; Unicode Runic block",
   },
 };
 

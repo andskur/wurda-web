@@ -62,6 +62,7 @@ export interface OptionalPackMeta {
   size?: number;
   entryCount?: number;
   inscriptionsPacks?: InscriptionsPackMeta[];
+  deferredInscriptionsPacks?: InscriptionsPackMeta[];
 }
 
 export interface PackMeta {
@@ -167,6 +168,13 @@ export type WorkerResponseMessage =
       code: WorkerInitErrorCode;
       message: string;
       devMessage?: string;
+    }
+  | {
+      type: "deferred-inscriptions-status";
+      language: string;
+      status: "loading" | "ready" | "error";
+      info?: InfoResult;
+      inscriptionsWarning?: string | null;
     }
   | { type: "result"; id: number; envelope: Envelope<unknown> }
   | { type: "call-error"; id: number; message: string };

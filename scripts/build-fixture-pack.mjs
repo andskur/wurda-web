@@ -231,6 +231,8 @@ fs.writeFileSync(
               version: vikingInfo.version,
               size: vikingSize,
             },
+          ],
+          deferredInscriptionsPacks: [
             {
               corpus: "gotland-medieval",
               label: "Gotland (Middle Ages)",

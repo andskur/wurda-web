@@ -40,6 +40,7 @@ const PREVIEW_FLAGS = {
   "--non-pack": "WURDA_NON_PREVIEW_PACK",
   "--ogt-pack": "WURDA_OGT_PREVIEW_PACK",
   "--viking-pack": "WURDA_VIKING_PREVIEW_PACK",
+  "--medieval-pack": "WURDA_MEDIEVAL_PREVIEW_PACK",
   "--gotland-pack": "WURDA_GOTLAND_PREVIEW_PACK",
 };
 
@@ -207,9 +208,18 @@ const optionalLanguages = [
     preview: previewPaths["--viking-pack"],
   },
   {
+    language: "medieval",
+    label: "Medieval Scandinavia and North Atlantic",
+    kind: "inscriptions",
+    deferred: true,
+    release: config.medievalInscriptionsRelease,
+    preview: previewPaths["--medieval-pack"],
+  },
+  {
     language: "gotland-medieval",
     label: "Gotland (Middle Ages)",
     kind: "inscriptions",
+    deferred: true,
     release: config.gotlandInscriptionsRelease,
     preview: previewPaths["--gotland-pack"],
   },
@@ -238,8 +248,11 @@ const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) 
 }));
 
 const optionalPacks = {};
-/** Adds a pack to pack-meta.json. Inscriptions are listed under Old Norse and load with it. */
-function addOptionalPack({ language, label, companionOf, kind }, meta, entryCount) {
+/**
+ * Adds a pack to pack-meta.json. Inscriptions are listed under Old Norse and load with it, or
+ * right after it when they are deferred.
+ */
+function addOptionalPack({ language, label, companionOf, kind, deferred }, meta, entryCount) {
   if (kind !== "inscriptions") {
     optionalPacks[language] = {
       language,
@@ -253,7 +266,8 @@ function addOptionalPack({ language, label, companionOf, kind }, meta, entryCoun
     console.error(`Cannot attach the ${label} inscriptions without an Old Norse lexicon pack (--non-pack).`);
     process.exit(1);
   }
-  (optionalPacks.non.inscriptionsPacks ??= []).push({ corpus: language, label, ...meta });
+  const list = deferred ? "deferredInscriptionsPacks" : "inscriptionsPacks";
+  (optionalPacks.non[list] ??= []).push({ corpus: language, label, ...meta });
 }
 
 for (const opt of optionalLanguages) {

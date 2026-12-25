@@ -22,6 +22,8 @@ let pgmcPackBytes: Uint8Array | null = null;
 let baseInscriptionsBytesList: Uint8Array[] = [];
 const optionalPackBytes = new Map<string, Uint8Array>();
 const optionalInscriptionsBytes = new Map<string, Uint8Array[]>();
+const deferredInscriptionsBytes = new Map<string, Uint8Array[]>();
+const deferredInscriptionsInflight = new Set<string>();
 
 function post(msg: WorkerResponseMessage): void {
   ctx.postMessage(msg);
@@ -241,6 +243,7 @@ function inscriptionsPackLabel(meta: InscriptionsPackMeta): string {
   if (meta.label) return meta.label;
   if (meta.corpus === "continental") return "Germany and neighbours";
   if (meta.corpus === "viking-age") return "Viking Age Scandinavia";
+  if (meta.corpus === "medieval") return "Medieval Scandinavia and North Atlantic";
   if (meta.corpus === "scandinavia") return "Scandinavia";
   return meta.file;
 }
@@ -647,6 +650,8 @@ async function handleInit(forceReload = false): Promise<void> {
     baseInscriptionsBytesList = verifiedInsBytes;
     optionalPackBytes.clear();
     optionalInscriptionsBytes.clear();
+    deferredInscriptionsBytes.clear();
+    deferredInscriptionsInflight.clear();
 
     const inscriptionsWarning = formatMissingInscriptionsWarning(missingIns, verifiedInsBytes.length);
     const effectiveMeta: PackMeta = {
@@ -982,6 +987,9 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
   for (const list of nextOptIns.values()) {
     nextAllIns.push(...list);
   }
+  for (const list of deferredInscriptionsBytes.values()) {
+    nextAllIns.push(...list);
+  }
 
   try {
     const t0 = performance.now();
@@ -1034,6 +1042,13 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
         info: opened.info,
       },
     });
+
+    const deferredMetas = Array.isArray(optMeta.deferredInscriptionsPacks)
+      ? optMeta.deferredInscriptionsPacks
+      : [];
+    if (deferredMetas.length > 0 && (forceReload || !deferredInscriptionsBytes.has(language))) {
+      void handleLoadDeferredInscriptions(language, deferredMetas, forceReload);
+    }
   } catch (err) {
     postLanguageError(
       language,
@@ -1041,6 +1056,121 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
       "The Old Norse dictionary could not be opened.",
       errorMessage(err),
     );
+  }
+}
+
+async function handleLoadDeferredInscriptions(
+  language: string,
+  metas: InscriptionsPackMeta[],
+  forceReload = false,
+): Promise<void> {
+  if (!pgmcPackBytes || !engine || deferredInscriptionsInflight.has(language)) {
+    return;
+  }
+  deferredInscriptionsInflight.add(language);
+  post({ type: "deferred-inscriptions-status", language, status: "loading" });
+
+  const fixtureBuild = __WURDA_FIXTURE_BUILD__;
+  const tracker = new ProgressTracker(
+    metas.reduce((sum, p) => sum + (typeof p.size === "number" ? p.size : 0), 0),
+    () => {},
+  );
+
+  try {
+    const downloads = await Promise.all(
+      metas.map((ins, idx) =>
+        downloadOneInscriptionsRelease(
+          ins,
+          `def-${language}-ins-${idx}`,
+          tracker,
+          fixtureBuild,
+          forceReload,
+        ),
+      ),
+    );
+
+    const verifiedBytes: Uint8Array[] = [];
+    const missing: Array<{ label: string; reason: "load" | "verify" | "mismatch" }> = [];
+    for (const item of downloads) {
+      if (item.missing) {
+        missing.push(item.missing);
+        continue;
+      }
+      const dl = item.downloaded;
+      if (!dl || !dl.meta) continue;
+      const label = inscriptionsPackLabel(dl.meta);
+      if (!item.signed) {
+        if (fixtureBuild) {
+          verifiedBytes.push(dl.packBytes);
+        } else {
+          missing.push({ label, reason: "verify" });
+        }
+        continue;
+      }
+      try {
+        const insManifestSig = decoder.decode(dl.manifestSigBytes!);
+        const insPackSig = decoder.decode(dl.packSigBytes!);
+        const insEnv = verifyRelease(dl.manifestBytes!, insManifestSig, dl.packBytes, insPackSig);
+        if (!insEnv.ok) {
+          missing.push({ label, reason: "verify" });
+        } else if (dl.meta.version && insEnv.result.data_version !== dl.meta.version) {
+          missing.push({ label, reason: "mismatch" });
+        } else {
+          verifiedBytes.push(dl.packBytes);
+          void cacheVerifiedRelease(dl.meta.file, dl.meta, dl);
+        }
+      } catch {
+        missing.push({ label, reason: "verify" });
+      }
+    }
+
+    if (verifiedBytes.length === 0) {
+      const warning = formatMissingInscriptionsWarning(missing, baseInscriptionsBytesList.length);
+      post({
+        type: "deferred-inscriptions-status",
+        language,
+        status: "error",
+        inscriptionsWarning: warning,
+      });
+      return;
+    }
+
+    const nextDeferred = new Map(deferredInscriptionsBytes);
+    nextDeferred.set(language, verifiedBytes);
+    const nextAllIns = [...baseInscriptionsBytesList];
+    for (const list of optionalInscriptionsBytes.values()) {
+      nextAllIns.push(...list);
+    }
+    for (const list of nextDeferred.values()) {
+      nextAllIns.push(...list);
+    }
+
+    const nextEngine = buildEngine(pgmcPackBytes, optionalPackBytes, nextAllIns);
+    const infoEnv = nextEngine.info();
+    if (!infoEnv.ok) {
+      nextEngine.free();
+      throw new Error(`${infoEnv.error.code}: ${infoEnv.error.message}`);
+    }
+    engine.free();
+    engine = nextEngine;
+    deferredInscriptionsBytes.set(language, verifiedBytes);
+
+    const warning = formatMissingInscriptionsWarning(missing, nextAllIns.length);
+    post({
+      type: "deferred-inscriptions-status",
+      language,
+      status: "ready",
+      info: infoEnv.result,
+      inscriptionsWarning: warning,
+    });
+  } catch {
+    post({
+      type: "deferred-inscriptions-status",
+      language,
+      status: "error",
+    });
+  } finally {
+    deferredInscriptionsInflight.delete(language);
   }
 }
 

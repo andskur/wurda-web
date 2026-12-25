@@ -21,6 +21,7 @@ type SortMode = "signature" | "dating";
 const CORPUS_LABELS = new Map([
   ["scandinavia", "Scandinavia (Proto-Norse)"],
   ["viking-age", "Viking Age"],
+  ["medieval", "Middle Ages"],
   ["gotland-medieval", "Gotland (Middle Ages)"],
   ["continental", "Germany and neighbours"],
 ]);
@@ -50,12 +51,13 @@ function formatRowPlace(ins: InscriptionSummary): string {
   const place = formatSummaryFindPlace(ins.signum, ins.find_place);
   if (place) return place;
   if (ins.find_place.unknown_provenance) return "Unknown find place";
-  return "—";
+  return "-";
 }
 
 export function InscriptionsView() {
   usePageTitle(formatPageTitle("Inscriptions"));
-  const { status, client, meta, retry } = useWurda();
+  const { status, client, meta, retry, inscriptionsRevision, deferredInscriptionsLoading } =
+    useWurda();
   const { oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
   const hasPack =
     (meta?.info.inscriptions_packs?.length ?? 0) > 0 || Boolean(meta?.info.inscriptions_pack);
@@ -102,7 +104,7 @@ export function InscriptionsView() {
     return () => {
       active = false;
     };
-  }, [status, client, hasPack, loadedPackCount]);
+  }, [status, client, hasPack, loadedPackCount, inscriptionsRevision]);
 
   const availableCorpora = useMemo(() => {
     if (!data) return [];
@@ -122,7 +124,9 @@ export function InscriptionsView() {
     return data.inscriptions.filter((ins) => recordCorpus(ins) === corpus);
   }, [data, corpus, availableCorpora.length]);
 
-  const hasMedieval = availableCorpora.some(([id]) => id === "gotland-medieval");
+  const hasNorthAtlantic = availableCorpora.some(([id]) => id === "medieval");
+  const hasMedieval =
+    hasNorthAtlantic || availableCorpora.some(([id]) => id === "gotland-medieval");
 
   const countries = useMemo(() => {
     const codes = new Set<string>();
@@ -221,15 +225,16 @@ export function InscriptionsView() {
         <h1 className="inscriptions-title">Inscriptions</h1>
         <p className="inscriptions-sub">
           Browse {hasMedieval ? "early, Viking Age, and medieval" : "early and Viking Age"} runic
-          inscriptions from Scandinavia, Germany, and neighbouring regions.
+          inscriptions from Scandinavia, {hasNorthAtlantic ? "the North Atlantic, " : ""}Germany, and
+          neighbouring regions.
         </p>
       </header>
 
       {hasVikingAvailable && (
-        <section className="card inscriptions-viking-prompt" aria-label="Viking Age stones">
+        <section className="card inscriptions-viking-prompt" aria-label="Viking Age and medieval inscriptions">
           <div className="inscriptions-viking-prompt-row">
             <p className="inscriptions-empty-copy">
-              Viking Age inscriptions download together with the Old Norse dictionary.
+              Viking Age and medieval inscriptions download after the Old Norse dictionary.
             </p>
             <button
               type="button"
@@ -239,10 +244,16 @@ export function InscriptionsView() {
             >
               {oldNorseState.status === "loading"
                 ? "Loading Old Norse..."
-                : "Load Old Norse and Viking Age stones"}
+                : "Load Old Norse and inscriptions"}
             </button>
           </div>
         </section>
+      )}
+
+      {deferredInscriptionsLoading && (
+        <p className="inscriptions-muted" role="status">
+          Loading medieval inscriptions...
+        </p>
       )}
 
       {error && error.code !== "not_available" && (

@@ -54,6 +54,13 @@ if (!bindgenOut) {
   );
 }
 
+const wasmOptOut = runCapture("wasm-opt", ["--version"]);
+if (!wasmOptOut) {
+  problems.push(
+    "wasm-opt (binaryen) not found. Install binaryen (e.g. brew install binaryen or apt-get install binaryen).",
+  );
+}
+
 if (problems.length > 0) {
   console.error("Missing prerequisites for wurda-web:");
   for (const problem of problems) {
@@ -63,5 +70,5 @@ if (problems.length > 0) {
 }
 
 console.log(
-  `Prerequisites ok: node v${process.versions.node}, ${rustcOut}, wasm32-unknown-unknown, ${bindgenOut}`,
+  `Prerequisites ok: node v${process.versions.node}, ${rustcOut}, wasm32-unknown-unknown, ${bindgenOut}, ${wasmOptOut}`,
 );

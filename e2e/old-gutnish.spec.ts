@@ -96,14 +96,15 @@ test("carved words from Gotland stand on the entry and lead to the inscription",
   await expect(page.getByRole("region", { name: "Carved on" })).toContainText("G 1");
 });
 
-test("a medieval inscription opens from its address and says why it has no runes", async ({
+test("a medieval inscription opens from its address with its medieval runes", async ({
   page,
 }) => {
   await page.goto("/inscription/g-102");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("G 102", { timeout: 20_000 });
   const text = page.getByLabel("Inscription text");
   await expect(text).toContainText("botolfr");
-  await expect(text).toContainText("Carved in medieval runes, which are not drawn yet");
+  await expect(text).toContainText("ᛒᚮᛏᚮᛚᚠᚱ");
+  await expect(text).toContainText("Rendered from the transliteration in medieval runes");
   await expect(page.getByRole("region", { name: "Object and context" })).toContainText(
     "Medieval period, 1400s",
   );

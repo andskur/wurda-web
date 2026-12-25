@@ -318,7 +318,7 @@ function buildNoticesData(wurdaDir) {
         license: "ODbL v1.0 and DbCL v1.0",
         licenseUrl: "https://opendatacommons.org/licenses/odbl/1-0/",
         notice:
-          "The Scandinavian inscriptions packs (early inscriptions, the Viking Age and medieval Gotland) are derived from Rundata 3.1 (srd2014.zip) and are made available under the Open Data Commons Open Database License (ODbL) v1.0, with individual contents under the Open Data Commons Database Contents License (DbCL) v1.0 (https://opendatacommons.org/licenses/dbcl/1-0/). Based on the Scandinavian Runic-text Database, Uppsala University (ODbL).",
+          "The Scandinavian inscriptions packs (early inscriptions, the Viking Age, and the Middle Ages with Gotland) are derived from Rundata 3.1 (srd2014.zip) and are made available under the Open Data Commons Open Database License (ODbL) v1.0, with individual contents under the Open Data Commons Database Contents License (DbCL) v1.0 (https://opendatacommons.org/licenses/dbcl/1-0/). Based on the Scandinavian Runic-text Database, Uppsala University (ODbL).",
       },
       {
         name: "RunesDB.de find data (RuneS)",
