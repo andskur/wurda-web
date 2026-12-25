@@ -1,4 +1,9 @@
-import { compareIndexLetters, indexLetterForLemma, type WordIndexEntry } from "./wordIndex";
+import {
+  compareIndexLetters,
+  foldForFilter,
+  indexLetterForLemma,
+  type WordIndexEntry,
+} from "./wordIndex";
 
 export type WordKindId =
   | "noun"
@@ -75,32 +80,110 @@ export interface GroupedWordIndex {
   filteredCount: number;
 }
 
+interface PrecomputedEntryMeta {
+  letter: string;
+  lemmaLower: string;
+  glossLower: string;
+  lemmaFolded: string | null;
+  glossFolded: string | null;
+}
+
+interface PrecomputedIndexCache {
+  allLetters: string[];
+  metas: PrecomputedEntryMeta[];
+}
+
+const precomputedCache = new WeakMap<readonly WordIndexEntry[], Map<string, PrecomputedIndexCache>>();
+
+function getPrecomputed(
+  allEntries: readonly WordIndexEntry[],
+  language?: string,
+): PrecomputedIndexCache {
+  const langKey = language ?? "";
+  let byLang = precomputedCache.get(allEntries);
+  if (!byLang) {
+    byLang = new Map();
+    precomputedCache.set(allEntries, byLang);
+  }
+  const hit = byLang.get(langKey);
+  if (hit) return hit;
+
+  const letterSet = new Set<string>();
+  const metas: PrecomputedEntryMeta[] = new Array(allEntries.length);
+  for (let i = 0; i < allEntries.length; i += 1) {
+    const entry = allEntries[i];
+    const letter = indexLetterForLemma(entry.lemma, language);
+    letterSet.add(letter);
+    metas[i] = {
+      letter,
+      lemmaLower: entry.lemma.toLowerCase(),
+      glossLower: entry.gloss.toLowerCase(),
+      lemmaFolded: null,
+      glossFolded: null,
+    };
+  }
+  const allLetters = Array.from(letterSet).sort((a, b) => compareIndexLetters(a, b, language));
+  const computed: PrecomputedIndexCache = { allLetters, metas };
+  byLang.set(langKey, computed);
+  return computed;
+}
+
+function queryHasNonAscii(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    if (value.charCodeAt(i) >= 128) return true;
+  }
+  return false;
+}
+
 export function groupEntriesByLetter(
   allEntries: readonly WordIndexEntry[],
   activeKind: WordKindId | null,
   language?: string,
+  filterQuery?: string,
 ): GroupedWordIndex {
-  const letterSet = new Set<string>();
+  const { allLetters, metas } = getPrecomputed(allEntries, language);
   const buckets = new Map<string, WordIndexEntry[]>();
   const matcher = activeKind ? KIND_BY_ID.get(activeKind)?.matches ?? null : null;
+  const rawFilter = filterQuery?.trim().toLowerCase() ?? "";
+  const hasFilter = rawFilter.length > 0;
+  const filterHasNonAscii = hasFilter && queryHasNonAscii(rawFilter);
+  const foldedFilter = hasFilter ? foldForFilter(rawFilter) : "";
   let filteredCount = 0;
 
-  for (const entry of allEntries) {
-    const letter = indexLetterForLemma(entry.lemma, language);
-    letterSet.add(letter);
+  for (let i = 0; i < allEntries.length; i += 1) {
+    const entry = allEntries[i];
     if (matcher && !matcher(entry)) {
       continue;
     }
+    const meta = metas[i];
+    if (hasFilter) {
+      let matched = meta.lemmaLower.includes(rawFilter) || meta.glossLower.includes(rawFilter);
+      if (!matched && !filterHasNonAscii) {
+        if (meta.lemmaFolded === null) {
+          meta.lemmaFolded = foldForFilter(meta.lemmaLower);
+        }
+        if (meta.lemmaFolded.includes(foldedFilter)) {
+          matched = true;
+        } else {
+          if (meta.glossFolded === null) {
+            meta.glossFolded = foldForFilter(meta.glossLower);
+          }
+          matched = meta.glossFolded.includes(foldedFilter);
+        }
+      }
+      if (!matched) {
+        continue;
+      }
+    }
     filteredCount += 1;
-    let list = buckets.get(letter);
+    let list = buckets.get(meta.letter);
     if (!list) {
       list = [];
-      buckets.set(letter, list);
+      buckets.set(meta.letter, list);
     }
     list.push(entry);
   }
 
-  const allLetters = Array.from(letterSet).sort((a, b) => compareIndexLetters(a, b, language));
   const letterCounts = new Map<string, number>();
   const sections: LetterSection[] = [];
 

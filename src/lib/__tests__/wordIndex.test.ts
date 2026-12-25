@@ -10,6 +10,8 @@ import {
 import type { InfoResult } from "../../wasm/pkg/web/types";
 import {
   NON_INDEX_LETTER_ORDER,
+  foldForFilter,
+  getCachedWordIndex,
   indexLetterForLemma,
   loadWordIndex,
   nonIndexLetterForLemma,
@@ -325,5 +327,48 @@ describe("parseAndValidateWordIndex and loadWordIndex", () => {
     if (res.status === "unavailable") {
       expect(res.reason).toBe("invalid");
     }
+  });
+
+  it("folds diacritics and runes for filtering and caches ready index synchronously", async () => {
+    expect(foldForFilter("úlfr")).toBe("ulfr");
+    expect(foldForFilter("sverð")).toBe("sverd");
+    expect(foldForFilter("þegn")).toBe("thegn");
+    expect(foldForFilter("ǫl")).toBe("ol");
+    expect(foldForFilter("ævi")).toBe("aevi");
+    expect(foldForFilter("ascii")).toBe("ascii");
+
+    const info = makeInfo("2026.10.01-2", "2026.12.20-1");
+    expect(getCachedWordIndex(info)).toBeNull();
+    const raw = JSON.stringify(validPayload);
+    const encoded = new TextEncoder().encode(raw);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const mid = Math.floor(encoded.byteLength / 2);
+        controller.enqueue(encoded.slice(0, mid));
+        controller.enqueue(encoded.slice(mid));
+        controller.close();
+      },
+    });
+    const events: Array<{ loadedBytes: number; totalBytes: number }> = [];
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": String(encoded.byteLength),
+        },
+      }),
+    );
+
+    const res = await loadWordIndex(info, fetchMock, {
+      onProgress: (p) => events.push(p),
+    });
+    expect(res.status).toBe("ready");
+    expect(events.length).toBeGreaterThanOrEqual(2);
+    expect(events[events.length - 1]).toEqual({
+      loadedBytes: encoded.byteLength,
+      totalBytes: encoded.byteLength,
+    });
+    expect(getCachedWordIndex(info)?.count).toBe(2);
   });
 });
