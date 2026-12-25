@@ -5,7 +5,7 @@
 import type { PairingSummary, ProfileSummary, ScriptSummary } from "../wasm/pkg/web/types";
 
 export type LanguageCode = "gem-pro" | "non";
-export type LanguageChoice = "gem-pro" | "non" | "both";
+export type LanguageChoice = "gem-pro" | "non";
 export type YoungerFutharkVariant = "long-branch" | "short-twig" | "staveless";
 
 export const PGMC_PAIRING = "gem-pro.elder-futhark";
@@ -107,7 +107,6 @@ export const RUNDATA_VARIANT_NOTE =
 export function languageLabel(code: string): string {
   if (code === "gem-pro") return "Proto-Germanic";
   if (code === "non") return "Old Norse";
-  if (code === "both") return "Both languages";
   return code;
 }
 

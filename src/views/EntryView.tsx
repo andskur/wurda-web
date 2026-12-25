@@ -118,7 +118,6 @@ export function EntryView() {
   const navigate = useNavigate();
   const { status, client, meta } = useWurda();
   const {
-    languageChoice,
     yfVariant,
     setYfVariant,
     oldNorsePack,
@@ -451,7 +450,7 @@ export function EntryView() {
               )}
               <div className="entry-label-row">
                 <LabelPill label={current.found.label} showInscriptions={false} />
-                {(current.found.language === "non" || languageChoice === "both") && (
+                {current.found.language === "non" && (
                   <LanguageBadge language={current.found.language} compact />
                 )}
               </div>
