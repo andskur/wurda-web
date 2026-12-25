@@ -339,13 +339,13 @@ function buildNoticesData(wurdaDir) {
           "The Wurda Proto-Germanic and Old Norse lexicon packs are derived from English Wiktionary via kaikki.org (wiktextract), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
       },
       {
-        name: "A Concise Dictionary of Old Icelandic (Geir T. Zoëga, 1910)",
-        provider: "Oxford: Clarendon Press (1910)",
-        url: "https://archive.org/details/concisedictionar00zoeg",
+        name: "A Concise Dictionary of Old Icelandic (Geir T. Zoëga, 1910) via old-icelandic-zoega 1.2.5",
+        provider: "Oxford: Clarendon Press (1910); digital edition by old-icelandic-zoega 1.2.5",
+        url: "https://github.com/stscoundrel/old-icelandic-zoega",
         license: "Public domain",
         licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
         notice:
-          "Supplementary Old Norse glosses in the Old Norse lexicon pack are drawn from Geir T. Zoëga, A Concise Dictionary of Old Icelandic (Oxford: Clarendon Press, 1910), which is in the public domain.",
+          "Supplementary Old Norse glosses in the Old Norse lexicon pack are drawn from Geir T. Zoëga, A Concise Dictionary of Old Icelandic (Oxford: Clarendon Press, 1910, public domain, https://archive.org/details/concisedictionar00zoeg), via the digital edition old-icelandic-zoega 1.2.5 (https://github.com/stscoundrel/old-icelandic-zoega).",
       },
     ],
     fonts: {

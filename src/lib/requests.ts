@@ -72,6 +72,7 @@ export function buildAnalyseRequest(input: { form: string; language?: string | n
 
 export function buildWriteRequest(input: {
   textOrId: string;
+  slot?: string | null;
   pairing?: string | null;
   separator?: Separator | null;
   direction?: Direction | null;
@@ -79,6 +80,8 @@ export function buildWriteRequest(input: {
   trace?: boolean;
 }): WriteRequest {
   const req: WriteRequest = { text_or_id: input.textOrId.trim() };
+  const slot = cleanOpt(input.slot);
+  if (slot) req.slot = slot;
   const pairing = cleanOpt(input.pairing);
   if (pairing) req.pairing = pairing;
   if (input.separator !== undefined && input.separator !== null) req.separator = input.separator;

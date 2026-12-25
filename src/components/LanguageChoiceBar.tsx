@@ -15,9 +15,9 @@ export function LanguageChoiceBar() {
       : null;
 
   return (
-    <div className="language-bar" role="region" aria-label="Dictionary">
+    <div className="language-bar" role="region" aria-label="Search in">
       <span className="language-bar-label" id="lang-choice-label">
-        Dictionary
+        Search in
       </span>
       <div className="language-segmented" role="radiogroup" aria-labelledby="lang-choice-label">
         {CHOICES.map((choice) => {

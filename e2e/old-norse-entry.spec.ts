@@ -105,3 +105,48 @@ test("switches Younger Futhark variants inline on konungr", async ({ page }) => 
     /pairing=non\.younger-futhark\.staveless/,
   );
 });
+
+test("keeps yr runes consistent across Entry, Table, Compare, and Draft in all 3 variants", async ({
+  page,
+}) => {
+  await page.goto("/entry/non%2Fulfr-1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("ulfr", {
+    timeout: 20_000,
+  });
+
+  const runePanel = page.getByLabel("Runic spelling");
+  await page.getByRole("checkbox", { name: "Show runes" }).check();
+  const table = page.locator(".paradigm-table--definite");
+
+  const expected = [
+    { label: "Long-branch", pairing: "non.younger-futhark.long-branch", ulfr: "ᚢᛚᚠᛦ", ulfar: "ᚢᛚᚠᛅᛦ", konungr: "ᚴᚢᚾᚢᚴᛦ" },
+    { label: "Short-twig", pairing: "non.younger-futhark.short-twig", ulfr: "ᚢᛚᚠᛧ", ulfar: "ᚢᛚᚠᛆᛧ", konungr: "ᚴᚢᚿᚢᚴᛧ" },
+    { label: "Staveless", pairing: "non.younger-futhark.staveless", ulfr: "ᚢᛚᚠᛦ", ulfar: "ᚢᛚᚠᛆᛦ", konungr: "ᚴᚢᚿᚢᚴᛦ" },
+  ] as const;
+
+  for (const variant of expected) {
+    await runePanel.getByRole("radio", { name: variant.label }).click();
+    await expect(runePanel.locator(".entry-runes-large")).toHaveText(variant.ulfr);
+    await expect(table).toContainText(variant.ulfr);
+    await expect(table).toContainText(variant.ulfar);
+  }
+
+  // Add ulfr and konungr from Compare -> Draft and verify Draft preserves yr runes in all 3 variants.
+  await page.goto("/compare?words=non%2Fulfr-1,non%2Fkonungr-1");
+  await expect(page.getByRole("button", { name: "Add ulfr to draft" }).first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "Add ulfr to draft" }).first().click();
+  await page.getByRole("button", { name: "Add konungr to draft" }).first().click();
+  await page.getByRole("button", { name: "Open draft" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Draft", { timeout: 10_000 });
+  const draftPreview = page.getByLabel("Draft preview");
+  const scriptSelect = page.getByLabel("Draft script");
+  for (const variant of expected) {
+    await scriptSelect.selectOption(variant.pairing);
+    await expect(draftPreview).toContainText(variant.ulfr);
+    await expect(draftPreview).toContainText(variant.konungr);
+    await expect(draftPreview).not.toContainText("ᚢᛚᚠᚱ");
+    await expect(draftPreview).not.toContainText("ᚴᚢᚾᚢᚴᚱ");
+  }
+});

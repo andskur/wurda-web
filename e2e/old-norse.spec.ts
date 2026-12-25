@@ -19,7 +19,7 @@ test.describe("Old Norse full-pack checks", () => {
 
         // First visit defaults to Proto-Germanic with two options and no duplicate dropdown.
         await page.goto("/?q=wolf");
-        const langBar = page.getByRole("region", { name: "Dictionary" });
+        const langBar = page.getByRole("region", { name: "Search in" });
         await expect(langBar.getByRole("radio")).toHaveCount(2);
         await expect(langBar.getByRole("radio", { name: "Both" })).toHaveCount(0);
         await expect(page.getByRole("search").getByLabel("Language")).toHaveCount(0);
@@ -151,7 +151,7 @@ test.describe("Old Norse full-pack checks", () => {
     await context.setOffline(true);
     try {
       await page.getByRole("link", { name: "Search", exact: true }).click();
-      const langBar = page.getByRole("region", { name: "Dictionary" });
+      const langBar = page.getByRole("region", { name: "Search in" });
       await langBar.getByRole("radio", { name: /Old Norse/i }).click();
       await page.getByRole("searchbox").fill("wolf");
       await page.getByRole("button", { name: "Search", exact: true }).click();
