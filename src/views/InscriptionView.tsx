@@ -10,7 +10,7 @@ import { useWurda } from "../context/WurdaContext";
 import { displayLemma, entryHref, normalizeLemmaForDisplay } from "../lib/format";
 import {
   formatCoordinates,
-  formatDatingEn,
+  formatDatingWithYears,
   formatDetailFindPlace,
   formatLinkBasis,
   formatMaterialEn,
@@ -485,7 +485,7 @@ export function InscriptionView() {
                   </>
                 )}
                 <dt>Dating</dt>
-                <dd>{formatDatingEn(detail.dating.text)}</dd>
+                <dd>{formatDatingWithYears(detail.dating)}</dd>
                 {detailLanguage && (
                   <>
                     <dt>Language</dt>
@@ -513,7 +513,7 @@ export function InscriptionView() {
                   {detail.readings.map((reading, idx) => (
                     <div key={`${reading.kind}-${idx}`} className="inscription-reading-item">
                       <span className="inscription-reading-label">
-                        {formatReadingLabel(reading.kind)}
+                        {formatReadingLabel(reading.kind, reading.text)}
                       </span>
                       <p className="inscription-reading-text">
                         {normalizeLemmaForDisplay(reading.text)}

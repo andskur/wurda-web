@@ -6,6 +6,7 @@ import {
   formatCompactAttestationPlace,
   formatCoordinates,
   formatDatingEn,
+  formatDatingWithYears,
   formatDetailFindPlace,
   formatMaterialEn,
   formatObjectTypeEn,
@@ -15,6 +16,7 @@ import {
   inscriptionHref,
   isContinentalRecord,
   matchesAttestationFilter,
+  objectTypeGroup,
   splitByLinkedSpans,
   splitBySpan,
   swedishProvinceFromSignum,
@@ -352,5 +354,37 @@ describe("inscriptionsFormat", () => {
         },
       }),
     ).toBe(false);
+  });
+
+  it("maps FR and IT country codes to names", () => {
+    expect(countryName("FR")).toBe("France");
+    expect(countryName("IT")).toBe("Italy");
+  });
+
+  it("groups fragmentary and counted object types under base object", () => {
+    expect(objectTypeGroup("2 joining fragments of a grave slab")).toBe("grave slab");
+    expect(objectTypeGroup("3 joining fragments of a runestone")).toBe("runestone");
+    expect(objectTypeGroup("4 carved fragments of grave slabs, 1 with runes")).toBe("grave slab");
+    expect(objectTypeGroup("fragment of a runestone in picture-stone form")).toBe("runestone");
+    expect(objectTypeGroup("wooden object")).toBe("wooden object");
+  });
+
+  it("formats dating with parsed years alongside wording", () => {
+    expect(
+      formatDatingWithYears({ text: "M s 1200-t", year_from: 1267, year_to: 1299 }),
+    ).toBe("1267\u20131299 (Medieval period, late 1200s)");
+    expect(
+      formatDatingWithYears({ text: "M ca 1200", year_from: 1200, year_to: 1200 }),
+    ).toBe("1200 (Medieval period, ca 1200)");
+    expect(
+      formatDatingWithYears({ text: "M", year_from: null, year_to: null }),
+    ).toBe("Medieval period");
+  });
+
+  it("labels Norwegian-only readings clearly", () => {
+    expect(formatReadingLabel("english", "[Norska] Gud signe Dem")).toBe(
+      "Translation (Norwegian only; no English translation in source)",
+    );
+    expect(formatReadingLabel("english", "May God bless you")).toBe("Translation (English)");
   });
 });

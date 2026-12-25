@@ -10,6 +10,7 @@ import {
   formatDatingEn,
   formatSummaryFindPlace,
   inscriptionHref,
+  objectTypeGroup,
 } from "../lib/inscriptionsFormat";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/inscriptions.css";
@@ -141,7 +142,7 @@ export function InscriptionsView() {
   const objectTypes = useMemo(() => {
     const types = new Set<string>();
     for (const ins of corpusScoped) {
-      if (ins.object_type_en) types.add(ins.object_type_en);
+      if (ins.object_type_en) types.add(objectTypeGroup(ins.object_type_en));
     }
     return Array.from(types).sort((a, b) => NATURAL_COLLATOR.compare(a, b));
   }, [corpusScoped]);
@@ -151,7 +152,12 @@ export function InscriptionsView() {
     const list = corpusScoped.filter((ins) => {
       if (onlyAttesting && ins.attests_count === 0) return false;
       if (country && ins.find_place.country !== country) return false;
-      if (objectType && ins.object_type_en !== objectType) return false;
+      if (
+        objectType &&
+        (!ins.object_type_en || objectTypeGroup(ins.object_type_en) !== objectType)
+      ) {
+        return false;
+      }
       if (q) {
         const place = formatSummaryFindPlace(ins.signum, ins.find_place).toLowerCase();
         const rawPlace = [

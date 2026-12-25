@@ -115,7 +115,7 @@ export const SCRIPT_DESCRIPTIONS: Readonly<
   },
   "medieval-runes": {
     summary:
-      "The expanded medieval (dotted) rune row used in Scandinavia and the North Atlantic from about 1100 to 1500, adding distinct signs for e, g, d, p, y, ø, æ, o, and others. Inscriptions vary by region: Norwegian sticks swap s/c and y/R compared with Denmark and Sweden, and Maeshowe on Orkney swaps ø and o.",
+      "The expanded medieval (dotted) rune row used in Scandinavia and the North Atlantic from about 1100 to 1500, adding distinct signs for e, g, d, p, y, ø, æ, o, and others. Inscriptions vary by region: Norwegian sticks swap s/c and y/R compared with Denmark and Sweden; Maeshowe on Orkney uses o = ᚮ as elsewhere, ô = ᚯ, and a three-stroke form of ᚯ for ø.",
     source: "Scandinavian Runic-text Database, Uppsala University (ODbL), bskr_rdm.pdf pp. 4-5; Unicode Runic block",
   },
 };
