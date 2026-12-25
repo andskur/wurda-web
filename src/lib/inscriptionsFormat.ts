@@ -289,6 +289,9 @@ function formatDatingClause(clause: string): string {
 
 export function formatDatingEn(raw: string): string {
   const trimmed = raw.trim();
+  if (trimmed.toLowerCase() === "undated") {
+    return "Undated";
+  }
   if (trimmed.includes(" ; ")) {
     return trimmed.split(" ; ").map(formatDatingClause).join("; ");
   }

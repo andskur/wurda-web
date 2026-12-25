@@ -13,12 +13,12 @@ test("Viking Age stones load only with Old Norse, render Carved on separately, a
   // PGmc-only visit to /inscriptions must not download Viking Age stones.
   await page.goto("/inscriptions");
   await expect(
-    page.getByText("Viking Age inscriptions download together with the Old Norse dictionary."),
+    page.getByText("Viking Age and medieval inscriptions download after the Old Norse dictionary."),
   ).toBeVisible({ timeout: 15_000 });
   expect(vikingRequests).toEqual([]);
 
   // Loading Old Norse pulls in Viking Age stones and exposes the Viking Age corpus tab.
-  await page.getByRole("button", { name: "Load Old Norse and Viking Age stones" }).click();
+  await page.getByRole("button", { name: "Load Old Norse and inscriptions" }).click();
   await expect(page.getByRole("button", { name: "Viking Age", exact: true })).toBeVisible({
     timeout: 20_000,
   });
@@ -29,12 +29,14 @@ test("Viking Age stones load only with Old Norse, render Carved on separately, a
   const carved = page.getByRole("region", { name: "Carved on" });
   await expect(carved).toBeVisible({ timeout: 20_000 });
   await expect(carved).toContainText(/2 inscriptions/i);
+  await expect(carved).toContainText(/Viking Age: 2, Middle Ages: 0/i);
   await expect(carved).toContainText("stin");
   await expect(carved).toContainText("long-branch Younger Futhark");
   await expect(carved).toContainText("Uppsala University (ODbL)");
 
-  // Browse and filter inside Carved on.
+  // Browse and filter inside Carved on (including Period filter).
   await carved.getByRole("button", { name: "Browse and filter" }).click();
+  await expect(carved.getByLabel("Period")).toBeVisible();
   await expect(carved.getByText(/Showing 1 to 2 of 2 inscriptions/)).toBeVisible({
     timeout: 15_000,
   });

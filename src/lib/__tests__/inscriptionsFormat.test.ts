@@ -119,6 +119,7 @@ describe("inscriptionsFormat", () => {
 
   it("translates Rundata dating codes and century shorthand into English", () => {
     expect(formatDatingEn("V efter-Jelling")).toBe("Viking Age, after Jelling");
+    expect(formatDatingEn("undated")).toBe("Undated");
     expect(formatDatingEn("U")).toBe("Proto-Norse period");
     expect(formatDatingEn("U ca 160 (Imer 2007)")).toBe("Proto-Norse period, ca 160 (Imer 2007)");
     expect(formatDatingEn("U 160-375/400 (Imer 2007)")).toBe(

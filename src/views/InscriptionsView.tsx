@@ -16,7 +16,7 @@ import "../styles/inscriptions.css";
 import type { InscriptionsListResult, InscriptionSummary } from "../wasm/pkg/web/types";
 
 type SortMode = "signature" | "dating";
-type CorpusFilter = "all" | "scandinavia" | "continental" | "viking-age";
+type CorpusFilter = "all" | "scandinavia" | "continental" | "viking-age" | "medieval";
 
 const PAGE_SIZE = 50;
 
@@ -34,7 +34,7 @@ function compareByDating(a: InscriptionSummary, b: InscriptionSummary): number {
 
 function recordCorpus(
   ins: InscriptionSummary,
-): "scandinavia" | "continental" | "viking-age" | string {
+): "scandinavia" | "continental" | "viking-age" | "medieval" | string {
   if (ins.corpus) return ins.corpus;
   const db = ins.source?.database?.toLowerCase() ?? "";
   if (db.includes("runesdb")) return "continental";
@@ -45,12 +45,13 @@ function formatRowPlace(ins: InscriptionSummary): string {
   const place = formatSummaryFindPlace(ins.signum, ins.find_place);
   if (place) return place;
   if (ins.find_place.unknown_provenance) return "Unknown find place";
-  return "—";
+  return "-";
 }
 
 export function InscriptionsView() {
   usePageTitle(formatPageTitle("Inscriptions"));
-  const { status, client, meta, retry } = useWurda();
+  const { status, client, meta, retry, inscriptionsRevision, deferredInscriptionsLoading } =
+    useWurda();
   const { oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
   const hasPack =
     (meta?.info.inscriptions_packs?.length ?? 0) > 0 || Boolean(meta?.info.inscriptions_pack);
@@ -97,7 +98,7 @@ export function InscriptionsView() {
     return () => {
       active = false;
     };
-  }, [status, client, hasPack, loadedPackCount]);
+  }, [status, client, hasPack, loadedPackCount, inscriptionsRevision]);
 
   const availableCorpora = useMemo(() => {
     if (!data) return [];
@@ -210,15 +211,15 @@ export function InscriptionsView() {
       <header className="inscriptions-header">
         <h1 className="inscriptions-title">Inscriptions</h1>
         <p className="inscriptions-sub">
-          Browse early and Viking Age runic inscriptions from Scandinavia, Germany, and neighbouring regions.
+          Browse early, Viking Age, and medieval runic inscriptions from Scandinavia, the North Atlantic, Germany, and neighbouring regions.
         </p>
       </header>
 
       {hasVikingAvailable && (
-        <section className="card inscriptions-viking-prompt" aria-label="Viking Age stones">
+        <section className="card inscriptions-viking-prompt" aria-label="Viking Age and medieval inscriptions">
           <div className="inscriptions-viking-prompt-row">
             <p className="inscriptions-empty-copy">
-              Viking Age inscriptions download together with the Old Norse dictionary.
+              Viking Age and medieval inscriptions download after the Old Norse dictionary.
             </p>
             <button
               type="button"
@@ -228,10 +229,16 @@ export function InscriptionsView() {
             >
               {oldNorseState.status === "loading"
                 ? "Loading Old Norse..."
-                : "Load Old Norse and Viking Age stones"}
+                : "Load Old Norse and inscriptions"}
             </button>
           </div>
         </section>
+      )}
+
+      {deferredInscriptionsLoading && (
+        <p className="inscriptions-muted" role="status">
+          Loading medieval inscriptions...
+        </p>
       )}
 
       {error && error.code !== "not_available" && (
@@ -246,6 +253,7 @@ export function InscriptionsView() {
                 ["all", "All"],
                 ["scandinavia", "Scandinavia (Proto-Norse)"],
                 ["viking-age", "Viking Age"],
+                ["medieval", "Middle Ages"],
                 ["continental", "Germany and neighbours"],
               ] as const
             )

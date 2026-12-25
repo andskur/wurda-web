@@ -1,3 +1,4 @@
+import type { InfoResult } from "../wasm/pkg/web/types";
 import type {
   LanguageReadyPayload,
   WorkerInitErrorCode,
@@ -59,6 +60,14 @@ export class WurdaClient {
   private initReject: ((err: Error) => void) | null = null;
   private initProgress: ((progress: WorkerProgress) => void) | null = null;
   private initPromise: Promise<WorkerReadyPayload> | null = null;
+  private deferredInscriptionsListener:
+    | ((event: {
+        language: string;
+        status: "loading" | "ready" | "error";
+        info?: InfoResult;
+        inscriptionsWarning?: string | null;
+      }) => void)
+    | null = null;
 
   private readonly onMessage = (event: MessageEvent<WorkerResponseMessage>): void => {
     const msg = event.data;
@@ -99,6 +108,15 @@ export class WurdaClient {
       if (!pending) return;
       this.pendingLanguages.delete(msg.language);
       pending.reject(new WurdaInitError(msg.code, msg.message, msg.devMessage));
+      return;
+    }
+    if (msg.type === "deferred-inscriptions-status") {
+      this.deferredInscriptionsListener?.({
+        language: msg.language,
+        status: msg.status,
+        info: msg.info,
+        inscriptionsWarning: msg.inscriptionsWarning,
+      });
       return;
     }
     const pending = this.pending.get(msg.id);
@@ -215,6 +233,19 @@ export class WurdaClient {
   compare = (req: WorkerMethodMap["compare"]["arg"]) => this.call("compare", req);
   metre = (req: WorkerMethodMap["metre"]["arg"]) => this.call("metre", req);
   metres = () => this.call("metres");
+
+  setDeferredInscriptionsListener(
+    listener:
+      | ((event: {
+          language: string;
+          status: "loading" | "ready" | "error";
+          info?: InfoResult;
+          inscriptionsWarning?: string | null;
+        }) => void)
+      | null,
+  ): void {
+    this.deferredInscriptionsListener = listener;
+  }
 
   dispose(): void {
     if (this.disposed) return;

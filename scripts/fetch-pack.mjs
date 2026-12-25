@@ -34,6 +34,7 @@ const decoder = new TextDecoder("utf-8", { fatal: true });
 function parseCliArgs(argv) {
   let nonPackPath = process.env.WURDA_NON_PREVIEW_PACK || null;
   let vikingPackPath = process.env.WURDA_VIKING_PREVIEW_PACK || null;
+  let medievalPackPath = process.env.WURDA_MEDIEVAL_PREVIEW_PACK || null;
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--non-pack" && argv[i + 1]) {
       nonPackPath = argv[i + 1];
@@ -41,9 +42,12 @@ function parseCliArgs(argv) {
     } else if (argv[i] === "--viking-pack" && argv[i + 1]) {
       vikingPackPath = argv[i + 1];
       i += 1;
+    } else if (argv[i] === "--medieval-pack" && argv[i + 1]) {
+      medievalPackPath = argv[i + 1];
+      i += 1;
     }
   }
-  return { nonPackPath, vikingPackPath };
+  return { nonPackPath, vikingPackPath, medievalPackPath };
 }
 
 async function downloadBytes(baseUrl, filename) {
@@ -148,7 +152,7 @@ function inspectOptionalPack(bytes, label) {
   }
 }
 
-const { nonPackPath, vikingPackPath } = parseCliArgs(process.argv.slice(2));
+const { nonPackPath, vikingPackPath, medievalPackPath } = parseCliArgs(process.argv.slice(2));
 const lexicon = await fetchAndVerify("Lexicon", config.dataRelease, LEXICON_MAGIC);
 const inscriptionsReleases = [];
 if (config.inscriptionsRelease) {
@@ -268,6 +272,38 @@ if (vikingPackPath) {
   ];
   console.log(
     `Attached UNSIGNED Viking Age inscriptions preview pack ${destViking} (${vikingBytes.byteLength} bytes) under optionalPacks.non.inscriptionsPacks.`,
+  );
+}
+
+if (medievalPackPath) {
+  if (!optionalPacks.non) {
+    console.error("Cannot attach --medieval-pack without an Old Norse lexicon pack (--non-pack).");
+    process.exit(1);
+  }
+  const absMedieval = path.resolve(rootDir, medievalPackPath);
+  if (!fs.existsSync(absMedieval)) {
+    console.error(`Missing medieval inscriptions preview pack at ${absMedieval}.`);
+    process.exit(1);
+  }
+  const medievalBytes = new Uint8Array(fs.readFileSync(absMedieval));
+  if (!hasMagic(medievalBytes, INSCRIPTIONS_MAGIC)) {
+    console.error(`Medieval inscriptions pack ${absMedieval} has unexpected binary magic header.`);
+    process.exit(1);
+  }
+  const destMedieval = path.basename(absMedieval).includes("preview")
+    ? path.basename(absMedieval)
+    : `preview-${path.basename(absMedieval)}`;
+  writeAtomic(path.join(outDir, destMedieval), medievalBytes);
+  optionalPacks.non.deferredInscriptionsPacks = [
+    {
+      corpus: "medieval",
+      label: "Medieval Scandinavia and North Atlantic",
+      file: destMedieval,
+      size: medievalBytes.byteLength,
+    },
+  ];
+  console.log(
+    `Attached UNSIGNED medieval inscriptions preview pack ${destMedieval} (${medievalBytes.byteLength} bytes) under optionalPacks.non.deferredInscriptionsPacks.`,
   );
 }
 

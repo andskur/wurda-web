@@ -76,6 +76,7 @@ export function buildAttestsRequest(input: {
   language?: string | null;
   country?: string | null;
   region?: string | null;
+  period?: string | null;
   limit?: number;
   offset?: number;
 }): AttestsRequest {
@@ -86,6 +87,8 @@ export function buildAttestsRequest(input: {
   if (country) req.country = country;
   const region = cleanOpt(input.region);
   if (region) req.region = region;
+  const period = cleanOpt(input.period);
+  if (period) req.period = period;
   if (input.limit !== undefined) req.limit = input.limit;
   if (input.offset !== undefined) req.offset = input.offset;
   return req;
