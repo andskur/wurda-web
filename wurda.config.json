@@ -25,11 +25,11 @@
   },
   "continentalInscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions-continental",
-    "tag": "2026.12.24-2",
-    "baseUrl": "https://github.com/andskur/wurda-inscriptions-continental/releases/download/2026.12.24-2",
+    "tag": "2026.12.25-1",
+    "baseUrl": "https://github.com/andskur/wurda-inscriptions-continental/releases/download/2026.12.25-1",
     "manifest": "manifest.json",
     "manifestSig": "manifest.json.minisig",
-    "pack": "wurda-inscriptions-continental-2026.12.24-2.wpk",
-    "packSig": "wurda-inscriptions-continental-2026.12.24-2.wpk.minisig"
+    "pack": "wurda-inscriptions-continental-2026.12.25-1.wpk",
+    "packSig": "wurda-inscriptions-continental-2026.12.25-1.wpk.minisig"
   }
 }
