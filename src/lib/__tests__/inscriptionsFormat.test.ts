@@ -371,13 +371,23 @@ describe("inscriptionsFormat", () => {
 
   it("formats dating with parsed years alongside wording", () => {
     expect(
-      formatDatingWithYears({ text: "M s 1200-t", year_from: 1267, year_to: 1299 }),
+      formatDatingWithYears({
+        text: "M s 1200-t",
+        period: "medieval",
+        year_from: 1267,
+        year_to: 1299,
+      }),
     ).toBe("1267\u20131299 (Medieval period, late 1200s)");
     expect(
-      formatDatingWithYears({ text: "M ca 1200", year_from: 1200, year_to: 1200 }),
+      formatDatingWithYears({
+        text: "M ca 1200",
+        period: "medieval",
+        year_from: 1200,
+        year_to: 1200,
+      }),
     ).toBe("1200 (Medieval period, ca 1200)");
     expect(
-      formatDatingWithYears({ text: "M", year_from: null, year_to: null }),
+      formatDatingWithYears({ text: "M", period: "medieval", year_from: null, year_to: null }),
     ).toBe("Medieval period");
     expect(
       formatDatingWithYears({
@@ -387,6 +397,14 @@ describe("inscriptionsFormat", () => {
         year_to: 470,
       }),
     ).toBe("Proto-Norse period, 375/400–460/470 (Imer 2007)");
+    expect(
+      formatDatingWithYears({
+        text: "410-440",
+        period: "early_runic",
+        year_from: 410,
+        year_to: 440,
+      }),
+    ).toBe("410\u2013440");
   });
 
   it("labels Norwegian-only readings clearly", () => {

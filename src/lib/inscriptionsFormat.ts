@@ -377,6 +377,15 @@ export function formatLinkBasis(basis: string): string {
   return basis === "translated_word_list" ? "word list" : basis;
 }
 
+const YEAR_PREFIX_PERIODS = new Set([
+  "viking",
+  "viking_uncertain",
+  "viking_and_medieval",
+  "proto_norse_and_viking",
+  "medieval",
+  "medieval_uncertain",
+]);
+
 export function formatDatingWithYears(dating: {
   text: string;
   period?: string | null;
@@ -385,11 +394,7 @@ export function formatDatingWithYears(dating: {
 }): string {
   const words = formatDatingEn(dating.text);
   const period = dating.period ?? "";
-  if (
-    period === "proto_norse" ||
-    period === "proto_norse_uncertain" ||
-    words.startsWith("Proto-Norse")
-  ) {
+  if (!YEAR_PREFIX_PERIODS.has(period)) {
     return words;
   }
   const yf = dating.year_from ?? null;
