@@ -28,8 +28,8 @@ test("Viking Age stones load only with Old Norse, render Carved on separately, a
   await page.goto("/entry/non%2Fsteinn-1");
   const carved = page.getByRole("region", { name: "Carved on" });
   await expect(carved).toBeVisible({ timeout: 20_000 });
-  await expect(carved).toContainText(/2 inscriptions/i);
-  await expect(carved).toContainText(/Viking Age: 2, Middle Ages: 0/i);
+  await expect(carved).toContainText(/8 inscriptions/i);
+  await expect(carved).toContainText(/Viking Age: 2, Middle Ages: 6/i, { timeout: 15_000 });
   await expect(carved).toContainText("stin");
   await expect(carved).toContainText("long-branch Younger Futhark");
   await expect(carved).toContainText("Uppsala University (ODbL)");
@@ -37,7 +37,7 @@ test("Viking Age stones load only with Old Norse, render Carved on separately, a
   // Browse and filter inside Carved on (including Period filter).
   await carved.getByRole("button", { name: "Browse and filter" }).click();
   await expect(carved.getByLabel("Period")).toBeVisible();
-  await expect(carved.getByText(/Showing 1 to 2 of 2 inscriptions/)).toBeVisible({
+  await expect(carved.getByText(/Showing 1 to 8 of 8 inscriptions/)).toBeVisible({
     timeout: 15_000,
   });
 

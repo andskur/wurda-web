@@ -63,6 +63,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   });
 
   const nonMeta = meta?.packMeta.optionalPacks?.non;
+  const companionMetas = Object.values(meta?.packMeta.optionalPacks ?? {}).filter(
+    (m) => m.companionOf === "non",
+  );
   const nonLoaded = loadedLanguages.includes("non");
   const oldNorseState = languageStates.non ?? (nonLoaded ? { ...IDLE_STATE, status: "ready" } : IDLE_STATE);
 
@@ -99,7 +102,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const oldNorsePack: OldNorsePackSummary = {
     available: Boolean(nonMeta?.file) || nonLoaded,
-    sizeBytes: typeof nonMeta?.size === "number" ? nonMeta.size : null,
+    sizeBytes:
+      typeof nonMeta?.size === "number"
+        ? [...companionMetas, ...(nonMeta.inscriptionsPacks ?? [])].reduce(
+            (sum, m) => sum + (m.size ?? 0),
+            nonMeta.size,
+          )
+        : null,
     entryCount: typeof nonMeta?.entryCount === "number" ? nonMeta.entryCount : null,
     loaded: nonLoaded,
   };

@@ -142,6 +142,118 @@
   display: inline;
 }
 
+.gloss-original {
+  font-size: 13px;
+  color: var(--wurda-color-text-muted);
+}
+
+.regional-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.regional-head,
+.regional-word-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+
+.regional-head .section-heading {
+  margin: 0;
+}
+
+.regional-word {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.regional-word + .regional-word {
+  padding-top: 12px;
+  border-top: 1px solid var(--wurda-color-border);
+}
+
+.regional-lemma {
+  font-size: 18px;
+}
+
+.regional-meaning,
+.regional-carved {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.regional-carved .entry-muted,
+.regional-carved-heading {
+  margin: 0;
+}
+
+.regional-carved-heading {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.regional-inscriptions {
+  margin: 0;
+  font-size: 15px;
+}
+
+.regional-reason,
+.text-sources-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--wurda-color-text-muted);
+}
+
+.sense-list + .text-sources-note,
+.text-form-list + .text-sources-note {
+  margin-top: 12px;
+}
+
+.text-form-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.text-form-item {
+  display: grid;
+  grid-template-columns: minmax(90px, 160px) minmax(0, 1fr);
+  gap: 2px 14px;
+  align-items: baseline;
+  font-size: 14px;
+}
+
+.text-form-word {
+  overflow-wrap: anywhere;
+}
+
+.text-form-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.text-form-slot {
+  color: var(--wurda-color-text-muted);
+}
+
+.text-form-places {
+  overflow-wrap: anywhere;
+}
+
+.text-form-toggle {
+  align-self: flex-start;
+}
+
 .cross-links-list {
   list-style: none;
   margin: 0;
@@ -1161,6 +1273,9 @@
 }
 
 .word-row-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
 }
 

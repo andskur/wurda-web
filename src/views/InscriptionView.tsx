@@ -12,6 +12,7 @@ import {
   formatCoordinates,
   formatDatingEn,
   formatDetailFindPlace,
+  formatLinkBasis,
   formatMaterialEn,
   formatObjectTypeEn,
   formatReadingLabel,
@@ -161,7 +162,7 @@ export function InscriptionView() {
   const detail = current?.detail ?? null;
   const continental = detail ? isContinentalRecord(detail) : false;
   const vikingAge = detail?.corpus === "viking-age";
-  const medieval = detail?.corpus === "medieval";
+  const medieval = detail?.corpus === "medieval" || detail?.corpus === "gotland-medieval";
   const detailLanguage = (detail as (InscriptionResult & { language?: string | null }) | null)
     ?.language;
   const isStaveless = Boolean(detail?.rune_variant?.includes("staveless"));
@@ -590,7 +591,7 @@ export function InscriptionView() {
                               : "direct"}
                           </span>
                         </td>
-                        <td className="inscription-muted">{row.basis}</td>
+                        <td className="inscription-muted">{formatLinkBasis(row.basis)}</td>
                       </tr>
                     ))}
                   </tbody>

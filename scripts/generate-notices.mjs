@@ -318,7 +318,7 @@ function buildNoticesData(wurdaDir) {
         license: "ODbL v1.0 and DbCL v1.0",
         licenseUrl: "https://opendatacommons.org/licenses/odbl/1-0/",
         notice:
-          "The Scandinavian inscriptions pack is derived from Rundata 3.1 (srd2014.zip) and is made available under the Open Data Commons Open Database License (ODbL) v1.0, with individual contents under the Open Data Commons Database Contents License (DbCL) v1.0 (https://opendatacommons.org/licenses/dbcl/1-0/). Based on the Scandinavian Runic-text Database, Uppsala University (ODbL).",
+          "The Scandinavian inscriptions packs (early inscriptions, the Viking Age, and the Middle Ages with Gotland) are derived from Rundata 3.1 (srd2014.zip) and are made available under the Open Data Commons Open Database License (ODbL) v1.0, with individual contents under the Open Data Commons Database Contents License (DbCL) v1.0 (https://opendatacommons.org/licenses/dbcl/1-0/). Based on the Scandinavian Runic-text Database, Uppsala University (ODbL).",
       },
       {
         name: "RunesDB.de find data (RuneS)",
@@ -346,6 +346,15 @@ function buildNoticesData(wurdaDir) {
         licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
         notice:
           "Supplementary Old Norse glosses in the Old Norse lexicon pack are drawn from Geir T. Zoëga, A Concise Dictionary of Old Icelandic (Oxford: Clarendon Press, 1910, public domain, https://archive.org/details/concisedictionar00zoeg), via the digital edition old-icelandic-zoega 1.2.5 (https://github.com/stscoundrel/old-icelandic-zoega).",
+      },
+      {
+        name: "Guta lag och Guta saga jämte ordbok (Hugo Pipping, 1905-1907)",
+        provider: "Copenhagen (1905-1907); scan at archive.org",
+        url: "https://archive.org/details/gutalagochgutas00pippgoog",
+        license: "Public domain (text); English meanings CC BY-SA 4.0",
+        licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+        notice:
+          "The Old Gutnish lexicon pack is based on the dictionary in Hugo Pipping, Guta lag och Guta saga jämte ordbok (Copenhagen, 1905-1907, public domain). The English meanings are translated from Pipping's Swedish by Wurda contributors (CC BY-SA 4.0). The links to Old Norse words follow the sound rules in Adolf Noreen, Altschwedische Grammatik (Halle, 1904, public domain).",
       },
     ],
     fonts: {

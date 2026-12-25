@@ -16,7 +16,15 @@ import "../styles/inscriptions.css";
 import type { InscriptionsListResult, InscriptionSummary } from "../wasm/pkg/web/types";
 
 type SortMode = "signature" | "dating";
-type CorpusFilter = "all" | "scandinavia" | "continental" | "viking-age" | "medieval";
+
+/** Tabs in this order. Other collections follow with the name from their pack. */
+const CORPUS_LABELS = new Map([
+  ["scandinavia", "Scandinavia (Proto-Norse)"],
+  ["viking-age", "Viking Age"],
+  ["medieval", "Middle Ages"],
+  ["gotland-medieval", "Gotland (Middle Ages)"],
+  ["continental", "Germany and neighbours"],
+]);
 
 const PAGE_SIZE = 50;
 
@@ -32,9 +40,7 @@ function compareByDating(a: InscriptionSummary, b: InscriptionSummary): number {
   return NATURAL_COLLATOR.compare(a.signum, b.signum);
 }
 
-function recordCorpus(
-  ins: InscriptionSummary,
-): "scandinavia" | "continental" | "viking-age" | "medieval" | string {
+function recordCorpus(ins: InscriptionSummary): string {
   if (ins.corpus) return ins.corpus;
   const db = ins.source?.database?.toLowerCase() ?? "";
   if (db.includes("runesdb")) return "continental";
@@ -62,7 +68,7 @@ export function InscriptionsView() {
   const [data, setData] = useState<InscriptionsListResult | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
 
-  const [corpus, setCorpus] = useState<CorpusFilter>("all");
+  const [corpus, setCorpus] = useState("all");
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("");
   const [objectType, setObjectType] = useState("");
@@ -102,11 +108,14 @@ export function InscriptionsView() {
 
   const availableCorpora = useMemo(() => {
     if (!data) return [];
-    const set = new Set<string>();
+    const labels = new Map<string, string>();
     for (const ins of data.inscriptions) {
-      set.add(recordCorpus(ins));
+      const id = recordCorpus(ins);
+      if (!labels.has(id)) labels.set(id, CORPUS_LABELS.get(id) ?? ins.corpus_label ?? id);
     }
-    return Array.from(set);
+    const order = [...CORPUS_LABELS.keys()];
+    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+    return [...labels].sort(([a], [b]) => rank(a) - rank(b));
   }, [data]);
 
   const corpusScoped = useMemo(() => {
@@ -114,6 +123,10 @@ export function InscriptionsView() {
     if (corpus === "all" || availableCorpora.length <= 1) return data.inscriptions;
     return data.inscriptions.filter((ins) => recordCorpus(ins) === corpus);
   }, [data, corpus, availableCorpora.length]);
+
+  const hasNorthAtlantic = availableCorpora.some(([id]) => id === "medieval");
+  const hasMedieval =
+    hasNorthAtlantic || availableCorpora.some(([id]) => id === "gotland-medieval");
 
   const countries = useMemo(() => {
     const codes = new Set<string>();
@@ -211,7 +224,9 @@ export function InscriptionsView() {
       <header className="inscriptions-header">
         <h1 className="inscriptions-title">Inscriptions</h1>
         <p className="inscriptions-sub">
-          Browse early, Viking Age, and medieval runic inscriptions from Scandinavia, the North Atlantic, Germany, and neighbouring regions.
+          Browse {hasMedieval ? "early, Viking Age, and medieval" : "early and Viking Age"} runic
+          inscriptions from Scandinavia, {hasNorthAtlantic ? "the North Atlantic, " : ""}Germany, and
+          neighbouring regions.
         </p>
       </header>
 
@@ -248,17 +263,7 @@ export function InscriptionsView() {
       <section className="card inscriptions-controls" aria-label="Filter inscriptions">
         {availableCorpora.length > 1 && (
           <div className="inscriptions-corpus-tabs" role="group" aria-label="Region">
-            {(
-              [
-                ["all", "All"],
-                ["scandinavia", "Scandinavia (Proto-Norse)"],
-                ["viking-age", "Viking Age"],
-                ["medieval", "Middle Ages"],
-                ["continental", "Germany and neighbours"],
-              ] as const
-            )
-              .filter(([value]) => value === "all" || availableCorpora.includes(value))
-              .map(([value, label]) => (
+            {[["all", "All"], ...availableCorpora].map(([value, label]) => (
                 <button
                   key={value}
                   type="button"
@@ -276,7 +281,7 @@ export function InscriptionsView() {
                 >
                   {label}
                 </button>
-              ))}
+            ))}
           </div>
         )}
 

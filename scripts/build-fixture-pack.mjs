@@ -49,6 +49,8 @@ const outInsWpk = path.join(outDir, "fixture-inscriptions.wpk");
 const outV20Wpk = path.join(outDir, "fixture-v20.wpk");
 const outNonWpk = path.join(outDir, "fixture-non.wpk");
 const outVikingWpk = path.join(outDir, "fixture-viking-age.wpk");
+const outGotlandWpk = path.join(outDir, "fixture-gotland-medieval.wpk");
+const outOgtWpk = path.join(outDir, "fixture-ogt.wpk");
 
 execFileSync(
   process.execPath,
@@ -133,9 +135,10 @@ function buildNonFixture(destWpk) {
   }
 }
 
-function buildVikingFixture(nonWpk, destWpk) {
-  const fixDir = path.join(rootDir, "scripts/fixtures/viking-age");
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "wurda-web-viking-fixture-"));
+/** Builds an inscriptions pack that is loaded together with Old Norse. */
+function buildFindsFixture({ folder, corpus, inscriptionsDir, label }, nonWpk, destWpk) {
+  const fixDir = path.join(rootDir, "scripts/fixtures", folder);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `wurda-web-${corpus}-fixture-`));
   try {
     const buildOut = JSON.parse(
       execFileSync(
@@ -147,9 +150,9 @@ function buildVikingFixture(nonWpk, destWpk) {
           "--corpus",
           fixDir,
           "--source-config",
-          path.join(fixDir, "config/viking-age.json"),
+          path.join(fixDir, `config/${corpus}.json`),
           "--inscriptions-dir",
-          "inscriptions-viking",
+          inscriptionsDir,
           "--lexicon",
           nonWpk,
           "--out",
@@ -163,7 +166,7 @@ function buildVikingFixture(nonWpk, destWpk) {
     );
     fs.copyFileSync(buildOut.result.pack_path, destWpk);
     console.log(
-      `Built fixture Viking Age inscriptions pack: ${destWpk} (inscriptions=${buildOut.result.inscriptions}, format=${buildOut.result.format})`,
+      `Built fixture ${label} inscriptions pack: ${destWpk} (inscriptions=${buildOut.result.inscriptions}, format=${buildOut.result.format})`,
     );
     return { version: "2026.12.25-1" };
   } finally {
@@ -172,7 +175,28 @@ function buildVikingFixture(nonWpk, destWpk) {
 }
 
 const nonInfo = buildNonFixture(outNonWpk);
-const vikingInfo = buildVikingFixture(outNonWpk, outVikingWpk);
+const vikingInfo = buildFindsFixture(
+  {
+    folder: "viking-age",
+    corpus: "viking-age",
+    inscriptionsDir: "inscriptions-viking",
+    label: "Viking Age",
+  },
+  outNonWpk,
+  outVikingWpk,
+);
+const gotlandInfo = buildFindsFixture(
+  {
+    folder: "gotland-finds",
+    corpus: "gotland-medieval",
+    inscriptionsDir: "inscriptions-gotland",
+    label: "medieval Gotland",
+  },
+  outNonWpk,
+  outGotlandWpk,
+);
+// Built once with the lexicon builder; see scripts/fixtures/ogt/README.md.
+fs.copyFileSync(path.join(rootDir, "scripts/fixtures/ogt/fixture-ogt.wpk"), outOgtWpk);
 const lexSize = fs.statSync(outWpk).size;
 const insSize = fs.statSync(outInsWpk).size;
 const nonSize = fs.statSync(outNonWpk).size;
@@ -208,6 +232,23 @@ fs.writeFileSync(
               size: vikingSize,
             },
           ],
+          deferredInscriptionsPacks: [
+            {
+              corpus: "gotland-medieval",
+              label: "Gotland (Middle Ages)",
+              file: "fixture-gotland-medieval.wpk",
+              version: gotlandInfo.version,
+              size: fs.statSync(outGotlandWpk).size,
+            },
+          ],
+        },
+        "gmq-ogt": {
+          language: "gmq-ogt",
+          companionOf: "non",
+          file: "fixture-ogt.wpk",
+          version: "2026.12.25-1",
+          size: fs.statSync(outOgtWpk).size,
+          entryCount: 8,
         },
       },
     },
@@ -215,4 +256,4 @@ fs.writeFileSync(
     2,
   ) + "\n",
 );
-console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions, Old Norse, and Viking Age).");
+console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions, Old Norse, Old Gutnish, and their inscriptions).");

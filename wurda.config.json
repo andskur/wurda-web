@@ -1,7 +1,7 @@
 {
   "siteUrl": "https://app.wurda.net",
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "dc7965a040b28d18bdef0106c58fdc1ed20f56fa",
+  "wurdaSha": "2e0a79ae58caeec4c0ed515bcb9bdf6f317924df",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
@@ -16,6 +16,9 @@
     "packSig": "wurda-lexicon-gem-pro-2026.10.01-3.wpk.minisig"
   },
   "oldNorseDataRelease": null,
+  "oldGutnishDataRelease": null,
+  "vikingInscriptionsRelease": null,
+  "gotlandInscriptionsRelease": null,
   "inscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions",
     "tag": "2026.12.20-1",

@@ -490,7 +490,7 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
       )}
 
       {!expanded && (
-        <p className="rundata-attribution-line">
+        <p className="rundata-attribution">
           Based on the Scandinavian Runic-text Database, Uppsala University (ODbL),{" "}
           <a
             href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"

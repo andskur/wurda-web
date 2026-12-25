@@ -1,0 +1,79 @@
+# Old Gutnish word list, read from the dictionary in Pipping's edition of Guta lag and Guta saga.
+# How the list was made and checked: docs/old-gutnish.md
+
+language = "gmq-ogt"
+related_language = "non"
+language_name = "Old Gutnish"
+place_label = "On Gotland"
+inscription_prefixes = ["G "]
+words = "words.jsonl"
+words_sha256 = "a61b01a0ded1da653d441a6b1200dd1d42af1eac8a2d7da03c6426279e68f5d6"
+work = "pipping-1905"
+licence = "CC BY-SA 4.0"
+attribution = "Hugo Pipping, Guta lag och Guta saga jämte ordbok (Copenhagen, 1905-1907), public domain; English meanings translated from Pipping's Swedish by Wurda contributors, CC BY-SA 4.0"
+min_sdk = "0.1.0"
+
+[[texts]]
+code = "A"
+id = "guta-lag"
+name = "Guta lag"
+description = "The law of Gotland, main text: manuscript Holm. B 64 in the National Library of Sweden, Stockholm (Pipping's codex A)"
+
+[[texts]]
+code = "S"
+id = "guta-saga"
+name = "Guta saga"
+description = "The saga of the Gotlanders, in the same manuscript as the law: Holm. B 64 in the National Library of Sweden, Stockholm"
+
+[[texts]]
+code = "B"
+id = "guta-lag-b"
+name = "Guta lag, codex B"
+description = "The law of Gotland in the copy David Bilefeld made in 1587: manuscript AM 54 4to in the Arnamagnæan Collection, Copenhagen (Pipping's codex B)"
+
+[[texts]]
+code = "Bx"
+id = "guta-lag-b-notes"
+name = "Guta lag, notes in codex B"
+description = "Readings written beside the text in codex B"
+
+[[sources]]
+id = "pipping-1905"
+name = "Hugo Pipping, Guta lag och Guta saga jämte ordbok (Copenhagen, 1905-1907)"
+licence = "Public Domain (text)"
+url = "https://archive.org/details/gutalagochgutas00pippgoog"
+attribution = "Hugo Pipping (1864-1944), Guta lag och Guta saga jämte ordbok, public domain text; English meanings are Wurda's translations from the Swedish"
+
+[[sources]]
+id = "noreen-1904"
+name = "Adolf Noreen, Altschwedische Grammatik mit Einschluss des Altgutnischen (Halle, 1904)"
+licence = "Public Domain (text)"
+url = "https://archive.org/details/altschwedischegr00noreuoft"
+attribution = "Adolf Noreen, Altschwedische Grammatik (1904), used for the sound rules that link Old Gutnish to Old Norse words"
+
+# Runes are written with the Old Norse rules. These rules only turn the letters of the manuscript
+# into the letters those rules read. A word with a sound that has no sourced rule gets no runes.
+[runes]
+pairing = "non.younger-futhark.long-branch"
+without_rule = ["oy", "ie", "z", ".", "…"]
+
+[[runes.spelling]]
+from = "ch"
+to = "k"
+source = "noreen-1904 § 29, 37"
+
+[[runes.spelling]]
+from = "c"
+to = "k"
+source = "noreen-1904 § 29"
+
+[[runes.spelling]]
+from = "q"
+to = "k"
+source = "noreen-1904 § 42"
+
+[[runes.spelling]]
+from = "v"
+to = "u"
+before_consonant = true
+source = "noreen-1904 § 22"
