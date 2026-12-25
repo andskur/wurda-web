@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { useDraft } from "../context/DraftContext";
+import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import {
   countRunesWithoutSeparators,
@@ -31,8 +32,18 @@ export function DraftBar() {
     updateItemForm,
   } = useDraft();
   const { status, client, meta } = useWurda();
+  const { oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
   const pairing = activeDraft.pairing ?? PGMC_PAIRING;
   const staveless = isStavelessPairing(pairing);
+  const needsOldNorse =
+    activeDraft.items.some((it) => it.kind === "entry" && it.entryId.startsWith("non/")) &&
+    !oldNorsePack.loaded;
+
+  useEffect(() => {
+    if (!needsOldNorse || status !== "ready" || !oldNorsePack.available) return;
+    if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
+    void loadOldNorse();
+  }, [needsOldNorse, status, oldNorsePack.available, oldNorseState.status, loadOldNorse]);
 
   const isVisible = pathname !== "/draft" && activeDraft.items.length > 0;
   const cacheKey = useMemo(
@@ -51,6 +62,7 @@ export function DraftBar() {
 
   useEffect(() => {
     if (!isVisible || status !== "ready" || !client) return;
+    if (needsOldNorse && oldNorsePack.available) return;
     let active = true;
     const sepChar = draftSeparatorChar(activeDraft.separator);
 
@@ -91,7 +103,19 @@ export function DraftBar() {
     return () => {
       active = false;
     };
-  }, [isVisible, status, client, pairing, activeDraft.items, activeDraft.separator, cacheKey, updateItemForm]);
+  }, [
+    isVisible,
+    status,
+    client,
+    pairing,
+    activeDraft.items,
+    activeDraft.separator,
+    cacheKey,
+    updateItemForm,
+    needsOldNorse,
+    oldNorsePack.available,
+    oldNorsePack.loaded,
+  ]);
 
   const switchBanner = pendingLanguageSwitch ? (
     <div className="draft-switch-banner" role="alertdialog" aria-label="Start new draft">

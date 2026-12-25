@@ -92,12 +92,22 @@ export function DraftView() {
     deleteDraft,
     restoreDraft,
   } = useDraft();
-  const { loadOldNorse, oldNorsePack } = useLanguage();
+  const { loadOldNorse, oldNorsePack, oldNorseState } = useLanguage();
 
   const pairing = activeDraft.pairing ?? PGMC_PAIRING;
   const draftLanguage = languageForPairing(pairing) ?? "gem-pro";
+  const hasNonItem =
+    draftLanguage === "non" ||
+    activeDraft.items.some((item) => item.kind === "entry" && item.entryId.startsWith("non/"));
+  const needsOldNorse = hasNonItem && !oldNorsePack.loaded;
   const staveless = isStavelessPairing(pairing);
   const pairingOptions = useMemo(() => buildPairingOptions(meta), [meta]);
+
+  useEffect(() => {
+    if (!needsOldNorse || status !== "ready" || !oldNorsePack.available) return;
+    if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
+    void loadOldNorse();
+  }, [needsOldNorse, status, oldNorsePack.available, oldNorseState.status, loadOldNorse]);
 
   const [dictQuery, setDictQuery] = useState("");
   const [dictHits, setDictHits] = useState<SearchHit[]>([]);
@@ -185,6 +195,7 @@ export function DraftView() {
 
   useEffect(() => {
     if (status !== "ready" || !client || activeDraft.items.length === 0) return;
+    if (hasNonItem && oldNorsePack.available && !oldNorsePack.loaded) return;
     let active = true;
 
     async function computeItems() {
@@ -247,7 +258,18 @@ export function DraftView() {
     return () => {
       active = false;
     };
-  }, [status, client, pairing, draftLanguage, activeDraft.items, itemsSignature, updateItemForm]);
+  }, [
+    status,
+    client,
+    pairing,
+    draftLanguage,
+    activeDraft.items,
+    itemsSignature,
+    updateItemForm,
+    hasNonItem,
+    oldNorsePack.available,
+    oldNorsePack.loaded,
+  ]);
 
   // Fetch entry detail, paradigm forms, and accepted attestations for dictionary items.
   const uniqueEntryIds = useMemo(() => {
@@ -295,7 +317,7 @@ export function DraftView() {
     return () => {
       active = false;
     };
-  }, [status, client, uniqueEntryIds, entryMeta]);
+  }, [status, client, uniqueEntryIds, entryMeta, oldNorsePack.loaded]);
 
   async function handleAddFreeWord(event: FormEvent) {
     event.preventDefault();
