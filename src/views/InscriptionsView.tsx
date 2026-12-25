@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import {
   countryName,
@@ -15,7 +16,18 @@ import "../styles/inscriptions.css";
 import type { InscriptionsListResult, InscriptionSummary } from "../wasm/pkg/web/types";
 
 type SortMode = "signature" | "dating";
-type CorpusFilter = "all" | "scandinavia" | "continental";
+
+const ALL_CORPORA = "all";
+/** Rows added to the table at a time. */
+const ROWS_STEP = 300;
+
+/** Tabs in this order. Other corpora follow with the name from their pack. */
+const CORPUS_LABELS = new Map([
+  ["scandinavia", "Scandinavia"],
+  ["viking-age", "Viking Age Scandinavia"],
+  ["gotland-medieval", "Gotland (Middle Ages)"],
+  ["continental", "Germany and neighbours"],
+]);
 
 const NATURAL_COLLATOR = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
@@ -29,7 +41,7 @@ function compareByDating(a: InscriptionSummary, b: InscriptionSummary): number {
   return NATURAL_COLLATOR.compare(a.signum, b.signum);
 }
 
-function recordCorpus(ins: InscriptionSummary): "scandinavia" | "continental" | string {
+function recordCorpus(ins: InscriptionSummary): string {
   if (ins.corpus) return ins.corpus;
   const db = ins.source?.database?.toLowerCase() ?? "";
   if (db.includes("runesdb")) return "continental";
@@ -46,18 +58,21 @@ function formatRowPlace(ins: InscriptionSummary): string {
 export function InscriptionsView() {
   usePageTitle(formatPageTitle("Inscriptions"));
   const { status, client, meta, retry } = useWurda();
+  const { oldNorsePack } = useLanguage();
   const hasPack =
     (meta?.info.inscriptions_packs?.length ?? 0) > 0 || Boolean(meta?.info.inscriptions_pack);
 
   const [data, setData] = useState<InscriptionsListResult | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
 
-  const [corpus, setCorpus] = useState<CorpusFilter>("all");
+  const [corpus, setCorpus] = useState(ALL_CORPORA);
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("");
   const [objectType, setObjectType] = useState("");
   const [sort, setSort] = useState<SortMode>("signature");
   const [onlyAttesting, setOnlyAttesting] = useState(false);
+
+  const [rowLimit, setRowLimit] = useState(ROWS_STEP);
 
   const loading = status === "ready" && hasPack && !data && !error;
 
@@ -85,20 +100,23 @@ export function InscriptionsView() {
     return () => {
       active = false;
     };
-  }, [status, client, hasPack]);
+  }, [status, client, hasPack, oldNorsePack.loaded]);
 
   const availableCorpora = useMemo(() => {
     if (!data) return [];
-    const set = new Set<string>();
+    const labels = new Map<string, string>();
     for (const ins of data.inscriptions) {
-      set.add(recordCorpus(ins));
+      const id = recordCorpus(ins);
+      if (!labels.has(id)) labels.set(id, CORPUS_LABELS.get(id) ?? ins.corpus_label ?? id);
     }
-    return Array.from(set);
+    const order = [...CORPUS_LABELS.keys()];
+    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+    return [...labels].sort(([a], [b]) => rank(a) - rank(b));
   }, [data]);
 
   const corpusScoped = useMemo(() => {
     if (!data) return [];
-    if (corpus === "all" || availableCorpora.length <= 1) return data.inscriptions;
+    if (corpus === ALL_CORPORA || availableCorpora.length <= 1) return data.inscriptions;
     return data.inscriptions.filter((ins) => recordCorpus(ins) === corpus);
   }, [data, corpus, availableCorpora.length]);
 
@@ -168,7 +186,7 @@ export function InscriptionsView() {
         <header className="inscriptions-header">
           <h1 className="inscriptions-title">Inscriptions</h1>
           <p className="inscriptions-sub">
-            Browse early runic inscriptions from Scandinavia, Germany, and neighbouring regions.
+            Browse runic inscriptions from Scandinavia, Germany, and neighbouring regions.
           </p>
         </header>
         <section className="card" aria-label="Inscriptions pack not loaded">
@@ -198,7 +216,7 @@ export function InscriptionsView() {
       <header className="inscriptions-header">
         <h1 className="inscriptions-title">Inscriptions</h1>
         <p className="inscriptions-sub">
-          Browse early runic inscriptions from Scandinavia, Germany, and neighbouring regions.
+          Browse runic inscriptions from Scandinavia, Germany, and neighbouring regions.
         </p>
       </header>
 
@@ -209,13 +227,7 @@ export function InscriptionsView() {
       <section className="card inscriptions-controls" aria-label="Filter inscriptions">
         {availableCorpora.length > 1 && (
           <div className="inscriptions-corpus-tabs" role="group" aria-label="Region">
-            {(
-              [
-                ["all", "All"],
-                ["scandinavia", "Scandinavia"],
-                ["continental", "Germany and neighbours"],
-              ] as const
-            ).map(([value, label]) => (
+            {[[ALL_CORPORA, "All"], ...availableCorpora].map(([value, label]) => (
               <button
                 key={value}
                 type="button"
@@ -337,7 +349,7 @@ export function InscriptionsView() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((ins) => (
+                {filtered.slice(0, rowLimit).map((ins) => (
                   <tr key={ins.id} className="inscriptions-row">
                     <td>
                       <Link to={inscriptionHref(ins.id)} className="inscription-row-signum">
@@ -355,6 +367,15 @@ export function InscriptionsView() {
               </tbody>
             </table>
           </div>
+        )}
+        {data && filtered.length > rowLimit && (
+          <button
+            type="button"
+            className="link-btn text-form-toggle"
+            onClick={() => setRowLimit((prev) => prev + ROWS_STEP)}
+          >
+            Show {Math.min(ROWS_STEP, filtered.length - rowLimit)} more of {filtered.length}
+          </button>
         )}
 
         {data && <InscriptionAttribution sources={visibleSources} />}

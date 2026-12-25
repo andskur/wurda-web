@@ -121,6 +121,53 @@ export function formatCompactAttestationPlace(signum: string, rawFindPlace: stri
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
+/** Swedish words in Rundata's datings, longer phrases first. */
+const SWEDISH_DATING_WORDS = new Map<string, string>([
+  ["ej yngre än mitten av ", "not later than the middle of the "],
+  ["inte före ", "not before "],
+  ["senare delen av ", "later part of the "],
+  ["första delen av ", "first part of the "],
+  ["arkeologisk datering", "archaeological dating"],
+  ["numismatisk datering", "coin dating"],
+  ["dendrokronologisk datering", "tree-ring dating"],
+  ["typologisk datering", "typological dating"],
+  ["eller något senare", "or somewhat later"],
+  ["eventuellt ", "possibly "],
+  ["ej senare än", "not later than"],
+  ["Ej äldre än", "not older than"],
+  ["tidigast ", "earliest "],
+  ["senast ", "latest "],
+  ["andra hälften av ", "second half of the "],
+  ["senare hälften av ", "second half of the "],
+  ["första hälften av ", "first half of the "],
+  ["troligen ", "probably "],
+  ["trol. ", "probably "],
+  ["möjl. ", "possibly "],
+  ["ev. ", "possibly "],
+  ["omkr. ", "ca "],
+  [" el. ", " or "],
+  ["eller sentida", "or post-medieval"],
+  ["senmedeltid", "late Middle Ages"],
+  ["korstolen är från", "the choir stall is from"],
+  ["äldre", "older"],
+  ["yngre", "younger"],
+  ["efter ", "after "],
+  ["före ", "before "],
+  ["augusti", "August"],
+  ["oktober", "October"],
+  ["november", "November"],
+  ["april", "April"],
+  ["eller ", "or "],
+]);
+
+const SWEDISH_DATING_PATTERN = new RegExp(
+  [...SWEDISH_DATING_WORDS.keys()].map((w) => w.replaceAll(".", "\\.")).join("|"),
+  "g",
+);
+
+/** The end, middle and beginning of a century. */
+const PART_OF_CENTURY: Record<string, string> = { s: "late ", m: "mid-", b: "early " };
+
 function formatDatingRemainder(rest: string): string {
   const s = rest
     .replaceAll(
@@ -133,7 +180,11 @@ function formatDatingRemainder(rest: string): string {
     .replaceAll("något yngre än", "slightly younger than")
     .replaceAll("s 400-t - b 500-t", "late 400s\u2013early 500s")
     .replaceAll("m 500-t", "mid-500s")
-    .replaceAll(" - ca ", "\u2013ca ");
+    .replaceAll(" - ca ", "\u2013ca ")
+    .replace(SWEDISH_DATING_PATTERN, (word) => SWEDISH_DATING_WORDS.get(word) ?? word)
+    .replace(/(^| )([smb]) (?=[0-9])/g, (_, lead: string, part: string) =>
+      `${lead}${PART_OF_CENTURY[part]}`,
+    );
 
   let out = "";
   let i = 0;
@@ -200,11 +251,20 @@ function formatDatingClause(clause: string): string {
   } else if (s.startsWith("U ")) {
     periodLabel = "Proto-Norse period";
     rest = s.slice(2);
+  } else if (s.startsWith("V/M")) {
+    periodLabel = "Viking Age or medieval period";
+    rest = s.slice(3);
+  } else if (s.startsWith("V?")) {
+    periodLabel = "Viking Age?";
+    rest = s.slice(2);
   } else if (s === "V") {
     periodLabel = "Viking Age";
     rest = "";
   } else if (s.startsWith("V ")) {
     periodLabel = "Viking Age";
+    rest = s.slice(2);
+  } else if (s.startsWith("M?")) {
+    periodLabel = "Medieval period?";
     rest = s.slice(2);
   } else if (s === "M") {
     periodLabel = "Medieval period";
@@ -244,6 +304,11 @@ export function formatDatingEn(raw: string): string {
       .join(", ");
   }
   return formatDatingClause(trimmed);
+}
+
+/** How a carved word was linked to its dictionary entry. */
+export function formatLinkBasis(basis: string): string {
+  return basis === "translated_word_list" ? "word list" : basis;
 }
 
 export function formatReadingLabel(kind: string): string {

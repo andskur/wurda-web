@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { formatGlossPair, groupTextForms, type TextFormGroup } from "../lib/textEvidence";
 import { entryHref, formatPosLine, formatSlotChips, renderLemma } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
-import type { RegionalEvidence, TextEvidence } from "../wasm/pkg/web/types";
+import type { CarvedOnSummary, RegionalEvidence, TextEvidence } from "../wasm/pkg/web/types";
 import { LanguageBadge } from "./LanguageBadge";
 
 const PLACES_SHOWN = 8;
@@ -127,6 +127,37 @@ export function TextSourcesNote({ evidence }: { evidence: TextEvidence[] }) {
   );
 }
 
+/** How often and in which spellings a word is carved in one place. */
+function CarvedSummary({ carved, place }: { carved: CarvedOnSummary; place: string }) {
+  const more = carved.count - carved.sample.length;
+  return (
+    <div className="regional-carved">
+      <h3 className="regional-carved-heading">
+        Carved {place.charAt(0).toLowerCase() + place.slice(1)}
+      </h3>
+      <p className="regional-inscriptions">
+        {(carved.carved_spellings ?? []).map((s, idx) => (
+          <Fragment key={s.spelling}>
+            {idx > 0 && ", "}
+            <span className="lemma">{s.spelling}</span>
+            {s.count > 1 && <span className="entry-muted"> ({s.count} times)</span>}
+          </Fragment>
+        ))}
+      </p>
+      <p className="entry-muted">
+        {carved.count === 1 ? "1 inscription: " : `${carved.count} inscriptions: `}
+        {carved.sample.map((s, idx) => (
+          <Fragment key={s.inscription_id}>
+            {idx > 0 && ", "}
+            <Link to={inscriptionHref(s.inscription_id)}>{s.signum}</Link>
+          </Fragment>
+        ))}
+        {more > 0 && ` and ${more} more`}
+      </p>
+    </div>
+  );
+}
+
 /** The "On Gotland" card on an Old Norse page. */
 export function RegionalCard({ regional }: { regional: RegionalEvidence }) {
   return (
@@ -163,22 +194,15 @@ export function RegionalCard({ regional }: { regional: RegionalEvidence }) {
           {word.reason && <p className="regional-reason">Why linked: {word.reason}</p>}
         </article>
       ))}
-      {regional.inscriptions && regional.inscriptions.length > 0 && (
-        <p className="regional-inscriptions">
-          Carved on Gotland:{" "}
-          {regional.inscriptions.map((att, idx) => (
-            <Fragment key={`${att.inscription_id}-${att.token_raw}-${idx}`}>
-              {idx > 0 && ", "}
-              <span className="lemma">{att.token_raw}</span> (
-              <Link to={inscriptionHref(att.inscription_id)}>{att.signum}</Link>)
-            </Fragment>
-          ))}
+      {regional.carved_on && regional.carved_on.count > 0 && (
+        <CarvedSummary carved={regional.carved_on} place={regional.place_label} />
+      )}
+      {regional.words.length > 0 && (
+        <p className="text-sources-note">
+          The meanings are of the word on Gotland, translated by Wurda from the edition&rsquo;s
+          Swedish.
         </p>
       )}
-      <p className="text-sources-note">
-        The meanings are of the word on Gotland, translated by Wurda from the edition&rsquo;s
-        Swedish.
-      </p>
       <TextSourcesNote evidence={regional.words.map((w) => w.evidence)} />
     </section>
   );

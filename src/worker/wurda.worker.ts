@@ -21,6 +21,8 @@ let loadedPackMeta: PackMeta | null = null;
 let pgmcPackBytes: Uint8Array | null = null;
 let inscriptionsBytesListRef: Uint8Array[] = [];
 const optionalPackBytes = new Map<string, Uint8Array>();
+/** Inscriptions that came with an optional language, by corpus. */
+const optionalInscriptionsBytes = new Map<string, Uint8Array>();
 
 function post(msg: WorkerResponseMessage): void {
   ctx.postMessage(msg);
@@ -644,6 +646,7 @@ async function handleInit(forceReload = false): Promise<void> {
     pgmcPackBytes = lexDownloaded.packBytes;
     inscriptionsBytesListRef = verifiedInsBytes;
     optionalPackBytes.clear();
+    optionalInscriptionsBytes.clear();
 
     const inscriptionsWarning = formatMissingInscriptionsWarning(missingIns, verifiedInsBytes.length);
     const effectiveMeta: PackMeta = {
@@ -683,6 +686,10 @@ async function handleInit(forceReload = false): Promise<void> {
   }
 }
 
+function isInscriptionsCompanion(pack: CompanionPack): boolean {
+  return pack.meta.kind === "inscriptions";
+}
+
 interface CompanionPack {
   language: string;
   meta: OptionalPackMeta;
@@ -691,7 +698,7 @@ interface CompanionPack {
 
 /**
  * Downloads and verifies the packs that belong to an optional language, such as
- * the words from Gotland beside Old Norse. A companion that cannot be used is
+ * the words from Gotland and the Viking Age inscriptions beside Old Norse. A companion that cannot be used is
  * left out, so it never keeps the language itself from opening.
  */
 async function loadCompanionPacks(
@@ -918,8 +925,15 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
     const openWith = (extra: CompanionPack[]) => {
       const optional = new Map(optionalPackBytes);
       optional.set(language, downloaded.packBytes);
-      for (const c of extra) optional.set(c.language, c.downloaded.packBytes);
-      const core = buildEngine(pgmcPackBytes!, optional, inscriptionsBytesListRef);
+      const inscriptions = new Map(optionalInscriptionsBytes);
+      for (const c of extra) {
+        const target = isInscriptionsCompanion(c) ? inscriptions : optional;
+        target.set(c.language, c.downloaded.packBytes);
+      }
+      const core = buildEngine(pgmcPackBytes!, optional, [
+        ...inscriptionsBytesListRef,
+        ...inscriptions.values(),
+      ]);
       const env = core.info();
       if (!env.ok) {
         core.free();
@@ -946,7 +960,8 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
 
     void cacheVerifiedRelease(optMeta.file, optMeta, downloaded);
     for (const c of usedCompanions) {
-      optionalPackBytes.set(c.language, c.downloaded.packBytes);
+      const target = isInscriptionsCompanion(c) ? optionalInscriptionsBytes : optionalPackBytes;
+      target.set(c.language, c.downloaded.packBytes);
       void cacheVerifiedRelease(c.meta.file, c.meta, c.downloaded);
     }
 

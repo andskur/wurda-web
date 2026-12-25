@@ -136,6 +136,55 @@ function buildNonFixture(destWpk) {
 const nonInfo = buildNonFixture(outNonWpk);
 // Built once with the lexicon builder; see scripts/fixtures/ogt/README.md.
 fs.copyFileSync(path.join(rootDir, "scripts/fixtures/ogt/fixture-ogt.wpk"), outOgtWpk);
+
+const FINDS_DATA_VERSION = "2026.12.25-1";
+
+/** Builds an inscriptions pack that is loaded together with Old Norse. */
+function buildFindsFixture(corpus, inscriptionsDir) {
+  const fixDir = path.join(rootDir, "scripts/fixtures/gotland-finds");
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "wurda-web-finds-fixture-"));
+  try {
+    const built = JSON.parse(
+      execFileSync(
+        cliBin,
+        [
+          "--json",
+          "build",
+          "inscriptions",
+          "--corpus",
+          fixDir,
+          "--lexicon",
+          outNonWpk,
+          "--out",
+          tmpDir,
+          "--data-version",
+          FINDS_DATA_VERSION,
+          "--source-config",
+          path.join(fixDir, `config/${corpus}.json`),
+          "--inscriptions-dir",
+          inscriptionsDir,
+        ],
+        { encoding: "utf8" },
+      ),
+    );
+    const file = `fixture-${corpus}.wpk`;
+    fs.copyFileSync(built.result.pack_path, path.join(outDir, file));
+    return {
+      language: corpus,
+      companionOf: "non",
+      kind: "inscriptions",
+      file,
+      version: FINDS_DATA_VERSION,
+      size: fs.statSync(path.join(outDir, file)).size,
+      entryCount: fs.readdirSync(path.join(fixDir, inscriptionsDir)).length,
+    };
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+const vikingFinds = buildFindsFixture("viking-age", "inscriptions-viking");
+const gotlandFinds = buildFindsFixture("gotland-medieval", "inscriptions-gotland");
 const lexSize = fs.statSync(outWpk).size;
 const insSize = fs.statSync(outInsWpk).size;
 const nonSize = fs.statSync(outNonWpk).size;
@@ -168,10 +217,12 @@ fs.writeFileSync(
           size: fs.statSync(outOgtWpk).size,
           entryCount: 8,
         },
+        "viking-age": vikingFinds,
+        "gotland-medieval": gotlandFinds,
       },
     },
     null,
     2,
   ) + "\n",
 );
-console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions, Old Norse and Old Gutnish).");
+console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions, Old Norse, Old Gutnish and their inscriptions).");

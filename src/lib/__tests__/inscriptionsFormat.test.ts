@@ -65,6 +65,21 @@ describe("inscriptionsFormat", () => {
     );
     expect(formatDatingEn("U? (oviss datering)")).toBe("Proto-Norse period? (uncertain dating)");
     expect(formatDatingEn("U eller sentida?")).toBe("Proto-Norse period or post-medieval?");
+    expect(formatDatingEn("M andra hälften av 1200-t")).toBe(
+      "Medieval period, second half of the 1200s",
+    );
+    expect(formatDatingEn("M trol. s 1200-t")).toBe(
+      "Medieval period, probably late 1200s",
+    );
+    expect(formatDatingEn("M m 1100-t - 1200")).toBe(
+      "Medieval period, mid-1100s - 1200",
+    );
+    expect(formatDatingEn("M 1200-t möjl. äldre (D) el. yngre (F)")).toBe(
+      "Medieval period, 1200s possibly older (D) or younger (F)",
+    );
+    expect(formatDatingEn("M? Ej äldre än 1500-t")).toBe(
+      "Medieval period?, not older than 1500s",
+    );
     expect(formatDatingEn("§A=U 375/400-560/570 (Imer 2007), §B=V")).toBe(
       "§A: Proto-Norse period, 375/400\u2013560/570 (Imer 2007), §B: Viking Age",
     );

@@ -1,7 +1,7 @@
 {
   "siteUrl": "https://app.wurda.net",
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "d361677c3181f534d2a2954f0d49527c772da64f",
+  "wurdaSha": "535ed6c914c95a83847a0b83c7be3893589e519c",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
@@ -17,6 +17,8 @@
   },
   "oldNorseDataRelease": null,
   "oldGutnishDataRelease": null,
+  "vikingInscriptionsRelease": null,
+  "gotlandInscriptionsRelease": null,
   "inscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions",
     "tag": "2026.12.20-1",

@@ -57,6 +57,7 @@ function validateDeployPacks(fixtureBuild: boolean): void {
       string,
       {
         language?: string;
+        companionOf?: string;
         file?: string;
         packSig?: string;
         manifest?: string;
@@ -126,6 +127,18 @@ function validateDeployPacks(fixtureBuild: boolean): void {
   for (const name of [nonMeta.file, nonMeta.packSig, nonMeta.manifest, nonMeta.manifestSig]) {
     if (!fs.existsSync(path.join(packsDir, name))) {
       throw new Error(`Deploy build is missing required Old Norse pack asset: public/packs/${name}`);
+    }
+  }
+  for (const [name, companion] of Object.entries(meta.optionalPacks ?? {})) {
+    if (!companion.companionOf) continue;
+    const files = [companion.file, companion.packSig, companion.manifest, companion.manifestSig];
+    if (files.some((f) => !f || /fixture|preview/i.test(f))) {
+      throw new Error(`Deploy build refuses the pack "${name}", because it is not a signed release.`);
+    }
+    for (const f of files) {
+      if (!fs.existsSync(path.join(packsDir, f!))) {
+        throw new Error(`Deploy build is missing required pack asset: public/packs/${f}`);
+      }
     }
   }
   if (!nonMeta.wordIndex || !fs.existsSync(path.join(packsDir, nonMeta.wordIndex))) {

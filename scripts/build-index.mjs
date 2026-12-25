@@ -185,7 +185,9 @@ if (packMeta.optionalPacks && typeof packMeta.optionalPacks === "object") {
       return new Uint8Array(fs.readFileSync(optPath));
     };
     const companions = Object.entries(packMeta.optionalPacks)
-      .filter(([, meta]) => meta?.file && meta.companionOf === lang)
+      .filter(
+        ([, meta]) => meta?.file && meta.companionOf === lang && meta.kind !== "inscriptions",
+      )
       .map(([code, meta]) => readOptional(code, meta));
     const built = buildPackIndex(readOptional(lang, optMeta), [], {
       companions,

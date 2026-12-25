@@ -160,6 +160,22 @@
 }
 
 .regional-meaning,
+.regional-carved {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.regional-carved .entry-muted,
+.regional-carved-heading {
+  margin: 0;
+}
+
+.regional-carved-heading {
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .regional-inscriptions {
   margin: 0;
   font-size: 15px;

@@ -49,9 +49,12 @@ export interface InscriptionsPackMeta {
 }
 
 export interface OptionalPackMeta {
+  /** Language of a dictionary pack, or the corpus of an inscriptions pack. */
   language: string;
   /** Set on a pack that is loaded together with another optional pack. */
   companionOf?: string;
+  /** What the pack holds. A pack without it holds dictionary words. */
+  kind?: "lexicon" | "inscriptions";
   file: string;
   packSig?: string;
   manifest?: string;

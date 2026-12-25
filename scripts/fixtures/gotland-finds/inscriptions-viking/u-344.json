@@ -1,0 +1,377 @@
+{
+  "format_version": 1,
+  "id": "u-344",
+  "signum": "U 344",
+  "rundata_signum": "U 344",
+  "other_signa": [],
+  "object": {
+    "type": "runsten",
+    "object_type_sv": "runsten",
+    "object_type_en": "runestone",
+    "material_type": "sten",
+    "material_type_sv": "sten",
+    "material_type_en": "stone",
+    "material": "granit",
+    "material_sv": "granit",
+    "material_en": "granite",
+    "find_place": {
+      "place": "Yttergärde",
+      "parish": "Orkesta sn",
+      "district": "Seminghundra hd",
+      "municipality": "Vallentuna",
+      "country": "SE"
+    },
+    "current_location": "Vid Orkesta kyrka.",
+    "lost": false
+  },
+  "dating": {
+    "text": "V",
+    "period": "viking",
+    "year_from": null,
+    "year_to": null,
+    "basis": null
+  },
+  "inscription": {
+    "transliteration": "in ulfr hafiR o| |onklati ' þru kialt| |takat þit uas fursta þis tusti ka-t ' þ(a) ---- (þ)urktil ' þa kalt knutr",
+    "ornamental": false,
+    "sections": [
+      {
+        "label": "A",
+        "variant_group": null,
+        "period": "viking",
+        "lines": [
+          {
+            "index": 0,
+            "text": "in ulfr hafiR o| |onklati ' þru kialt| |takat þit uas fursta þis tusti ka-t ' þ(a) ---- (þ)urktil ' þa kalt knutr"
+          }
+        ]
+      }
+    ],
+    "rune_variant": null,
+    "rune_types_raw": null,
+    "style": "Pr3"
+  },
+  "readings": [
+    {
+      "kind": "fornspr",
+      "language_label": "Old Swedish / Old Danish / Old Norse",
+      "text": "En \"UlfR hafiR a \"Ænglandi þry giald takit. Þet vas fyrsta þet's \"Tosti ga[l]t. Þa [galt] \"Þorkætill. Þa galt \"Knutr.",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "FORNSPR",
+        "signum": "U 344"
+      }
+    },
+    {
+      "kind": "fvn",
+      "language_label": "Old West Norse (FVN)",
+      "text": "En \"Ulfr hefir á \"Englandi þrjú gjald tekit. Þat var fyrsta þat's \"Tosti ga[l]t. Þá [galt] \"Þorketill. Þá galt \"Knútr.",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "FVN",
+        "signum": "U 344"
+      }
+    },
+    {
+      "kind": "english",
+      "language_label": "English translation (Rundata)",
+      "text": "And Ulfr has taken three payments in England. That was the first that Tosti paid. Then Þorketill paid. Then Knútr paid.",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "ENGLISH",
+        "signum": "U 344"
+      }
+    }
+  ],
+  "tokens": [
+    {
+      "index": 0,
+      "section": "A",
+      "raw": "in",
+      "span": {
+        "start": 0,
+        "end": 2
+      },
+      "normalised": "in",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 1,
+      "section": "A",
+      "raw": "ulfr",
+      "span": {
+        "start": 3,
+        "end": 7
+      },
+      "normalised": "ulfr",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 2,
+      "section": "A",
+      "raw": "hafiR",
+      "span": {
+        "start": 8,
+        "end": 13
+      },
+      "normalised": "hafiR",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 3,
+      "section": "A",
+      "raw": "o",
+      "span": {
+        "start": 14,
+        "end": 15
+      },
+      "normalised": "o",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 4,
+      "section": "A",
+      "raw": "onklati",
+      "span": {
+        "start": 18,
+        "end": 25
+      },
+      "normalised": "onklati",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 5,
+      "section": "A",
+      "raw": "þru",
+      "span": {
+        "start": 28,
+        "end": 32
+      },
+      "normalised": "þru",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 6,
+      "section": "A",
+      "raw": "kialt",
+      "span": {
+        "start": 33,
+        "end": 38
+      },
+      "normalised": "kialt",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 7,
+      "section": "A",
+      "raw": "takat",
+      "span": {
+        "start": 41,
+        "end": 46
+      },
+      "normalised": "takat",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 8,
+      "section": "A",
+      "raw": "þit",
+      "span": {
+        "start": 47,
+        "end": 51
+      },
+      "normalised": "þit",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 9,
+      "section": "A",
+      "raw": "uas",
+      "span": {
+        "start": 52,
+        "end": 55
+      },
+      "normalised": "uas",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 10,
+      "section": "A",
+      "raw": "fursta",
+      "span": {
+        "start": 56,
+        "end": 62
+      },
+      "normalised": "fursta",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 11,
+      "section": "A",
+      "raw": "þis",
+      "span": {
+        "start": 63,
+        "end": 67
+      },
+      "normalised": "þis",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 12,
+      "section": "A",
+      "raw": "tusti",
+      "span": {
+        "start": 68,
+        "end": 73
+      },
+      "normalised": "tusti",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 13,
+      "section": "A",
+      "raw": "ka-t",
+      "span": {
+        "start": 74,
+        "end": 78
+      },
+      "normalised": "ka-t",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 14,
+      "section": "A",
+      "raw": "þ(a)",
+      "span": {
+        "start": 81,
+        "end": 86
+      },
+      "normalised": "þa",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "uncertain_reading"
+    },
+    {
+      "index": 15,
+      "section": "A",
+      "raw": "----",
+      "span": {
+        "start": 87,
+        "end": 91
+      },
+      "normalised": "----",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "lacuna"
+    },
+    {
+      "index": 16,
+      "section": "A",
+      "raw": "(þ)urktil",
+      "span": {
+        "start": 92,
+        "end": 102
+      },
+      "normalised": "þurktil",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "uncertain_reading"
+    },
+    {
+      "index": 17,
+      "section": "A",
+      "raw": "þa",
+      "span": {
+        "start": 105,
+        "end": 108
+      },
+      "normalised": "þa",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 18,
+      "section": "A",
+      "raw": "kalt",
+      "span": {
+        "start": 109,
+        "end": 113
+      },
+      "normalised": "kalt",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 19,
+      "section": "A",
+      "raw": "knutr",
+      "span": {
+        "start": 114,
+        "end": 119
+      },
+      "normalised": "knutr",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    }
+  ],
+  "source": {
+    "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+    "version": "Rundata 3.1",
+    "archive": "srd2014.zip",
+    "sha256": "7ca23e9ef9355581bacb7dcffe00bf19bbfd67c1f4d4225291b1f0c1f5c3ed2b",
+    "downloaded": "2026-12-19",
+    "url": "https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas",
+    "licence": "ODbL-1.0 AND DbCL-1.0"
+  }
+}

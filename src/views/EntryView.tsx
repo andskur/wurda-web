@@ -60,6 +60,7 @@ function writeLastEntry(id: string): void {
   }
 }
 
+const ATTESTATIONS_SHOWN = 5;
 function SourceRef({ source }: { source: SourceInfo }) {
   const rawLabel = source.page ?? source.work ?? source.citation ?? source.inscription ?? source.kind;
   const locator = source.work === "pipping-1905" && source.locator ? `, ${source.locator}` : "";
@@ -143,6 +144,7 @@ export function EntryView() {
 
   const [depth, setDepth] = useState(2);
   const [lookup, setLookup] = useState("");
+  const [allAttestationsFor, setAllAttestationsFor] = useState<string | null>(null);
   const [entryState, setEntryState] = useState<EntryState | null>(null);
   const [etymState, setEtymState] = useState<EtymologyState | null>(null);
   const [variantState, setVariantState] = useState<VariantWriteState | null>(null);
@@ -230,6 +232,12 @@ export function EntryView() {
     ? (languageForEntryId(current.found.id) ?? current.found.language)
     : null;
   const textEvidence = current?.found?.text_evidence ?? null;
+  const attestations = current?.found?.attestations ?? [];
+  // Common Old Norse words stand on dozens of stones.
+  const canFoldAttestations = foundLang === "non" && attestations.length > ATTESTATIONS_SHOWN;
+  const allAttestations = foundId !== null && allAttestationsFor === foundId;
+  const shownAttestations =
+    canFoldAttestations && !allAttestations ? attestations.slice(0, ATTESTATIONS_SHOWN) : attestations;
   const activePairing =
     foundLang === "non" ? pairingForLanguage("non", yfVariant) : undefined;
   const baseRunes = current?.found?.runes ?? null;
@@ -557,7 +565,7 @@ export function EntryView() {
             <section className="card attested-in-card" aria-label="Attested in">
               <h2 className="section-heading">Attested in</h2>
               <div className="attestation-list">
-                {current.found.attestations.map((att, idx) => {
+                {shownAttestations.map((att, idx) => {
                   const place = formatCompactAttestationPlace(att.signum, att.find_place);
                   const metaParts = [att.object_type_en, place, formatDatingEn(att.dating)].filter(
                     Boolean,
@@ -634,9 +642,18 @@ export function EntryView() {
                   );
                 })}
               </div>
-              <InscriptionAttribution
-                sources={current.found.attestations.map((att) => att.source)}
-              />
+              {canFoldAttestations && (
+                <button
+                  type="button"
+                  className="link-btn text-form-toggle"
+                  onClick={() => setAllAttestationsFor(allAttestations ? null : foundId)}
+                >
+                  {allAttestations
+                    ? "Show fewer inscriptions"
+                    : `Show all ${attestations.length} inscriptions`}
+                </button>
+              )}
+              <InscriptionAttribution sources={attestations.map((att) => att.source)} />
             </section>
           )}
 

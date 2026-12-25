@@ -10,7 +10,10 @@
 // unsigned preview `.wpk` under `optionalPacks.non` (accepted only when built
 // with `WURDA_FIXTURE_BUILD=1`). `--ogt-pack <path>` or
 // `WURDA_OGT_PREVIEW_PACK=<path>` attaches the words from Gotland (Old Gutnish)
-// beside it in the same way.
+// beside it in the same way. `--viking-finds-pack <path>`
+// (`WURDA_VIKING_FINDS_PREVIEW_PACK`) and `--gotland-finds-pack <path>`
+// (`WURDA_GOTLAND_FINDS_PREVIEW_PACK`) attach the Viking Age inscriptions and
+// Gotland's medieval ones, which are also downloaded only with Old Norse.
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -33,19 +36,25 @@ if (!fs.existsSync(nodePkg)) {
 const { verifyRelease, Wurda } = require(nodePkg);
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
+const PREVIEW_FLAGS = {
+  "--non-pack": "WURDA_NON_PREVIEW_PACK",
+  "--ogt-pack": "WURDA_OGT_PREVIEW_PACK",
+  "--viking-finds-pack": "WURDA_VIKING_FINDS_PREVIEW_PACK",
+  "--gotland-finds-pack": "WURDA_GOTLAND_FINDS_PREVIEW_PACK",
+};
+
+/** Paths of preview packs by flag, from the command line or the environment. */
 function parseCliArgs(argv) {
-  let nonPackPath = process.env.WURDA_NON_PREVIEW_PACK || null;
-  let ogtPackPath = process.env.WURDA_OGT_PREVIEW_PACK || null;
+  const paths = Object.fromEntries(
+    Object.entries(PREVIEW_FLAGS).map(([flag, env]) => [flag, process.env[env] || null]),
+  );
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === "--non-pack" && argv[i + 1]) {
-      nonPackPath = argv[i + 1];
-      i += 1;
-    } else if (argv[i] === "--ogt-pack" && argv[i + 1]) {
-      ogtPackPath = argv[i + 1];
+    if (argv[i] in paths && argv[i + 1]) {
+      paths[argv[i]] = argv[i + 1];
       i += 1;
     }
   }
-  return { nonPackPath, ogtPackPath };
+  return paths;
 }
 
 async function downloadBytes(baseUrl, filename) {
@@ -126,31 +135,37 @@ function saveReleaseAssets(outDir, rel) {
   writeAtomic(path.join(outDir, rel.manifestSigFile), rel.manifestSigBytes);
 }
 
-function inspectOptionalPack(bytes, label) {
-  if (!hasMagic(bytes, LEXICON_MAGIC)) {
+/** Opens a pack and returns what pack-meta.json says about it. */
+function inspectOptionalPack(bytes, label, kind) {
+  const isInscriptions = kind === "inscriptions";
+  if (!hasMagic(bytes, isInscriptions ? INSCRIPTIONS_MAGIC : LEXICON_MAGIC)) {
     throw new Error(`${label} pack has unexpected binary magic header.`);
   }
-  const core = new Wurda([bytes]);
+  const core = isInscriptions
+    ? Wurda.withInscriptionsPacks([lexicon.bytes], [bytes])
+    : new Wurda([bytes]);
   try {
     const infoEnv = core.info();
     if (!infoEnv.ok) {
       throw new Error(`${label} pack failed to open (${infoEnv.error.code}): ${infoEnv.error.message}`);
     }
-    const pack = infoEnv.result.packs[0];
+    const pack = isInscriptions
+      ? infoEnv.result.inscriptions_packs?.[0]
+      : infoEnv.result.packs[0];
     if (!pack) {
-      throw new Error(`${label} pack contained no lexicon metadata.`);
+      throw new Error(`${label} pack contained no metadata.`);
     }
     return {
       version: pack.data_version,
-      entryCount: pack.counts.entries,
-      languages: pack.languages,
+      entryCount: isInscriptions ? pack.counts.inscriptions : pack.counts.entries,
+      holds: isInscriptions ? [pack.corpus_id] : pack.languages,
     };
   } finally {
     core.free();
   }
 }
 
-const { nonPackPath, ogtPackPath } = parseCliArgs(process.argv.slice(2));
+const previewPaths = parseCliArgs(process.argv.slice(2));
 const lexicon = await fetchAndVerify("Lexicon", config.dataRelease, LEXICON_MAGIC);
 const inscriptionsReleases = [];
 if (config.inscriptionsRelease) {
@@ -176,17 +191,34 @@ if (config.continentalInscriptionsRelease) {
   });
 }
 const optionalLanguages = [
-  { language: "non", label: "Old Norse", release: config.oldNorseDataRelease, preview: nonPackPath },
+  { language: "non", label: "Old Norse", release: config.oldNorseDataRelease, preview: previewPaths["--non-pack"] },
   {
     language: "gmq-ogt",
     label: "Old Gutnish",
     companionOf: "non",
     release: config.oldGutnishDataRelease,
-    preview: ogtPackPath,
+    preview: previewPaths["--ogt-pack"],
+  },
+  {
+    language: "viking-age",
+    label: "Viking Age inscriptions",
+    companionOf: "non",
+    kind: "inscriptions",
+    release: config.vikingInscriptionsRelease,
+    preview: previewPaths["--viking-finds-pack"],
+  },
+  {
+    language: "gotland-medieval",
+    label: "Medieval inscriptions from Gotland",
+    companionOf: "non",
+    kind: "inscriptions",
+    release: config.gotlandInscriptionsRelease,
+    preview: previewPaths["--gotland-finds-pack"],
   },
 ];
 for (const opt of optionalLanguages) {
-  opt.signed = opt.release ? await fetchAndVerify(opt.label, opt.release, LEXICON_MAGIC) : null;
+  const magic = opt.kind === "inscriptions" ? INSCRIPTIONS_MAGIC : LEXICON_MAGIC;
+  opt.signed = opt.release ? await fetchAndVerify(opt.label, opt.release, magic) : null;
 }
 
 const outDir = path.join(rootDir, "public/packs");
@@ -208,11 +240,11 @@ const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) 
 }));
 
 const optionalPacks = {};
-for (const { language, label, companionOf, signed, preview } of optionalLanguages) {
-  const companion = companionOf ? { companionOf } : {};
+for (const { language, label, companionOf, kind, signed, preview } of optionalLanguages) {
+  const companion = { ...(companionOf ? { companionOf } : {}), ...(kind ? { kind } : {}) };
   if (signed) {
     saveReleaseAssets(outDir, signed);
-    const inspected = inspectOptionalPack(signed.bytes, label);
+    const inspected = inspectOptionalPack(signed.bytes, label, kind);
     optionalPacks[language] = {
       language,
       ...companion,
@@ -231,10 +263,10 @@ for (const { language, label, companionOf, signed, preview } of optionalLanguage
       process.exit(1);
     }
     const bytes = new Uint8Array(fs.readFileSync(absPath));
-    const inspected = inspectOptionalPack(bytes, `${label} preview`);
-    if (!inspected.languages.includes(language)) {
+    const inspected = inspectOptionalPack(bytes, `${label} preview`, kind);
+    if (!inspected.holds.includes(language)) {
       console.error(
-        `${label} preview pack ${absPath} does not declare language "${language}" (found ${inspected.languages.join(", ")}).`,
+        `${label} preview pack ${absPath} does not hold "${language}" (found ${inspected.holds.join(", ")}).`,
       );
       process.exit(1);
     }

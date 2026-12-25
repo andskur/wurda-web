@@ -75,10 +75,63 @@ test("Old Norse opens without the Gotland pack", async ({ page }) => {
   await expect(page.getByRole("region", { name: "On Gotland" })).toHaveCount(0);
 });
 
+test("carved words from Gotland stand on the entry and lead to the inscription", async ({
+  page,
+}) => {
+  await page.goto("/entry/non%2Fsteinn-1");
+  const card = page.getByRole("region", { name: "On Gotland" });
+  await expect(card.locator(".regional-carved")).toContainText("8 inscriptions", {
+    timeout: 20_000,
+  });
+
+  // Many stones carry this word, so the list is folded.
+  const attested = page.getByRole("region", { name: "Attested in" });
+  await expect(attested.locator(".attestation-card")).toHaveCount(5);
+  await attested.getByRole("button", { name: "Show all 8 inscriptions" }).click();
+  await expect(attested.locator(".attestation-card")).toHaveCount(8);
+  await expect(attested).toContainText("Scandinavian Runic-text Database");
+
+  await card.getByRole("link", { name: "stain", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("stain");
+  await expect(page.getByRole("region", { name: "Attested in" })).toContainText("G 1");
+});
+
+test("a medieval inscription opens from its address and says why it has no runes", async ({
+  page,
+}) => {
+  await page.goto("/inscription/g-102");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("G 102", { timeout: 20_000 });
+  const text = page.getByLabel("Inscription text");
+  await expect(text).toContainText("botolfr");
+  await expect(text).toContainText("Carved in medieval runes, which are not drawn yet");
+  await expect(page.getByRole("region", { name: "Object and context" })).toContainText(
+    "Medieval period, 1400s",
+  );
+  await expect(page.getByRole("region", { name: "Linked words" })).toContainText("steinn");
+});
+
+test("the inscriptions of Old Norse can be browsed by period", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("radio", { name: "Old Norse" }).first().click();
+  await page.goto("/inscriptions");
+  await page.getByRole("button", { name: "Gotland (Middle Ages)" }).click({ timeout: 20_000 });
+  await expect(page.locator(".inscriptions-row")).toHaveCount(6);
+  await page.getByRole("button", { name: "Viking Age Scandinavia" }).click();
+  await expect(page.locator(".inscriptions-row")).toHaveCount(3);
+});
+
+test("Old Norse opens without the inscriptions packs", async ({ page }) => {
+  await page.route(/fixture-(viking-age|gotland-medieval)\.wpk/, (route) => route.abort());
+  await page.goto("/entry/non%2Fsteinn-1");
+  const card = page.getByRole("region", { name: "On Gotland" });
+  await expect(card).toContainText("Guta lag", { timeout: 20_000 });
+  await expect(card.locator(".regional-carved")).toHaveCount(0);
+});
+
 test("a Proto-Germanic visit does not download the Gotland pack", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", (r) => requests.push(r.url()));
   await page.goto("/entry/gem-pro%2Fwulfaz-1");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
-  expect(requests.filter((u) => u.includes("ogt"))).toEqual([]);
+  expect(requests.filter((u) => /ogt|viking-age|gotland/.test(u))).toEqual([]);
 });
