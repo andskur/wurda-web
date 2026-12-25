@@ -457,6 +457,14 @@ a:hover {
   word-break: break-word;
 }
 
+.rundata-attribution-line {
+  margin: 0;
+}
+
+.rundata-attribution-line + .rundata-attribution-line {
+  margin-top: 4px;
+}
+
 .rundata-attribution a {
   color: var(--wurda-color-text-secondary);
   text-decoration: underline;

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   countryName,
   formatCompactAttestationPlace,
+  formatCoordinates,
   formatDatingEn,
   formatDetailFindPlace,
   formatMaterialEn,
@@ -11,6 +12,7 @@ import {
   formatSummaryFindPlace,
   groupCarvedAttestations,
   inscriptionHref,
+  isContinentalRecord,
   splitByLinkedSpans,
   splitBySpan,
   swedishProvinceFromSignum,
@@ -240,5 +242,31 @@ describe("inscriptionsFormat", () => {
         overflowCount: 0,
       },
     ]);
+  });
+
+  it("formats continental reading labels, coordinates, and corpus detection", () => {
+    expect(formatReadingLabel("translation_en")).toBe("Translation (English)");
+    expect(formatReadingLabel("translation_de")).toBe("Translation (German)");
+    expect(formatReadingLabel("note_en")).toBe("Note (English)");
+    expect(formatReadingLabel("note_de")).toBe("Note (German)");
+    expect(formatCoordinates(47.933333, 10.616667)).toBe("47.9333° N, 10.6167° E");
+    expect(isContinentalRecord({ corpus: "continental" })).toBe(true);
+    expect(
+      isContinentalRecord({
+        source: {
+          database: "RunesDB.de find data",
+          url: "https://zenodo.org/records/17531311",
+        },
+      }),
+    ).toBe(true);
+    expect(
+      isContinentalRecord({
+        corpus: "scandinavia",
+        source: {
+          database: "Rundata 3.1",
+          url: "https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas",
+        },
+      }),
+    ).toBe(false);
   });
 });

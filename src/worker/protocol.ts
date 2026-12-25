@@ -38,6 +38,8 @@ import type {
 } from "../wasm/pkg/web/types";
 
 export interface InscriptionsPackMeta {
+  corpus?: string;
+  label?: string;
   file: string;
   packSig?: string;
   manifest?: string;
@@ -55,6 +57,7 @@ export interface PackMeta {
   version?: string;
   size?: number;
   inscriptions?: InscriptionsPackMeta | null;
+  inscriptionsPacks?: InscriptionsPackMeta[];
 }
 
 export type WorkerProgressPhase = "downloading" | "verifying" | "opening";
@@ -67,6 +70,13 @@ export interface WorkerProgress {
 
 export type WorkerInitErrorCode = "load_failed" | "verification_failed" | "mismatch";
 
+export interface InscriptionsPackVerification {
+  corpus: string;
+  label: string;
+  file: string;
+  verification: VerifyReleaseResult;
+}
+
 export interface WorkerReadyPayload {
   packMeta: PackMeta;
   openMs: number;
@@ -74,6 +84,7 @@ export interface WorkerReadyPayload {
   fixtureBuild: boolean;
   lexiconVerification: VerifyReleaseResult | null;
   inscriptionsVerification: VerifyReleaseResult | null;
+  inscriptionsVerifications?: InscriptionsPackVerification[];
   inscriptionsWarning: string | null;
   info: InfoResult;
   scripts: ScriptSummary[];

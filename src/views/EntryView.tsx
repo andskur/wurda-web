@@ -7,7 +7,7 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { EtymologyTree } from "../components/EtymologyTree";
 import { LabelPill } from "../components/LabelPill";
 import { ParadigmTable } from "../components/ParadigmTable";
-import { RundataAttribution } from "../components/RundataAttribution";
+import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { WordBrowseView } from "../components/WordBrowseView";
 import { useDraft } from "../context/DraftContext";
 import { useSaved } from "../context/SavedContext";
@@ -71,7 +71,7 @@ interface EtymologyState {
 export function EntryView() {
   const params = useParams();
   const navigate = useNavigate();
-  const { status, client, meta } = useWurda();
+  const { status, client } = useWurda();
   const { setActiveTabTitle } = useTabs();
   const { isSaved, toggleSavedWord } = useSaved();
   const { addEntryItem } = useDraft();
@@ -346,6 +346,9 @@ export function EntryView() {
                             {att.signum}
                           </Link>
                           <span className="attestation-meta">{metaParts.join(" · ")}</span>
+                          {att.region_label && (
+                            <span className="attestation-region-pill">{att.region_label}</span>
+                          )}
                         </div>
                         <span className="attestation-form-pill">
                           {att.kind === "compound" ? (
@@ -395,7 +398,9 @@ export function EntryView() {
                   );
                 })}
               </div>
-              <RundataAttribution source={meta?.info.inscriptions_pack?.source} />
+              <InscriptionAttribution
+                sources={current.found.attestations.map((att) => att.source)}
+              />
             </section>
           )}
 

@@ -1,18 +1,18 @@
 {
   "siteUrl": "https://app.wurda.net",
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "41b0417a47872363edc28512dc429cf6136dbf3f",
+  "wurdaSha": "8d2ab01e882e7a6ed8b3a0dda350b0af1aee5746",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
   "dataRelease": {
     "repo": "andskur/wurda-lexicon-data",
-    "tag": "2026.10.01-2",
-    "baseUrl": "https://github.com/andskur/wurda-lexicon-data/releases/download/2026.10.01-2",
+    "tag": "2026.10.01-3",
+    "baseUrl": "https://github.com/andskur/wurda-lexicon-data/releases/download/2026.10.01-3",
     "manifest": "manifest.json",
     "manifestSig": "manifest.json.minisig",
-    "pack": "wurda-lexicon-gem-pro-2026.10.01-2.wpk",
-    "packSig": "wurda-lexicon-gem-pro-2026.10.01-2.wpk.minisig"
+    "pack": "wurda-lexicon-gem-pro-2026.10.01-3.wpk",
+    "packSig": "wurda-lexicon-gem-pro-2026.10.01-3.wpk.minisig"
   },
   "inscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions",
@@ -22,5 +22,14 @@
     "manifestSig": "manifest.json.minisig",
     "pack": "wurda-inscriptions-2026.12.20-1.wpk",
     "packSig": "wurda-inscriptions-2026.12.20-1.wpk.minisig"
+  },
+  "continentalInscriptionsRelease": {
+    "repo": "andskur/wurda-inscriptions-continental",
+    "tag": "2026.12.24-2",
+    "baseUrl": "https://github.com/andskur/wurda-inscriptions-continental/releases/download/2026.12.24-2",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-inscriptions-continental-2026.12.24-2.wpk",
+    "packSig": "wurda-inscriptions-continental-2026.12.24-2.wpk.minisig"
   }
 }

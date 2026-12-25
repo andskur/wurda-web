@@ -151,7 +151,14 @@ export function parseAndValidateWordIndex(
   }
 
   const expectedLexicon = info.packs[0]?.data_version ?? null;
-  const expectedInscriptions = info.inscriptions_pack?.data_version ?? null;
+  const expectedInsVersions =
+    info.inscriptions_packs && info.inscriptions_packs.length > 0
+      ? info.inscriptions_packs.map((p) => p.data_version)
+      : info.inscriptions_pack?.data_version
+        ? [info.inscriptions_pack.data_version]
+        : [];
+  const expectedInscriptions =
+    expectedInsVersions.length > 0 ? expectedInsVersions.join("+") : null;
 
   if (obj.lexiconRelease !== expectedLexicon || obj.inscriptionsRelease !== expectedInscriptions) {
     return {
@@ -219,7 +226,11 @@ export function loadWordIndex(
 ): Promise<WordIndexLoadResult> {
   const isDev = options?.isDev ?? defaultIsDev();
   const fileName = options?.file?.trim() || "word-index.json";
-  const key = `${info.packs[0]?.data_version ?? ""}\0${info.inscriptions_pack?.data_version ?? ""}\0${fileName}`;
+  const insKey =
+    info.inscriptions_packs && info.inscriptions_packs.length > 0
+      ? info.inscriptions_packs.map((p) => p.data_version).join("+")
+      : (info.inscriptions_pack?.data_version ?? "");
+  const key = `${info.packs[0]?.data_version ?? ""}\0${insKey}\0${fileName}`;
   if (!options?.forceReload && cachedKey === key && cachedPromise) {
     return cachedPromise;
   }

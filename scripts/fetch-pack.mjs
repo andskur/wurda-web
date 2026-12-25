@@ -105,16 +105,47 @@ function saveReleaseAssets(outDir, rel) {
 }
 
 const lexicon = await fetchAndVerify("Lexicon", config.dataRelease, LEXICON_MAGIC);
-const inscriptions = config.inscriptionsRelease
-  ? await fetchAndVerify("Inscriptions", config.inscriptionsRelease, INSCRIPTIONS_MAGIC)
-  : null;
+const inscriptionsReleases = [];
+if (config.inscriptionsRelease) {
+  inscriptionsReleases.push({
+    corpus: "scandinavia",
+    label: "Scandinavia",
+    release: await fetchAndVerify(
+      "Inscriptions (Scandinavia)",
+      config.inscriptionsRelease,
+      INSCRIPTIONS_MAGIC,
+    ),
+  });
+}
+if (config.continentalInscriptionsRelease) {
+  inscriptionsReleases.push({
+    corpus: "continental",
+    label: "Germany and neighbours",
+    release: await fetchAndVerify(
+      "Inscriptions (Germany and neighbours)",
+      config.continentalInscriptionsRelease,
+      INSCRIPTIONS_MAGIC,
+    ),
+  });
+}
 
 const outDir = path.join(rootDir, "public/packs");
 fs.mkdirSync(outDir, { recursive: true });
 saveReleaseAssets(outDir, lexicon);
-if (inscriptions) {
-  saveReleaseAssets(outDir, inscriptions);
+for (const entry of inscriptionsReleases) {
+  saveReleaseAssets(outDir, entry.release);
 }
+
+const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) => ({
+  corpus,
+  label,
+  file: release.file,
+  packSig: release.packSigFile,
+  manifest: release.manifestFile,
+  manifestSig: release.manifestSigFile,
+  version: release.verification.data_version,
+  size: release.bytes.byteLength,
+}));
 
 // pack-meta.json lists versioned filenames and byte sizes only.
 // Signature verification is always performed in the browser worker (unless
@@ -126,24 +157,16 @@ const meta = {
   manifestSig: lexicon.manifestSigFile,
   version: lexicon.verification.data_version,
   size: lexicon.bytes.byteLength,
-  inscriptions: inscriptions
-    ? {
-        file: inscriptions.file,
-        packSig: inscriptions.packSigFile,
-        manifest: inscriptions.manifestFile,
-        manifestSig: inscriptions.manifestSigFile,
-        version: inscriptions.verification.data_version,
-        size: inscriptions.bytes.byteLength,
-      }
-    : null,
+  inscriptions: inscriptionsPacks[0] ?? null,
+  inscriptionsPacks,
 };
 writeAtomic(path.join(outDir, "pack-meta.json"), JSON.stringify(meta, null, 2) + "\n");
 
 console.log(
   `Verified and saved ${lexicon.file} + manifest + signatures (${lexicon.verification.data_version}, ${lexicon.bytes.byteLength} bytes, sha256 ${lexicon.verification.sha256})`,
 );
-if (inscriptions) {
+for (const { label, release } of inscriptionsReleases) {
   console.log(
-    `Verified and saved ${inscriptions.file} + manifest + signatures (${inscriptions.verification.data_version}, ${inscriptions.bytes.byteLength} bytes, sha256 ${inscriptions.verification.sha256})`,
+    `Verified and saved ${release.file} [${label}] + manifest + signatures (${release.verification.data_version}, ${release.bytes.byteLength} bytes, sha256 ${release.verification.sha256})`,
   );
 }
