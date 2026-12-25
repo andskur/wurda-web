@@ -43,6 +43,8 @@ describe("inscriptionsFormat", () => {
     expect(extractCountryCodeFromFindPlace(null)).toBeNull();
     expect(swedishProvinceFromSignum("Bo KJ73")).toBe("Bohuslän");
     expect(swedishProvinceFromSignum("G 88")).toBe("Gotland");
+    expect(swedishProvinceFromSignum("Gs 11")).toBe("Gästrikland");
+    expect(swedishProvinceFromSignum("Vs 1")).toBe("Västmanland");
     expect(swedishProvinceFromSignum("DR 207")).toBeNull();
   });
 
@@ -65,20 +67,54 @@ describe("inscriptionsFormat", () => {
     ).toEqual(["Rö", "Tanums sn", "Tanums hd", "Bohuslän", "Sweden"]);
   });
 
-  it("matches region filters by Swedish province prefix and Jutland/Jylland", () => {
-    const upplandStone = { signum: "U 344", find_place: "Frötuna, Rasbo hd, SE" };
-    const sodermanlandStone = { signum: "Sö 1", find_place: "Tystberga, Rönö hd, SE" };
-    const jellingStone = { signum: "DR 42", find_place: "Jelling 2, Tørrild hd, Nørrejylland, DK" };
-    const manxCross = { signum: "IM MM130", find_place: "Kirk Michael, IM" };
+  it("matches region filters by Swedish province prefix, Jutland/Jylland, and engine IDs", () => {
+    const upplandStone = {
+      inscription_id: "u-344",
+      signum: "U 344",
+      find_place: "Frötuna, Rasbo hd, SE",
+    };
+    const sodermanlandStone = {
+      inscription_id: "so-1",
+      signum: "Sö 1",
+      find_place: "Tystberga, Rönö hd, SE",
+    };
+    const vastmanlandStone = {
+      inscription_id: "vs-1",
+      signum: "Vs 1",
+      find_place: "Stora Rytterne, SE",
+    };
+    const gastriklandStone = {
+      inscription_id: "gs-11",
+      signum: "Gs 11",
+      find_place: "Järvsta, SE",
+    };
+    const jellingStone = {
+      inscription_id: "dr-42",
+      signum: "DR 42",
+      find_place: "Jelling 2, Tørrild hd, Nørrejylland, DK",
+    };
+    const manxCross = {
+      inscription_id: "im-mm130",
+      signum: "IM MM130",
+      find_place: "Kirk Michael, IM",
+    };
 
     expect(matchesAttestationFilter(upplandStone, "", "Uppland")).toBe(true);
     expect(matchesAttestationFilter(upplandStone, "SE", "uppland")).toBe(true);
     expect(matchesAttestationFilter(upplandStone, "DK", "Uppland")).toBe(false);
     expect(matchesAttestationFilter(sodermanlandStone, "", "Södermanland")).toBe(true);
+    expect(matchesAttestationFilter(vastmanlandStone, "", "Västmanland")).toBe(true);
+    expect(matchesAttestationFilter(gastriklandStone, "", "Gästrikland")).toBe(true);
     expect(matchesAttestationFilter(jellingStone, "", "Jutland")).toBe(true);
     expect(matchesAttestationFilter(jellingStone, "DK", "jylland")).toBe(true);
     expect(matchesAttestationFilter(manxCross, "IM", "Isle of Man")).toBe(true);
     expect(matchesAttestationFilter(manxCross, "SE", "")).toBe(false);
+    // Parish/municipality omitted from compact find_place matches via engine IDs while respecting country.
+    const orkestaIds = new Set(["u-344"]);
+    expect(matchesAttestationFilter(upplandStone, "", "Orkesta")).toBe(false);
+    expect(matchesAttestationFilter(upplandStone, "", "Orkesta", orkestaIds)).toBe(true);
+    expect(matchesAttestationFilter(upplandStone, "SE", "Orkesta", orkestaIds)).toBe(true);
+    expect(matchesAttestationFilter(upplandStone, "DK", "Orkesta", orkestaIds)).toBe(false);
   });
 
   it("translates Rundata dating codes and century shorthand into English", () => {

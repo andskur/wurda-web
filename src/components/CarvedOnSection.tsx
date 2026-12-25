@@ -45,12 +45,20 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
     data: AttestsResult | null;
     error: string | null;
   } | null>(null);
+  const [regionState, setRegionState] = useState<{
+    key: string;
+    ids: Set<string>;
+  } | null>(null);
 
   const queryKey = `${entryId}\0${language}`;
   const current = fetchState?.key === queryKey ? fetchState : null;
   const allData = current?.data ?? null;
   const error = current?.error ?? null;
-  const loading = expanded && status === "ready" && !current;
+
+  const regionKey = `${entryId}\0${language}\0${country}\0${appliedRegion}`;
+  const currentRegion = appliedRegion ? (regionState?.key === regionKey ? regionState : null) : null;
+  const regionLoading = Boolean(appliedRegion) && expanded && status === "ready" && !currentRegion;
+  const loading = (expanded && status === "ready" && !current) || regionLoading;
 
   useEffect(() => {
     if (!expanded || status !== "ready" || !client) return;
@@ -83,6 +91,34 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
     };
   }, [expanded, status, client, entryId, language, queryKey]);
 
+  useEffect(() => {
+    if (!expanded || status !== "ready" || !client || !appliedRegion) return;
+    let active = true;
+    client
+      .attestations(
+        buildAttestsRequest({
+          idOrLemma: entryId,
+          language,
+          country: country || undefined,
+          region: appliedRegion,
+        }),
+      )
+      .then((env) => {
+        if (!active) return;
+        const ids = env.ok
+          ? new Set(env.result.attestations.map((a) => a.inscription_id))
+          : new Set<string>();
+        setRegionState({ key: regionKey, ids });
+      })
+      .catch(() => {
+        if (!active) return;
+        setRegionState({ key: regionKey, ids: new Set<string>() });
+      });
+    return () => {
+      active = false;
+    };
+  }, [expanded, status, client, entryId, language, country, appliedRegion, regionKey]);
+
   const availableCountries = useMemo(() => {
     if (!allData) return [];
     const codes = new Set<string>();
@@ -95,10 +131,11 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
 
   const filteredAttestations = useMemo(() => {
     if (!allData) return [];
+    const engineMatchedIds = currentRegion?.ids;
     return allData.attestations.filter((att) =>
-      matchesAttestationFilter(att, country, appliedRegion),
+      matchesAttestationFilter(att, country, appliedRegion, engineMatchedIds),
     );
-  }, [allData, country, appliedRegion]);
+  }, [allData, country, appliedRegion, currentRegion]);
 
   const countLabel = summary.count === 1 ? "1 inscription" : `${summary.count} inscriptions`;
   const computed = summary.computed_spelling ?? null;

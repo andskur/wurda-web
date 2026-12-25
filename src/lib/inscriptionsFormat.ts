@@ -31,6 +31,7 @@ const SWEDISH_PROVINCES: Record<string, string> = {
   D: "Dalarna",
   Ds: "Dalsland",
   G: "Gotland",
+  Gs: "Gästrikland",
   Hr: "Härjedalen",
   Hs: "Hälsingland",
   J: "Jämtland",
@@ -42,6 +43,7 @@ const SWEDISH_PROVINCES: Record<string, string> = {
   U: "Uppland",
   Vg: "Västergötland",
   Vr: "Värmland",
+  Vs: "Västmanland",
   Ån: "Ångermanland",
   Ög: "Östergötland",
   Öl: "Öland",
@@ -60,9 +62,10 @@ export function extractCountryCodeFromFindPlace(findPlace: string | null): strin
 }
 
 export function matchesAttestationFilter(
-  att: { signum: string; find_place: string | null },
+  att: { inscription_id?: string; signum: string; find_place: string | null },
   country: string,
   regionQuery: string,
+  engineMatchedIds?: ReadonlySet<string>,
 ): boolean {
   const code = extractCountryCodeFromFindPlace(att.find_place);
   if (country && code !== country) {
@@ -70,6 +73,9 @@ export function matchesAttestationFilter(
   }
   const needle = regionQuery.trim().toLowerCase();
   if (!needle) {
+    return true;
+  }
+  if (att.inscription_id && engineMatchedIds?.has(att.inscription_id)) {
     return true;
   }
   const candidates: string[] = [];
