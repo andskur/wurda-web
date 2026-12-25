@@ -33,13 +33,17 @@ const decoder = new TextDecoder("utf-8", { fatal: true });
 
 function parseCliArgs(argv) {
   let nonPackPath = process.env.WURDA_NON_PREVIEW_PACK || null;
+  let vikingPackPath = process.env.WURDA_VIKING_PREVIEW_PACK || null;
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--non-pack" && argv[i + 1]) {
       nonPackPath = argv[i + 1];
       i += 1;
+    } else if (argv[i] === "--viking-pack" && argv[i + 1]) {
+      vikingPackPath = argv[i + 1];
+      i += 1;
     }
   }
-  return { nonPackPath };
+  return { nonPackPath, vikingPackPath };
 }
 
 async function downloadBytes(baseUrl, filename) {
@@ -144,7 +148,7 @@ function inspectOptionalPack(bytes, label) {
   }
 }
 
-const { nonPackPath } = parseCliArgs(process.argv.slice(2));
+const { nonPackPath, vikingPackPath } = parseCliArgs(process.argv.slice(2));
 const lexicon = await fetchAndVerify("Lexicon", config.dataRelease, LEXICON_MAGIC);
 const inscriptionsReleases = [];
 if (config.inscriptionsRelease) {
@@ -232,6 +236,38 @@ if (oldNorseSigned) {
   };
   console.log(
     `Attached UNSIGNED Old Norse preview pack ${destName} (${inspected.version}, ${inspected.entryCount} entries, ${nonBytes.byteLength} bytes). Only WURDA_FIXTURE_BUILD=1 will open it.`,
+  );
+}
+
+if (vikingPackPath) {
+  if (!optionalPacks.non) {
+    console.error("Cannot attach --viking-pack without an Old Norse lexicon pack (--non-pack).");
+    process.exit(1);
+  }
+  const absViking = path.resolve(rootDir, vikingPackPath);
+  if (!fs.existsSync(absViking)) {
+    console.error(`Missing Viking Age inscriptions preview pack at ${absViking}.`);
+    process.exit(1);
+  }
+  const vikingBytes = new Uint8Array(fs.readFileSync(absViking));
+  if (!hasMagic(vikingBytes, INSCRIPTIONS_MAGIC)) {
+    console.error(`Viking Age inscriptions pack ${absViking} has unexpected binary magic header.`);
+    process.exit(1);
+  }
+  const destViking = path.basename(absViking).includes("preview")
+    ? path.basename(absViking)
+    : `preview-${path.basename(absViking)}`;
+  writeAtomic(path.join(outDir, destViking), vikingBytes);
+  optionalPacks.non.inscriptionsPacks = [
+    {
+      corpus: "viking-age",
+      label: "Viking Age Scandinavia",
+      file: destViking,
+      size: vikingBytes.byteLength,
+    },
+  ];
+  console.log(
+    `Attached UNSIGNED Viking Age inscriptions preview pack ${destViking} (${vikingBytes.byteLength} bytes) under optionalPacks.non.inscriptionsPacks.`,
   );
 }
 

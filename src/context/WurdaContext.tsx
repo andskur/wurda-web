@@ -242,7 +242,14 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
             }
             return {
               ...prev,
-              meta: prev.meta ? { ...prev.meta, info: payload.info } : prev.meta,
+              meta: prev.meta
+                ? {
+                    ...prev.meta,
+                    info: payload.info,
+                    inscriptionsWarning:
+                      payload.inscriptionsWarning ?? prev.meta.inscriptionsWarning,
+                  }
+                : prev.meta,
               languageStates: nextStates,
             };
           });
