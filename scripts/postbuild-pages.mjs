@@ -39,6 +39,14 @@ for (const route of FIXED_ROUTES) {
   fs.writeFileSync(path.join(dir, "index.html"), indexHtml);
 }
 
+// Without a photo collection, an empty index keeps the pages free of 404 requests.
+const photoIndex = path.join(distDir, "photos", "index.json");
+if (!fs.existsSync(photoIndex)) {
+  fs.mkdirSync(path.dirname(photoIndex), { recursive: true });
+  const counts = { photos: 0, inscriptions_with_photos: 0, links: 0 };
+  fs.writeFileSync(photoIndex, JSON.stringify({ version: "none", counts, shards: [] }));
+}
+
 console.log(
   `Wrote dist/404.html and ${FIXED_ROUTES.length} fixed-route index.html copies for GitHub Pages.`,
 );

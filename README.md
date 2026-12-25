@@ -38,6 +38,7 @@ Open the localhost URL printed by Vite.
 - `npm run fixture-pack`: build the offline test fixture lexicon pack (`fixture.wpk`), inscriptions pack (`fixture-inscriptions.wpk`), and matching `word-index.json` into `public/packs/`
 - `npm run generate-notices`: regenerate `THIRD_PARTY_NOTICES.md` and `src/generated/notices.json` from the Cargo and npm lockfiles
 - `npm run check-notices`: fail if `THIRD_PARTY_NOTICES.md` or `src/generated/notices.json` is out of date
+- `npm run fetch-photos`: download the inscription photo collection pinned as `photosRelease` in `wurda.config.json`, check it, and install it into gitignored `public/photos/`. Without that setting the app is built without photos. `npm run fetch-photos -- --from FOLDER` installs a collection built with `scripts/build_photos.py` in `wurda-inscriptions`
 - `npm run setup`: run `check-prereqs`, `wasm`, `fetch-pack`, and `build-index`
 - `npm run dev`: start the local Vite dev server
 - `npm run lint`: run ESLint

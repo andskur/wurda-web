@@ -1,0 +1,52 @@
+.inscription-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.inscription-photo {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 420px;
+}
+
+.inscription-photo-frame {
+  display: block;
+  align-self: flex-start;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.inscription-photo-frame:focus-visible {
+  outline: 2px solid var(--wurda-color-accent);
+  outline-offset: 2px;
+}
+
+.inscription-photo img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 460px;
+}
+
+.inscription-photo figcaption,
+.inscription-photo-link {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--wurda-color-text-secondary);
+}
+
+.inscription-photo-link {
+  font-size: 14px;
+}
+
+.inscription-photo figcaption a,
+.inscription-photo-link a {
+  text-decoration: underline;
+}

@@ -55,6 +55,9 @@ jobs:
       - name: Fetch and verify released packs
         run: npm run fetch-pack
 
+      - name: Fetch and check released inscription photos
+        run: npm run fetch-photos
+
       - name: Build word index
         run: npm run build-index
 

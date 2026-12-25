@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { InscriptionPhotos } from "../components/InscriptionPhotos";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { displayLemma, entryHref, normalizeLemmaForDisplay } from "../lib/format";
@@ -382,6 +383,8 @@ export function InscriptionView() {
               )}
             </div>
           </header>
+
+          <InscriptionPhotos id={detail.id} signum={detail.signum} />
 
           <div className="inscription-grid">
             <section className="card" aria-label="Object and context">

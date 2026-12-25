@@ -1,0 +1,100 @@
+export interface InscriptionPhoto {
+  file: string;
+  width: number;
+  height: number;
+  kind: "photo" | "drawing" | "copy";
+  caption: string | null;
+  creator: string | null;
+  institution: string | null;
+  licence: string;
+  licence_url: string;
+  source_name: string;
+  source_url: string;
+  changes: string;
+  also_shows: string[];
+}
+
+export interface InscriptionPhotoEntry {
+  signum: string;
+  photos: InscriptionPhoto[];
+  link: { label: string; url: string } | null;
+}
+
+export interface PhotoIndexMeta {
+  version: string;
+  counts: { photos: number; inscriptions_with_photos: number; links: number };
+  shards: string[];
+}
+
+type Shard = Record<string, InscriptionPhotoEntry>;
+
+const PHOTO_FILE = /^[a-z0-9-]+\.webp$/;
+
+/** The index is split by the first part of the inscription ID: "u-164" is in "u". */
+export function photoShard(inscriptionId: string): string {
+  return inscriptionId.split("-", 1)[0];
+}
+
+export function photoSrc(photo: InscriptionPhoto): string | null {
+  return PHOTO_FILE.test(photo.file) ? `/photos/${photo.file}` : null;
+}
+
+export function safeHttpsUrl(url: string): string | null {
+  return /^https:\/\//i.test(url) ? url : null;
+}
+
+/** "Photo: A. Photographer, Nationalmuseet" or, with nobody named, the source collection. */
+export function photoCredit(photo: InscriptionPhoto): string {
+  const label = photo.kind === "drawing" ? "Drawing" : "Photo";
+  const names = [photo.creator, photo.institution].filter(Boolean).join(", ");
+  return `${label}: ${names || photo.source_name}`;
+}
+
+export function photoAlt(signum: string, photo: InscriptionPhoto): string {
+  if (photo.kind === "drawing") return `Drawing of ${signum}`;
+  if (photo.kind === "copy") return `Photo of a modern copy of ${signum}`;
+  return `Photo of ${signum}`;
+}
+
+async function fetchJson<T>(url: string, fetchImpl: typeof fetch): Promise<T | null> {
+  const res = await fetchImpl(url);
+  // A missing file can come back as the app's own HTML page with status 200.
+  if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) return null;
+  return (await res.json()) as T;
+}
+
+export function createPhotoLoader(fetchImpl: typeof fetch) {
+  let meta: Promise<PhotoIndexMeta | null> | null = null;
+  const shards = new Map<string, Promise<Shard | null>>();
+
+  function loadMeta(): Promise<PhotoIndexMeta | null> {
+    meta ??= fetchJson<PhotoIndexMeta>("/photos/index.json", fetchImpl).catch(() => {
+      meta = null;
+      return null;
+    });
+    return meta;
+  }
+
+  async function loadEntry(inscriptionId: string): Promise<InscriptionPhotoEntry | null> {
+    const index = await loadMeta();
+    const name = photoShard(inscriptionId);
+    if (!index?.shards.includes(name)) return null;
+    let shard = shards.get(name);
+    if (!shard) {
+      shard = fetchJson<Shard>(
+        `/photos/index-${name}.json?v=${encodeURIComponent(index.version)}`,
+        fetchImpl,
+      ).catch(() => {
+        shards.delete(name);
+        return null;
+      });
+      shards.set(name, shard);
+    }
+    const entries = await shard;
+    return entries && Object.hasOwn(entries, inscriptionId) ? entries[inscriptionId] : null;
+  }
+
+  return { loadMeta, loadEntry };
+}
+
+export const photoLoader = createPhotoLoader((...args) => fetch(...args));
