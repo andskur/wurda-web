@@ -308,6 +308,7 @@ export function SearchView() {
   const needsNon = effectiveLang === "non" || effectiveLang === "";
   const nonReady = loadedLanguages.includes("non");
   const queryKey = `${trimmedQuery}\0${activeQuery.mode}\0${activeQuery.lang}\0${activeQuery.typos}\0${activeQuery.attestedOnly}\0${nonReady ? "non" : "pg"}`;
+  const formKey = `${trimmedQuery}\0${activeQuery.mode}\0${activeQuery.lang}\0${activeQuery.typos}\0${activeQuery.attestedOnly}`;
 
   const [emptyData, setEmptyData] = useState<EmptyScreenData | null>(null);
   const [outcome, setOutcome] = useState<QueryOutcome | null>(null);
@@ -583,7 +584,7 @@ export function SearchView() {
       <h1 className="section-heading">Search dictionary</h1>
 
       <SearchForm
-        key={queryKey}
+        key={formKey}
         initial={activeQuery}
         languages={languages}
         disabled={status !== "ready"}

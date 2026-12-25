@@ -17,7 +17,7 @@ test("language choice defaults to Proto-Germanic, offers Old Norse, and searches
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
 
-  const langBar = page.getByRole("region", { name: "Dictionary" });
+  const langBar = page.getByRole("region", { name: "Search in" });
   await expect(langBar.getByRole("radio", { name: /Proto-Germanic|PGmc/i })).toHaveAttribute(
     "aria-checked",
     "true",
@@ -69,7 +69,7 @@ test("failed Old Norse download keeps Proto-Germanic working and offers Try agai
   await expect(alert).toContainText("Proto-Germanic continues to work normally.");
 
   // Proto-Germanic search still works while Old Norse failed
-  await page.getByRole("region", { name: "Dictionary" }).getByRole("radio", { name: /Proto-Germanic|PGmc/i }).click();
+  await page.getByRole("region", { name: "Search in" }).getByRole("radio", { name: /Proto-Germanic|PGmc/i }).click();
   await page.getByRole("searchbox").fill("wolf");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("region", { name: "Search results" })).toContainText("wulfaz", {

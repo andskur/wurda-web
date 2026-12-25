@@ -21,6 +21,7 @@ import {
   buildDraftStaveGroups,
   countRunesWithoutSeparators,
   draftItemText,
+  draftItemWriteArgs,
   draftSeparatorChar,
   findSharedInscriptions,
   formatDraftTransliteration,
@@ -184,13 +185,14 @@ export function DraftView() {
       await Promise.all(
         activeDraft.items.map(async (item) => {
           const text = draftItemText(item);
+          const args = draftItemWriteArgs(item);
           const key = `${item.id}:${text}`;
           let runes: string | null = null;
           let stave: StaveInfo | null = null;
           try {
             const wEnv = await client!.write(
               buildWriteRequest({
-                textOrId: text,
+                ...args,
                 pairing,
                 separator: "none",
                 trace: false,
@@ -478,7 +480,13 @@ export function DraftView() {
   function getParadigmOptions(item: DraftItem) {
     if (item.kind !== "entry") return [];
     const loaded = entryMeta[item.entryId];
-    const options: { value: string; form: string; slot: string | null; label: string }[] = [];
+    const options: {
+      value: string;
+      form: string;
+      runicText: string | null;
+      slot: string | null;
+      label: string;
+    }[] = [];
     const seen = new Set<string>();
     if (loaded?.detail) {
       const head = loaded.detail.lemma;
@@ -486,6 +494,7 @@ export function DraftView() {
       options.push({
         value: `${head}\0`,
         form: head,
+        runicText: null,
         slot: null,
         label: `${normalizeLemmaForDisplay(head)} (headword)`,
       });
@@ -498,6 +507,7 @@ export function DraftView() {
           options.push({
             value: `${f.form}\0${row.slot}`,
             form: f.form,
+            runicText: f.runic_text ?? null,
             slot: row.slot,
             label: `${normalizeLemmaForDisplay(f.form)} (${row.slot})`,
           });
@@ -508,6 +518,7 @@ export function DraftView() {
       options.unshift({
         value: `${item.form}\0${item.slot ?? ""}`,
         form: item.form,
+        runicText: item.runicText ?? null,
         slot: item.slot,
         label: normalizeLemmaForDisplay(item.form),
       });
@@ -904,7 +915,7 @@ export function DraftView() {
                         onChange={(e) => {
                           const picked = options.find((opt) => opt.value === e.target.value);
                           if (picked) {
-                            updateItemForm(item.id, picked.form, picked.slot);
+                            updateItemForm(item.id, picked.form, picked.slot, picked.runicText);
                           }
                         }}
                       >

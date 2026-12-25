@@ -41,14 +41,14 @@ function FormCell({
   runeCache: Record<string, CachedRune>;
   entryId?: string;
   slotLabel?: string;
-  onAddForm?: (entryId: string, form: string, slot: string | null) => void;
+  onAddForm?: (entryId: string, form: string, slot: string | null, runicText: string | null) => void;
 }) {
   if (forms.length === 0) return <span className="muted-dash">–</span>;
 
   const staveless = isStavelessPairing(pairing);
 
   const entries = showRunes && pairing
-    ? forms.map((f) => runeCache[`${pairing}\0${f.form}`] ?? null)
+    ? forms.map((f) => runeCache[`${pairing}\0${f.runic_text ?? f.form}`] ?? null)
     : null;
   const cellWarnings = entries
     ? Array.from(new Set(entries.flatMap((e) => e?.warnings ?? [])))
@@ -71,7 +71,9 @@ function FormCell({
                   className="draft-add-btn"
                   aria-label={`Add ${display} to draft`}
                   title={`Add ${display} to draft`}
-                  onClick={() => onAddForm(entryId, f.form, slotLabel ?? null)}
+                  onClick={() =>
+                    onAddForm(entryId, f.form, slotLabel ?? null, f.runic_text ?? null)
+                  }
                 >
                   +
                 </button>
@@ -115,8 +117,13 @@ export function ParadigmTable({
   const { client } = useWurda();
   const { yfVariant } = useLanguage();
   const { addEntryItem } = useDraft();
-  const handleAddForm = (id: string, form: string, slot: string | null) => {
-    addEntryItem({ entryId: id, form, slot });
+  const handleAddForm = (
+    id: string,
+    form: string,
+    slot: string | null,
+    runicText: string | null,
+  ) => {
+    addEntryItem({ entryId: id, form, runicText, slot });
   };
   const resolvedLang = language ?? languageForEntryId(entryId);
   const pairing = pairingOverride ?? pairingForLanguage(resolvedLang, yfVariant);
@@ -133,7 +140,7 @@ export function ParadigmTable({
   const uniqueForms = useMemo(() => {
     const seen = new Set<string>();
     for (const row of rows) {
-      for (const f of row.forms) seen.add(f.form);
+      for (const f of row.forms) seen.add(f.runic_text ?? f.form);
     }
     return Array.from(seen);
   }, [rows]);

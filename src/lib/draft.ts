@@ -22,6 +22,7 @@ export interface DraftEntryItem {
   kind: "entry";
   entryId: string;
   form: string;
+  runicText?: string | null;
   slot: string | null;
   lineBreakAfter: boolean;
 }
@@ -59,6 +60,29 @@ export function createDraftRecord(id: string, name = ""): DraftRecord {
 
 export function draftItemText(item: DraftItem): string {
   return item.kind === "entry" ? item.form : item.text;
+}
+
+/**
+ * Arguments for `write()` that keep Old Norse yr runes (ᛦ) consistent with
+ * the dictionary entry and table, while keeping old saved drafts working.
+ */
+export function draftItemWriteArgs(item: DraftItem): {
+  textOrId: string;
+  slot?: string | null;
+} {
+  if (item.kind === "free") {
+    return { textOrId: item.text };
+  }
+  if (item.runicText) {
+    return { textOrId: item.runicText };
+  }
+  if (item.slot && item.slot.includes("=")) {
+    return { textOrId: item.entryId, slot: item.slot };
+  }
+  if (item.slot === null) {
+    return { textOrId: item.entryId };
+  }
+  return { textOrId: item.form };
 }
 
 export function appendDraftItem(draft: DraftRecord, item: DraftItem): DraftRecord {

@@ -5,6 +5,7 @@ import {
   buildDraftStaveGroups,
   countRunesWithoutSeparators,
   createDraftRecord,
+  draftItemWriteArgs,
   findSharedInscriptions,
   formatDraftTransliteration,
   groupDraftIntoLines,
@@ -125,5 +126,50 @@ describe("draft model", () => {
     );
     expect(shared.map((m) => m.signum)).toEqual(["DR 12", "Vr 1"]);
     expect(shared[0].matchedWords).toEqual(["ek", "hurną"]);
+  });
+
+  it("uses runicText or entry slot for dictionary draft items while keeping legacy drafts working", () => {
+    expect(
+      draftItemWriteArgs({
+        id: "1",
+        kind: "entry",
+        entryId: "non/ulfr-1",
+        form: "ulfar",
+        runicText: "ulfaʀ",
+        slot: "Case=Nom|Definite=Ind|Number=Plur",
+        lineBreakAfter: false,
+      }),
+    ).toEqual({ textOrId: "ulfaʀ" });
+
+    expect(
+      draftItemWriteArgs({
+        id: "2",
+        kind: "entry",
+        entryId: "non/ulfr-1",
+        form: "ulfr",
+        slot: "Case=Nom|Definite=Ind|Number=Sing",
+        lineBreakAfter: false,
+      }),
+    ).toEqual({ textOrId: "non/ulfr-1", slot: "Case=Nom|Definite=Ind|Number=Sing" });
+
+    expect(
+      draftItemWriteArgs({
+        id: "3",
+        kind: "entry",
+        entryId: "gem-pro/ek-1",
+        form: "ek",
+        slot: null,
+        lineBreakAfter: false,
+      }),
+    ).toEqual({ textOrId: "gem-pro/ek-1" });
+
+    expect(
+      draftItemWriteArgs({
+        id: "4",
+        kind: "free",
+        text: "ulfar",
+        lineBreakAfter: false,
+      }),
+    ).toEqual({ textOrId: "ulfar" });
   });
 });

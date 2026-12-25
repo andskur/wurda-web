@@ -6,6 +6,7 @@ import { useWurda } from "../context/WurdaContext";
 import {
   countRunesWithoutSeparators,
   draftItemText,
+  draftItemWriteArgs,
   draftSeparatorChar,
 } from "../lib/draft";
 import {
@@ -29,7 +30,12 @@ export function DraftBar() {
   const isVisible = pathname !== "/draft" && activeDraft.items.length > 0;
   const cacheKey = useMemo(
     () =>
-      `${pairing}\0${activeDraft.separator}\0${activeDraft.items.map(draftItemText).join("\0")}`,
+      `${pairing}\0${activeDraft.separator}\0${activeDraft.items
+        .map((it) => {
+          const args = draftItemWriteArgs(it);
+          return `${args.textOrId}:${args.slot ?? ""}`;
+        })
+        .join("\0")}`,
     [pairing, activeDraft.separator, activeDraft.items],
   );
   const [rendered, setRendered] = useState<{ key: string; runes: string; count: number } | null>(
@@ -44,9 +50,10 @@ export function DraftBar() {
     Promise.all(
       activeDraft.items.map(async (item) => {
         try {
+          const args = draftItemWriteArgs(item);
           const env = await client.write(
             buildWriteRequest({
-              textOrId: draftItemText(item),
+              ...args,
               pairing,
               separator: "none",
               trace: false,
