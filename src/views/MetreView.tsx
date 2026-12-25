@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
-import { RundataAttribution } from "../components/RundataAttribution";
+import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useDraft } from "../context/DraftContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
@@ -603,7 +603,12 @@ export function MetreView() {
   );
   const collapsible = Boolean(result && result.metres.length > 1);
 
-  const inscriptionsSource = meta?.info.inscriptions_pack?.source ?? null;
+  const inscriptionsSources =
+    meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
+      ? meta.info.inscriptions_packs.map((p) => p.source)
+      : meta?.info.inscriptions_pack?.source
+        ? [meta.info.inscriptions_pack.source]
+        : [];
   const showEmptyExamples = !text.trim() && !insParam && !draftWords && !result && !error && !loading;
 
   const draftEntryCount = draftWords ? draftWords.filter((w) => Boolean(w.entry_id)).length : 0;
@@ -774,7 +779,10 @@ export function MetreView() {
               );
             })}
           </div>
-          <RundataAttribution source={insDetail?.source ?? inscriptionsSource} />
+          <InscriptionAttribution
+            source={insDetail?.source ?? null}
+            sources={insDetail?.source ? undefined : inscriptionsSources}
+          />
         </section>
       )}
 
@@ -819,7 +827,10 @@ export function MetreView() {
                   </span>
                 )}
               </div>
-              <RundataAttribution source={insDetail?.source ?? inscriptionsSource} />
+              <InscriptionAttribution
+                source={insDetail?.source ?? null}
+                sources={insDetail?.source ? undefined : inscriptionsSources}
+              />
             </div>
           )}
 

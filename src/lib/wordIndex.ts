@@ -233,8 +233,18 @@ export function parseAndValidateWordIndex(
 
   const targetPack = expectedPackForLanguage(info, language);
   const expectedLexicon = targetPack?.data_version ?? null;
+  const expectedInsVersions =
+    info.inscriptions_packs && info.inscriptions_packs.length > 0
+      ? info.inscriptions_packs.map((p) => p.data_version)
+      : info.inscriptions_pack?.data_version
+        ? [info.inscriptions_pack.data_version]
+        : [];
   const expectedInscriptions =
-    language && language !== "gem-pro" ? null : (info.inscriptions_pack?.data_version ?? null);
+    language && language !== "gem-pro"
+      ? null
+      : expectedInsVersions.length > 0
+        ? expectedInsVersions.join("+")
+        : null;
 
   if (obj.lexiconRelease !== expectedLexicon || obj.inscriptionsRelease !== expectedInscriptions) {
     return {
@@ -332,8 +342,14 @@ export function loadWordIndex(
   const isDev = options?.isDev ?? defaultIsDev();
   const language = options?.language;
   const targetPack = expectedPackForLanguage(info, language);
+  const expectedInsVersions =
+    info.inscriptions_packs && info.inscriptions_packs.length > 0
+      ? info.inscriptions_packs.map((p) => p.data_version)
+      : info.inscriptions_pack?.data_version
+        ? [info.inscriptions_pack.data_version]
+        : [];
   const expectedIns =
-    language && language !== "gem-pro" ? "" : (info.inscriptions_pack?.data_version ?? "");
+    language && language !== "gem-pro" ? "" : expectedInsVersions.join("+");
   const fileName = options?.file?.trim() || "word-index.json";
   const url = `/packs/${fileName}`;
   const key = `${language ?? ""}\0${targetPack?.data_version ?? ""}\0${expectedIns}\0${fileName}`;

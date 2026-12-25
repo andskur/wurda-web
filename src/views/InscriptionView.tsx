@@ -3,16 +3,19 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
-import { RundataAttribution } from "../components/RundataAttribution";
+import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { displayLemma, entryHref, normalizeLemmaForDisplay } from "../lib/format";
 import {
+  formatCoordinates,
   formatDatingEn,
   formatDetailFindPlace,
   formatMaterialEn,
   formatObjectTypeEn,
   formatReadingLabel,
+  inscriptionHref,
+  isContinentalRecord,
   splitByLinkedSpans,
 } from "../lib/inscriptionsFormat";
 import { buildEntryRequest } from "../lib/requests";
@@ -29,6 +32,21 @@ interface InscriptionState {
 
 function formatEntryLabel(detail: EntryDetail): string {
   return displayLemma(detail.lemma, detail.label);
+}
+
+function formatRunesBasisNote(
+  runes: string | null | undefined,
+  basis: string | null | undefined,
+  reason: string | null | undefined,
+): string | null {
+  if (!runes) {
+    if (reason) return `No runes rendered: ${reason}`;
+    return null;
+  }
+  if (basis === "rendering_of_reading") {
+    return "Runes are a rendering of the reading, not a drawing of the object.";
+  }
+  return null;
 }
 
 export function InscriptionView() {
@@ -108,6 +126,7 @@ export function InscriptionView() {
 
   const current = state?.key === target ? state : null;
   const detail = current?.detail ?? null;
+  const continental = detail ? isContinentalRecord(detail) : false;
 
   const linkedRows = detail
     ? detail.tokens.flatMap((tok) =>
@@ -130,6 +149,15 @@ export function InscriptionView() {
     ? [objectEn, detail.object.lost ? "lost" : null].filter(Boolean).join(", ")
     : "";
   const findPlaceParts = detail ? formatDetailFindPlace(detail.signum, detail.object.find_place) : [];
+  const coords = detail?.object.find_place.coordinates ?? null;
+  const unknownProvenance = Boolean(detail?.object.find_place.unknown_provenance);
+  const additionalMatches = detail?.additional_matches ?? [];
+  const lines = detail
+    ? (detail.sections ?? []).flatMap((section) =>
+        section.lines.map((line) => ({ sectionLabel: section.label, ...line })),
+      )
+    : [];
+  const hasRichLines = continental && lines.length > 0;
 
   const linkedTranslitSegments = detail
     ? splitByLinkedSpans(
@@ -174,12 +202,30 @@ export function InscriptionView() {
 
       {target && !current && status === "ready" && (
         <p className="inscription-muted" role="status">
-          Loading inscription…
+          Loading inscription...
         </p>
       )}
 
       {detail && (
         <>
+          {additionalMatches.length > 0 && (
+            <section className="card inscription-matches-banner" aria-label="Other objects with this number">
+              <p className="inscription-matches-text">
+                Several objects share the number {detail.signum}:{" "}
+                <strong className="inscription-matches-current">{detail.id}</strong>
+                {additionalMatches.map((match) => (
+                  <span key={match.id}>
+                    {" · "}
+                    <Link to={inscriptionHref(match.id)}>
+                      {match.id}
+                      {match.title_en ? ` (${match.title_en})` : ""}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            </section>
+          )}
+
           <header className="inscription-hero">
             <div className="inscription-hero-left">
               <div className="inscription-title-row">
@@ -189,79 +235,151 @@ export function InscriptionView() {
                   ariaLabel="Copy signum and transliteration"
                   text={`${detail.signum} (${detail.transliteration})`}
                 />
-                <button
-                  type="button"
-                  className="inscription-metre-btn"
-                  onClick={() =>
-                    navigate(`/metre?inscription=${encodeURIComponent(detail.signum)}`)
-                  }
-                >
-                  Check metre
-                </button>
+                {!continental && (
+                  <button
+                    type="button"
+                    className="inscription-metre-btn"
+                    onClick={() =>
+                      navigate(`/metre?inscription=${encodeURIComponent(detail.signum)}`)
+                    }
+                  >
+                    Check metre
+                  </button>
+                )}
               </div>
-              <div className="inscription-sub">{detail.rundata_signum}</div>
+              <div className="inscription-sub">
+                {detail.title_en || detail.rundata_signum}
+                {detail.title_de && detail.title_de !== detail.title_en
+                  ? ` (${detail.title_de})`
+                  : ""}
+              </div>
+              {detail.region_label && (
+                <div className="inscription-region-label">{detail.region_label}</div>
+              )}
               {detail.other_signa.length > 0 && (
                 <div className="inscription-other-signa">
                   Other signa: {detail.other_signa.join(", ")}
                 </div>
               )}
+              {detail.source_url && (
+                <div className="inscription-source-link-row">
+                  <a href={detail.source_url} target="_blank" rel="noreferrer">
+                    {continental
+                      ? `Open ${detail.signum} in RuneS`
+                      : `Open ${detail.signum} at source`}
+                  </a>
+                </div>
+              )}
             </div>
 
             <div className="rune-panel inscription-rune-panel" aria-label="Inscription text">
-              {detail.runes && (
-                <div className="inscription-runes-row">
-                  <div className="inscription-runes-large">
-                    {linkedRuneSegments.map((seg, idx) =>
-                      seg.data ? (
-                        <Link
-                          key={`rune-${idx}`}
-                          to={entryHref(seg.data.links[0].entry)}
-                          className="inscription-token-link"
-                          title={seg.data.links
-                            .map((l) => current?.entryLabels[l.entry] ?? l.entry)
-                            .join(", ")}
-                        >
-                          {seg.text}
-                        </Link>
-                      ) : (
-                        <span key={`rune-${idx}`}>{seg.text}</span>
-                      ),
-                    )}
-                  </div>
-                  <CopyButton
-                    label="Copy runes"
-                    ariaLabel="Copy runes"
-                    text={detail.runes}
-                    variant="dark"
-                  />
+              {hasRichLines ? (
+                <div className="inscription-lines-stack">
+                  {lines.map((line) => {
+                    const note = formatRunesBasisNote(
+                      line.runes,
+                      line.runes_basis,
+                      line.runes_reason,
+                    );
+                    return (
+                      <div key={`${line.sectionLabel}-${line.index}`} className="inscription-line-block">
+                        {line.runes && (
+                          <div className="inscription-runes-row">
+                            <div className="inscription-runes-large">{line.runes}</div>
+                            <CopyButton
+                              label="Copy runes"
+                              ariaLabel="Copy line runes"
+                              text={line.runes}
+                              variant="dark"
+                            />
+                          </div>
+                        )}
+                        <div className="inscription-translit-row">
+                          <div className="inscription-translit">{line.text}</div>
+                          <CopyButton
+                            label="Copy"
+                            ariaLabel="Copy line reading"
+                            text={line.text}
+                            variant="dark"
+                          />
+                        </div>
+                        {line.cleaned && line.cleaned !== line.text && (
+                          <div className="inscription-line-cleaned">Cleaned reading: {line.cleaned}</div>
+                        )}
+                        {line.damage && line.damage.length > 0 && (
+                          <div className="inscription-line-damage">
+                            Damage/uncertainty:{" "}
+                            {line.damage
+                              .map((d) => `${d.kind} (${d.start}..${d.end})`)
+                              .join(", ")}
+                          </div>
+                        )}
+                        {note && <div className="inscription-line-note">{note}</div>}
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
-              <div className="inscription-translit-row">
-                <div className="inscription-translit">
-                  {linkedTranslitSegments.map((seg, idx) =>
-                    seg.data ? (
-                      <Link
-                        key={`tr-${idx}`}
-                        to={entryHref(seg.data.links[0].entry)}
-                        className="inscription-token-link"
-                        title={seg.data.links
-                          .map((l) => current?.entryLabels[l.entry] ?? l.entry)
-                          .join(", ")}
-                      >
-                        {seg.text}
-                      </Link>
-                    ) : (
-                      <span key={`tr-${idx}`}>{seg.text}</span>
-                    ),
+              ) : (
+                <>
+                  {detail.runes && (
+                    <div className="inscription-runes-row">
+                      <div className="inscription-runes-large">
+                        {linkedRuneSegments.map((seg, idx) =>
+                          seg.data ? (
+                            <Link
+                              key={`rune-${idx}`}
+                              to={entryHref(seg.data.links[0].entry)}
+                              className="inscription-token-link"
+                              title={seg.data.links
+                                .map((l) => current?.entryLabels[l.entry] ?? l.entry)
+                                .join(", ")}
+                            >
+                              {seg.text}
+                            </Link>
+                          ) : (
+                            <span key={`rune-${idx}`}>{seg.text}</span>
+                          ),
+                        )}
+                      </div>
+                      <CopyButton
+                        label="Copy runes"
+                        ariaLabel="Copy runes"
+                        text={detail.runes}
+                        variant="dark"
+                      />
+                    </div>
                   )}
-                </div>
-                <CopyButton
-                  label="Copy"
-                  ariaLabel="Copy transliteration"
-                  text={detail.transliteration}
-                  variant="dark"
-                />
-              </div>
+                  <div className="inscription-translit-row">
+                    <div className="inscription-translit">
+                      {linkedTranslitSegments.map((seg, idx) =>
+                        seg.data ? (
+                          <Link
+                            key={`tr-${idx}`}
+                            to={entryHref(seg.data.links[0].entry)}
+                            className="inscription-token-link"
+                            title={seg.data.links
+                              .map((l) => current?.entryLabels[l.entry] ?? l.entry)
+                              .join(", ")}
+                          >
+                            {seg.text}
+                          </Link>
+                        ) : (
+                          <span key={`tr-${idx}`}>{seg.text}</span>
+                        ),
+                      )}
+                    </div>
+                    <CopyButton
+                      label="Copy"
+                      ariaLabel="Copy transliteration"
+                      text={detail.transliteration}
+                      variant="dark"
+                    />
+                  </div>
+                </>
+              )}
+              {detail.certainty_note && (
+                <p className="inscription-certainty-note">{detail.certainty_note}</p>
+              )}
             </div>
           </header>
 
@@ -269,6 +387,12 @@ export function InscriptionView() {
             <section className="card" aria-label="Object and context">
               <h2 className="section-heading">Object and context</h2>
               <dl className="inscription-dl">
+                {detail.region_label && (
+                  <>
+                    <dt>Region / family</dt>
+                    <dd>{detail.region_label}</dd>
+                  </>
+                )}
                 {objectDisplay && (
                   <>
                     <dt>Object</dt>
@@ -281,10 +405,23 @@ export function InscriptionView() {
                     <dd>{materialEn}</dd>
                   </>
                 )}
-                {findPlaceParts.length > 0 && (
+                {unknownProvenance ? (
                   <>
                     <dt>Find place</dt>
-                    <dd>{findPlaceParts.join(", ")}</dd>
+                    <dd>Unknown (no confirmed find spot)</dd>
+                  </>
+                ) : (
+                  findPlaceParts.length > 0 && (
+                    <>
+                      <dt>Find place</dt>
+                      <dd>{findPlaceParts.join(", ")}</dd>
+                    </>
+                  )
+                )}
+                {coords && !unknownProvenance && (
+                  <>
+                    <dt>Coordinates</dt>
+                    <dd>{formatCoordinates(coords.lat, coords.lon)}</dd>
                   </>
                 )}
                 {detail.object.current_location && (
@@ -309,7 +446,9 @@ export function InscriptionView() {
                       <span className="inscription-reading-label">
                         {formatReadingLabel(reading.kind)}
                       </span>
-                      <p className="inscription-reading-text">{normalizeLemmaForDisplay(reading.text)}</p>
+                      <p className="inscription-reading-text">
+                        {normalizeLemmaForDisplay(reading.text)}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -363,7 +502,7 @@ export function InscriptionView() {
                 </table>
               </div>
             )}
-            <RundataAttribution source={detail.source} />
+            <InscriptionAttribution source={detail.source} />
           </section>
         </>
       )}

@@ -205,11 +205,10 @@ export function Layout({ children }: { children: ReactNode }) {
 
           <div className="footer-attr">
             <div>
-              Dictionary data from{" "}
               <a href="https://en.wiktionary.org/" target="_blank" rel="noreferrer">
                 Wiktionary
               </a>{" "}
-              via kaikki.org (
+              (
               <a
                 href="https://creativecommons.org/licenses/by-sa/4.0/"
                 target="_blank"
@@ -224,14 +223,30 @@ export function Layout({ children }: { children: ReactNode }) {
                 rel="noreferrer"
               >
                 Rundata 3.1
-              </a>
-              , Uppsala University (
+              </a>{" "}
+              (
               <a
                 href="https://opendatacommons.org/licenses/odbl/1-0/"
                 target="_blank"
                 rel="noreferrer"
               >
                 ODbL
+              </a>
+              ) ·{" "}
+              <a
+                href="https://zenodo.org/records/17531311"
+                target="_blank"
+                rel="noreferrer"
+              >
+                RunesDB.de
+              </a>{" "}
+              (RuneS,{" "}
+              <a
+                href="https://creativecommons.org/licenses/by-sa/4.0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CC BY-SA 4.0
               </a>
               )
             </div>

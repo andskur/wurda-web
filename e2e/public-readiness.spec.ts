@@ -75,7 +75,10 @@ test("about page shows privacy note, source links, and licences link", async ({ 
   if (FULL_PACK) {
     const verify = page.getByLabel("Signature verification");
     await expect(verify).toContainText("Verified in this browser (Ed25519)");
-    await expect(verify.getByText("Inscriptions status")).toBeVisible();
+    await expect(verify.getByText("Inscriptions status (Scandinavia)")).toBeVisible();
+    await expect(
+      verify.getByText("Inscriptions status (Germany and neighbours)"),
+    ).toBeVisible();
     const verifyMs = await page.getByTestId("verify-ms").getAttribute("data-verify-ms");
     console.log(`CHROME_VERIFY_MS=${verifyMs}`);
     await expect(page.getByLabel("Licence and attribution")).not.toContainText(/fetch-pack/i);

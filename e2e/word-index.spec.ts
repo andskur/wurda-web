@@ -19,6 +19,7 @@ interface NodeWurdaModule {
   Wurda: {
     new (packs: Uint8Array[]): NodeWurdaInstance;
     withInscriptions(packs: Uint8Array[], inscriptionsPack: Uint8Array): NodeWurdaInstance;
+    withInscriptionsPacks(packs: Uint8Array[], inscriptionsPacks: Uint8Array[]): NodeWurdaInstance;
   };
 }
 
@@ -66,6 +67,7 @@ test("word-index.json matches open pack count, releases, and letter buckets", ()
     file: string;
     wordIndex?: string;
     inscriptions?: { file: string } | null;
+    inscriptionsPacks?: Array<{ file: string }>;
   };
   const indexPath = path.join(packsDir, meta.wordIndex ?? "word-index.json");
   expect(fs.existsSync(indexPath), `Missing ${indexPath}`).toBe(true);
@@ -73,11 +75,19 @@ test("word-index.json matches open pack count, releases, and letter buckets", ()
 
   const { Wurda } = require(path.resolve(process.cwd(), "src/wasm/pkg/nodejs/wurda_wasm.js")) as NodeWurdaModule;
   const lexBytes = new Uint8Array(fs.readFileSync(path.join(packsDir, meta.file)));
-  const insFile = meta.inscriptions?.file ?? null;
-  const insPath = insFile ? path.join(packsDir, insFile) : null;
+  const insFiles =
+    meta.inscriptionsPacks && meta.inscriptionsPacks.length > 0
+      ? meta.inscriptionsPacks.map((p) => p.file)
+      : meta.inscriptions?.file
+        ? [meta.inscriptions.file]
+        : [];
+  const insBytesList = insFiles
+    .map((file) => path.join(packsDir, file))
+    .filter((p) => fs.existsSync(p))
+    .map((p) => new Uint8Array(fs.readFileSync(p)));
   const core =
-    insPath && fs.existsSync(insPath)
-      ? Wurda.withInscriptions([lexBytes], new Uint8Array(fs.readFileSync(insPath)))
+    insBytesList.length > 0
+      ? Wurda.withInscriptionsPacks([lexBytes], insBytesList)
       : new Wurda([lexBytes]);
 
   try {
@@ -87,7 +97,10 @@ test("word-index.json matches open pack count, releases, and letter buckets", ()
 
     const expectedEntries = infoEnv.result.packs.reduce((sum, p) => sum + p.counts.entries, 0);
     const expectedLexicon = infoEnv.result.packs[0]?.data_version ?? null;
-    const expectedInscriptions = infoEnv.result.inscriptions_pack?.data_version ?? null;
+    const expectedInscriptions =
+      infoEnv.result.inscriptions_packs && infoEnv.result.inscriptions_packs.length > 0
+        ? infoEnv.result.inscriptions_packs.map((p) => p.data_version).join("+")
+        : (infoEnv.result.inscriptions_pack?.data_version ?? null);
 
     expect(index.format).toBe(1);
     expect(index.lexiconRelease).toBe(expectedLexicon);
