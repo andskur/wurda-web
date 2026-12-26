@@ -71,6 +71,7 @@ describe("draft model", () => {
   it("counts Elder Futhark runes excluding runic punctuation and separators", () => {
     // Runic single dot U+16EB, double dot U+16EC, cross U+16ED are excluded.
     expect(countRunesWithoutSeparators("ᛖᚲ᛫ᚺᚱᚨᛒᚾᚨᛉ᛬ᚺᚢᚱᚾᚨ᛭ᛏᚨᚹᛁᛞᛟ")).toBe(20);
+    expect(countRunesWithoutSeparators("𐍅𐌿𐌻𐍆𐍃᛫𐌳𐌰𐌲𐍃")).toBe(9);
     expect(countRunesWithoutSeparators("ᛖᚲ ᚺᚱᚨᛒᚾᚨᛉ ᚺᚢᚱᚾᚨ ᛏᚨᚹᛁᛞᛟ")).toBe(20);
   });
 

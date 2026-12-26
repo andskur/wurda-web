@@ -19,7 +19,7 @@ test.describe("Old Norse full-pack checks", () => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize(vp);
 
-        // First visit defaults to Proto-Germanic with two options and no duplicate dropdown.
+        // First visit defaults to Proto-Germanic with three options and no duplicate dropdown.
         await page.goto("/?q=wolf");
         await expect(languageDropdownTrigger(page)).toContainText("Proto-Germanic");
         await expect(page.getByRole("search").getByLabel("Language")).toHaveCount(0);

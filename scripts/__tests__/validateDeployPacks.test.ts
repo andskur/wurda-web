@@ -47,6 +47,8 @@ function makeDeployTree(
   const got = touchAsset(packsDir, "gotland-medieval-2026.12.25-3", {
     corpus: "gotland-medieval",
   });
+  const gothic = touchAsset(packsDir, "got-2026.12.26-1");
+  fs.writeFileSync(path.join(packsDir, "word-index-got.json"), "{}", "utf8");
   const med = touchAsset(packsDir, "medieval-2026.12.25-3", { corpus: "medieval" });
 
   const meta: DeployPackMeta = {
@@ -66,6 +68,7 @@ function makeDeployTree(
         companionOf: "non",
         ...ogt,
       },
+      got: { language: "got", ...gothic, wordIndex: "word-index-got.json" },
     },
   };
 
@@ -87,6 +90,12 @@ function makeDeployTree(
       packSig: ogt.packSig,
       manifest: ogt.manifest,
       manifestSig: ogt.manifestSig,
+    },
+    gothicDataRelease: {
+      pack: gothic.file,
+      packSig: gothic.packSig,
+      manifest: gothic.manifest,
+      manifestSig: gothic.manifestSig,
     },
     vikingInscriptionsRelease: {
       pack: va.file,
@@ -151,6 +160,13 @@ describe("validateDeployPacksFromDir", () => {
       },
     ],
     [
+      "Gothic",
+      "gothicDataRelease",
+      (meta: DeployPackMeta) => {
+        delete meta.optionalPacks!.got;
+      },
+    ],
+    [
       "Viking Age inscriptions",
       "vikingInscriptionsRelease",
       (meta: DeployPackMeta) => {
@@ -206,6 +222,12 @@ describe("validateDeployPacksFromDir", () => {
       },
     ],
     [
+      "Gothic",
+      (meta: DeployPackMeta) => {
+        delete meta.optionalPacks!.got.packSig;
+      },
+    ],
+    [
       "Viking Age inscriptions",
       (meta: DeployPackMeta) => {
         const va = meta.optionalPacks!.non.inscriptionsPacks!.find((p) => p.corpus === "viking-age")!;
@@ -249,6 +271,14 @@ describe("validateDeployPacksFromDir", () => {
     const root = makeDeployTree((meta, packsDir) => {
       const prev = touchAsset(packsDir, "gmq-ogt-preview-2026.12.25-3");
       Object.assign(meta.optionalPacks!["gmq-ogt"], prev);
+    });
+    expect(() => validateDeployPacksFromDir(root, false)).toThrow(/non-release/i);
+  });
+
+  it("refuses a preview Gothic pack", () => {
+    const root = makeDeployTree((meta, packsDir) => {
+      const prev = touchAsset(packsDir, "got-preview-2026.12.26-1");
+      Object.assign(meta.optionalPacks!.got, prev);
     });
     expect(() => validateDeployPacksFromDir(root, false)).toThrow(/non-release/i);
   });

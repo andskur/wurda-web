@@ -1,5 +1,6 @@
 import init, { verifyRelease, Wurda } from "../wasm/pkg/web/wurda_wasm.js";
 import type { VerifyReleaseResult } from "../wasm/pkg/web/types";
+import { languageLabel } from "../lib/pairings";
 import type {
   InscriptionsPackMeta,
   InscriptionsPackVerification,
@@ -781,7 +782,7 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
     postLanguageError(
       language,
       "load_failed",
-      `The ${language === "non" ? "Old Norse" : language} dictionary is not available in this build.`,
+      `The ${languageLabel(language)} dictionary is not available in this build.`,
       `pack-meta.json has no optionalPacks.${language} entry.`,
     );
     return;
@@ -811,7 +812,7 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
     postLanguageError(
       language,
       "verification_failed",
-      "The Old Norse dictionary could not be verified.",
+      `The ${languageLabel(language)} dictionary could not be verified.`,
       `optionalPacks.${language} is missing signature files and WURDA_FIXTURE_BUILD is not enabled.`,
     );
     return;
@@ -898,7 +899,7 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
     postLanguageError(
       language,
       "load_failed",
-      "The Old Norse dictionary could not be downloaded.",
+      `The ${languageLabel(language)} dictionary could not be downloaded.`,
       errorMessage(err),
     );
     return;
@@ -917,7 +918,7 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
         postLanguageError(
           language,
           "verification_failed",
-          "The Old Norse dictionary could not be verified.",
+          `The ${languageLabel(language)} dictionary could not be verified.`,
           `verifyRelease failed (${env.error.code}): ${env.error.message}`,
         );
         return;
@@ -927,7 +928,7 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
       postLanguageError(
         language,
         "verification_failed",
-        "The Old Norse dictionary could not be verified.",
+        `The ${languageLabel(language)} dictionary could not be verified.`,
         `Signature check threw: ${errorMessage(err)}`,
       );
       return;
@@ -936,7 +937,7 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
       postLanguageError(
         language,
         "mismatch",
-        "The Old Norse dictionary files do not match. Please try again.",
+        `The ${languageLabel(language)} dictionary files do not match. Please try again.`,
         `pack-meta version ${optMeta.version} !== verified ${verification.data_version}`,
       );
       return;
@@ -1053,7 +1054,7 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
     postLanguageError(
       language,
       "load_failed",
-      "The Old Norse dictionary could not be opened.",
+      `The ${languageLabel(language)} dictionary could not be opened.`,
       errorMessage(err),
     );
   }

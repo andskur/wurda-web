@@ -19,27 +19,50 @@ import {
   languageSettings,
   orthographyKeyFamily,
   pairingForLanguage,
+  scriptClassForPairing,
+  scriptLangForPairing,
   scriptFontNote,
   scriptForPairing,
   settingsForWordsIn,
+  signNoun,
   yfVariantFromPairing,
 } from "../pairings";
 
 describe("pairings", () => {
+  it("knows both Gothic scripts and which tools Gothic has", () => {
+    expect(pairingForLanguage("got")).toBe("got.gothic");
+    expect(languageForPairing("got.elder-futhark")).toBe("got");
+    expect(scriptForPairing("got.gothic")).toBe("gothic");
+    expect(scriptForPairing("got.elder-futhark")).toBe("elder-futhark");
+    expect(scriptClassForPairing("got.gothic")).toBe("gothic-script");
+    expect(scriptClassForPairing("got.elder-futhark")).toBe("");
+    expect(scriptLangForPairing("got.gothic")).toBe("got");
+    expect(scriptLangForPairing("got.elder-futhark")).toBeUndefined();
+    expect(signNoun("got.gothic", 2)).toBe("letters");
+    expect(signNoun("got.elder-futhark", 1)).toBe("rune");
+    expect(languageSettings("got")?.hasProsody).toBe(false);
+    expect(languageSettings("non")?.hasProsody).toBe(true);
+    expect(buildPairingOptions().map((p) => p.id)).toContain("got.gothic");
+  });
+
   it("maps entry IDs, paths, and pairings without defaulting across languages", () => {
     expect(languageForEntryId("gem-pro/wulfaz-1")).toBe("gem-pro");
     expect(languageForEntryId("non/ulfr-1")).toBe("non");
     expect(languageForEntryId("gmq-ogt/dagr-1")).toBe("non");
-    expect(languageForEntryId("got/wulfs-1")).toBeNull();
+    expect(languageForEntryId("got/wulfs-1")).toBe("got");
+    expect(languageForEntryId("ang/wulf-1")).toBeNull();
+    expect(languageForEntryId("constructor/x")).toBeNull();
     expect(languageForPath("/entry/non%2Fulfr-1")).toBe("non");
     expect(languageForPath("/entry/gmq-ogt%2Fdagr-1")).toBe("non");
     expect(languageForPath("/entry/gem-pro%2Fwulfaz-1")).toBe("gem-pro");
+    expect(languageForPath("/entry/got%2Fwulfs-1")).toBe("got");
     expect(languageForPath("/runes")).toBeNull();
 
-    expect(LANGUAGES.map((l) => l.code)).toEqual(["gem-pro", "non"]);
-    expect(OPTIONAL_LANGUAGES).toEqual(["non"]);
+    expect(LANGUAGES.map((l) => l.code)).toEqual(["gem-pro", "non", "got"]);
+    expect(OPTIONAL_LANGUAGES).toEqual(["non", "got"]);
     expect(LANGUAGE_SETTINGS["gem-pro"].scriptLabel).toBe("Elder Futhark");
     expect(LANGUAGE_SETTINGS.non.scriptLabel).toBe("Younger Futhark and medieval runes");
+    expect(LANGUAGE_SETTINGS.got.scriptLabel).toBe("Gothic alphabet and Elder Futhark");
     expect(LANGUAGE_SETTINGS.non.carvedIn).toEqual(["viking-age", "medieval", "gotland-medieval"]);
     expect(COMPANIONS["gmq-ogt"]).toEqual({ language: "non", label: "Old Gutnish" });
     expect(isLanguageCode("gem-pro")).toBe(true);

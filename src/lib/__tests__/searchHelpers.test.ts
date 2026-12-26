@@ -5,6 +5,7 @@ import {
   formatMatchReason,
   getAvailableLanguages,
   langParamForChoice,
+  otherLanguages,
   parseSearchParams,
   toSearchParams,
 } from "../searchHelpers";
@@ -101,6 +102,9 @@ describe("searchHelpers", () => {
     expect(langParamForChoice("non")).toBe("non");
     expect(choiceFromLangParam("non")).toBe("non");
     expect(choiceFromLangParam("gem-pro")).toBe("gem-pro");
+    expect(choiceFromLangParam("got")).toBe("got");
+    expect(otherLanguages("got")).toEqual(["gem-pro", "non"]);
+    expect(otherLanguages("")).toEqual([]);
     expect(choiceFromLangParam("both")).toBe("gem-pro");
     expect(choiceFromLangParam("")).toBe("gem-pro");
   });

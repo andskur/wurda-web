@@ -12,7 +12,9 @@ import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 
 import {
   LANGUAGES,
+  OPTIONAL_LANGUAGES,
   isLanguageCode,
+  isOptionalLanguage,
   languageForEntryId,
   languageForPairing,
   languageForPath,
@@ -20,10 +22,21 @@ import {
   type LanguageChoice,
   type LanguageCode,
   type LanguageSettings,
+  type OptionalLanguage,
   type YoungerFutharkVariant,
 } from "../lib/pairings";
 import { readStoredData, writeStoredData } from "../lib/storage";
 import { useWurda, type LanguageLoadState } from "./WurdaContext";
+
+/** The dictionary of one optional language: what this build offers, and what is open. */
+export interface LanguagePack {
+  language: OptionalLanguage;
+  available: boolean;
+  sizeBytes: number | null;
+  entryCount: number | null;
+  loaded: boolean;
+  state: LanguageLoadState;
+}
 
 export interface OldNorsePackSummary {
   available: boolean;
@@ -50,13 +63,16 @@ export interface LanguageContextValue {
   availableLanguages: readonly AvailableLanguageOption[];
   yfVariant: YoungerFutharkVariant;
   setYfVariant: (variant: YoungerFutharkVariant) => void;
+  packs: Readonly<Record<OptionalLanguage, LanguagePack>>;
+  loadLanguage: (language: OptionalLanguage, forceReload?: boolean) => Promise<boolean>;
   oldNorseState: LanguageLoadState;
   oldNorsePack: OldNorsePackSummary;
   loadOldNorse: (forceReload?: boolean) => Promise<boolean>;
-  failedLanguageChoice: LanguageCode | null;
+  failedLanguageChoice: OptionalLanguage | null;
+  dismissedErrors: Readonly<Partial<Record<OptionalLanguage, boolean>>>;
   nonErrorDismissed: boolean;
-  retryFailedLanguage: () => Promise<boolean>;
-  dismissFailedLanguage: () => void;
+  retryFailedLanguage: (language?: OptionalLanguage) => Promise<boolean>;
+  dismissFailedLanguage: (language?: OptionalLanguage) => void;
 }
 
 const IDLE_STATE: LanguageLoadState = {
@@ -70,10 +86,21 @@ const IDLE_STATE: LanguageLoadState = {
   totalLoadMs: null,
 };
 
-const READY_IDLE_STATE: LanguageLoadState = {
-  ...IDLE_STATE,
-  status: "ready",
-};
+function buildPacks(
+  describe: (language: OptionalLanguage) => Omit<LanguagePack, "language">,
+): Record<OptionalLanguage, LanguagePack> {
+  return Object.fromEntries(
+    OPTIONAL_LANGUAGES.map((language) => [language, { language, ...describe(language) }]),
+  ) as Record<OptionalLanguage, LanguagePack>;
+}
+
+const EMPTY_PACKS = buildPacks(() => ({
+  available: false,
+  sizeBytes: null,
+  entryCount: null,
+  loaded: false,
+  state: IDLE_STATE,
+}));
 
 const LanguageContext = createContext<LanguageContextValue>({
   languageChoice: "gem-pro",
@@ -82,10 +109,13 @@ const LanguageContext = createContext<LanguageContextValue>({
   availableLanguages: [],
   yfVariant: "long-branch",
   setYfVariant: () => {},
+  packs: EMPTY_PACKS,
+  loadLanguage: async () => false,
   oldNorseState: IDLE_STATE,
   oldNorsePack: { available: false, sizeBytes: null, entryCount: null, loaded: false },
   loadOldNorse: async () => false,
   failedLanguageChoice: null,
+  dismissedErrors: {},
   nonErrorDismissed: false,
   retryFailedLanguage: async () => false,
   dismissFailedLanguage: () => {},
@@ -167,8 +197,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return stored.youngerFutharkVariant ?? "long-branch";
   });
 
-  const [failedLanguageChoice, setFailedLanguageChoice] = useState<LanguageCode | null>(null);
-  const [nonErrorDismissed, setNonErrorDismissed] = useState(false);
+  const [failedLanguageChoice, setFailedLanguageChoice] = useState<OptionalLanguage | null>(null);
+  const [dismissedErrors, setDismissedErrors] = useState<Partial<Record<OptionalLanguage, boolean>>>({});
   const [previousLanguage, setPreviousLanguage] = useState<LanguageChoice | null>(null);
   const syncKey = `${location.key}|${location.pathname}|${location.search}|${navType}`;
   const [lastSyncKey, setLastSyncKey] = useState<string>(syncKey);
@@ -228,19 +258,30 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     }
   }, [yfVariant]);
 
-  const nonMeta = meta?.packMeta.optionalPacks?.non;
-  const companionMetas = useMemo(
+  const optionalPacks = meta?.packMeta.optionalPacks;
+  const packs = useMemo(
     () =>
-      Object.values(meta?.packMeta.optionalPacks ?? {}).filter(
-        (m) => m.companionOf === "non",
-      ),
-    [meta],
-  );
-  const nonLoaded = loadedLanguages.includes("non");
-  const rawNonState = languageStates.non;
-  const oldNorseState = useMemo<LanguageLoadState>(
-    () => rawNonState ?? (nonLoaded ? READY_IDLE_STATE : IDLE_STATE),
-    [rawNonState, nonLoaded],
+      buildPacks((language) => {
+        const packMeta = optionalPacks?.[language];
+        // Companion packs and the first inscriptions download together with the dictionary.
+        const together = [
+          ...Object.values(optionalPacks ?? {}).filter((m) => m.companionOf === language),
+          ...(packMeta?.inscriptionsPacks ?? []),
+        ];
+        const loaded = loadedLanguages.includes(language);
+        return {
+          available: Boolean(packMeta?.file) || loaded,
+          sizeBytes:
+            typeof packMeta?.size === "number"
+              ? together.reduce((sum, m) => sum + (m.size ?? 0), packMeta.size)
+              : null,
+          entryCount: typeof packMeta?.entryCount === "number" ? packMeta.entryCount : null,
+          loaded,
+          state:
+            languageStates[language] ?? (loaded ? { ...IDLE_STATE, status: "ready" } : IDLE_STATE),
+        };
+      }),
+    [optionalPacks, loadedLanguages, languageStates],
   );
 
   const persistChoice = useCallback((choice: LanguageChoice) => {
@@ -259,48 +300,73 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     writeStoredData({ ...latest, youngerFutharkVariant: variant });
   }, []);
 
-  const revertFailedNonLoad = useCallback(() => {
-    const loadOnly = inscriptionsLoadOnlyRef.current;
-    inscriptionsLoadOnlyRef.current = false;
-    if (loadOnly && languageChoiceRef.current !== "non") {
-      return;
-    }
-    if (languageChoiceRef.current !== "non") return;
-    const clean = window.location.pathname.replace(/\/+$/, "") || "/";
-    const isOnNonWord =
-      clean.startsWith("/entry/") &&
-      languageForEntryId(decodeURIComponent(clean.slice("/entry/".length))) === "non";
-    if (isOnNonWord) return;
-    const fallback =
-      previousLanguageRef.current && previousLanguageRef.current !== "non"
-        ? previousLanguageRef.current
-        : "gem-pro";
-    previousLanguageRef.current = null;
-    setPreviousLanguage(null);
-    setNonErrorDismissed(false);
-    setFailedLanguageChoice("non");
-    persistChoice(fallback);
-  }, [persistChoice]);
+  const clearDismissed = useCallback((language: OptionalLanguage) => {
+    setDismissedErrors((prev) => {
+      if (!prev[language]) return prev;
+      const next = { ...prev };
+      delete next[language];
+      return next;
+    });
+  }, []);
 
-  const loadOldNorse = useCallback(
-    (forceReload = false) => {
+  const revertFailedLoad = useCallback(
+    (language: OptionalLanguage) => {
+      if (language === "non") {
+        const loadOnly = inscriptionsLoadOnlyRef.current;
+        inscriptionsLoadOnlyRef.current = false;
+        if (loadOnly && languageChoiceRef.current !== "non") {
+          return;
+        }
+      }
+      if (languageChoiceRef.current !== language) return;
+      const clean = window.location.pathname.replace(/\/+$/, "") || "/";
+      const isOnWordInLanguage =
+        clean.startsWith("/entry/") &&
+        languageForEntryId(decodeURIComponent(clean.slice("/entry/".length))) === language;
+      if (isOnWordInLanguage) return;
+      const fallback =
+        previousLanguageRef.current && previousLanguageRef.current !== language
+          ? previousLanguageRef.current
+          : "gem-pro";
+      previousLanguageRef.current = null;
+      setPreviousLanguage(null);
+      clearDismissed(language);
+      setFailedLanguageChoice(language);
+      persistChoice(fallback);
+    },
+    [clearDismissed, persistChoice],
+  );
+
+  const loadLanguage = useCallback(
+    (language: OptionalLanguage, forceReload = false) => {
       if (status !== "ready") return Promise.resolve(false);
-      setNonErrorDismissed(false);
-      if (isInscriptionsRoute(window.location.pathname) && languageChoiceRef.current !== "non") {
+      clearDismissed(language);
+      if (
+        language === "non" &&
+        isInscriptionsRoute(window.location.pathname) &&
+        languageChoiceRef.current !== "non"
+      ) {
         inscriptionsLoadOnlyRef.current = true;
       }
-      return ensureLanguage("non", { forceReload }).then((ok) => {
+      return ensureLanguage(language, { forceReload }).then((ok) => {
         if (ok) {
-          inscriptionsLoadOnlyRef.current = false;
-          setFailedLanguageChoice(null);
-          setNonErrorDismissed(false);
+          if (language === "non") {
+            inscriptionsLoadOnlyRef.current = false;
+          }
+          setFailedLanguageChoice((prev) => (prev === language ? null : prev));
+          clearDismissed(language);
         } else {
-          revertFailedNonLoad();
+          revertFailedLoad(language);
         }
         return ok;
       });
     },
-    [status, ensureLanguage, revertFailedNonLoad],
+    [status, ensureLanguage, clearDismissed, revertFailedLoad],
+  );
+
+  const loadOldNorse = useCallback(
+    (forceReload = false) => loadLanguage("non", forceReload),
+    [loadLanguage],
   );
 
   const setLanguageChoice = useCallback(
@@ -314,10 +380,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         inscriptionsLoadOnlyRef.current = false;
       }
       setFailedLanguageChoice(null);
-      setNonErrorDismissed(false);
+      if (isOptionalLanguage(choice)) {
+        clearDismissed(choice);
+      }
       persistChoice(choice);
     },
-    [persistChoice],
+    [clearDismissed, persistChoice],
   );
 
   const selectLanguage = useCallback(
@@ -331,12 +399,19 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         inscriptionsLoadOnlyRef.current = false;
       }
       setFailedLanguageChoice(null);
-      setNonErrorDismissed(false);
+      if (isOptionalLanguage(choice)) {
+        clearDismissed(choice);
+      }
       persistChoice(choice);
 
-      // If the user explicitly picks Old Norse again after a previous failure, retry immediately.
-      if (choice === "non" && !nonLoaded && status === "ready" && oldNorseState.status === "error") {
-        void loadOldNorse(true);
+      // If the user explicitly picks an optional language again after a failure, retry immediately.
+      if (
+        isOptionalLanguage(choice) &&
+        !packs[choice].loaded &&
+        status === "ready" &&
+        packs[choice].state.status === "error"
+      ) {
+        void loadLanguage(choice, true);
       }
 
       const cleanPath = location.pathname.replace(/\/+$/, "") || "/";
@@ -369,127 +444,125 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [
-      location.pathname,
-      location.search,
-      location.state,
-      navigate,
-      persistChoice,
-      nonLoaded,
-      status,
-      oldNorseState.status,
-      loadOldNorse,
-    ],
+    [location.pathname, location.search, location.state, navigate, persistChoice, packs, status, loadLanguage, clearDismissed],
   );
 
-  // Automatically load the Old Norse pack when the user's persisted or selected
-  // language choice needs it and the engine is ready. If loading fails, revert
-  // to the previous language in the async completion callback.
+  // Automatically load the optional dictionary required by the persisted or selected language.
+  const chosenPack = isOptionalLanguage(languageChoice) ? packs[languageChoice] : null;
   useEffect(() => {
-    if (status !== "ready") return;
-    if (languageChoice !== "non") return;
-    if (nonLoaded) return;
-    if (!nonMeta) return;
-    if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
-    void ensureLanguage("non").then((ok) => {
+    if (status !== "ready" || !chosenPack) return;
+    if (!chosenPack.available || chosenPack.loaded) return;
+    if (chosenPack.state.status === "loading" || chosenPack.state.status === "error") return;
+    void ensureLanguage(chosenPack.language).then((ok) => {
       if (ok) {
-        inscriptionsLoadOnlyRef.current = false;
-        setFailedLanguageChoice(null);
-        setNonErrorDismissed(false);
-        return;
+        if (chosenPack.language === "non") {
+          inscriptionsLoadOnlyRef.current = false;
+        }
+        setFailedLanguageChoice((prev) => (prev === chosenPack.language ? null : prev));
+        clearDismissed(chosenPack.language);
+      } else {
+        revertFailedLoad(chosenPack.language);
       }
-      revertFailedNonLoad();
     });
-  }, [status, languageChoice, nonLoaded, nonMeta, oldNorseState.status, ensureLanguage, revertFailedNonLoad]);
+  }, [status, chosenPack, ensureLanguage, clearDismissed, revertFailedLoad]);
 
-  const retryFailedLanguage = useCallback(async (): Promise<boolean> => {
-    const target = failedLanguageChoice ?? "non";
-    if (target === "non") {
-      const shouldSwitchToNon =
-        failedLanguageChoice === "non" && !isInscriptionsRoute(window.location.pathname);
-      setFailedLanguageChoice(null);
-      setNonErrorDismissed(false);
+  const retryFailedLanguage = useCallback(
+    async (language?: OptionalLanguage): Promise<boolean> => {
+      const target = language ?? failedLanguageChoice ?? "non";
+      const shouldSwitchToTarget =
+        failedLanguageChoice === target &&
+        !(target === "non" && isInscriptionsRoute(window.location.pathname));
+      setFailedLanguageChoice((prev) => (prev === target ? null : prev));
+      clearDismissed(target);
       previousLanguageRef.current = languageChoiceRef.current;
       setPreviousLanguage(languageChoiceRef.current);
-      if (!shouldSwitchToNon && isInscriptionsRoute(window.location.pathname)) {
+      if (
+        target === "non" &&
+        !shouldSwitchToTarget &&
+        isInscriptionsRoute(window.location.pathname)
+      ) {
         inscriptionsLoadOnlyRef.current = true;
       }
-      const ok = await ensureLanguage("non", { forceReload: true });
-      inscriptionsLoadOnlyRef.current = false;
+      const ok = await ensureLanguage(target, { forceReload: true });
+      if (target === "non") {
+        inscriptionsLoadOnlyRef.current = false;
+      }
       if (ok) {
-        if (shouldSwitchToNon) {
-          persistChoice("non");
+        if (shouldSwitchToTarget) {
+          persistChoice(target);
         }
-      } else if (shouldSwitchToNon) {
-        setFailedLanguageChoice("non");
+      } else if (shouldSwitchToTarget) {
+        setFailedLanguageChoice(target);
       }
       return ok;
-    }
-    return false;
-  }, [failedLanguageChoice, ensureLanguage, persistChoice]);
+    },
+    [failedLanguageChoice, clearDismissed, ensureLanguage, persistChoice],
+  );
 
-  const dismissFailedLanguage = useCallback(() => {
+  const dismissFailedLanguage = useCallback((language?: OptionalLanguage) => {
+    const target = language ?? failedLanguageChoice;
     setFailedLanguageChoice(null);
-    setNonErrorDismissed(true);
-  }, []);
+    if (target) {
+      setDismissedErrors((prev) => ({ ...prev, [target]: true }));
+      return;
+    }
+    setDismissedErrors((prev) => {
+      const next = { ...prev };
+      for (const lang of OPTIONAL_LANGUAGES) {
+        next[lang] = true;
+      }
+      return next;
+    });
+  }, [failedLanguageChoice]);
 
-  const oldNorsePack: OldNorsePackSummary = useMemo(
+  const oldNorsePack = useMemo<OldNorsePackSummary>(
     () => ({
-      available: Boolean(nonMeta?.file) || nonLoaded,
-      sizeBytes:
-        typeof nonMeta?.size === "number"
-          ? [...companionMetas, ...(nonMeta.inscriptionsPacks ?? [])].reduce(
-              (sum, m) => sum + (m.size ?? 0),
-              nonMeta.size,
-            )
-          : null,
-      entryCount: typeof nonMeta?.entryCount === "number" ? nonMeta.entryCount : null,
-      loaded: nonLoaded,
+      available: packs.non.available,
+      sizeBytes: packs.non.sizeBytes,
+      entryCount: packs.non.entryCount,
+      loaded: packs.non.loaded,
     }),
-    [nonMeta, companionMetas, nonLoaded],
+    [packs.non],
   );
 
   const availableLanguages = useMemo<readonly AvailableLanguageOption[]>(() => {
-    const packs = meta?.info.packs ?? [];
+    const loadedPacks = meta?.info.packs ?? [];
     const countFor = (code: LanguageCode): number | null => {
-      const matching = packs.filter((p) => p.languages.includes(code));
-      if (matching.length > 0) {
-        return matching.reduce((sum, p) => sum + p.counts.entries, 0);
-      }
-      if (code === "non" && typeof nonMeta?.entryCount === "number") {
-        return nonMeta.entryCount;
-      }
-      return null;
+      const matching = loadedPacks.filter((p) => p.languages.includes(code));
+      if (matching.length === 0) return null;
+      return matching.reduce((sum, p) => sum + p.counts.entries, 0);
     };
 
-    const result: AvailableLanguageOption[] = [];
+    const options: AvailableLanguageOption[] = [];
     for (const settings of LANGUAGES) {
       if (settings.code === "gem-pro") {
-        result.push({
+        options.push({
           code: settings.code,
           label: settings.label,
           shortLabel: settings.shortLabel,
           scriptLabel: settings.scriptLabel,
-          loaded: true,
-          wordCount: countFor("gem-pro"),
-          sizeBytes: null,
+          loaded: status === "ready",
+          wordCount: countFor(settings.code),
+          sizeBytes: meta?.packMeta.size ?? null,
           settings,
         });
-      } else if (settings.code === "non" && (oldNorsePack.available || nonLoaded)) {
-        result.push({
-          code: settings.code,
-          label: settings.label,
-          shortLabel: settings.shortLabel,
-          scriptLabel: settings.scriptLabel,
-          loaded: nonLoaded,
-          wordCount: nonLoaded ? countFor("non") : oldNorsePack.entryCount,
-          sizeBytes: nonLoaded ? null : oldNorsePack.sizeBytes,
-          settings,
-        });
+        continue;
       }
+      const pack = packs[settings.code];
+      if (!pack.available) continue;
+      options.push({
+        code: settings.code,
+        label: settings.label,
+        shortLabel: settings.shortLabel,
+        scriptLabel: settings.scriptLabel,
+        loaded: pack.loaded,
+        wordCount: countFor(settings.code) ?? pack.entryCount,
+        sizeBytes: pack.sizeBytes,
+        settings,
+      });
     }
-    return result;
-  }, [meta, nonMeta, nonLoaded, oldNorsePack]);
+    return options;
+  }, [meta, status, packs]);
 
   const value = useMemo<LanguageContextValue>(
     () => ({
@@ -499,11 +572,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       availableLanguages,
       yfVariant,
       setYfVariant,
-      oldNorseState,
+      packs,
+      loadLanguage,
+      oldNorseState: packs.non.state,
       oldNorsePack,
       loadOldNorse,
       failedLanguageChoice,
-      nonErrorDismissed,
+      dismissedErrors,
+      nonErrorDismissed: Boolean(dismissedErrors.non),
       retryFailedLanguage,
       dismissFailedLanguage,
     }),
@@ -514,11 +590,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       availableLanguages,
       yfVariant,
       setYfVariant,
-      oldNorseState,
+      packs,
+      loadLanguage,
       oldNorsePack,
       loadOldNorse,
       failedLanguageChoice,
-      nonErrorDismissed,
+      dismissedErrors,
       retryFailedLanguage,
       dismissFailedLanguage,
     ],
@@ -529,4 +606,39 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
 export function useLanguage(): LanguageContextValue {
   return useContext(LanguageContext);
+}
+
+/** Loads each pack that is available, not open yet, and not already loading or failed. */
+export function useAutoLoad(
+  needed: readonly LanguagePack[],
+  ready: boolean,
+  load: (language: OptionalLanguage) => Promise<boolean>,
+): void {
+  const toLoad = needed
+    .filter((p) => p.available && !p.loaded && p.state.status === "idle")
+    .map((p) => p.language)
+    .join(",");
+
+  useEffect(() => {
+    if (!ready || !toLoad) return;
+    for (const language of toLoad.split(",") as OptionalLanguage[]) {
+      void load(language);
+    }
+  }, [ready, toLoad, load]);
+}
+
+/**
+ * Downloads the dictionaries that a page needs, and names the first one that is
+ * not open yet. Proto-Germanic is always open, so it never waits.
+ */
+export function useRequiredLanguages(
+  languages: readonly (LanguageCode | null | undefined)[],
+): LanguagePack | null {
+  const { status } = useWurda();
+  const { packs, loadLanguage } = useLanguage();
+  const missing = OPTIONAL_LANGUAGES.filter(
+    (language) => languages.includes(language) && !packs[language].loaded,
+  ).map((language) => packs[language]);
+  useAutoLoad(missing, status === "ready", loadLanguage);
+  return missing[0] ?? null;
 }

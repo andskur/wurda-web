@@ -4,7 +4,10 @@ export function languageDropdownTrigger(page: Page) {
   return page.locator("#header-language-dropdown");
 }
 
-export async function selectHeaderLanguage(page: Page, languageName: "Proto-Germanic" | "Old Norse") {
+export async function selectHeaderLanguage(
+  page: Page,
+  languageName: "Proto-Germanic" | "Old Norse" | "Gothic",
+) {
   const trigger = languageDropdownTrigger(page);
   await trigger.click();
   const listbox = page.getByRole("listbox", { name: "Language" });
@@ -13,7 +16,10 @@ export async function selectHeaderLanguage(page: Page, languageName: "Proto-Germ
   await expect(trigger).toContainText(languageName);
 }
 
-export async function expectHeaderLanguage(page: Page, languageName: "Proto-Germanic" | "Old Norse") {
+export async function expectHeaderLanguage(
+  page: Page,
+  languageName: "Proto-Germanic" | "Old Norse" | "Gothic",
+) {
   await expect(languageDropdownTrigger(page)).toContainText(languageName);
 }
 

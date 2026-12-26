@@ -1,7 +1,7 @@
 {
   "siteUrl": "https://app.wurda.net",
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "c226816bd8d38540bdf1040aeb7d9dd4474e0fea",
+  "wurdaSha": "ad2e3361156f17fe8f1f91e0d5a8d0b43b4e69c9",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
@@ -31,6 +31,15 @@
     "manifestSig": "manifest.json.minisig",
     "pack": "wurda-lexicon-gmq-ogt-2026.12.25-4.wpk",
     "packSig": "wurda-lexicon-gmq-ogt-2026.12.25-4.wpk.minisig"
+  },
+  "gothicDataRelease": {
+    "repo": "andskur/wurda-lexicon-data",
+    "tag": "got-2026.12.26-1",
+    "baseUrl": "https://github.com/andskur/wurda-lexicon-data/releases/download/got-2026.12.26-1",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-lexicon-got-2026.12.26-1.wpk",
+    "packSig": "wurda-lexicon-got-2026.12.26-1.wpk.minisig"
   },
   "vikingInscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions",

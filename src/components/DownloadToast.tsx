@@ -1,6 +1,6 @@
 import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
-import { formatBytesMb } from "../lib/pairings";
+import { formatBytesMb, languageLabel } from "../lib/pairings";
 import type { WorkerProgress } from "../worker/protocol";
 import "../styles/skeleton.css";
 
@@ -41,11 +41,9 @@ function formatDownloadProgress(
 export function DownloadToast() {
   const { status, progress, deferredInscriptionsLoading } = useWurda();
   const {
-    oldNorseState,
-    oldNorsePack,
-    loadOldNorse,
+    packs,
     failedLanguageChoice,
-    nonErrorDismissed,
+    dismissedErrors,
     retryFailedLanguage,
     dismissFailedLanguage,
   } = useLanguage();
@@ -70,12 +68,16 @@ export function DownloadToast() {
     );
   }
 
-  // Priority 2: Old Norse optional pack download/verification/open.
-  if (oldNorseState.status === "loading") {
+  const allPacks = Object.values(packs);
+
+  // Priority 2: any optional language pack download/verification/open.
+  const loadingPack = allPacks.find((p) => p.state.status === "loading");
+  if (loadingPack) {
+    const name = languageLabel(loadingPack.language);
     const { text, pct } = formatDownloadProgress(
-      "Old Norse",
-      oldNorseState.progress,
-      oldNorsePack.sizeBytes ?? 0,
+      name,
+      loadingPack.state.progress,
+      loadingPack.sizeBytes ?? 0,
     );
     return (
       <div className="download-toast" role="status" aria-live="polite">
@@ -85,7 +87,7 @@ export function DownloadToast() {
             className="download-progress"
             max={100}
             value={pct}
-            aria-label="Old Norse download progress"
+            aria-label={`${name} download progress`}
           />
         ) : (
           <div className="download-progress-indeterminate" aria-hidden="true" />
@@ -104,29 +106,35 @@ export function DownloadToast() {
     );
   }
 
-  // Priority 4: Old Norse load error with retry and dismiss.
-  if (oldNorseState.status === "error" && oldNorseState.error && !nonErrorDismissed) {
-    const isRetryingLanguage = failedLanguageChoice === "non";
+  // Priority 4: optional language load error with retry and dismiss.
+  const errorPack = allPacks.find(
+    (p) => p.state.status === "error" && p.state.error && !dismissedErrors[p.language],
+  );
+  if (errorPack) {
+    const name = languageLabel(errorPack.language);
+    const isRetryingFailed = failedLanguageChoice === errorPack.language;
     return (
       <div className="download-toast download-toast-error" role="alert">
         <div className="download-toast-error-body">
-          <strong>Old Norse unavailable</strong>
+          <strong>{name} unavailable</strong>
           <span className="download-toast-detail">
-            {oldNorseState.error} Proto-Germanic continues to work normally.
+            {errorPack.state.error} Proto-Germanic continues to work normally.
           </span>
         </div>
         <div className="download-toast-actions">
           <button
             type="button"
             className="btn-primary error-retry-btn"
-            onClick={() => void (isRetryingLanguage ? retryFailedLanguage() : loadOldNorse(true))}
+            onClick={() =>
+              void retryFailedLanguage(isRetryingFailed ? failedLanguageChoice : errorPack.language)
+            }
           >
             Try again
           </button>
           <button
             type="button"
             className="btn-secondary"
-            onClick={dismissFailedLanguage}
+            onClick={() => dismissFailedLanguage(errorPack.language)}
           >
             Dismiss
           </button>
