@@ -27,24 +27,6 @@ plus_etymology_templates = true
 "œ" = "oe"
 "ǫ" = "o"
 
-[language.non.spelling_replacements]
-"ā" = "á"
-"ē" = "é"
-"ī" = "í"
-"ō" = "ó"
-"ū" = "ú"
-"ȳ" = "ý"
-"ǣ" = "æ"
-"ę" = "e"
-"Ā" = "Á"
-"Ē" = "É"
-"Ī" = "Í"
-"Ō" = "Ó"
-"Ū" = "Ú"
-"Ȳ" = "Ý"
-"Ǣ" = "Æ"
-"Ę" = "E"
-
 [release]
 min_sdk = "0.1.0"
 fail_on_unexplained_form_differences = false

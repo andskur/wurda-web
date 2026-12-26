@@ -318,7 +318,7 @@ function buildNoticesData(wurdaDir) {
         license: "ODbL v1.0 and DbCL v1.0",
         licenseUrl: "https://opendatacommons.org/licenses/odbl/1-0/",
         notice:
-          "The Scandinavian inscriptions pack is derived from Rundata 3.1 (srd2014.zip) and is made available under the Open Data Commons Open Database License (ODbL) v1.0, with individual contents under the Open Data Commons Database Contents License (DbCL) v1.0 (https://opendatacommons.org/licenses/dbcl/1-0/). Based on the Scandinavian Runic-text Database, Uppsala University (ODbL).",
+          "The Scandinavian inscriptions packs (early inscriptions, the Viking Age, and the Middle Ages with Gotland) are derived from Rundata 3.1 (srd2014.zip) and are made available under the Open Data Commons Open Database License (ODbL) v1.0, with individual contents under the Open Data Commons Database Contents License (DbCL) v1.0 (https://opendatacommons.org/licenses/dbcl/1-0/). Based on the Scandinavian Runic-text Database, Uppsala University (ODbL).",
       },
       {
         name: "RunesDB.de find data (RuneS)",
@@ -327,7 +327,7 @@ function buildNoticesData(wurdaDir) {
         license: "CC BY-SA 4.0",
         licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
         notice:
-          "The continental inscriptions pack (Germany and neighbours) is derived from RunesDB.de find data (merged_lido.xml, Zenodo record 17531311, published 2025-11-05) and is licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
+          "The inscriptions packs for Germany and neighbours and for the Old English finds are derived from RunesDB.de find data (merged_lido.xml, Zenodo record 17531311, published 2025-11-05) and are licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
       },
       {
         name: "English Wiktionary via kaikki.org (wiktextract)",
@@ -336,16 +336,34 @@ function buildNoticesData(wurdaDir) {
         license: "CC BY-SA 4.0",
         licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
         notice:
-          "The Wurda Proto-Germanic, Old Norse and Old Frisian lexicon packs are derived from English Wiktionary via kaikki.org (wiktextract), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
+          "The Wurda Proto-Germanic, Old Norse, Gothic, Old English and Old Frisian lexicon packs are derived from English Wiktionary via kaikki.org (wiktextract), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
       },
       {
-        name: "A Concise Dictionary of Old Icelandic (Geir T. Zoëga, 1910)",
-        provider: "Oxford: Clarendon Press (1910)",
-        url: "https://archive.org/details/concisedictionar00zoeg",
+        name: "A Concise Dictionary of Old Icelandic (Geir T. Zoëga, 1910) via old-icelandic-zoega 1.2.5",
+        provider: "Oxford: Clarendon Press (1910); scans by Sean Crist (Germanic Lexicon Project); digital text via Northvegr, Tim Stridmann, and old-icelandic-zoega 1.2.5",
+        url: "https://github.com/stscoundrel/old-icelandic-zoega",
+        license: "Public domain (1910 book); digital text licence not stated",
+        licenseUrl: "https://germanic-lexicon-project.org/texts/oi_zoega_about.html",
+        notice:
+          "Supplementary Old Norse glosses in the Old Norse lexicon pack are drawn from Geir T. Zoëga, A Concise Dictionary of Old Icelandic (Oxford: Clarendon Press, 1910, public domain, https://archive.org/details/concisedictionar00zoeg). Page scans by Sean Crist for the Germanic Lexicon Project (https://germanic-lexicon-project.org/texts/oi_zoega_about.html); digital text via Northvegr, Tim Stridmann (https://norroen.info/dct/zoega/), and old-icelandic-zoega 1.2.5 (https://github.com/stscoundrel/old-icelandic-zoega). No licence is stated for the typed digital text; it is published here with full credit by the maintainer's decision of 2026-12-25.",
+      },
+      {
+        name: "Guta lag och Guta saga jämte ordbok (Hugo Pipping, 1905-1907)",
+        provider: "Copenhagen (1905-1907); scan at archive.org",
+        url: "https://archive.org/details/gutalagochgutas00pippgoog",
+        license: "Public domain (text); English meanings CC BY-SA 4.0",
+        licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+        notice:
+          "The Old Gutnish lexicon pack is based on the dictionary in Hugo Pipping, Guta lag och Guta saga jämte ordbok (Copenhagen, 1905-1907, public domain). The English meanings are translated from Pipping's Swedish by Wurda contributors (CC BY-SA 4.0). The links to Old Norse words follow the sound rules in Adolf Noreen, Altschwedische Grammatik (Halle, 1904, public domain).",
+      },
+      {
+        name: "A Concise Anglo-Saxon Dictionary (J. R. Clark Hall, second edition, 1916)",
+        provider: "Cambridge: University Press (1916), text from Project Gutenberg no. 31543",
+        url: "https://www.gutenberg.org/ebooks/31543",
         license: "Public domain",
         licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
         notice:
-          "Supplementary Old Norse glosses in the Old Norse lexicon pack are drawn from Geir T. Zoëga, A Concise Dictionary of Old Icelandic (Oxford: Clarendon Press, 1910), which is in the public domain.",
+          "Words and glosses in the Old English lexicon pack are also drawn from J. R. Clark Hall, A Concise Anglo-Saxon Dictionary, second edition (Cambridge: University Press, 1916), which is in the public domain.",
       },
       {
         name: "Altfriesisches Wörterbuch (Karl von Richthofen, 1840)",
@@ -355,6 +373,15 @@ function buildNoticesData(wurdaDir) {
         licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
         notice:
           "Old Frisian words and German meanings in the Old Frisian lexicon pack are drawn from Karl von Richthofen, Altfriesisches Wörterbuch (Göttingen, 1840), which is in the public domain.",
+      },
+      {
+        name: "Die gotische Bibel (Wilhelm Streitberg, 2nd ed. 1919), digital text of Project Wulfila",
+        provider: "Heidelberg: Carl Winter (1919); Project Wulfila, University of Antwerp",
+        url: "https://www.wulfila.be/gothic/",
+        license: "Printed text in the public domain",
+        licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
+        notice:
+          "The Gothic lexicon pack records which spellings occur in the Gothic Bible, the first verse of each and the number of verses. It holds neither the running text nor the annotations of Project Wulfila. The pack is not released before Project Wulfila has agreed to this use.",
       },
     ],
     fonts: {

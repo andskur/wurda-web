@@ -1,5 +1,7 @@
 import type { RefObject } from "react";
 
+import { languageSettings } from "../lib/pairings";
+
 export function insertCharAtCaret(
   input: HTMLInputElement | HTMLTextAreaElement | null,
   char: string,
@@ -29,22 +31,25 @@ export function SpecialCharBar({
   inputRef,
   value,
   onChange,
-  chars,
-  label,
+  language,
+  labelSuffix = "",
 }: {
   inputRef: RefObject<HTMLInputElement | HTMLTextAreaElement | null>;
   value: string;
   onChange: (next: string) => void;
-  chars: readonly string[];
-  label: string;
+  language: string;
+  labelSuffix?: string;
 }) {
+  const settings = languageSettings(language);
+  if (!settings || settings.specialChars.length === 0) return null;
+  const label = `Insert ${settings.label} letter${labelSuffix}`;
   return (
     <div className="special-char-bar" role="group" aria-label={label}>
       <span className="special-char-label" aria-hidden="true">
         Letters:
       </span>
       <div className="special-char-list">
-        {chars.map((ch) => (
+        {settings.specialChars.map((ch) => (
           <button
             key={ch}
             type="button"

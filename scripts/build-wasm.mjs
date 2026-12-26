@@ -78,6 +78,22 @@ run("wasm-bindgen", ["--target", "web", "--out-dir", webDir, wasmFile]);
 run("wasm-bindgen", ["--target", "nodejs", "--out-dir", nodeDir, wasmFile]);
 fs.writeFileSync(path.join(nodeDir, "package.json"), JSON.stringify({ type: "commonjs" }, null, 2) + "\n");
 
+const wasmOptFlags = [
+  "-O1",
+  "--enable-bulk-memory",
+  "--enable-nontrapping-float-to-int",
+  "--enable-sign-ext",
+  "--enable-mutable-globals",
+  "--enable-reference-types",
+  "--enable-multivalue",
+];
+for (const dir of [webDir, nodeDir]) {
+  const targetWasm = path.join(dir, "wurda_wasm_bg.wasm");
+  const optWasm = path.join(dir, "wurda_wasm_bg.opt.wasm");
+  run("wasm-opt", [...wasmOptFlags, targetWasm, "-o", optWasm]);
+  fs.renameSync(optWasm, targetWasm);
+}
+
 const typesSrc = path.join(wurdaDir, "wasm/types.d.ts");
 fs.copyFileSync(typesSrc, path.join(webDir, "types.d.ts"));
 fs.copyFileSync(typesSrc, path.join(nodeDir, "types.d.ts"));

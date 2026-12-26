@@ -1,9 +1,11 @@
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { CarvedOnSection } from "../components/CarvedOnSection";
 import { CopyButton } from "../components/CopyButton";
 import { DescendantsTree } from "../components/DescendantsTree";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { RegionalCard, TextFormsList, TextSourcesNote } from "../components/GotlandEvidence";
 import { EtymologyTree } from "../components/EtymologyTree";
 import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
@@ -15,9 +17,15 @@ import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
-import { ZOEGA_TRUNCATE_LIMIT, isZoegaSense, truncateGloss } from "../lib/entryHelpers";
+import {
+  LONG_GLOSS_LIMIT,
+  PRINTED_DICTIONARIES,
+  isSenseFromWork,
+  printedDictionaryOf,
+  truncateGloss,
+} from "../lib/entryHelpers";
 import { displayLemma, entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
-import { glossLanguageName, primaryGloss } from "../lib/glosses";
+import { primaryGloss } from "../lib/glosses";
 import {
   formatCompactAttestationPlace,
   formatDatingEn,
@@ -25,13 +33,21 @@ import {
   inscriptionHref,
   splitBySpan,
 } from "../lib/inscriptionsFormat";
-import { PRIMARY_LANGUAGE, languageForEntryId, languageLabel } from "../lib/languages";
 import {
+  GOTHIC_RUNES_NOTE,
+  OLD_FRISIAN_RUNES_NOTE,
+  GOTHIC_RUNES_PAIRING,
   YOUNGER_FUTHARK_VARIANTS,
   formatDictionarySource,
+  isGothicPairing,
   isStavelessPairing,
+  languageForEntryId,
+  languageLabel,
   pairingForLanguage,
+  scriptClassForPairing,
+  languageSettings,
 } from "../lib/pairings";
+import { formatPlaces } from "../lib/verses";
 import { recordRecentEntry } from "../lib/recentEntries";
 import {
   buildEntryRequest,
@@ -45,7 +61,6 @@ import type {
   EntryDetail,
   EntrySummary,
   EtymologyResult,
-  GlossItem,
   ParadigmResult,
   SourceInfo,
   WriteResult,
@@ -63,8 +78,9 @@ function writeLastEntry(id: string): void {
 
 function SourceRef({ source }: { source: SourceInfo }) {
   const rawLabel = source.page ?? source.work ?? source.citation ?? source.inscription ?? source.kind;
-  const page = source.kind === "work" && source.locator?.startsWith("p.") ? source.locator : null;
-  const label = [formatDictionarySource(rawLabel), page].filter(Boolean).join(", ");
+  const hasPages = source.work === "pipping-1905" || source.work === "richthofen-1840";
+  const locator = hasPages && source.locator ? `, ${source.locator}` : "";
+  const label = `${formatDictionarySource(rawLabel)}${locator}`;
   if (source.url) {
     return (
       <a href={source.url} target="_blank" rel="noreferrer">
@@ -75,22 +91,12 @@ function SourceRef({ source }: { source: SourceInfo }) {
   return <span>{label}</span>;
 }
 
-function GlossLine({ gloss }: { gloss: GlossItem }) {
-  const language = glossLanguageName(gloss);
-  return (
-    <span className="gloss-text">
-      {language && <span className="gloss-language">{language}: </span>}
-      <span lang={gloss.lang || undefined}>{gloss.text}</span>
-    </span>
-  );
-}
-
-function ZoegaGlossText({ text }: { text: string }) {
+function LongGlossText({ text, lang }: { text: string; lang?: string }) {
   const [expanded, setExpanded] = useState(false);
-  const needsToggle = text.length > ZOEGA_TRUNCATE_LIMIT;
+  const needsToggle = text.length > LONG_GLOSS_LIMIT;
   const shown = !needsToggle || expanded ? text : truncateGloss(text);
   return (
-    <span className="gloss-text">
+    <span className="gloss-text" lang={lang}>
       {shown}
       {needsToggle && (
         <>
@@ -98,6 +104,7 @@ function ZoegaGlossText({ text }: { text: string }) {
           <button
             type="button"
             className="link-btn gloss-toggle-btn"
+            lang="en"
             onClick={() => setExpanded((prev) => !prev)}
           >
             {expanded ? "Show less" : "Show all"}
@@ -129,13 +136,8 @@ interface VariantWriteState {
 export function EntryView() {
   const params = useParams();
   const navigate = useNavigate();
-  const {
-    yfVariant,
-    setYfVariant,
-    packs,
-    loadLanguage,
-  } = useLanguage();
-  const { status, client } = useWurda();
+  const { yfVariant, setYfVariant, loadLanguage } = useLanguage();
+  const { status, client, inscriptionsRevision } = useWurda();
   const { setActiveTabTitle } = useTabs();
   const { isSaved, toggleSavedWord } = useSaved();
   const { addEntryItem } = useDraft();
@@ -149,10 +151,9 @@ export function EntryView() {
   }
 
   const targetLang = languageForEntryId(targetId);
-  const targetPack = targetLang ? packs[targetLang] : null;
-  const targetLabel = targetLang ? languageLabel(targetLang) : "";
-  // A direct link to an entry of an optional dictionary loads its pack.
-  const needsPack = useRequiredLanguages([targetLang]).length > 0;
+  // A direct link to an entry downloads its dictionary first.
+  const waitingPack = useRequiredLanguages([targetLang]);
+  const waiting = waitingPack !== null;
 
   const [depth, setDepth] = useState(2);
   const [lookup, setLookup] = useState("");
@@ -163,7 +164,7 @@ export function EntryView() {
 
   useEffect(() => {
     if (!targetId || status !== "ready" || !client) return;
-    if (needsPack) return;
+    if (waiting) return;
     let active = true;
 
     client
@@ -226,11 +227,45 @@ export function EntryView() {
     return () => {
       active = false;
     };
-  }, [status, client, targetId, stateKey, needsPack, setActiveTabTitle]);
+  }, [status, client, targetId, stateKey, waiting, setActiveTabTitle]);
 
   const current = entryState?.key === stateKey ? entryState : null;
   const foundId = current?.found?.id ?? null;
-  const foundLang = current?.found?.language ?? null;
+  // A word from Gotland is written in runes, and opened, with Old Norse.
+  const foundLang = current?.found
+    ? (languageForEntryId(current.found.id) ?? current.found.language)
+    : null;
+  const textEvidence = current?.found?.text_evidence ?? null;
+
+  // Refresh Old Norse entry silently once deferred medieval inscriptions finish loading
+  // so words attested only in medieval inscriptions reveal CarvedOnSection in place.
+  useEffect(() => {
+    if (
+      inscriptionsRevision === 0 ||
+      foundLang !== "non" ||
+      !foundId ||
+      status !== "ready" ||
+      !client
+    ) {
+      return;
+    }
+    let active = true;
+    client
+      .entry(buildEntryRequest({ idOrLemma: foundId, language: foundLang, withRunes: true }))
+      .then((env) => {
+        if (!active || !env.ok || !("found" in env.result)) return;
+        const refreshed = env.result.found;
+        setEntryState((prev) =>
+          prev && prev.key === stateKey && prev.found?.id === refreshed.id
+            ? { ...prev, found: refreshed }
+            : prev,
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [inscriptionsRevision, foundLang, foundId, status, client, stateKey]);
   const activePairing =
     foundLang === "non" ? pairingForLanguage("non", yfVariant) : undefined;
   const baseRunes = current?.found?.runes ?? null;
@@ -335,23 +370,26 @@ export function EntryView() {
   const activeRunesLabel = fetchedVariant?.label ?? baseRunes?.label ?? null;
   const activeRunesBasis = fetchedVariant?.basis ?? baseRunes?.basis ?? null;
   const isStaveless = isStavelessPairing(activePairing);
-  const linkPairing =
-    foundLang && foundLang !== PRIMARY_LANGUAGE
-      ? pairingForLanguage(foundLang, yfVariant)
-      : undefined;
+  const shownPairing = activePairing ?? baseRunes?.pairing.id;
+  const isGothicScript = isGothicPairing(shownPairing);
+  // Gothic words show both scripts at once: the alphabet, and runes as a convention.
+  const conventionRunes = isGothicScript
+    ? baseRunes?.variants?.find((v) => v.pairing_id === GOTHIC_RUNES_PAIRING)
+    : undefined;
   const runesHref =
-    current?.found && linkPairing
-      ? `/runes?write=${encodeURIComponent(current.found.id)}&pairing=${encodeURIComponent(linkPairing)}`
+    current?.found && foundLang === "non" && activePairing
+      ? `/runes?write=${encodeURIComponent(current.found.id)}&pairing=${encodeURIComponent(activePairing)}`
       : current?.found
         ? `/runes?write=${encodeURIComponent(current.found.id)}`
         : "/runes";
 
   const wiktionarySenses = current?.found
-    ? current.found.senses.filter((s) => !isZoegaSense(s))
+    ? current.found.senses.filter((s) => printedDictionaryOf(s) === null)
     : [];
-  const zoegaSenses = current?.found
-    ? current.found.senses.filter((s) => isZoegaSense(s))
-    : [];
+  const printedSections = PRINTED_DICTIONARIES.map((dictionary) => ({
+    dictionary,
+    senses: (current?.found?.senses ?? []).filter((s) => isSenseFromWork(s, dictionary.work)),
+  })).filter((section) => section.senses.length > 0);
 
   return (
     <div className="entry-page">
@@ -359,38 +397,38 @@ export function EntryView() {
         ← Back to Search
       </Link>
 
-      {needsPack && targetPack?.state.status === "loading" && (
+      {waitingPack?.state.status === "loading" && (
         <p className="entry-muted" role="status">
-          Loading {targetLabel} dictionary for this entry…
+          Loading {languageLabel(waitingPack.language)} dictionary for this entry…
         </p>
       )}
 
-      {needsPack && targetPack?.state.status === "error" && (
+      {waitingPack?.state.status === "error" && (
         <section className="card">
           <p className="entry-muted" style={{ marginBottom: "10px" }}>
-            Could not load the {targetLabel} dictionary right now. Proto-Germanic continues to work
-            normally.
+            Could not load the {languageLabel(waitingPack.language)} dictionary right now.
+            Proto-Germanic continues to work normally.
           </p>
           <button
             type="button"
             className="btn-primary"
-            onClick={() => targetLang && void loadLanguage(targetLang, true)}
+            onClick={() => void loadLanguage(waitingPack.language, true)}
           >
             Try again
           </button>
         </section>
       )}
 
-      {needsPack && !targetPack?.available && status === "ready" && (
+      {waitingPack && !waitingPack.available && status === "ready" && (
         <ErrorBanner
           code="not_available"
-          message={`The ${targetLabel} dictionary pack is not configured in this build.`}
+          message={`The ${languageLabel(waitingPack.language)} dictionary pack is not configured in this build.`}
         />
       )}
 
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
-      {!current && !needsPack && status === "ready" && (
+      {!current && !waiting && status === "ready" && (
         <p className="entry-muted" role="status">
           Loading entry…
         </p>
@@ -441,19 +479,21 @@ export function EntryView() {
                 >
                   {isSaved(current.found.id) ? "Saved" : "Save"}
                 </button>
-                <button
-                  type="button"
-                  className="entry-save-btn"
-                  onClick={() =>
-                    addEntryItem({
-                      entryId: current.found!.id,
-                      form: current.found!.lemma,
-                      slot: null,
-                    })
-                  }
-                >
-                  Add to draft
-                </button>
+                {(baseRunes || !textEvidence) && (
+                  <button
+                    type="button"
+                    className="entry-save-btn"
+                    onClick={() =>
+                      addEntryItem({
+                        entryId: current.found!.id,
+                        form: current.found!.lemma,
+                        slot: null,
+                      })
+                    }
+                  >
+                    Add to draft
+                  </button>
+                )}
               </div>
               {isStaveless && baseRunes && (
                 <p className="entry-copy-note">
@@ -462,29 +502,81 @@ export function EntryView() {
               )}
               <div className="entry-label-row">
                 <LabelPill label={current.found.label} showInscriptions={false} />
-                {current.found.language !== PRIMARY_LANGUAGE && (
+                {current.found.language !== "gem-pro" && (
                   <LanguageBadge language={current.found.language} compact />
                 )}
               </div>
               <div className="entry-class-line">
                 {formatPosLine(current.found.pos, current.found.gender, current.found.class)}
               </div>
-              {current.found.spellings && current.found.spellings.length > 0 && (
-                <div className="entry-spellings">
-                  Also spelled:{" "}
-                  <span className="lemma">{current.found.spellings.join(", ")}</span>
+              {current.found.other_spellings && current.found.other_spellings.length > 0 && (
+                <div className="entry-other-spellings">
+                  Also spelled{" "}
+                  <span className="lemma">
+                    {current.found.other_spellings.map(normalizeLemmaForDisplay).join(", ")}
+                  </span>
                 </div>
               )}
               <div className="entry-id">{current.found.id}</div>
+              {current.found.in_text && (
+                <p className="entry-in-text">
+                  <strong>In the {current.found.in_text.text}:</strong>{" "}
+                  {formatPlaces(current.found.in_text)}
+                  {current.found.in_text.fit === "several_words"
+                    ? " (another word has the same spelling)"
+                    : ""}
+                </p>
+              )}
+              {textEvidence?.printed && (
+                <p className="entry-muted">In the edition: {textEvidence.printed}</p>
+              )}
+              {textEvidence?.other_headwords && textEvidence.other_headwords.length > 0 && (
+                <p className="entry-muted">
+                  Also spelled {textEvidence.other_headwords.join(", ")}
+                </p>
+              )}
+              {textEvidence && !baseRunes && (
+                <p className="entry-muted">
+                  No runes: there is no sourced rule for how this spelling was carved.
+                </p>
+              )}
+              {current.found.runic_spellings && current.found.runic_spellings.length > 0 && (
+                <p className="entry-runic-spellings">
+                  <span className="entry-runic-spellings-label">
+                    Runic spellings in Wiktionary:{" "}
+                  </span>
+                  {current.found.runic_spellings.map((sp, idx) => (
+                    <Fragment key={`${sp.runes}-${idx}`}>
+                      {idx > 0 && ", "}
+                      <span className="entry-runic-spelling-item">
+                        <span className="entry-runic-spelling-glyphs">{sp.runes}</span> (
+                        {sp.source.url && sp.source.url.startsWith("https://") ? (
+                          <a href={sp.source.url} target="_blank" rel="noreferrer">
+                            {sp.source.kind === "wiktionary" ? "Wiktionary" : formatDictionarySource(sp.source.page ?? sp.source.work ?? sp.source.kind)}
+                          </a>
+                        ) : (
+                          <span>
+                            {sp.source.kind === "wiktionary" ? "Wiktionary" : formatDictionarySource(sp.source.page ?? sp.source.work ?? sp.source.kind)}
+                          </span>
+                        )}
+                        )
+                      </span>
+                    </Fragment>
+                  ))}
+                </p>
+              )}
             </div>
 
             {baseRunes && (
-              <div className="rune-panel entry-rune-panel" aria-label="Runic spelling">
+              <div
+                className="rune-panel entry-rune-panel"
+                aria-label={isGothicScript ? "Gothic spelling" : "Runic spelling"}
+              >
                 {foundLang === "non" && (
                   <div
                     className="entry-variant-bar"
                     role="radiogroup"
-                    aria-label="Younger Futhark variant"
+                    aria-label="Rune variant"
                   >
                     {YOUNGER_FUTHARK_VARIANTS.map((v) => {
                       const active = yfVariant === v.id;
@@ -506,11 +598,7 @@ export function EntryView() {
                   </div>
                 )}
                 <div
-                  className={
-                    isStaveless
-                      ? "entry-runes-large runes-staveless"
-                      : "entry-runes-large"
-                  }
+                  className={`entry-runes-large ${scriptClassForPairing(shownPairing)}`.trim()}
                 >
                   {activeRunesText}
                 </div>
@@ -518,16 +606,27 @@ export function EntryView() {
                 {activeRunesLabel && activeRunesBasis && (
                   <div className="entry-rune-meta">
                     <LabelPill label={activeRunesLabel} showInscriptions={false} />
-                    <span>basis: {activeRunesBasis.kind} (draft spelling rules)</span>
+                    <span>
+                      {isGothicScript
+                        ? "Gothic alphabet, letter for letter from the Latin spelling"
+                        : `basis: ${activeRunesBasis.kind} (draft spelling rules)`}
+                    </span>
                   </div>
                 )}
                 {current.found.label.kind === "attested" &&
-                  activeRunesLabel?.kind === "reconstructed" && (
+                  activeRunesLabel?.kind === "reconstructed" &&
+                  !isGothicScript && (
                     <p className="entry-rune-note">
-                      {foundLang === "non"
-                        ? "Dictionary headword spelling in Younger Futhark."
-                        : foundLang === "ofs"
-                          ? "Old Frisian is known from manuscripts, not from runes. This spelling is a convention."
+                      {textEvidence
+                        ? "The word stands in the texts in Latin letters. The runes follow the Old Norse rules."
+                        : foundLang === "ang"
+                          ? "Dictionary headword spelling in Anglo-Saxon runes."
+                          : foundLang === "ofs"
+                          ? OLD_FRISIAN_RUNES_NOTE
+                          : foundLang === "non"
+                          ? yfVariant === "medieval"
+                            ? "Dictionary headword spelling in medieval (dotted) runes (c. 1100 to 1500)."
+                            : "Dictionary headword spelling in Younger Futhark."
                           : "Headword spelling (see Attested in for what is carved)."}
                     </p>
                   )}
@@ -543,6 +642,15 @@ export function EntryView() {
                     ))}
                   </ul>
                 )}
+                {conventionRunes && (
+                  <div className="entry-convention-runes" aria-label="Elder Futhark convention">
+                    <div className="entry-convention-head">
+                      <span className="runes">{conventionRunes.text}</span>
+                      <span className="pill pill-reconstructed">convention</span>
+                    </div>
+                    <p className="entry-rune-note">{GOTHIC_RUNES_NOTE}</p>
+                  </div>
+                )}
                 <Link to={runesHref} className="entry-rune-link">
                   Open in Runes →
                 </Link>
@@ -550,8 +658,19 @@ export function EntryView() {
             )}
           </header>
 
-          {current.found.attestations && current.found.attestations.length > 0 && (
-            <section className="card attested-in-card" aria-label="Attested in">
+          {current.found.carved_on &&
+          current.found.carved_on.count > 0 &&
+          !languageSettings(current.found.language)?.listsFinds ? (
+            <CarvedOnSection
+              entryId={current.found.id}
+              language={current.found.language}
+              summary={current.found.carved_on}
+              sources={(current.found.attestations ?? []).map((att) => att.source)}
+            />
+          ) : (
+            current.found.attestations &&
+            current.found.attestations.length > 0 && (
+              <section className="card attested-in-card" aria-label="Attested in">
               <h2 className="section-heading">Attested in</h2>
               <div className="attestation-list">
                 {current.found.attestations.map((att, idx) => {
@@ -635,6 +754,7 @@ export function EntryView() {
                 sources={current.found.attestations.map((att) => att.source)}
               />
             </section>
+            )
           )}
 
           <div className="entry-grid">
@@ -663,7 +783,13 @@ export function EntryView() {
                             )}
                             {sense.glosses.map((g, gidx) => (
                               <div key={`${sense.id}-${gidx}`} className="gloss-row">
-                                <GlossLine gloss={g} />
+                                {g.lang === "sv" ? (
+                                  <span className="gloss-original">
+                                    Swedish: <span lang="sv">{g.text}</span>
+                                  </span>
+                                ) : (
+                                  <span className="gloss-text">{g.text}</span>
+                                )}
                                 <span className="gloss-source">
                                   <SourceRef source={g.source} />
                                 </span>
@@ -674,23 +800,31 @@ export function EntryView() {
                       </ol>
                     )}
 
-                    {zoegaSenses.length > 0 && (
-                      <div className="zoega-section" aria-label="Zoëga (1910)">
-                        <h3 className="zoega-heading">Zoëga (1910)</h3>
-                        <p className="zoega-source-note">
-                          A Concise Dictionary of Old Icelandic (public domain)
-                        </p>
+                    {textEvidence && (
+                      <p className="text-sources-note">
+                        The English is Wurda&rsquo;s translation of the edition&rsquo;s Swedish.
+                      </p>
+                    )}
+
+                    {printedSections.map(({ dictionary, senses }) => (
+                      <div
+                        key={dictionary.work}
+                        className="printed-dictionary"
+                        aria-label={dictionary.label}
+                      >
+                        <h3 className="printed-dictionary-heading">{dictionary.label}</h3>
+                        <p className="printed-dictionary-note">{dictionary.note}</p>
                         <ol className="sense-list">
-                          {zoegaSenses.map((sense) => (
+                          {senses.map((sense) => (
                             <li key={sense.id}>
-                              {(sense.tags.filter((t) => t !== "zoega-1910").length > 0 ||
+                              {(sense.tags.filter((t) => t !== dictionary.work).length > 0 ||
                                 sense.label) && (
                                 <div className="sense-tags">
                                   {sense.label && (
                                     <LabelPill label={sense.label} showInscriptions={false} />
                                   )}
                                   {sense.tags
-                                    .filter((t) => t !== "zoega-1910")
+                                    .filter((t) => t !== dictionary.work)
                                     .map((tag) => (
                                       <span key={tag} className="sense-tag">
                                         {tag}
@@ -700,7 +834,7 @@ export function EntryView() {
                               )}
                               {sense.glosses.map((g, gidx) => (
                                 <div key={`${sense.id}-${gidx}`} className="gloss-row">
-                                  <ZoegaGlossText text={g.text} />
+                                  <LongGlossText text={g.text} lang={g.lang} />
                                   <span className="gloss-source">
                                     <SourceRef source={g.source} />
                                   </span>
@@ -710,10 +844,14 @@ export function EntryView() {
                           ))}
                         </ol>
                       </div>
-                    )}
+                    ))}
                   </>
                 )}
               </section>
+
+              {current.found.regional?.map((r) => (
+                <RegionalCard key={r.language} regional={r} />
+              ))}
 
               {current.found.cross_links && current.found.cross_links.length > 0 && (
                 <section className="card" aria-label="Related entries">
@@ -723,7 +861,7 @@ export function EntryView() {
                       <li key={`${link.direction}-${link.entry_id}`} className="cross-link-item">
                         <LanguageBadge language={link.language} compact />
                         <Link to={entryHref(link.entry_id)} className="lemma">
-                          {link.language === PRIMARY_LANGUAGE
+                          {link.language === "gem-pro"
                             ? normalizeLemmaForDisplay(
                                 link.lemma.startsWith("*") ? link.lemma : `*${link.lemma}`,
                               )
@@ -742,38 +880,42 @@ export function EntryView() {
                 </section>
               )}
 
-              <section className="card">
-                <h2 className="section-heading">Etymology</h2>
-                {current.found.etymology.text ? (
-                  <p className="etym-text">{current.found.etymology.text}</p>
-                ) : (
-                  <p className="entry-muted" style={{ marginBottom: "10px" }}>
-                    No etymology prose recorded.
-                  </p>
-                )}
+              {(!textEvidence ||
+                current.found.etymology.text ||
+                current.found.etymology.links.length > 0) && (
+                <section className="card">
+                  <h2 className="section-heading">Etymology</h2>
+                  {current.found.etymology.text ? (
+                    <p className="etym-text">{current.found.etymology.text}</p>
+                  ) : (
+                    <p className="entry-muted" style={{ marginBottom: "10px" }}>
+                      No etymology prose recorded.
+                    </p>
+                  )}
 
-                {current.found.etymology.links.length > 0 && (
-                  <ul className="etym-links">
-                    {current.found.etymology.links.map((link, idx) => (
-                      <li key={`${link.relation}-${link.lang}-${idx}`}>
-                        <span className="entry-muted">{link.relation} · {link.lang} </span>
-                        {link.target_id ? (
-                          <Link to={entryHref(link.target_id)} className="lemma">
-                            {normalizeLemmaForDisplay(link.term ?? link.target_id)}
-                          </Link>
-                        ) : (
-                          <span className="lemma">{normalizeLemmaForDisplay(link.term ?? "—")}</span>
-                        )}
-                        {link.gloss && <span className="entry-muted"> “{link.gloss}”</span>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                  {current.found.etymology.links.length > 0 && (
+                    <ul className="etym-links">
+                      {current.found.etymology.links.map((link, idx) => (
+                        <li key={`${link.relation}-${link.lang}-${idx}`}>
+                          <span className="entry-muted">{link.relation} · {link.lang} </span>
+                          {link.target_id ? (
+                            <Link to={entryHref(link.target_id)} className="lemma">
+                              {normalizeLemmaForDisplay(link.term ?? link.target_id)}
+                            </Link>
+                          ) : (
+                            <span className="lemma">{normalizeLemmaForDisplay(link.term ?? "—")}</span>
+                          )}
+                          {link.gloss && <span className="entry-muted"> “{link.gloss}”</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
 
-                {currentEtym && (
-                  <EtymologyTree etym={currentEtym} depth={depth} onDepthChange={setDepth} />
-                )}
-              </section>
+                  {currentEtym && (
+                    <EtymologyTree etym={currentEtym} depth={depth} onDepthChange={setDepth} />
+                  )}
+                </section>
+              )}
 
               <section className="card">
                 <h2 className="section-heading">Forms</h2>
@@ -804,26 +946,37 @@ export function EntryView() {
                     </p>
                   );
                 })()}
-                <ParadigmTable
-                  rows={current.paradigm?.rows ?? []}
-                  entryId={current.found.id}
-                  language={current.found.language}
-                  pairingOverride={foundLang === "non" ? activePairing : undefined}
-                  noTableReason={
-                    current.paradigm?.no_table_reason ?? current.found.no_table_reason
-                  }
-                />
+                {textEvidence ? (
+                  <>
+                    <TextFormsList evidence={textEvidence} />
+                    <TextSourcesNote evidence={[textEvidence]} />
+                  </>
+                ) : (
+                  <ParadigmTable
+                    rows={current.paradigm?.rows ?? []}
+                    entryId={current.found.id}
+                    language={current.found.language}
+                    pairingOverride={foundLang === "non" ? activePairing : undefined}
+                    otherForms={current.paradigm?.other_forms}
+                    textSource={current.paradigm?.text}
+                    noTableReason={
+                      current.paradigm?.no_table_reason ?? current.found.no_table_reason
+                    }
+                  />
+                )}
               </section>
             </div>
 
             <aside className="entry-aside">
-              <section className="card">
-                <h2 className="section-heading">Descendants</h2>
-                <DescendantsTree
-                  nodes={current.found.etymology.descendants}
-                  crossLinks={current.found.cross_links}
-                />
-              </section>
+              {(!textEvidence || current.found.etymology.descendants.length > 0) && (
+                <section className="card">
+                  <h2 className="section-heading">Descendants</h2>
+                  <DescendantsTree
+                    nodes={current.found.etymology.descendants}
+                    crossLinks={current.found.cross_links}
+                  />
+                </section>
+              )}
 
               <section className="card">
                 <h2 className="section-heading">Source</h2>

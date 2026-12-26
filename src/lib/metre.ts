@@ -1,6 +1,7 @@
 // Pure helpers for the Metre checker view, draft conversion, and non-colour annotations.
 
 import { draftItemText, type DraftItem } from "./draft";
+import type { LanguageCode } from "./pairings";
 import type {
   InscriptionResult,
   MetreAssumption,
@@ -14,18 +15,12 @@ import type {
   MetreWordInput,
 } from "../wasm/pkg/web/types";
 
-export const METRE_LANGUAGES = [
-  { value: "gem-pro", label: "Proto-Germanic" },
-  { value: "non", label: "Old Norse" },
-] as const;
-
-export type MetreLanguage = (typeof METRE_LANGUAGES)[number]["value"];
 
 export interface MetreExample {
   id: string;
   title: string;
   subtitle: string;
-  language: MetreLanguage;
+  language: LanguageCode;
   metre: string;
   source: string;
   text: string;
@@ -42,6 +37,16 @@ export const METRE_EXAMPLES: readonly MetreExample[] = [
     source:
       "Normalised reading of DR 12 from the Scandinavian Runic-text Database, Uppsala University (ODbL); line division per Marold (2011, pp. 74-75)",
     text: "ek hlewagastiz holtijaz\nhorna tawido",
+  },
+  {
+    id: "beowulf-199",
+    title: "Beowulf 199",
+    subtitle: "Germanic long line",
+    language: "ang",
+    metre: "germanic_long_line",
+    source:
+      "As quoted by Jakob Schipper, A History of English Versification (1910), without its stress marks (public domain)",
+    text: "gōdne gegyrwan\ncwæð hē gūðcyning",
   },
   {
     id: "voluspa-3",
@@ -331,7 +336,9 @@ export function splitMetreResults(
   language: string,
   metres: readonly MetreCheckItem[],
 ): SplitMetreResults {
-  if (language === "gem-pro") {
+  // Old Norse is the language of every metre in the list. The other languages have only the long
+  // line as a form of their own.
+  if (language !== "non") {
     return {
       primary: sortMetreResults(metres.filter((m) => m.usage === "period_form")),
       modern: sortMetreResults(metres.filter((m) => m.usage === "modern_use")),

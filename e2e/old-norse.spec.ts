@@ -17,10 +17,10 @@ test.describe("Old Norse full-pack checks", () => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize(vp);
 
-        // First visit defaults to Proto-Germanic with two options and no duplicate dropdown.
+        // First visit defaults to Proto-Germanic with three options and no duplicate dropdown.
         await page.goto("/?q=wolf");
-        const langBar = page.getByRole("region", { name: "Dictionary" });
-        await expect(langBar.getByRole("radio")).toHaveCount(3);
+        const langBar = page.getByRole("region", { name: "Search in" });
+        await expect(langBar.getByRole("radio")).toHaveCount(5);
         await expect(langBar.getByRole("radio", { name: "Both" })).toHaveCount(0);
         await expect(page.getByRole("search").getByLabel("Language")).toHaveCount(0);
         const results = page.getByLabel("Search results");
@@ -151,7 +151,7 @@ test.describe("Old Norse full-pack checks", () => {
     await context.setOffline(true);
     try {
       await page.getByRole("link", { name: "Search", exact: true }).click();
-      const langBar = page.getByRole("region", { name: "Dictionary" });
+      const langBar = page.getByRole("region", { name: "Search in" });
       await langBar.getByRole("radio", { name: /Old Norse/i }).click();
       await page.getByRole("searchbox").fill("wolf");
       await page.getByRole("button", { name: "Search", exact: true }).click();
@@ -162,6 +162,94 @@ test.describe("Old Norse full-pack checks", () => {
       await expect(page.getByRole("heading", { level: 1 })).toContainText("Runes");
     } finally {
       await context.setOffline(false);
+    }
+  });
+
+  test("runic spellings surface on steinn, search finds steinn, old ID redirects, and Entry groups Runes and signs", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    // 1. Searching for ᛋᛏᛅᛁᚾ in Old Norse finds steinn.
+    await page.goto("/?lang=non&q=%E1%9B%8B%E1%9B%8F%E1%9B%85%E1%9B%81%E1%9A%BE");
+    const results = page.getByLabel("Search results");
+    await expect(results).toContainText("steinn", { timeout: 30_000 });
+
+    // 2. steinn entry shows Runic spellings in Wiktionary with links.
+    await page.goto("/entry/non%2Fsteinn-1");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("steinn", {
+      timeout: 20_000,
+    });
+    const runicLine = page.locator(".entry-runic-spellings");
+    await expect(runicLine).toContainText("Runic spellings in Wiktionary:");
+    await expect(runicLine).toContainText("ᛋᛏᛁᚾ");
+    await expect(runicLine).toContainText("ᛋᛏᛅᛁᚾ");
+    await expect(runicLine).toContainText("ᛋᛏᛡᛁᚾ");
+    await expect(runicLine.getByRole("link", { name: "Wiktionary" }).first()).toHaveAttribute(
+      "href",
+      /^https:\/\/en\.wiktionary\.org\//,
+    );
+
+    // 3. Old folded ID redirects cleanly to steinn.
+    await page.goto("/entry/non%2Fentry-27");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("steinn", {
+      timeout: 20_000,
+    });
+    await expect(page.locator(".entry-id")).toHaveText("non/steinn-1");
+
+    // 4. Old Norse Entry word list groups remaining 8 rune/sign entries under Runes and signs.
+    await page.goto("/entry");
+    await page.getByRole("region", { name: "Search in" }).getByRole("radio", { name: /Old Norse/i }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("32,249", {
+      timeout: 20_000,
+    });
+    const nav = page.getByRole("navigation", { name: "Jump to letter" });
+    const runesBtn = nav.getByRole("button", { name: /Runes and signs, 8 words/ });
+    await expect(runesBtn).toBeVisible();
+    const lastBtn = nav.getByRole("button").last();
+    await expect(lastBtn).toHaveAttribute("aria-label", "Runes and signs, 8 words");
+    await runesBtn.click();
+    await expect(page).toHaveURL(/letter=runes/);
+    const heading = page.locator("#word-letter-runes");
+    await expect(heading).toContainText("Runes and signs");
+    await expect(heading).toContainText("8 words");
+    // Ensure folded ᛋᛏᛅᛁᚾ is gone from Runes and signs.
+    const runesSection = page.locator('.word-letter-section[data-letter="runes"]');
+    await expect(runesSection).toContainText("ᚢᛁᚦᛒᛁᛅᚱᚾ");
+    await expect(runesSection).toContainText("ꝥ");
+    await expect(runesSection).not.toContainText("ᛋᛏᛅᛁᚾ");
+
+    // 5. Direct ?letter=runes link works cleanly.
+    await page.goto("/entry?letter=runes");
+    await expect(page.locator("#word-letter-runes")).toContainText("Runes and signs", {
+      timeout: 20_000,
+    });
+
+    // 6. Verify 390px and 1440px, light and dark, axe and zero overflow on steinn and Runes and signs.
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const vp of [
+        { width: 390, height: 844 },
+        { width: 1440, height: 900 },
+      ]) {
+        await page.setViewportSize(vp);
+        for (const path of ["/entry/non%2Fsteinn-1", "/entry?letter=runes"]) {
+          await page.goto(path);
+          if (path.includes("steinn")) {
+            await expect(page.locator(".entry-runic-spellings")).toBeVisible({ timeout: 20_000 });
+          } else {
+            await expect(page.locator("#word-letter-runes")).toBeVisible({ timeout: 20_000 });
+          }
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth > window.innerWidth,
+          );
+          expect(overflow, `overflow at ${vp.width}px ${scheme} ${path}`).toBe(false);
+          const axe = await new AxeBuilder({ page })
+            .include("main")
+            .withTags(["wcag2a", "wcag2aa"])
+            .analyze();
+          expect(axe.violations, `axe at ${vp.width}px ${scheme} ${path}`).toEqual([]);
+        }
+      }
     }
   });
 });

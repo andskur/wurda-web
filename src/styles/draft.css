@@ -131,17 +131,25 @@
 
 .draft-toolbar {
   min-width: 0;
-  max-width: 100%;
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: var(--wurda-space-2);
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.draft-select {
+  max-width: 100%;
 }
 
 .draft-name-input,
 .draft-select,
 .draft-text-input {
   min-width: 0;
+  max-width: 100%;
   min-height: 38px;
   padding: 6px 10px;
   border: 1px solid var(--wurda-color-border);
@@ -150,10 +158,6 @@
   color: var(--wurda-color-text-primary);
   font-family: var(--wurda-font-family-ui);
   font-size: var(--wurda-font-size-small);
-}
-
-.draft-select {
-  max-width: 100%;
 }
 
 .draft-name-input {

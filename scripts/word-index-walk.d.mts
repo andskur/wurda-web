@@ -38,9 +38,11 @@ export const INITIAL_PREFIXES: string[];
 export const CHILD_CHARS: string[];
 export const INDEX_LETTER_ORDER: string[];
 export const NON_INDEX_LETTER_ORDER: string[];
+export const GOT_INDEX_LETTER_ORDER: string[];
 
 export function indexLetterForLemma(lemma: string): string;
 export function nonIndexLetterForLemma(lemma: string): string;
+export function gotIndexLetterForLemma(lemma: string): string;
 export function sortWordIndexEntries(
   entries: Iterable<WalkedWordIndexEntry>,
   options?: { language?: string },

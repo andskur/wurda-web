@@ -7,10 +7,14 @@ import "../styles/about.css";
 
 const REPO_URL = "https://github.com/andskur/wurda-web";
 const ENGINE_URL = `https://github.com/andskur/wurda/tree/${config.wurdaSha}`;
-const DOCS_URL = "https://andskur.com/wurda/";
+const DOCS_URL = "https://wurda.net/docs/";
 const ISSUES_URL = "https://github.com/andskur/wurda-web/issues";
 const LEXICON_RELEASE_URL = `https://github.com/${config.dataRelease.repo}/releases/tag/${config.dataRelease.tag}`;
 const INSCRIPTIONS_RELEASE_URL = `https://github.com/${config.inscriptionsRelease.repo}/releases/tag/${config.inscriptionsRelease.tag}`;
+const OLD_ENGLISH_FINDS = config.oldEnglishInscriptionsRelease as {
+  repo: string;
+  tag: string;
+} | null;
 const CONTINENTAL_RELEASE_URL = config.continentalInscriptionsRelease
   ? `https://github.com/${config.continentalInscriptionsRelease.repo}/releases/tag/${config.continentalInscriptionsRelease.tag}`
   : null;
@@ -54,11 +58,11 @@ export function AboutView() {
       <section className="card" aria-label="Privacy">
         <h2 className="section-heading">Privacy</h2>
         <p className="about-copy">
-          Searches and all dictionary tools run directly in your browser for Proto-Germanic,
-          Old Norse and Old Frisian. The Old Norse and Old Frisian packs download only when you
-          first choose that dictionary or open a link to one of its words. Your saved words and draft inscriptions stay in this browser and are
-          never uploaded. There are no analytics and no cookies. GitHub hosts this site and
-          receives visitors&apos; IP addresses as for any website.
+          Searches and all dictionary tools run directly in your browser for Proto-Germanic, Old
+          Norse, Gothic and Old English. The packs of the last four download only when you first
+          choose the language or open one of its links. Your saved words and draft inscriptions
+          stay in this browser and are never uploaded. There are no analytics and no cookies.
+          GitHub hosts this site and receives visitors&apos; IP addresses as for any website.
         </p>
       </section>
 
@@ -80,7 +84,7 @@ export function AboutView() {
           <li>
             Documentation:{" "}
             <a href={DOCS_URL} target="_blank" rel="noreferrer">
-              andskur.com/wurda
+              wurda.net/docs
             </a>
           </li>
           <li>
@@ -101,6 +105,18 @@ export function AboutView() {
               {config.continentalInscriptionsRelease.tag}):{" "}
               <a href={CONTINENTAL_RELEASE_URL} target="_blank" rel="noreferrer">
                 {config.continentalInscriptionsRelease.repo}
+              </a>
+            </li>
+          )}
+          {OLD_ENGLISH_FINDS && (
+            <li>
+              Inscriptions data release, Old English finds ({OLD_ENGLISH_FINDS.tag}):{" "}
+              <a
+                href={`https://github.com/${OLD_ENGLISH_FINDS.repo}/releases/tag/${OLD_ENGLISH_FINDS.tag}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {OLD_ENGLISH_FINDS.repo}
               </a>
             </li>
           )}
@@ -364,11 +380,29 @@ export function AboutView() {
               </p>
             ))}
             <p className="about-muted">
-              Proto-Germanic, Old Norse and Old Frisian dictionary entries come from English
-              Wiktionary (CC BY-SA 4.0). Supplementary Old Norse glosses come from Geir T. Zoëga,{" "}
-              <em>A Concise Dictionary of Old Icelandic</em> (1910, public domain). Further
-              Old Frisian words and German meanings come from Karl von Richthofen,{" "}
-              <em>Altfriesisches Wörterbuch</em> (1840, public domain). Staveless runes
+              Proto-Germanic, Old Norse, Gothic, Old English and Old Frisian dictionary entries come from English Wiktionary (CC
+              BY-SA 4.0). Supplementary Old Norse glosses come from Geir T. Zoëga,{" "}
+              <em>A Concise Dictionary of Old Icelandic</em> (1910 book, public domain), via
+              Sean Crist and the Germanic Lexicon Project, Northvegr, Tim Stridmann, and{" "}
+              <a
+                href="https://github.com/stscoundrel/old-icelandic-zoega"
+                target="_blank"
+                rel="noreferrer"
+              >
+                old-icelandic-zoega
+              </a>{" "}
+              1.2.5 (no licence stated for the digital text). Words from Gotland (Old Gutnish) come from Hugo Pipping,{" "}
+              <em>Guta lag och Guta saga jämte ordbok</em> (1905&ndash;1907, public domain), with
+              English meanings translated by Wurda from its Swedish. More Old English words and
+              glosses come from J. R. Clark Hall, <em>A Concise Anglo-Saxon Dictionary</em> (second
+              edition, 1916, public domain; text from Project Gutenberg no. 31543). More Old Frisian words
+              and their German meanings come from Karl von Richthofen,{" "}
+              <em>Altfriesisches Wörterbuch</em> (1840, public domain). Gothic Bible verses come from
+              W. Streitberg, <em>Die gotische Bibel</em> (2nd ed., 1919), in the digital text of{" "}
+              <a href="https://www.wulfila.be/gothic/" target="_blank" rel="noreferrer">
+                Project Wulfila
+              </a>
+              . Staveless runes
               are displayed using BabelStone Runic Staveless v3.002 (SIL Open Font License 1.1).
               Signatures for released data packs are checked inside this browser with WebAssembly
               before the dictionary opens. See{" "}

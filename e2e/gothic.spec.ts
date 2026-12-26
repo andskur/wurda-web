@@ -1,0 +1,159 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("Gothic downloads on demand and searches by meaning, letters, and form", async ({ page }) => {
+  const packRequests: string[] = [];
+  page.on("request", (req) => {
+    if (/got.*(\.wpk|\.json)$/i.test(req.url())) packRequests.push(req.url());
+  });
+  await page.goto("/");
+  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
+  await expect(page.getByRole("region", { name: "Gothic dictionary available" })).toBeVisible();
+  expect(packRequests).toEqual([]);
+
+  await page.getByRole("button", { name: "Switch to Gothic" }).click();
+  const langBar = page.getByRole("region", { name: "Search in" });
+  await expect(langBar.getByRole("radio", { name: "Gothic" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(page.getByRole("group", { name: "Insert Gothic letter into search" })).toBeVisible();
+  // No inscription is linked to a Gothic word, so the filter has nothing to offer.
+  await expect(page.getByText("Attested only")).toHaveCount(0);
+
+  const results = page.getByRole("region", { name: "Search results" });
+  await page.getByRole("searchbox").fill("sword");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(results).toContainText("hairus", { timeout: 15_000 });
+  for (const [query, lemma] of [
+    ["𐍅𐌿𐌻𐍆𐍃", "wulfs"],
+    ["wulfs", "wulfs"],
+    ["hwas", "ƕas"],
+  ]) {
+    await page.goto(`/?q=${encodeURIComponent(query)}&lang=got`);
+    await expect(results).toContainText(lemma, { timeout: 15_000 });
+  }
+
+  // An inflected form leads to its word, with the verse.
+  await page.getByRole("searchbox").fill("dagis");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const analysis = page.getByRole("region", { name: "Form analysis" });
+  await expect(analysis).toContainText("dags");
+  await expect(analysis).toContainText("Gothic Bible:");
+});
+
+test("a Gothic entry shows both scripts, and verses beside attested forms", async ({ page }) => {
+  await page.goto("/entry/got%2Fwulfs-1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfs", { timeout: 20_000 });
+
+  const panel = page.getByLabel("Gothic spelling");
+  await expect(panel.locator(".entry-runes-large")).toHaveText("𐍅𐌿𐌻𐍆𐍃");
+  await expect(panel.locator(".entry-runes-large")).toHaveClass(/gothic-script/);
+  const convention = panel.getByLabel("Elder Futhark convention");
+  await expect(convention).toContainText("ᚹᚢᛚᚠᛊ");
+  await expect(convention).toContainText("convention of Wurda");
+  const gothicFontLoaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return Array.from(document.fonts).some(
+      (f) => f.family.includes("Noto Sans Gothic") && f.status === "loaded",
+    );
+  });
+  expect(gothicFontLoaded).toBe(true);
+
+  const attested = page.locator(".form-cell", { hasText: "wulfōs" }).first();
+  await expect(attested).toContainText("Matthew 7:15");
+  await expect(page.locator(".paradigm-block-meta").first()).toContainText("forms attested");
+  await expect(page.locator(".verse-legend")).toContainText("Streitberg");
+  await expect(page.getByRole("link", { name: "Project Wulfila" }).first()).toHaveAttribute(
+    "href",
+    "https://www.wulfila.be/gothic/",
+  );
+
+  await page.getByLabel("Show letters").check();
+  await expect(page.locator(".form-runes.gothic-script").first()).toContainText("𐍅𐌿𐌻𐍆");
+
+  // The word and its Proto-Germanic ancestor link to each other.
+  await page.getByLabel("Related entries").getByRole("link", { name: /\*wulfaz/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfaz");
+  await page.getByRole("button", { name: "Show full tree" }).click();
+  await expect(page.locator(".desc-list a.gothic").first()).toHaveAttribute(
+    "href",
+    "/entry/got%2Fwulfs-1",
+  );
+});
+
+test("names, verse, and metre say that they do not cover Gothic", async ({ page }) => {
+  await page.goto("/verse");
+  await page
+    .getByRole("region", { name: "Search in" })
+    .getByRole("radio", { name: "Gothic" })
+    .click();
+  await expect(page.getByRole("note", { name: "Not available for Gothic" })).toBeVisible();
+  await expect(page.getByLabel("Language").locator("option[value='got']")).toHaveCount(0);
+  await page.goto("/metre");
+  await expect(page.getByRole("note", { name: "Not available for Gothic" })).toBeVisible();
+  await page.goto("/name");
+  await expect(page.getByText("Gothic name building is not included.")).toBeVisible();
+});
+
+test("the Runes page writes and reads Gothic, and a draft uses its letters", async ({ page }) => {
+  await page.goto("/runes?write=got%2Fwulfs-1&pairing=got.gothic");
+  const write = page.getByRole("region", { name: "Write runes" });
+  await expect(write.locator(".runes-big")).toHaveText("𐍅𐌿𐌻𐍆𐍃", { timeout: 20_000 });
+  await expect(write.locator(".runes-big")).toHaveClass(/gothic-script/);
+
+  const read = page.getByRole("region", { name: "Read runes" });
+  await read.getByLabel("Runes to read").fill("𐍅𐌿𐌻𐍆𐍃");
+  await read.getByRole("button", { name: "Read", exact: true }).click();
+  await expect(read).toContainText("wulfs");
+
+  await write.getByLabel("Pairing").selectOption("got.elder-futhark");
+  await expect(page.getByLabel("Selected script notes")).toContainText("convention of Wurda");
+
+  await page.goto("/entry/got%2Fdags-1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("dags", { timeout: 20_000 });
+  await page.getByRole("button", { name: "Add to draft" }).click();
+  await page.goto("/draft");
+  await expect(page.getByLabel("Draft letters")).toContainText("𐌳𐌰𐌲𐍃", { timeout: 20_000 });
+  await expect(page.getByText("4 letters (without separators)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check metre" })).toHaveCount(0);
+});
+
+for (const width of [390, 1440]) {
+  test(`the Gothic word list and entry are accessible at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/entry/got%2Fgiban-1");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("giban", {
+      timeout: 20_000,
+    });
+    await expect(page.locator(".paradigm-table").first()).toBeVisible();
+    for (const target of ["entry", "list"]) {
+      if (target === "list") {
+        await page.goto("/entry");
+        await page
+          .getByRole("region", { name: "Search in" })
+          .getByRole("radio", { name: "Gothic" })
+          .click();
+        // The full list draws only the rows near the screen, so go to the letter first.
+        await page
+          .getByRole("navigation", { name: "Jump to letter" })
+          .getByRole("button", { name: /^(letter )?ƕ/i })
+          .click({ timeout: 20_000 });
+        await expect(page.locator("#word-letter-hwair")).toBeVisible();
+        const filter = page.getByRole("searchbox", { name: "Filter this word list" });
+        await filter.fill("𐍅𐌿𐌻𐍆𐍃");
+        await expect(page.locator(".word-list-card")).toContainText("wulfs");
+        await filter.fill("");
+      }
+      const axe = await new AxeBuilder({ page })
+        .include("main")
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      expect(axe.violations).toEqual([]);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(overflow).toBe(false);
+    }
+  });
+}

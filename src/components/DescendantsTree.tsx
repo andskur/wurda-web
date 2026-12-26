@@ -44,6 +44,12 @@ export function DescendantsTree({
                   {fontCls === "lemma" ? normalizeLemmaForDisplay(node.term) : node.term}
                 </span>
               )}
+              {fontCls === "gothic" && node.roman && (
+                <>
+                  {" "}
+                  <span className="lemma">{normalizeLemmaForDisplay(node.roman)}</span>
+                </>
+              )}
               {node.uncertain && <span className="entry-muted"> (?)</span>}
             </li>
           );

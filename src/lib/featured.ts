@@ -1,7 +1,7 @@
+import type { LanguageCode } from "./pairings";
+
 // Hand-picked entry IDs, group names, inscription signums, and try-chip queries.
 // Holds identifiers only. Glosses, runes, readings, and dates come from the open packs.
-
-import type { LanguageCode } from "./languages";
 
 export interface TryChip {
   query: string;
@@ -207,7 +207,186 @@ export const NON_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
   "non/skip-1",
 ];
 
-// Old Frisian entry IDs from preview pack 2026.12.25-1.
+// Checked against the Old English preview pack 2026.12.25-1.
+export const ANG_SEARCH_TRY_CHIPS: readonly TryChip[] = [
+  { query: "wolf", label: "wolf", hint: "meaning" },
+  { query: "cyning", label: "cyning", hint: "headword" },
+  { query: "modor", label: "mōdor", hint: "without macron" },
+];
+
+export const ANG_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+  {
+    name: "Family",
+    entryIds: [
+      "ang/faeder-1",
+      "ang/modor-1",
+      "ang/brothor-1",
+      "ang/sweostor-1",
+      "ang/sunu-1",
+      "ang/dohtor-1",
+    ],
+  },
+  {
+    name: "Animals",
+    entryIds: [
+      "ang/wulf-1",
+      "ang/bera-2",
+      "ang/hraefn-2",
+      "ang/earn-1",
+      "ang/hund-1",
+      "ang/hors-1",
+    ],
+  },
+  {
+    name: "Sky and weather",
+    entryIds: [
+      "ang/sunne-1",
+      "ang/mona-1",
+      "ang/steorra-1",
+      "ang/thunor-2",
+      "ang/snaw-1",
+      "ang/wind-1",
+    ],
+  },
+  {
+    name: "War",
+    entryIds: [
+      "ang/sweord-1",
+      "ang/gar-1",
+      "ang/scield-1",
+      "ang/helm-1",
+      "ang/here-1",
+      "ang/guth-1",
+    ],
+  },
+  {
+    name: "Body",
+    entryIds: [
+      "ang/hand-1",
+      "ang/fot-1",
+      "ang/heorte-1",
+      "ang/eage-1",
+      "ang/eare-1",
+      "ang/muth-1",
+    ],
+  },
+  {
+    name: "Time",
+    entryIds: [
+      "ang/daeg-1",
+      "ang/niht-1",
+      "ang/gear-1",
+      "ang/monath-1",
+      "ang/sumor-1",
+      "ang/winter-2",
+    ],
+  },
+];
+
+export const ANG_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
+  "ang/hring-1",
+  "ang/land-1",
+  "ang/stan-1",
+  "ang/hand-1",
+  "ang/wind-1",
+  "ang/rand-1",
+];
+
+export function allFeaturedEntryIds(): string[] {
+  const ids = new Set<string>();
+  for (const item of CARVED_IN_RUNES) ids.add(item.entryId);
+  for (const group of BY_MEANING_GROUPS) {
+    for (const id of group.entryIds) ids.add(id);
+  }
+  ids.add(VERSE_EXAMPLE_ENTRY_ID);
+  ids.add(RUNES_WRITE_EXAMPLE_ID);
+  for (const id of VERSE_EASY_TO_RHYME_IDS) ids.add(id);
+  return Array.from(ids);
+}
+
+export function allFeaturedSignums(): string[] {
+  return Array.from(new Set([...CARVED_IN_RUNES.map((item) => item.signum), VERSE_EXAMPLE_SIGNUM]));
+}
+
+// Gothic entry IDs, checked in preview pack 2026.12.25-1.
+export const GOT_SEARCH_TRY_CHIPS: readonly TryChip[] = [
+  { query: "sword", label: "sword", hint: "meaning" },
+  { query: "𐍅𐌿𐌻𐍆𐍃", label: "𐍅𐌿𐌻𐍆𐍃", hint: "Gothic letters" },
+  { query: "hairjus", label: "hairjus", hint: "inflected form" },
+];
+
+export const GOT_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+  {
+    name: "Family",
+    entryIds: [
+      "got/atta-1",
+      "got/aithei-1",
+      "got/brothar-1",
+      "got/swistar-1",
+      "got/sunus-1",
+      "got/dauhtar-1",
+    ],
+  },
+  {
+    name: "Animals",
+    entryIds: [
+      "got/wulfs-1",
+      "got/ara-1",
+      "got/fisks-1",
+      "got/hunds-1",
+      "got/gaits-1",
+      "got/fula-1",
+    ],
+  },
+  {
+    name: "Sky and weather",
+    entryIds: [
+      "got/sunno-1",
+      "got/mena-1",
+      "got/stairno-1",
+      "got/himins-1",
+      "got/rign-1",
+      "got/winds-1",
+    ],
+  },
+  {
+    name: "War",
+    entryIds: [
+      "got/hairus-1",
+      "got/mekeis-1",
+      "got/skildus-1",
+      "got/hilms-1",
+      "got/harjis-1",
+      "got/waihjo-1",
+    ],
+  },
+  {
+    name: "Body",
+    entryIds: [
+      "got/handus-1",
+      "got/fotus-1",
+      "got/hairto-1",
+      "got/augo-1",
+      "got/auso-1",
+      "got/munths-1",
+    ],
+  },
+  {
+    name: "Time",
+    entryIds: [
+      "got/dags-1",
+      "got/nahts-1",
+      "got/jer-1",
+      "got/menoths-1",
+      "got/asans-1",
+      "got/wintrus-2",
+    ],
+  },
+];
+
+export const GOT_RUNES_WRITE_EXAMPLE_ID = "got/wulfs-1";
+
+// Old Frisian entry IDs from preview pack 2026.12.26-1.
 export const OFS_SEARCH_TRY_CHIPS: readonly TryChip[] = [
   { query: "king", label: "king", hint: "meaning" },
   { query: "asega", label: "āsega", hint: "without accent" },
@@ -278,42 +457,35 @@ export const OFS_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
 
 export const OFS_RUNES_WRITE_EXAMPLE_ID = "ofs/kening-1";
 
-export interface LanguageExamples {
-  tryChips: readonly TryChip[];
-  meaningGroups: readonly MeaningGroup[];
-  runesWriteId: string;
-}
-
-export const EXAMPLES_BY_LANGUAGE: Readonly<Record<LanguageCode, LanguageExamples>> = {
-  "gem-pro": {
-    tryChips: SEARCH_TRY_CHIPS,
-    meaningGroups: BY_MEANING_GROUPS,
-    runesWriteId: RUNES_WRITE_EXAMPLE_ID,
-  },
-  non: {
-    tryChips: NON_SEARCH_TRY_CHIPS,
-    meaningGroups: NON_BY_MEANING_GROUPS,
-    runesWriteId: NON_RUNES_WRITE_EXAMPLE_ID,
-  },
-  ofs: {
-    tryChips: OFS_SEARCH_TRY_CHIPS,
-    meaningGroups: OFS_BY_MEANING_GROUPS,
-    runesWriteId: OFS_RUNES_WRITE_EXAMPLE_ID,
-  },
+export const SEARCH_TRY_CHIPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonly TryChip[]>> = {
+  "gem-pro": SEARCH_TRY_CHIPS,
+  non: NON_SEARCH_TRY_CHIPS,
+  got: GOT_SEARCH_TRY_CHIPS,
+  ang: ANG_SEARCH_TRY_CHIPS,
+  ofs: OFS_SEARCH_TRY_CHIPS,
 };
 
-export function allFeaturedEntryIds(): string[] {
-  const ids = new Set<string>();
-  for (const item of CARVED_IN_RUNES) ids.add(item.entryId);
-  for (const group of BY_MEANING_GROUPS) {
-    for (const id of group.entryIds) ids.add(id);
-  }
-  ids.add(VERSE_EXAMPLE_ENTRY_ID);
-  ids.add(RUNES_WRITE_EXAMPLE_ID);
-  for (const id of VERSE_EASY_TO_RHYME_IDS) ids.add(id);
-  return Array.from(ids);
-}
+export const MEANING_GROUPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonly MeaningGroup[]>> = {
+  "gem-pro": BY_MEANING_GROUPS,
+  non: NON_BY_MEANING_GROUPS,
+  got: GOT_BY_MEANING_GROUPS,
+  ang: ANG_BY_MEANING_GROUPS,
+  ofs: OFS_BY_MEANING_GROUPS,
+};
 
-export function allFeaturedSignums(): string[] {
-  return Array.from(new Set([...CARVED_IN_RUNES.map((item) => item.signum), VERSE_EXAMPLE_SIGNUM]));
-}
+export const RUNES_WRITE_EXAMPLE_BY_LANGUAGE: Readonly<Record<LanguageCode, string>> = {
+  "gem-pro": RUNES_WRITE_EXAMPLE_ID,
+  non: NON_RUNES_WRITE_EXAMPLE_ID,
+  got: GOT_RUNES_WRITE_EXAMPLE_ID,
+  ang: "ang/cyning-1",
+  ofs: OFS_RUNES_WRITE_EXAMPLE_ID,
+};
+
+/** Examples of the Verse page, for each language that has verse rules. */
+export const VERSE_EXAMPLES_BY_LANGUAGE: Readonly<
+  Partial<Record<LanguageCode, { entryId: string; easyToRhymeIds: readonly string[] }>>
+> = {
+  "gem-pro": { entryId: VERSE_EXAMPLE_ENTRY_ID, easyToRhymeIds: VERSE_EASY_TO_RHYME_IDS },
+  non: { entryId: NON_VERSE_EXAMPLE_ENTRY_ID, easyToRhymeIds: NON_VERSE_EASY_TO_RHYME_IDS },
+  ang: { entryId: "ang/land-1", easyToRhymeIds: ANG_VERSE_EASY_TO_RHYME_IDS },
+};

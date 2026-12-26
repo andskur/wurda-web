@@ -37,6 +37,8 @@ export interface WurdaContextValue {
   meta: WorkerReadyPayload | null;
   loadedLanguages: readonly string[];
   languageStates: Record<string, LanguageLoadState>;
+  inscriptionsRevision: number;
+  deferredInscriptionsLoading: boolean;
   ensureLanguage: (language: string, options?: { forceReload?: boolean }) => Promise<boolean>;
   retry: () => void;
 }
@@ -51,6 +53,8 @@ const WurdaContext = createContext<WurdaContextValue>({
   meta: null,
   loadedLanguages: [],
   languageStates: {},
+  inscriptionsRevision: 0,
+  deferredInscriptionsLoading: false,
   ensureLanguage: async () => false,
   retry: () => {},
 });
@@ -60,7 +64,16 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<
     Pick<
       WurdaContextValue,
-      "status" | "error" | "errorCode" | "devError" | "progress" | "client" | "meta" | "languageStates"
+      | "status"
+      | "error"
+      | "errorCode"
+      | "devError"
+      | "progress"
+      | "client"
+      | "meta"
+      | "languageStates"
+      | "inscriptionsRevision"
+      | "deferredInscriptionsLoading"
     >
   >({
     status: "loading",
@@ -71,6 +84,8 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
     client: null,
     meta: null,
     languageStates: {},
+    inscriptionsRevision: 0,
+    deferredInscriptionsLoading: false,
   });
 
   const clientRef = useRef<WurdaClient | null>(null);
@@ -87,6 +102,8 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
       client: null,
       meta: null,
       languageStates: {},
+      inscriptionsRevision: 0,
+      deferredInscriptionsLoading: false,
     });
     setAttempt((n) => n + 1);
   }, []);
@@ -96,6 +113,24 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
     const inflight = inflightRef.current;
     const client = new WurdaClient();
     clientRef.current = client;
+    client.setDeferredInscriptionsListener((event) => {
+      if (!active) return;
+      setState((prev) => ({
+        ...prev,
+        deferredInscriptionsLoading: event.status === "loading",
+        inscriptionsRevision:
+          event.status === "ready" ? prev.inscriptionsRevision + 1 : prev.inscriptionsRevision,
+        meta:
+          prev.meta && event.info
+            ? {
+                ...prev.meta,
+                info: event.info,
+                inscriptionsWarning:
+                  event.inscriptionsWarning ?? prev.meta.inscriptionsWarning,
+              }
+            : prev.meta,
+      }));
+    });
 
     client
       .init({
@@ -134,6 +169,8 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
           client,
           meta,
           languageStates: initialLangs,
+          inscriptionsRevision: 0,
+          deferredInscriptionsLoading: false,
         });
       })
       .catch((err: unknown) => {
@@ -151,6 +188,8 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
           client: null,
           meta: null,
           languageStates: {},
+          inscriptionsRevision: 0,
+          deferredInscriptionsLoading: false,
         });
       });
 
@@ -242,7 +281,14 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
             }
             return {
               ...prev,
-              meta: prev.meta ? { ...prev.meta, info: payload.info } : prev.meta,
+              meta: prev.meta
+                ? {
+                    ...prev.meta,
+                    info: payload.info,
+                    inscriptionsWarning:
+                      payload.inscriptionsWarning ?? prev.meta.inscriptionsWarning,
+                  }
+                : prev.meta,
               languageStates: nextStates,
             };
           });

@@ -5,15 +5,12 @@ import { useDraft } from "../context/DraftContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
-import { LANGUAGES, joinNames } from "../lib/languages";
 import type { WorkerProgress } from "../worker/protocol";
 import { DraftBar } from "./DraftBar";
 import { ErrorBanner } from "./ErrorBanner";
 import { LanguageChoiceBar } from "./LanguageChoiceBar";
 import { LanguageLoadBanner } from "./LanguageLoadBanner";
 import { TabStrip } from "./TabStrip";
-
-const LANGUAGE_NAMES = joinNames(LANGUAGES.map((l) => l.label));
 
 const NAV_ITEMS = [
   { to: "/", label: "Search", end: true },
@@ -108,7 +105,7 @@ export function Layout({ children }: { children: ReactNode }) {
               ᚹᚢᚱᛞᚨ
             </span>
             <span className="brand-name">Wurda</span>
-            <span className="brand-sub">{LANGUAGE_NAMES}</span>
+            <span className="brand-sub">Proto-Germanic, Old Norse, Gothic, Old English and Old Frisian</span>
           </Link>
 
           <button
@@ -198,7 +195,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <span>{totalEntries.toLocaleString()} entries</span>
               </>
             ) : (
-              <span>Wurda {LANGUAGE_NAMES} dictionary</span>
+              <span>Wurda Proto-Germanic, Old Norse, Gothic, Old English and Old Frisian dictionary</span>
             )}
             <span>Runs locally in your browser</span>
             <Link to="/licences" className="footer-link">
@@ -219,7 +216,20 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 CC BY-SA 4.0
               </a>
-              ) · Old Norse supplementary glosses from Zoëga (1910), public domain · Old Frisian words and German meanings from Richthofen (1840), public domain · Inscriptions based on{" "}
+              ) · Old Norse supplementary glosses from Zoëga (1910 book, public domain) via{" "}
+              <a
+                href="https://github.com/stscoundrel/old-icelandic-zoega"
+                target="_blank"
+                rel="noreferrer"
+              >
+                old-icelandic-zoega
+              </a>{" "}
+              1.2.5 (digital text licence not stated) · Old Gutnish from Pipping (1905&ndash;1907, public domain) · More Old English words from Clark Hall (1916, public domain) · More Old Frisian words from Richthofen (1840, public domain) · Gothic Bible
+              verses from Streitberg (1919) and{" "}
+              <a href="https://www.wulfila.be/gothic/" target="_blank" rel="noreferrer">
+                Project Wulfila
+              </a>{" "}
+              · Inscriptions based on{" "}
               <a
                 href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
                 target="_blank"

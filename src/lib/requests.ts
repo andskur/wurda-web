@@ -1,6 +1,7 @@
 import type {
   AlliterateRequest,
   AnalyseRequest,
+  AttestsRequest,
   CompareRequest,
   Direction,
   EntryRequest,
@@ -70,8 +71,32 @@ export function buildAnalyseRequest(input: { form: string; language?: string | n
   return req;
 }
 
+export function buildAttestsRequest(input: {
+  idOrLemma: string;
+  language?: string | null;
+  country?: string | null;
+  region?: string | null;
+  period?: string | null;
+  limit?: number;
+  offset?: number;
+}): AttestsRequest {
+  const req: AttestsRequest = { id_or_lemma: input.idOrLemma.trim() };
+  const lang = cleanOpt(input.language);
+  if (lang) req.language = lang;
+  const country = cleanOpt(input.country);
+  if (country) req.country = country;
+  const region = cleanOpt(input.region);
+  if (region) req.region = region;
+  const period = cleanOpt(input.period);
+  if (period) req.period = period;
+  if (input.limit !== undefined) req.limit = input.limit;
+  if (input.offset !== undefined) req.offset = input.offset;
+  return req;
+}
+
 export function buildWriteRequest(input: {
   textOrId: string;
+  slot?: string | null;
   pairing?: string | null;
   separator?: Separator | null;
   direction?: Direction | null;
@@ -79,6 +104,8 @@ export function buildWriteRequest(input: {
   trace?: boolean;
 }): WriteRequest {
   const req: WriteRequest = { text_or_id: input.textOrId.trim() };
+  const slot = cleanOpt(input.slot);
+  if (slot) req.slot = slot;
   const pairing = cleanOpt(input.pairing);
   if (pairing) req.pairing = pairing;
   if (input.separator !== undefined && input.separator !== null) req.separator = input.separator;

@@ -6,6 +6,7 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useLanguage } from "../context/LanguageContext";
+import { languageLabel } from "../lib/pairings";
 import { useWurda } from "../context/WurdaContext";
 import { normalizeLemmaForDisplay } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
@@ -17,7 +18,6 @@ import type {
   NameElementsResult,
   NameResult,
 } from "../wasm/pkg/web/types";
-import { PRIMARY_LANGUAGE, languageLabel } from "../lib/languages";
 
 interface NameError {
   code: string;
@@ -197,7 +197,7 @@ export function NameView() {
         </p>
       </header>
 
-      {languageChoice !== PRIMARY_LANGUAGE && (
+      {languageChoice !== "gem-pro" && (
         <div className="card" role="note" aria-label="Proto-Germanic only">
           <p className="name-muted">
             The name builder currently covers Proto-Germanic names only.{" "}

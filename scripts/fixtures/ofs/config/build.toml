@@ -20,6 +20,7 @@ table_reader = "old-frisian"
 head_gender = true
 plus_etymology_templates = true
 wiktionary_spellings = true
+headword = "canonical"
 
 [language.ofs.slug_replacements]
 "þ" = "th"

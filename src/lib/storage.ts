@@ -9,7 +9,6 @@
 // another open window's tabs.
 
 import type { DraftRecord } from "./draft";
-import { isLanguageCode, type LanguageChoice } from "./languages";
 
 export const STORAGE_KEY = "wurda.web.v1";
 export const STORAGE_VERSION = 1;
@@ -41,8 +40,12 @@ export interface SavedWordRecord {
   savedAt: string;
 }
 
-export type StoredLanguageChoice = LanguageChoice;
-export type StoredYoungerFutharkVariant = "long-branch" | "short-twig" | "staveless";
+export type StoredLanguageChoice = "gem-pro" | "non" | "got" | "ang" | "ofs";
+export type StoredYoungerFutharkVariant =
+  | "long-branch"
+  | "short-twig"
+  | "staveless"
+  | "medieval";
 
 export interface StoredData {
   version: typeof STORAGE_VERSION;
@@ -173,10 +176,12 @@ export function isDraftItemValid(value: unknown): boolean {
 
 const VALID_SEPARATORS = new Set(["none", "space", "single-dot", "double-dot", "cross"]);
 
+const VALID_LANGUAGE_CHOICES = new Set<StoredLanguageChoice>(["gem-pro", "non", "got", "ang", "ofs"]);
 const VALID_YF_VARIANTS = new Set<StoredYoungerFutharkVariant>([
   "long-branch",
   "short-twig",
   "staveless",
+  "medieval",
 ]);
 
 export function isDraftRecordValid(value: unknown): value is DraftRecord {
@@ -265,8 +270,9 @@ export function validateStoredData(raw: unknown): StoredData | null {
   const languageChoice: StoredLanguageChoice | undefined =
     raw.languageChoice === "both"
       ? "gem-pro"
-      : isLanguageCode(raw.languageChoice)
-        ? raw.languageChoice
+      : typeof raw.languageChoice === "string" &&
+          VALID_LANGUAGE_CHOICES.has(raw.languageChoice as StoredLanguageChoice)
+        ? (raw.languageChoice as StoredLanguageChoice)
         : undefined;
 
   const youngerFutharkVariant =

@@ -1,16 +1,46 @@
 import type { CrossLinkInfo, DescendantNode, SenseItem } from "../wasm/pkg/web/types";
+import { isOptionalLanguage } from "./pairings";
 
-export const ZOEGA_TRUNCATE_LIMIT = 240;
+export const LONG_GLOSS_LIMIT = 240;
 
-export function isZoegaSense(sense: SenseItem): boolean {
-  if (sense.tags.includes("zoega-1910")) return true;
+/** A printed dictionary whose senses stand in their own section below those of Wiktionary. */
+export interface PrintedDictionary {
+  work: string;
+  label: string;
+  note: string;
+}
+
+export const PRINTED_DICTIONARIES: readonly PrintedDictionary[] = [
+  {
+    work: "zoega-1910",
+    label: "Zoëga (1910)",
+    note: "A Concise Dictionary of Old Icelandic (public domain)",
+  },
+  {
+    work: "clark-hall-1916",
+    label: "Clark Hall (1916)",
+    note: "A Concise Anglo-Saxon Dictionary, second edition (public domain)",
+  },
+  {
+    work: "richthofen-1840",
+    label: "Richthofen (1840)",
+    note: "Altfriesisches Wörterbuch (public domain), with meanings in German",
+  },
+];
+
+export function isSenseFromWork(sense: SenseItem, work: string): boolean {
+  if (sense.tags.includes(work)) return true;
   return (
     sense.glosses.length > 0 &&
-    sense.glosses.every((g) => g.source.kind === "work" && g.source.work === "zoega-1910")
+    sense.glosses.every((g) => g.source.kind === "work" && g.source.work === work)
   );
 }
 
-export function truncateGloss(text: string, limit = ZOEGA_TRUNCATE_LIMIT): string {
+export function printedDictionaryOf(sense: SenseItem): PrintedDictionary | null {
+  return PRINTED_DICTIONARIES.find((d) => isSenseFromWork(sense, d.work)) ?? null;
+}
+
+export function truncateGloss(text: string, limit = LONG_GLOSS_LIMIT): string {
   if (text.length <= limit) return text;
   const slice = text.slice(0, limit);
   const lastSpace = slice.lastIndexOf(" ");
@@ -18,7 +48,6 @@ export function truncateGloss(text: string, limit = ZOEGA_TRUNCATE_LIMIT): strin
   return `${cut.trimEnd()}…`;
 }
 
-/** Spelling of a term without marks and special letters, for comparing it with a headword. */
 export function foldTerm(term: string): string {
   return term
     .normalize("NFD")
@@ -31,26 +60,34 @@ export function foldTerm(term: string): string {
     .replace(/ǫ/g, "o");
 }
 
-/** Entry IDs of the cross links by language and term, for the descendants of a word. */
+function crossLinkKey(language: string, term: string): string {
+  return `${language}\0${term}`;
+}
+
+/** Entries of the other dictionaries by language and spelling, for the family tree. */
 export function buildCrossLinkMap(crossLinks?: CrossLinkInfo[]): Map<string, string> {
   const map = new Map<string, string>();
-  for (const link of crossLinks ?? []) {
-    for (const term of [link.lemma.toLowerCase(), foldTerm(link.lemma)]) {
-      const key = `${link.language}\0${term}`;
-      if (!map.has(key)) map.set(key, link.entry_id);
-    }
+  if (!crossLinks) return map;
+  for (const link of crossLinks) {
+    if (!isOptionalLanguage(link.language)) continue;
+    const lower = crossLinkKey(link.language, link.lemma.toLowerCase());
+    if (!map.has(lower)) map.set(lower, link.entry_id);
+    const folded = crossLinkKey(link.language, foldTerm(link.lemma));
+    if (!map.has(folded)) map.set(folded, link.entry_id);
   }
   return map;
 }
 
 export function resolveDescendantTargetId(
-  node: Pick<DescendantNode, "lang" | "term" | "target_id">,
+  node: Pick<DescendantNode, "lang" | "term" | "target_id"> & { roman?: string | null },
   linkMap: ReadonlyMap<string, string>,
 ): string | null {
   if (node.target_id) return node.target_id;
+  // The tree gives Gothic in Gothic letters with its Latin spelling beside it.
+  const term = node.roman ?? node.term;
   return (
-    linkMap.get(`${node.lang}\0${node.term.toLowerCase()}`) ??
-    linkMap.get(`${node.lang}\0${foldTerm(node.term)}`) ??
+    linkMap.get(crossLinkKey(node.lang, term.toLowerCase())) ??
+    linkMap.get(crossLinkKey(node.lang, foldTerm(term))) ??
     null
   );
 }

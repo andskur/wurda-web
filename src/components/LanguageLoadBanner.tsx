@@ -1,12 +1,15 @@
-import { useLanguage } from "../context/LanguageContext";
-import { OPTIONAL_LANGUAGES, type LanguageInfo } from "../lib/languages";
-import { formatBytesMb } from "../lib/pairings";
+import { useLanguage, type LanguagePack } from "../context/LanguageContext";
+import { formatBytesMb, languageLabel } from "../lib/pairings";
 
-function PackBanner({ language }: { language: LanguageInfo }) {
-  const { packs, loadLanguage } = useLanguage();
-  const { label, code } = language;
-  const pack = packs[code];
+export function LanguageLoadBanner() {
+  const { packs } = useLanguage();
+  return Object.values(packs).map((pack) => <PackBanner key={pack.language} pack={pack} />);
+}
+
+function PackBanner({ pack }: { pack: LanguagePack }) {
+  const { loadLanguage } = useLanguage();
   const { state } = pack;
+  const name = languageLabel(pack.language);
 
   if (state.status === "loading") {
     const p = state.progress;
@@ -17,15 +20,15 @@ function PackBanner({ language }: { language: LanguageInfo }) {
         ? Math.min(100, Math.round((loaded / total) * 100))
         : null;
 
-    let text = `Loading ${label} dictionary…`;
+    let text = `Loading ${name} dictionary…`;
     if (p?.phase === "verifying") {
-      text = `Checking ${label} dictionary signatures in this browser…`;
+      text = `Checking ${name} dictionary signatures in this browser…`;
     } else if (p?.phase === "opening") {
-      text = `Opening ${label} dictionary in this browser…`;
+      text = `Opening ${name} dictionary in this browser…`;
     } else if (total > 0) {
-      text = `Downloading ${label} dictionary (${formatBytesMb(loaded)} of ${formatBytesMb(total)})…`;
+      text = `Downloading ${name} dictionary (${formatBytesMb(loaded)} of ${formatBytesMb(total)})…`;
     } else if (loaded > 0) {
-      text = `Downloading ${label} dictionary (${formatBytesMb(loaded)})…`;
+      text = `Downloading ${name} dictionary (${formatBytesMb(loaded)})…`;
     }
 
     return (
@@ -36,7 +39,7 @@ function PackBanner({ language }: { language: LanguageInfo }) {
             className="status-progress"
             max={100}
             value={pct}
-            aria-label={`${label} download progress`}
+            aria-label={`${name} download progress`}
           />
         )}
       </div>
@@ -47,7 +50,7 @@ function PackBanner({ language }: { language: LanguageInfo }) {
     return (
       <div className="error-banner" role="alert">
         <div className="error-banner-body">
-          <strong>{label} unavailable</strong>
+          <strong>{name} unavailable</strong>
           <span>
             {state.error} Proto-Germanic continues to work normally.
           </span>
@@ -55,7 +58,7 @@ function PackBanner({ language }: { language: LanguageInfo }) {
         <button
           type="button"
           className="btn-primary error-retry-btn"
-          onClick={() => void loadLanguage(code, true)}
+          onClick={() => void loadLanguage(pack.language, true)}
         >
           Try again
         </button>
@@ -64,15 +67,4 @@ function PackBanner({ language }: { language: LanguageInfo }) {
   }
 
   return null;
-}
-
-/** Shows the download or the failure of each optional dictionary. */
-export function LanguageLoadBanner() {
-  return (
-    <>
-      {OPTIONAL_LANGUAGES.map((language) => (
-        <PackBanner key={language.code} language={language} />
-      ))}
-    </>
-  );
 }

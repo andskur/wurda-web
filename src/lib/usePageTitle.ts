@@ -4,7 +4,7 @@ import type { EntryDetail } from "../wasm/pkg/web/types";
 import { displayLemma } from "./format";
 import { primaryGloss } from "./glosses";
 
-export const DEFAULT_PAGE_TITLE = "Wurda · Proto-Germanic, Old Norse and Old Frisian dictionary";
+export const DEFAULT_PAGE_TITLE = "Wurda · Proto-Germanic, Old Norse, Gothic, Old English and Old Frisian dictionary";
 
 export function formatPageTitle(section: string): string {
   const clean = section.trim();

@@ -126,6 +126,12 @@
   color: var(--wurda-color-text-primary);
 }
 
+.language-offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 12px;
+}
+
 .language-offer-card {
   display: flex;
   align-items: center;

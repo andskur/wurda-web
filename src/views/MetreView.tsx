@@ -11,7 +11,6 @@ import { formatDraftTransliteration } from "../lib/draft";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
 import {
   METRE_EXAMPLES,
-  METRE_LANGUAGES,
   annotateLineWords,
   draftToMetreWords,
   extractInscriptionSections,
@@ -31,6 +30,13 @@ import {
   splitMetreResults,
   type MetreExample,
 } from "../lib/metre";
+import {
+  LANGUAGES,
+  isOptionalLanguage,
+  languageForPairing,
+  languageSettings,
+} from "../lib/pairings";
+import { NoProsodyNote } from "../components/NoProsodyNote";
 import { buildMetreRequest } from "../lib/requests";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/metre.css";
@@ -41,8 +47,6 @@ import type {
   MetreResult,
   MetreWordInput,
 } from "../wasm/pkg/web/types";
-import { NoVerseRulesNote } from "../components/NoVerseRulesNote";
-import { languageForPairing, verseLanguage } from "../lib/languages";
 
 interface MetreLocationState {
   draftWords?: MetreWordInput[];
@@ -219,7 +223,7 @@ function MetreCard({
 export function MetreView() {
   usePageTitle(formatPageTitle("Metre"));
   const { status, client, meta } = useWurda();
-  const { languageChoice } = useLanguage();
+  const { languageChoice, packs, loadLanguage } = useLanguage();
   const { setActiveTabTitle } = useTabs();
   const { activeDraft } = useDraft();
   const location = useLocation();
@@ -232,7 +236,8 @@ export function MetreView() {
 
   const locState = (location.state as MetreLocationState | null) ?? null;
 
-  const defaultLang = verseLanguage(languageChoice);
+  const noProsodyLanguage = languageSettings(languageChoice)?.hasProsody ? null : languageChoice;
+  const defaultLang = noProsodyLanguage ? "gem-pro" : languageChoice;
   const [text, setText] = useState("");
   const [language, setLanguage] = useState<string>(defaultLang);
   const [metre, setMetre] = useState<string>("");
@@ -249,6 +254,21 @@ export function MetreView() {
   const [loading, setLoading] = useState(false);
 
   const lastAutoKeyRef = useRef<string>("");
+
+  // The dictionary gives the part of speech of each word, which the rules need, so a check waits
+  // for it. If it cannot be downloaded the check runs without it and says which words it missed.
+  const packsRef = useRef(packs);
+  useEffect(() => {
+    packsRef.current = packs;
+  }, [packs]);
+  const openDictionary = useCallback(
+    async (code: string) => {
+      if (!isOptionalLanguage(code)) return;
+      const pack = packsRef.current[code];
+      if (pack.available && !pack.loaded) await loadLanguage(code);
+    },
+    [loadLanguage],
+  );
 
   const applyResult = useCallback((next: MetreResult | null) => {
     setResult(next);
@@ -317,6 +337,7 @@ export function MetreView() {
           inscription: opts.inscription,
           section: opts.section,
         });
+        await openDictionary(opts.language);
         const env = await client.metre(req);
         if (reqId !== requestSeqRef.current) return;
         if (env.ok) {
@@ -344,7 +365,7 @@ export function MetreView() {
         }
       }
     },
-    [client, status, applyResult],
+    [client, status, applyResult, openDictionary],
   );
 
   // Auto-run when arriving from an inscription page or draft page.
@@ -427,9 +448,7 @@ export function MetreView() {
       const incomingName = locState?.draftName ?? activeDraft.name;
       const incomingLang =
         locState?.draftLanguage ??
-        (activeDraft.pairing
-          ? verseLanguage(languageForPairing(activeDraft.pairing))
-          : defaultLang);
+        (languageForPairing(activeDraft.pairing) ?? defaultLang);
       const key = `draft:${incomingLang}:${incomingText}:${incomingWords.map((w) => `${w.entry_id ?? ""}:${w.form}:${w.line_break_after ? 1 : 0}`).join(",")}`;
       if (lastAutoKeyRef.current === key) return;
       lastAutoKeyRef.current = key;
@@ -449,6 +468,7 @@ export function MetreView() {
         setLoading(true);
         setError(null);
         try {
+          await openDictionary(incomingLang);
           const env = await c.metre(
             buildMetreRequest({
               language: incomingLang,
@@ -491,7 +511,7 @@ export function MetreView() {
     }
 
     lastAutoKeyRef.current = "";
-  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, defaultLang, applyResult]);
+  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, defaultLang, applyResult, openDictionary]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -601,6 +621,11 @@ export function MetreView() {
     () => (result ? splitMetreResults(result.language, result.metres) : { primary: [], modern: [] }),
     [result],
   );
+  // The Norse metres are later than Proto-Germanic, but not later than Old English verse.
+  const modernHeading =
+    result?.language === "ang"
+      ? "Modern use of a Norse metre"
+      : "Modern use of a later Norse metre";
   const displayedExample = useMemo(
     () => matchActiveExample(activeExample, text),
     [activeExample, text],
@@ -623,11 +648,10 @@ export function MetreView() {
       <header className="metre-header">
         <h1 className="metre-title">Metre</h1>
         <p className="metre-sub">
-          Check Proto-Germanic or Old Norse verse lines against alliterative and skaldic metres.
+          Check Proto-Germanic, Old Norse or Old English verse lines against alliterative and skaldic metres.
         </p>
       </header>
-
-      <NoVerseRulesNote />
+      <NoProsodyNote language={noProsodyLanguage} what="Metres are" />
 
       <section className="card" aria-label="Metre checker input">
         <form className="metre-form" onSubmit={handleSubmit}>
@@ -671,8 +695,8 @@ export function MetreView() {
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
               >
-                {METRE_LANGUAGES.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
+                {LANGUAGES.filter((l) => l.hasProsody).map((opt) => (
+                  <option key={opt.code} value={opt.code}>
                     {opt.label}
                   </option>
                 ))}
@@ -891,7 +915,7 @@ export function MetreView() {
                     {splitResults.modern.length > 0 && (
                       <tr className="metre-summary-group-row">
                         <th colSpan={3} scope="colgroup">
-                          Modern use of a later Norse metre
+                          {modernHeading}
                         </th>
                       </tr>
                     )}
@@ -942,9 +966,9 @@ export function MetreView() {
           {splitResults.modern.length > 0 && (
             <section
               className="metre-results-stack"
-              aria-label="Modern use of a later Norse metre"
+              aria-label={modernHeading}
             >
-              <h2 className="metre-group-heading">Modern use of a later Norse metre</h2>
+              <h2 className="metre-group-heading">{modernHeading}</h2>
               {splitResults.modern.map((item) => (
                 <MetreCard
                   key={item.metre_id}

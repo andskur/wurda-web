@@ -2,6 +2,7 @@ import type { EntryDetail, GlossItem } from "../wasm/pkg/web/types";
 
 const GLOSS_LANGUAGE_NAMES: Readonly<Record<string, string>> = {
   de: "German",
+  sv: "Swedish",
 };
 
 /** Name of the language of a meaning, or null for English. */

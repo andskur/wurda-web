@@ -9,11 +9,11 @@ import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { formatImportSummary } from "../lib/exportImport";
 import { entryHref, formatPosLine, renderLemma } from "../lib/format";
+import { primaryGloss } from "../lib/glosses";
 import { buildEntryRequest } from "../lib/requests";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/saved.css";
 import type { EntryDetail } from "../wasm/pkg/web/types";
-import { primaryGloss } from "../lib/glosses";
 
 type ResolvedEntry =
   | { status: "found"; detail: EntryDetail }

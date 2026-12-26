@@ -10,6 +10,9 @@ import {
 import type { InfoResult } from "../../wasm/pkg/web/types";
 import {
   NON_INDEX_LETTER_ORDER,
+  compareIndexLetters,
+  foldForFilter,
+  getCachedWordIndex,
   indexLetterForLemma,
   loadWordIndex,
   nonIndexLetterForLemma,
@@ -208,12 +211,16 @@ describe("indexLetterForLemma", () => {
       ["ǫl", "ǫ"],
       ["öx", "ǫ"],
       ["-ligr", "-"],
+      ["ᚢᛁᚦᛒᛁᛅᚱᚾ", "runes"],
+      ["-ᚱ", "runes"],
+      ["ꝥ", "runes"],
+      ["ꝧ", "runes"],
     ];
     for (const [input, expected] of cases) {
       expect(walkNonIndexLetter(input)).toBe(expected);
       expect(nonIndexLetterForLemma(input)).toBe(expected);
     }
-    expect(NON_INDEX_LETTER_ORDER.slice(-5)).toEqual(["þ", "æ", "ø", "ǫ", "-"]);
+    expect(NON_INDEX_LETTER_ORDER.slice(-6)).toEqual(["þ", "æ", "ø", "ǫ", "-", "runes"]);
 
     const sorted = sortWordIndexEntries(
       [
@@ -228,6 +235,25 @@ describe("indexLetterForLemma", () => {
       { language: "non" },
     );
     expect(sorted.map((e) => e.lemma)).toEqual(["armr", "á", "þegn", "ævi", "øx", "ǫl", "-ligr"]);
+  });
+});
+
+describe("Gothic letter order", () => {
+  it("keeps ƕ after h and þ after t, in the walk and in the app", () => {
+    const lemmas = ["þiudans", "ƕas", "tagl", "hairus", "iudaius", "ūt", "-isks"];
+    const entries = lemmas.map((lemma) => ({
+      id: `got/${lemma}`,
+      lemma,
+      pos: "noun",
+      class: null,
+      gloss: "",
+      attested: true,
+    }));
+    const sorted = sortWordIndexEntries(entries, { language: "got" }).map((e) => e.lemma);
+    expect(sorted).toEqual(["hairus", "ƕas", "iudaius", "tagl", "þiudans", "ūt", "-isks"]);
+    const letters = sorted.map((lemma) => indexLetterForLemma(lemma, "got"));
+    expect(letters).toEqual(["h", "ƕ", "i", "t", "þ", "u", "-"]);
+    expect([...letters].sort((a, b) => compareIndexLetters(a, b, "got"))).toEqual(letters);
   });
 });
 
@@ -270,6 +296,33 @@ describe("parseAndValidateWordIndex and loadWordIndex", () => {
     const info = makeInfo("2026.10.01-2", null);
     const res = parseAndValidateWordIndex({ ...validPayload, inscriptionsRelease: null }, info);
     expect(res.status).toBe("ready");
+  });
+
+  it("keeps words of a companion pack only while that pack is open", () => {
+    const info = makeInfo("2026.10.01-2", "2026.12.20-1");
+    const payload = {
+      ...validPayload,
+      companionReleases: { "gmq-ogt": "2026.12.25-1" },
+      count: 3,
+      entries: [
+        ...validPayload.entries,
+        ["gmq-ogt/kexi-1", "kexi", "noun", null, "boathook", true],
+      ],
+    };
+    const without = parseAndValidateWordIndex(payload, info);
+    expect(without.status === "ready" && without.data.count).toBe(2);
+
+    const companion = (version: string): InfoResult => ({
+      ...info,
+      packs: [
+        ...info.packs,
+        { ...info.packs[0], languages: ["gmq-ogt"], data_version: version },
+      ],
+    });
+    const withPack = parseAndValidateWordIndex(payload, companion("2026.12.25-1"));
+    expect(withPack.status === "ready" && withPack.data.count).toBe(3);
+    const other = parseAndValidateWordIndex(payload, companion("2026.12.26-1"));
+    expect(other.status === "unavailable" && other.reason).toBe("stale");
   });
 
   it("rejects mismatched lexicon release with dev and visitor messages", () => {
@@ -325,5 +378,51 @@ describe("parseAndValidateWordIndex and loadWordIndex", () => {
     if (res.status === "unavailable") {
       expect(res.reason).toBe("invalid");
     }
+  });
+
+  it("folds diacritics and runes for filtering and caches ready index synchronously", async () => {
+    expect(foldForFilter("úlfr")).toBe("ulfr");
+    expect(foldForFilter("sverð")).toBe("sverd");
+    expect(foldForFilter("þegn")).toBe("thegn");
+    expect(foldForFilter("ǫl")).toBe("ol");
+    expect(foldForFilter("ævi")).toBe("aevi");
+    expect(foldForFilter("ƕas")).toBe("hwas");
+    expect(foldForFilter("𐍈𐌰𐍃")).toBe("hwas");
+    expect(foldForFilter("𐌸𐌹𐌿𐌳𐌰𐌽𐍃")).toBe(foldForFilter("þiudans"));
+    expect(foldForFilter("ascii")).toBe("ascii");
+
+    const info = makeInfo("2026.10.01-2", "2026.12.20-1");
+    expect(getCachedWordIndex(info)).toBeNull();
+    const raw = JSON.stringify(validPayload);
+    const encoded = new TextEncoder().encode(raw);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const mid = Math.floor(encoded.byteLength / 2);
+        controller.enqueue(encoded.slice(0, mid));
+        controller.enqueue(encoded.slice(mid));
+        controller.close();
+      },
+    });
+    const events: Array<{ loadedBytes: number; totalBytes: number }> = [];
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": String(encoded.byteLength),
+        },
+      }),
+    );
+
+    const res = await loadWordIndex(info, fetchMock, {
+      onProgress: (p) => events.push(p),
+    });
+    expect(res.status).toBe("ready");
+    expect(events.length).toBeGreaterThanOrEqual(2);
+    expect(events[events.length - 1]).toEqual({
+      loadedBytes: encoded.byteLength,
+      totalBytes: encoded.byteLength,
+    });
+    expect(getCachedWordIndex(info)?.count).toBe(2);
   });
 });

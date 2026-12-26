@@ -67,7 +67,10 @@ test("about page shows privacy note, source links, and licences link", async ({ 
 
   const links = page.getByRole("region", { name: "Source and links" });
   await expect(links.getByRole("link", { name: /github\.com\/andskur\/wurda-web/i })).toBeVisible();
-  await expect(links.getByRole("link", { name: /andskur\.com\/wurda/i })).toBeVisible();
+  await expect(links.getByRole("link", { name: /wurda\.net\/docs/i })).toHaveAttribute(
+    "href",
+    "https://wurda.net/docs/",
+  );
   await expect(links.getByRole("link", { name: /GitHub issues/i })).toBeVisible();
   await expect(links.getByRole("link", { name: /Licences and third-party notices/i })).toBeVisible();
 
@@ -117,6 +120,9 @@ test("tampered inscriptions pack opens without inscriptions and shows notice", a
     buf[buf.length - 1] ^= 0xff;
     await route.fulfill({ response: res, body: buf });
   });
+
+  // An unsigned preview pack has no signature that could fail.
+  await page.route(/\/packs\/preview-.*inscriptions-.*\.wpk$/, (route) => route.fulfill({ status: 404 }));
 
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/);

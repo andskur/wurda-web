@@ -1,26 +1,54 @@
 import { describe, expect, it } from "vitest";
 
-import { languageForEntryId, languageForPairing, languageLabel } from "../languages";
 import {
-  OFS_PAIRING,
   PGMC_PAIRING,
   buildPairingOptions,
   formatBytesMb,
   formatDictionarySource,
   isStavelessPairing,
+  languageForEntryId,
+  languageForPairing,
   languageForPath,
+  languageLabel,
+  languageSettings,
   orthographyKeyFamily,
   pairingForLanguage,
+  scriptClassForPairing,
   scriptFontNote,
   scriptForPairing,
+  signNoun,
   yfVariantFromPairing,
 } from "../pairings";
 
 describe("pairings", () => {
+  it("knows both Gothic scripts and which tools Gothic has", () => {
+    expect(pairingForLanguage("got")).toBe("got.gothic");
+    expect(languageForPairing("got.elder-futhark")).toBe("got");
+    expect(scriptForPairing("got.gothic")).toBe("gothic");
+    expect(scriptForPairing("got.elder-futhark")).toBe("elder-futhark");
+    expect(scriptClassForPairing("got.gothic")).toBe("gothic-script");
+    expect(scriptClassForPairing("got.elder-futhark")).toBe("");
+    expect(signNoun("got.gothic", 2)).toBe("letters");
+    expect(signNoun("got.elder-futhark", 1)).toBe("rune");
+    expect(languageSettings("got")?.hasProsody).toBe(false);
+    expect(languageSettings("non")?.hasProsody).toBe(true);
+    expect(buildPairingOptions().map((p) => p.id)).toContain("got.gothic");
+  });
+
   it("maps entry IDs, paths, and pairings without defaulting across languages", () => {
     expect(languageForEntryId("gem-pro/wulfaz-1")).toBe("gem-pro");
     expect(languageForEntryId("non/ulfr-1")).toBe("non");
-    expect(languageForEntryId("got/wulfs-1")).toBeNull();
+    expect(languageForEntryId("got/wulfs-1")).toBe("got");
+    expect(languageForEntryId("ang/wulf-1")).toBe("ang");
+    expect(languageForEntryId("ofs/kening-1")).toBe("ofs");
+    expect(languageForPairing("ofs.anglo-frisian-futhorc")).toBe("ofs");
+    expect(pairingForLanguage("ofs")).toBe("ofs.anglo-frisian-futhorc");
+    expect(scriptForPairing("ofs.anglo-frisian-futhorc")).toBe("anglo-frisian-futhorc");
+    expect(languageSettings("ofs")?.hasProsody).toBe(false);
+    expect(languageForEntryId("osx/wulf-1")).toBeNull();
+    expect(languageForPairing("ang.futhorc")).toBe("ang");
+    expect(pairingForLanguage("ang")).toBe("ang.futhorc");
+    expect(languageForEntryId("constructor/x")).toBeNull();
     expect(languageForPath("/entry/non%2Fulfr-1")).toBe("non");
     expect(languageForPath("/entry/gem-pro%2Fwulfaz-1")).toBe("gem-pro");
     expect(languageForPath("/runes")).toBeNull();
@@ -29,19 +57,18 @@ describe("pairings", () => {
     expect(pairingForLanguage("non", "long-branch")).toBe("non.younger-futhark.long-branch");
     expect(pairingForLanguage("non", "short-twig")).toBe("non.younger-futhark.short-twig");
     expect(pairingForLanguage("non", "staveless")).toBe("non.younger-futhark.staveless");
-    expect(pairingForLanguage("ofs", "short-twig")).toBe(OFS_PAIRING);
-    expect(languageForPairing(OFS_PAIRING)).toBe("ofs");
-    expect(languageForPath("/entry/ofs%2Fkening-1")).toBe("ofs");
-    expect(scriptForPairing(OFS_PAIRING)).toBe("anglo-frisian-futhorc");
-    expect(formatDictionarySource("richthofen-1840")).toBe("Richthofen (1840)");
+    expect(pairingForLanguage("non", "medieval")).toBe("non.medieval-runes");
     expect(pairingForLanguage("unknown")).toBeUndefined();
 
     expect(languageForPairing("non.younger-futhark.short-twig")).toBe("non");
+    expect(languageForPairing("non.medieval-runes")).toBe("non");
     expect(languageForPairing(PGMC_PAIRING)).toBe("gem-pro");
     expect(scriptForPairing("non.younger-futhark.staveless")).toBe("younger-futhark.staveless");
+    expect(scriptForPairing("non.medieval-runes")).toBe("medieval-runes");
     expect(isStavelessPairing("non.younger-futhark.staveless")).toBe(true);
     expect(isStavelessPairing("non.younger-futhark.short-twig")).toBe(false);
     expect(yfVariantFromPairing("non.younger-futhark.short-twig")).toBe("short-twig");
+    expect(yfVariantFromPairing("non.medieval-runes")).toBe("medieval");
     expect(yfVariantFromPairing(PGMC_PAIRING)).toBeNull();
     expect(languageLabel("non")).toBe("Old Norse");
     expect(languageLabel("gem-pro")).toBe("Proto-Germanic");

@@ -1,22 +1,21 @@
 import { useLanguage } from "../context/LanguageContext";
-import { LANGUAGES, OPTIONAL_LANGUAGES, joinNames } from "../lib/languages";
-import { formatBytesMb } from "../lib/pairings";
+import { LANGUAGES, formatBytesMb, isOptionalLanguage, languageLabel } from "../lib/pairings";
 
 export function LanguageChoiceBar() {
   const { languageChoice, setLanguageChoice, packs } = useLanguage();
 
-  const waiting = OPTIONAL_LANGUAGES.filter(({ code }) => {
-    const pack = packs[code];
-    return pack.available && !pack.loaded && pack.sizeBytes && pack.state.status !== "loading";
-  });
-  const names = joinNames(
-    waiting.map(({ code, label }) => `${label} (${formatBytesMb(packs[code].sizeBytes ?? 0)})`),
+  const chosen = isOptionalLanguage(languageChoice) ? packs[languageChoice] : null;
+  const pending = (chosen ? [chosen] : Object.values(packs)).filter(
+    (p) => !p.loaded && p.available && p.sizeBytes && p.state.status !== "loading",
   );
+  const hint = pending
+    .map((p) => `${languageLabel(p.language)} ${formatBytesMb(p.sizeBytes ?? 0)}`)
+    .join(", ");
 
   return (
-    <div className="language-bar" role="region" aria-label="Dictionary">
+    <div className="language-bar" role="region" aria-label="Search in">
       <span className="language-bar-label" id="lang-choice-label">
-        Dictionary
+        Search in
       </span>
       <div className="language-segmented" role="radiogroup" aria-labelledby="lang-choice-label">
         {LANGUAGES.map((choice) => {
@@ -36,11 +35,7 @@ export function LanguageChoiceBar() {
           );
         })}
       </div>
-      {waiting.length > 0 && (
-        <span className="language-bar-hint">
-          {names} {waiting.length === 1 ? "downloads" : "download"} once
-        </span>
-      )}
+      {hint && <span className="language-bar-hint">Downloads once: {hint}</span>}
     </div>
   );
 }

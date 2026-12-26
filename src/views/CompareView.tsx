@@ -6,11 +6,12 @@ import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useDraft } from "../context/DraftContext";
+import { compareSlotRank } from "../lib/draft";
 import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
-import { OPTIONAL_LANGUAGES, languageForEntryId } from "../lib/languages";
+import { languageForEntryId } from "../lib/pairings";
 import {
   MAX_COMPARE_WORDS,
   MIN_COMPARE_WORDS,
@@ -27,7 +28,12 @@ import {
 } from "../lib/compare";
 import { entryHref, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
-import { buildCompareRequest, buildEntryRequest, buildSearchRequest } from "../lib/requests";
+import {
+  buildCompareRequest,
+  buildEntryRequest,
+  buildParadigmRequest,
+  buildSearchRequest,
+} from "../lib/requests";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/compare.css";
 import type {
@@ -44,11 +50,16 @@ type CompareState =
   | { kind: "error"; key: string; code: string; message: string };
 
 const CASE_ROWS = [
-  { key: "nominative", label: "nominative" },
-  { key: "accusative", label: "accusative" },
-  { key: "genitive", label: "genitive" },
-  { key: "dative", label: "dative" },
+  { key: "nominative", label: "nominative", slotTag: "Case=Nom" },
+  { key: "accusative", label: "accusative", slotTag: "Case=Acc" },
+  { key: "genitive", label: "genitive", slotTag: "Case=Gen" },
+  { key: "dative", label: "dative", slotTag: "Case=Dat" },
 ] as const;
+
+interface ResolvedCompareForm {
+  slot: string;
+  runicText: string | null;
+}
 
 export function CompareView() {
   usePageTitle(formatPageTitle("Compare"));
@@ -62,13 +73,18 @@ export function CompareView() {
   const wordsParam = searchParams.get("words");
   const words = useMemo(() => parseCompareWordsParam(wordsParam), [wordsParam]);
   const wordsKey = serializeCompareWordsParam(words);
-  const needsPack = useRequiredLanguages(words.map((w) => languageForEntryId(w))).length > 0;
-  const anyOptionalLoaded = OPTIONAL_LANGUAGES.some((l) => packs[l.code].loaded);
+  const waiting = useRequiredLanguages(words.map(languageForEntryId)) !== null;
+  // Suggestions cover every open dictionary once an optional one is open.
+  const anyOptionalLoaded = Object.values(packs).some((p) => p.loaded);
 
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<SearchHit[]>([]);
   const [savedDetails, setSavedDetails] = useState<Record<string, EntryDetail>>({});
   const [compareState, setCompareState] = useState<CompareState | null>(null);
+  const [nonFormMeta, setNonFormMeta] = useState<{
+    key: string;
+    map: Record<string, ResolvedCompareForm>;
+  } | null>(null);
 
   useEffect(() => {
     if (words.length === 0) {
@@ -163,7 +179,7 @@ export function CompareView() {
     if (status !== "ready" || !client || words.length < MIN_COMPARE_WORDS) {
       return;
     }
-    if (needsPack) return;
+    if (waiting) return;
     let active = true;
 
     client
@@ -206,7 +222,7 @@ export function CompareView() {
     return () => {
       active = false;
     };
-  }, [status, client, words, wordsKey, needsPack]);
+  }, [status, client, words, wordsKey, waiting]);
 
   function handleAddQuerySubmit(event: FormEvent) {
     event.preventDefault();
@@ -234,6 +250,64 @@ export function CompareView() {
 
   const activeState = compareState && compareState.key === wordsKey ? compareState : null;
   const payload = activeState?.kind === "ok" ? activeState.payload : null;
+
+  // Pre-resolve exact paradigm slot and runic_text for Old Norse words so adding
+  // a Compare case form to a draft preserves yr runes (ᛦ).
+  useEffect(() => {
+    if (!payload || status !== "ready" || !client) return;
+    const nonWords = payload.words.filter((w) => languageForEntryId(w.entry_id) === "non");
+    if (nonWords.length === 0) return;
+    let active = true;
+
+    void Promise.all(
+      nonWords.map(async (word) => {
+        try {
+          const env = await client.paradigm(buildParadigmRequest(word.entry_id));
+          if (!env.ok) return [] as Array<[string, ResolvedCompareForm]>;
+          const entries: Array<[string, ResolvedCompareForm]> = [];
+          for (const row of CASE_ROWS) {
+            for (const form of word.cases[row.key]) {
+              let best: { rank: number; meta: ResolvedCompareForm } | null = null;
+              for (const pRow of env.result.rows) {
+                if (!pRow.slot.includes(row.slotTag)) continue;
+                const match = pRow.forms.find((f) => f.form === form);
+                if (!match) continue;
+                const rank = compareSlotRank(pRow.slot);
+                if (!best || rank > best.rank) {
+                  best = {
+                    rank,
+                    meta: {
+                      slot: pRow.slot,
+                      runicText: match.runic_text ?? null,
+                    },
+                  };
+                }
+              }
+              if (best) {
+                entries.push([`${word.entry_id}\0${row.key}\0${form}`, best.meta]);
+              }
+            }
+          }
+          return entries;
+        } catch {
+          return [] as Array<[string, ResolvedCompareForm]>;
+        }
+      }),
+    ).then((groups) => {
+      if (!active) return;
+      const map: Record<string, ResolvedCompareForm> = {};
+      for (const group of groups) {
+        for (const [k, v] of group) map[k] = v;
+      }
+      setNonFormMeta({ key: wordsKey, map });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [payload, status, client, wordsKey]);
+
+  const resolvedNonForms = nonFormMeta && nonFormMeta.key === wordsKey ? nonFormMeta.map : null;
   const wordsById = useMemo(() => {
     const map = new Map<string, CompareWord>();
     if (payload) {
@@ -609,13 +683,16 @@ export function CompareView() {
                                   className="draft-add-btn"
                                   aria-label={`Add ${display} to draft`}
                                   title={`Add ${display} to draft`}
-                                  onClick={() =>
+                                  onClick={() => {
+                                    const meta =
+                                      resolvedNonForms?.[`${word.entry_id}\0${row.key}\0${form}`];
                                     addEntryItem({
                                       entryId: word.entry_id,
                                       form,
-                                      slot: row.label,
-                                    })
-                                  }
+                                      runicText: meta?.runicText ?? null,
+                                      slot: meta?.slot ?? row.label,
+                                    });
+                                  }}
                                 >
                                   +
                                 </button>

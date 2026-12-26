@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Builds versioned word-index JSON files in public/packs/:
 // - Primary Proto-Germanic index saved as `packMeta.wordIndex`
-// - Optional language indexes (e.g. Old Norse) saved separately as
+// - Optional language indexes (Old Norse, Old English) saved separately as
 //   `packMeta.optionalPacks.<lang>.wordIndex` so Proto-Germanic-only visitors
-//   never download the Old Norse word list.
+//   never download those word lists.
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -61,13 +61,22 @@ function safeSlug(value) {
   return String(value).replace(/[^A-Za-z0-9._-]/g, "_");
 }
 
-function wordIndexFileName(packFile, language, lexiconRelease, inscriptionsRelease) {
+function wordIndexFileName(
+  packFile,
+  language,
+  lexiconRelease,
+  inscriptionsRelease,
+  companionReleases = {},
+) {
   if (language) {
     if (/fixture/i.test(packFile)) {
       return `word-index-${safeSlug(language)}-fixture.json`;
     }
     const lexPart = safeSlug(lexiconRelease ?? "unknown");
-    return `word-index-${safeSlug(language)}-${lexPart}.json`;
+    const companionPart = Object.entries(companionReleases)
+      .map(([code, version]) => `--${safeSlug(code)}-${safeSlug(version)}`)
+      .join("");
+    return `word-index-${safeSlug(language)}-${lexPart}${companionPart}.json`;
   }
   if (/^fixture\.wpk$/i.test(packFile)) {
     return "word-index-fixture.json";
@@ -78,10 +87,11 @@ function wordIndexFileName(packFile, language, lexiconRelease, inscriptionsRelea
 }
 
 function buildPackIndex(bytes, extraInsBytesList, options) {
+  const packs = [bytes, ...(options.companions ?? [])];
   const core =
     extraInsBytesList.length > 0
-      ? Wurda.withInscriptionsPacks([bytes], extraInsBytesList)
-      : new Wurda([bytes]);
+      ? Wurda.withInscriptionsPacks(packs, extraInsBytesList)
+      : new Wurda(packs);
   const t0 = performance.now();
   try {
     const infoEnv = core.info();
@@ -112,11 +122,15 @@ function buildPackIndex(bytes, extraInsBytesList, options) {
       { language: options.language },
     );
 
+    const companionReleases = Object.fromEntries(
+      info.packs.slice(1).map((p) => [p.languages[0], p.data_version]),
+    );
     const payload = {
       format: 1,
       language: options.language ?? info.packs[0]?.languages[0] ?? "gem-pro",
       lexiconRelease,
       inscriptionsRelease,
+      ...(options.companions?.length ? { companionReleases } : {}),
       count: entries.length,
       fields: ["id", "lemma", "pos", "class", "gloss", "attested"],
       entries: entries.map((e) => [e.id, e.lemma, e.pos, e.class, e.gloss, e.attested]),
@@ -128,6 +142,7 @@ function buildPackIndex(bytes, extraInsBytesList, options) {
       options.optional ? options.language : null,
       lexiconRelease,
       inscriptionsRelease,
+      companionReleases,
     );
     const outPath = path.join(packsDir, outName);
     writeAtomic(outPath, json);
@@ -160,13 +175,22 @@ const updatedMeta = { ...packMeta, wordIndex: primary.outName };
 if (packMeta.optionalPacks && typeof packMeta.optionalPacks === "object") {
   updatedMeta.optionalPacks = { ...packMeta.optionalPacks };
   for (const [lang, optMeta] of Object.entries(packMeta.optionalPacks)) {
-    if (!optMeta?.file) continue;
-    const optPath = path.join(packsDir, optMeta.file);
-    if (!fs.existsSync(optPath)) {
-      throw new Error(`Missing optional pack for ${lang} at ${optPath}.`);
-    }
-    const optBytes = new Uint8Array(fs.readFileSync(optPath));
-    const built = buildPackIndex(optBytes, [], {
+    // The words of a companion pack are listed with the language it belongs to.
+    if (!optMeta?.file || optMeta.companionOf) continue;
+    const readOptional = (code, meta) => {
+      const optPath = path.join(packsDir, meta.file);
+      if (!fs.existsSync(optPath)) {
+        throw new Error(`Missing optional pack for ${code} at ${optPath}.`);
+      }
+      return new Uint8Array(fs.readFileSync(optPath));
+    };
+    const companions = Object.entries(packMeta.optionalPacks)
+      .filter(
+        ([, meta]) => meta?.file && meta.companionOf === lang,
+      )
+      .map(([code, meta]) => readOptional(code, meta));
+    const built = buildPackIndex(readOptional(lang, optMeta), [], {
+      companions,
       packFile: optMeta.file,
       language: lang,
       optional: true,

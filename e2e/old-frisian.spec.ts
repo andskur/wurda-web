@@ -14,7 +14,7 @@ function loadOfsPackFile(): string {
 }
 
 function dictionaryBar(page: Page) {
-  return page.getByRole("region", { name: "Dictionary" });
+  return page.getByRole("region", { name: "Search in" });
 }
 
 async function openReady(page: Page, url: string) {
@@ -64,8 +64,8 @@ test("an entry shows spellings, German meanings, a table, runes by convention an
   await openReady(page, "/entry/ofs%2Fkening-1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("kening", { timeout: 15_000 });
   const main = page.locator("main");
-  await expect(page.locator(".entry-spellings")).toContainText("koning");
-  await expect(main).toContainText("Old Frisian is known from manuscripts, not from runes.");
+  await expect(page.locator(".entry-other-spellings")).toContainText("koning");
+  await expect(main).toContainText("This spelling in runes is a convention of Wurda.");
   await expect(main).toContainText("basis: convention");
   const table = page.locator("table").first();
   await expect(table).toContainText("keninges");
@@ -73,8 +73,10 @@ test("an entry shows spellings, German meanings, a table, runes by convention an
 
   await page.goto("/entry/ofs%2Fswerd-1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("swerd", { timeout: 15_000 });
-  await expect(main).toContainText("German: schwert");
-  await expect(main).toContainText("Richthofen (1840)");
+  const richthofen = page.getByLabel("Richthofen (1840)", { exact: true });
+  await expect(richthofen).toContainText("with meanings in German");
+  await expect(richthofen).toContainText("schwert");
+  await expect(richthofen).toContainText("Richthofen (1840), p. ");
   await expect(main).toContainText("No inflection table");
 });
 
@@ -120,7 +122,7 @@ test("Compare works, and Verse and Draft say that verse rules are missing", asyn
 
   await dictionaryBar(page).getByRole("radio", { name: "Old Frisian" }).click();
   await page.goto("/verse");
-  await expect(page.getByRole("note", { name: "Not for Old Frisian" })).toBeVisible({
+  await expect(page.getByRole("note", { name: "Not available for Old Frisian" })).toBeVisible({
     timeout: 15_000,
   });
 });
@@ -141,11 +143,11 @@ test("a failed Old Frisian download offers Try again", async ({ page }) => {
   await expect(alert).toHaveCount(0, { timeout: 15_000 });
 });
 
-test("three dictionary choices fit on a phone", async ({ page }) => {
+test("five dictionary choices fit on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openReady(page, "/entry/ofs%2Fkening-1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("kening", { timeout: 15_000 });
-  await expect(dictionaryBar(page).getByRole("radio")).toHaveCount(3);
+  await expect(dictionaryBar(page).getByRole("radio")).toHaveCount(5);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,
   );
