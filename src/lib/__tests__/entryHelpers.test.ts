@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildCrossLinkMap,
+  carvedOnSources,
   foldTerm,
   isSenseFromWork,
   printedDictionaryOf,
@@ -105,5 +106,34 @@ describe("entryHelpers", () => {
       resolveDescendantTargetId({ lang: "non", term: "wulfs", target_id: null }, withGothic),
     ).toBeNull();
     expect(resolveDescendantTargetId({ lang: "non", term: "wulfaz", target_id: null }, map)).toBeNull();
+  });
+});
+
+describe("carvedOnSources", () => {
+  const source = (database: string) => ({
+    database,
+    version: "1",
+    archive: "test",
+    sha256: "test",
+    downloaded: "2026-12-26",
+    licence: "test",
+    attribution: database,
+    url: "https://example.org",
+  });
+  const packs = [
+    { source: source("elder") },
+    { corpus_id: "viking-age", source: source("viking") },
+    { corpus_id: "old-english", source: source("english") },
+  ];
+
+  it("credits the databases of the listed inscriptions", () => {
+    const entry = { language: "non", attestations: [{ source: source("listed") }] };
+    expect(carvedOnSources(entry, packs).map((s) => s.database)).toEqual(["listed"]);
+  });
+
+  it("falls back to the open packs of the language when only counts are known", () => {
+    expect(carvedOnSources({ language: "non", attestations: [] }, packs).map((s) => s.database)).toEqual(["viking"]);
+    expect(carvedOnSources({ language: "gem-pro" }, packs).map((s) => s.database)).toEqual(["elder"]);
+    expect(carvedOnSources({ language: "got" }, packs)).toEqual([]);
   });
 });
