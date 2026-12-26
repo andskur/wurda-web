@@ -1,11 +1,10 @@
 {
   "siteUrl": "https://app.wurda.net",
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "624c4a9bc9ae80f1687f5c5804f9584182215ea4",
+  "wurdaSha": "c226816bd8d38540bdf1040aeb7d9dd4474e0fea",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
-  "oldNorseStageNote": "OLD-NORSE-STAGE-DEP: pin released wurda and signed oldNorseDataRelease before merging to main",
   "dataRelease": {
     "repo": "andskur/wurda-lexicon-data",
     "tag": "2026.10.01-3",
@@ -15,11 +14,51 @@
     "pack": "wurda-lexicon-gem-pro-2026.10.01-3.wpk",
     "packSig": "wurda-lexicon-gem-pro-2026.10.01-3.wpk.minisig"
   },
-  "oldNorseDataRelease": null,
-  "oldGutnishDataRelease": null,
-  "vikingInscriptionsRelease": null,
-  "medievalInscriptionsRelease": null,
-  "gotlandInscriptionsRelease": null,
+  "oldNorseDataRelease": {
+    "repo": "andskur/wurda-lexicon-data",
+    "tag": "non-2026.12.25-4",
+    "baseUrl": "https://github.com/andskur/wurda-lexicon-data/releases/download/non-2026.12.25-4",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-lexicon-non-2026.12.25-4.wpk",
+    "packSig": "wurda-lexicon-non-2026.12.25-4.wpk.minisig"
+  },
+  "oldGutnishDataRelease": {
+    "repo": "andskur/wurda-lexicon-data",
+    "tag": "gmq-ogt-2026.12.25-4",
+    "baseUrl": "https://github.com/andskur/wurda-lexicon-data/releases/download/gmq-ogt-2026.12.25-4",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-lexicon-gmq-ogt-2026.12.25-4.wpk",
+    "packSig": "wurda-lexicon-gmq-ogt-2026.12.25-4.wpk.minisig"
+  },
+  "vikingInscriptionsRelease": {
+    "repo": "andskur/wurda-inscriptions",
+    "tag": "viking-age-2026.12.25-4",
+    "baseUrl": "https://github.com/andskur/wurda-inscriptions/releases/download/viking-age-2026.12.25-4",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-inscriptions-viking-age-2026.12.25-4.wpk",
+    "packSig": "wurda-inscriptions-viking-age-2026.12.25-4.wpk.minisig"
+  },
+  "medievalInscriptionsRelease": {
+    "repo": "andskur/wurda-inscriptions",
+    "tag": "medieval-2026.12.25-4",
+    "baseUrl": "https://github.com/andskur/wurda-inscriptions/releases/download/medieval-2026.12.25-4",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-inscriptions-medieval-2026.12.25-4.wpk",
+    "packSig": "wurda-inscriptions-medieval-2026.12.25-4.wpk.minisig"
+  },
+  "gotlandInscriptionsRelease": {
+    "repo": "andskur/wurda-inscriptions",
+    "tag": "gotland-medieval-2026.12.25-4",
+    "baseUrl": "https://github.com/andskur/wurda-inscriptions/releases/download/gotland-medieval-2026.12.25-4",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-inscriptions-gotland-medieval-2026.12.25-4.wpk",
+    "packSig": "wurda-inscriptions-gotland-medieval-2026.12.25-4.wpk.minisig"
+  },
   "inscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions",
     "tag": "2026.12.20-1",
