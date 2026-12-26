@@ -223,7 +223,7 @@ export function allFeaturedSignums(): string[] {
   return Array.from(new Set([...CARVED_IN_RUNES.map((item) => item.signum), VERSE_EXAMPLE_SIGNUM]));
 }
 
-// Gothic entry IDs, checked in preview pack 2026.12.25-1.
+// Gothic entry IDs, checked in preview pack 2026.12.26-1.
 export const GOT_SEARCH_TRY_CHIPS: readonly TryChip[] = [
   { query: "sword", label: "sword", hint: "meaning" },
   { query: "𐍅𐌿𐌻𐍆𐍃", label: "𐍅𐌿𐌻𐍆𐍃", hint: "Gothic letters" },

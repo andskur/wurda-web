@@ -271,7 +271,12 @@ export function SearchView() {
       setSearchParams(toSearchParams({ ...parsed, lang: languageChoice }), { replace: true });
     }
   }, [languageChoice, hasExplicitLang, parsed, setSearchParams]);
-  const activeQuery: SearchQueryState = { ...parsed, lang: effectiveLang };
+  const activeQuery: SearchQueryState = {
+    ...parsed,
+    lang: effectiveLang,
+    // Without carved words there is no "Attested only" box to turn the flag off again.
+    attestedOnly: parsed.attestedOnly && (languageSettings(effectiveLang)?.hasCarvedWords ?? true),
+  };
   const trimmedQuery = activeQuery.q.trim();
   usePageTitle(trimmedQuery ? formatPageTitle(`Search: ${trimmedQuery}`) : DEFAULT_PAGE_TITLE);
   const inscriptionsPacks =

@@ -377,12 +377,7 @@ export function AboutView() {
               </a>{" "}
               1.2.5 (no licence stated for the digital text). Words from Gotland (Old Gutnish) come from Hugo Pipping,{" "}
               <em>Guta lag och Guta saga jämte ordbok</em> (1905&ndash;1907, public domain), with
-              English meanings translated by Wurda from its Swedish. Gothic Bible verses come from
-              W. Streitberg, <em>Die gotische Bibel</em> (2nd ed., 1919), in the digital text of{" "}
-              <a href="https://www.wulfila.be/gothic/" target="_blank" rel="noreferrer">
-                Project Wulfila
-              </a>
-              . Staveless runes
+              English meanings translated by Wurda from its Swedish. Staveless runes
               are displayed using BabelStone Runic Staveless v3.002 (SIL Open Font License 1.1).
               Signatures for released data packs are checked inside this browser with WebAssembly
               before the dictionary opens. See{" "}

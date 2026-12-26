@@ -28,7 +28,9 @@ import {
   isOptionalLanguage,
   languageLabel,
   scriptClassForPairing,
+  scriptLangForPairing,
   scriptClassForScript,
+  scriptLangForScript,
 } from "../lib/pairings";
 import { formatPlaces } from "../lib/verses";
 import {
@@ -548,6 +550,7 @@ export function RunesView() {
                 <div className="runes-output-head">
                   <div
                     className={`runes-example-big ${writeScriptClass}`.trim()}
+                    lang={scriptLangForPairing(effectiveWritePairing)}
                   >
                     {writeExample.written.text}
                   </div>
@@ -589,7 +592,7 @@ export function RunesView() {
             <div>
               <div className="rune-panel runes-output-panel">
                 <div className="runes-output-head">
-                  <div className={`runes-big ${writeScriptClass}`.trim()}>
+                  <div className={`runes-big ${writeScriptClass}`.trim()} lang={scriptLangForPairing(effectiveWritePairing)}>
                     {writeRes.text}
                   </div>
                   <CopyButton label="Copy" ariaLabel="Copy runes" variant="dark" text={writeRes.text} />
@@ -645,6 +648,7 @@ export function RunesView() {
                       <li key={`${g.letter ?? "sep"}-${idx}`} className="glyph-cell">
                         <span
                           className={`glyph-char ${writeScriptClass}`.trim()}
+                          lang={scriptLangForPairing(effectiveWritePairing)}
                         >
                           {g.char ?? " "}
                         </span>
@@ -661,7 +665,7 @@ export function RunesView() {
                   <ul className="alt-list">
                     {writeRes.alternatives.map((alt, idx) => (
                       <li key={`${alt.text}-${idx}`}>
-                        <span className={`runes ${writeScriptClass}`.trim()}>
+                        <span className={`runes ${writeScriptClass}`.trim()} lang={scriptLangForPairing(effectiveWritePairing)}>
                           {alt.text}
                         </span>{" "}
                         ({alt.transliteration})
@@ -694,6 +698,7 @@ export function RunesView() {
             <div className="runes-input-row">
               <input
                 className={`runes-text-input runes ${readScriptClass}`.trim()}
+                lang={scriptLangForPairing(effectiveReadPairing)}
                 type="text"
                 aria-label="Runes to read"
                 placeholder="Type or click runes below…"
@@ -804,6 +809,7 @@ export function RunesView() {
                         key={glyph}
                         type="button"
                         className={`palette-btn ${readScriptClass}`.trim()}
+                        lang={scriptLangForPairing(effectiveReadPairing)}
                         title={`${glyph} (${letter.translit})`}
                         aria-label={`${glyph} ${letter.translit}`}
                         onClick={() => setReadInput((prev) => prev + glyph)}
@@ -869,7 +875,7 @@ export function RunesView() {
                 readRes.words.map((word, widx) => (
                   <div key={`${word.runes}-${widx}`} style={{ marginBottom: "14px" }}>
                     <h3 className="section-heading">
-                      <span className={`runes ${readScriptClass}`.trim()}>
+                      <span className={`runes ${readScriptClass}`.trim()} lang={scriptLangForPairing(effectiveReadPairing)}>
                         {word.runes}
                       </span>{" "}
                       · {word.transliteration}
@@ -928,6 +934,7 @@ export function RunesView() {
                   ? "runes-text-input"
                   : `runes-text-input ${scriptClassForScript(effectiveTranslitScript)}`.trim()
               }
+              lang={translitReverse ? undefined : scriptLangForScript(effectiveTranslitScript)}
               type="text"
               aria-label="Text to transliterate"
               placeholder={translitReverse ? "Latin transliteration…" : "Runic text…"}
@@ -973,6 +980,7 @@ export function RunesView() {
                   ? `translit-output runes ${scriptClassForScript(effectiveTranslitScript)}`.trim()
                   : "translit-output"
               }
+              lang={translitRes.reverse ? scriptLangForScript(effectiveTranslitScript) : undefined}
             >
               {translitRes.output}
             </div>

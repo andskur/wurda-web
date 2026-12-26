@@ -14,6 +14,7 @@ import {
   orthographyKeyFamily,
   pairingForLanguage,
   scriptClassForPairing,
+  scriptLangForPairing,
   scriptFontNote,
   scriptForPairing,
   signNoun,
@@ -28,6 +29,8 @@ describe("pairings", () => {
     expect(scriptForPairing("got.elder-futhark")).toBe("elder-futhark");
     expect(scriptClassForPairing("got.gothic")).toBe("gothic-script");
     expect(scriptClassForPairing("got.elder-futhark")).toBe("");
+    expect(scriptLangForPairing("got.gothic")).toBe("got");
+    expect(scriptLangForPairing("got.elder-futhark")).toBeUndefined();
     expect(signNoun("got.gothic", 2)).toBe("letters");
     expect(signNoun("got.elder-futhark", 1)).toBe("rune");
     expect(languageSettings("got")?.hasProsody).toBe(false);

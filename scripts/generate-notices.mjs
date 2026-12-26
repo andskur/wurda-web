@@ -356,15 +356,6 @@ function buildNoticesData(wurdaDir) {
         notice:
           "The Old Gutnish lexicon pack is based on the dictionary in Hugo Pipping, Guta lag och Guta saga jämte ordbok (Copenhagen, 1905-1907, public domain). The English meanings are translated from Pipping's Swedish by Wurda contributors (CC BY-SA 4.0). The links to Old Norse words follow the sound rules in Adolf Noreen, Altschwedische Grammatik (Halle, 1904, public domain).",
       },
-      {
-        name: "Die gotische Bibel (Wilhelm Streitberg, 2nd ed. 1919), digital text of Project Wulfila",
-        provider: "Heidelberg: Carl Winter (1919); Project Wulfila, University of Antwerp",
-        url: "https://www.wulfila.be/gothic/",
-        license: "Printed text in the public domain",
-        licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
-        notice:
-          "The Gothic lexicon pack records which spellings occur in the Gothic Bible, the first verse of each and the number of verses. It holds neither the running text nor the annotations of Project Wulfila. The pack is not released before Project Wulfila has agreed to this use.",
-      },
     ],
     fonts: {
       license: "SIL Open Font License 1.1",

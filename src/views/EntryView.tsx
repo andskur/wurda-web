@@ -37,6 +37,7 @@ import {
   languageLabel,
   pairingForLanguage,
   scriptClassForPairing,
+  scriptLangForPairing,
 } from "../lib/pairings";
 import { formatPlaces } from "../lib/verses";
 import { recordRecentEntry } from "../lib/recentEntries";
@@ -579,6 +580,7 @@ export function EntryView() {
                 )}
                 <div
                   className={`entry-runes-large ${scriptClassForPairing(shownPairing)}`.trim()}
+                  lang={scriptLangForPairing(shownPairing)}
                 >
                   {activeRunesText}
                 </div>

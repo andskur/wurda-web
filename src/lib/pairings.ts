@@ -69,7 +69,7 @@ const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
     hasProsody: false,
     hasCarvedWords: false,
     specialChars: ["þ", "ƕ", "ē", "ō", "ū"],
-    offerNote: "Gothic alphabet, with verses from the Gothic Bible",
+    offerNote: "Gothic alphabet, and Elder Futhark as a convention",
   },
 };
 
@@ -378,6 +378,15 @@ export function scriptClassForScript(scriptId: string | null | undefined): strin
   if (isStavelessScript(scriptId)) return "runes-staveless";
   if (scriptId === GOTHIC_SCRIPT) return "gothic-script";
   return "";
+}
+
+/** `lang` for text in the Gothic alphabet, so that browsers and screen readers know what it is. */
+export function scriptLangForPairing(pairingId: string | null | undefined): string | undefined {
+  return isGothicPairing(pairingId) ? "got" : undefined;
+}
+
+export function scriptLangForScript(scriptId: string | null | undefined): string | undefined {
+  return scriptId === GOTHIC_SCRIPT ? "got" : undefined;
 }
 
 /** What one sign of the script is called: "rune" or "letter". */
