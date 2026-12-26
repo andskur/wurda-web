@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type FormEvent,
 } from "react";
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router-dom";
@@ -78,12 +77,6 @@ function labelForFlag(attested: boolean): Label {
   return attested ? ATTESTED_LABEL : RECONSTRUCTED_LABEL;
 }
 
-function getStickyOffset(): number {
-  const strip = document.querySelector(".tab-strip-shell");
-  if (!strip) return 0;
-  return Math.ceil(strip.getBoundingClientRect().height);
-}
-
 function prefersReducedMotion(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -96,9 +89,10 @@ function isNarrowViewport(): boolean {
   return typeof window !== "undefined" && window.innerWidth <= 600;
 }
 
-function clampScrollY(target: number): number {
-  const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-  return Math.min(maxScrollY, Math.max(0, target));
+function clampScrollTop(el: HTMLElement | null, target: number): number {
+  if (!el) return Math.max(0, target);
+  const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+  return Math.min(maxScrollTop, Math.max(0, target));
 }
 
 function EntryLookupForm({
@@ -226,7 +220,7 @@ export function WordBrowseView({
   const [searchParams, setSearchParams] = useSearchParams();
   const [indexAttempt, setIndexAttempt] = useState(0);
   const [recentEntries] = useState<RecentEntry[]>(() => readRecentEntries());
-  const [stickyOffset, setStickyOffset] = useState<number>(() => getStickyOffset());
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const activeKind = parseWordKind(searchParams.get("kind"));
   const urlLetter = searchParams.get("letter");
@@ -295,22 +289,6 @@ export function WordBrowseView({
     if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
     void loadOldNorse();
   }, [needsOldNorse, status, oldNorsePack.available, oldNorseState.status, loadOldNorse]);
-
-  useEffect(() => {
-    const updateOffset = () => setStickyOffset(getStickyOffset());
-    updateOffset();
-    const strip = document.querySelector(".tab-strip-shell");
-    window.addEventListener("resize", updateOffset);
-    if (!strip || typeof ResizeObserver === "undefined") {
-      return () => window.removeEventListener("resize", updateOffset);
-    }
-    const observer = new ResizeObserver(updateOffset);
-    observer.observe(strip);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", updateOffset);
-    };
-  }, []);
 
   useEffect(() => {
     if (status !== "ready" || !meta) return;
@@ -426,6 +404,8 @@ export function WordBrowseView({
   const saveCurrentBrowsePosition = useCallback(
     (anchorEntryId: string | null = null, anchorViewportTop = 0) => {
       if (!flat || !bit) return;
+      const container = listBodyRef.current;
+      const scrollTop = container?.scrollTop ?? 0;
       let resolvedId = anchorEntryId;
       let resolvedTop = anchorViewportTop;
       let resolvedLetter: string | null = null;
@@ -435,16 +415,15 @@ export function WordBrowseView({
         if (idx !== undefined) {
           resolvedLetter = flat.rows[idx]?.letter ?? null;
         }
-      } else if (listBodyRef.current) {
-        const listTopInDoc = listBodyRef.current.getBoundingClientRect().top + window.scrollY;
-        const offset = Math.max(0, window.scrollY + getStickyOffset() + 48 - listTopInDoc);
+      } else if (container) {
+        const offset = Math.max(0, scrollTop + 48);
         const idx = bit.findIndexForOffset(offset);
         const row = flat.rows[idx];
         if (row) {
           resolvedLetter = row.letter;
           if (row.kind === "entry") {
             resolvedId = row.entry.id;
-            resolvedTop = listTopInDoc + bit.prefixSum(idx) - window.scrollY;
+            resolvedTop = bit.prefixSum(idx) - scrollTop;
           }
         }
       }
@@ -453,7 +432,7 @@ export function WordBrowseView({
         language: languageChoice,
         kind: activeKind,
         filter: trimmedFilter,
-        scrollY: window.scrollY,
+        scrollY: scrollTop,
         anchorEntryId: resolvedId,
         anchorLetter: resolvedLetter,
         anchorViewportTop: resolvedTop,
@@ -468,16 +447,21 @@ export function WordBrowseView({
   );
 
   const updateVisibleRangeForScroll = useCallback(
-    (scrollYOverride?: number) => {
-      if (!flat || !bit || !listBodyRef.current) return;
-      const y = scrollYOverride ?? window.scrollY;
-      const listTopInDoc = listBodyRef.current.getBoundingClientRect().top + window.scrollY;
-      const scrollOffset = Math.max(0, y - listTopInDoc);
+    (scrollTopOverride?: number) => {
+      if (!flat || !bit) return;
+      const container = listBodyRef.current;
+      const scrollOffset = Math.max(0, scrollTopOverride ?? container?.scrollTop ?? 0);
+      const viewHeight =
+        container && container.clientHeight > 0
+          ? container.clientHeight
+          : typeof window !== "undefined"
+            ? window.innerHeight
+            : 700;
       const next = computeVisibleRange(
         bit,
         flat.rows.length,
         scrollOffset,
-        window.innerHeight,
+        viewHeight,
         OVERSCAN_BEFORE,
         OVERSCAN_AFTER,
       );
@@ -496,8 +480,9 @@ export function WordBrowseView({
     const cleanup = cleanupJumpRef.current;
     cleanupJumpRef.current = null;
     if (cleanup) cleanup();
-    if (opts?.stopSmooth && wasJumping) {
-      window.scrollTo({ top: window.scrollY, behavior: "instant" });
+    const container = listBodyRef.current;
+    if (opts?.stopSmooth && wasJumping && container) {
+      container.scrollTo({ top: container.scrollTop, behavior: "instant" });
     }
   }, []);
 
@@ -513,20 +498,18 @@ export function WordBrowseView({
 
   const computeTargetTopForLetter = useCallback(
     (letter: string): number | null => {
-      if (!flat || !bit || !listBodyRef.current) return null;
+      if (!flat || !bit) return null;
       const headingIdx = flat.sectionStartByLetter.get(letter);
       if (headingIdx === undefined) return null;
-      const listTopInDoc = listBodyRef.current.getBoundingClientRect().top + window.scrollY;
-      const offset = getStickyOffset();
-      const raw = listTopInDoc + bit.prefixSum(headingIdx) - offset;
-      return clampScrollY(raw);
+      return clampScrollTop(listBodyRef.current, bit.prefixSum(headingIdx));
     },
     [flat, bit],
   );
 
   const scrollToLetter = useCallback(
     (letter: string, opts: { smooth: boolean; focus: boolean }) => {
-      if (!flat || !bit) return;
+      const container = listBodyRef.current;
+      if (!flat || !bit || !container) return;
       const headingIdx = flat.sectionStartByLetter.get(letter);
       if (headingIdx === undefined) return;
       cancelJump();
@@ -548,14 +531,14 @@ export function WordBrowseView({
         return;
       }
 
-      const delta = targetTop - window.scrollY;
+      const delta = targetTop - container.scrollTop;
       const useSmooth =
         opts.smooth && !prefersReducedMotion() && Math.abs(delta) > DRIFT_TOLERANCE_PX;
 
       if (!useSmooth) {
         updateVisibleRangeForScroll(targetTop);
       }
-      window.scrollTo({ top: targetTop, behavior: useSmooth ? "smooth" : "instant" });
+      container.scrollTo({ top: targetTop, behavior: useSmooth ? "smooth" : "instant" });
 
       const finish = () => {
         if (jumpIdRef.current !== jumpId) return;
@@ -604,8 +587,12 @@ export function WordBrowseView({
       const runCorrection = (attempts: number, stablePhase: number) => {
         if (jumpIdRef.current !== jumpId) return;
         focusPendingHeading();
+        const currentContainer = listBodyRef.current;
+        if (!currentContainer) {
+          finish();
+          return;
+        }
         const section = sectionRefs.current.get(letter);
-        const offset = getStickyOffset();
         if (!section) {
           const fallbackTop = computeTargetTopForLetter(letter);
           if (fallbackTop === null || attempts >= MAX_CORRECTION_ATTEMPTS) {
@@ -613,14 +600,15 @@ export function WordBrowseView({
             return;
           }
           updateVisibleRangeForScroll(fallbackTop);
-          window.scrollTo({ top: fallbackTop, behavior: "instant" });
+          currentContainer.scrollTo({ top: fallbackTop, behavior: "instant" });
           scheduleNextFrame(() => runCorrection(attempts + 1, 0));
           return;
         }
-        const drift = section.getBoundingClientRect().top - offset;
-        const nextTop = clampScrollY(window.scrollY + drift);
+        const drift =
+          section.getBoundingClientRect().top - currentContainer.getBoundingClientRect().top;
+        const nextTop = clampScrollTop(currentContainer, currentContainer.scrollTop + drift);
 
-        const nextDelta = nextTop - window.scrollY;
+        const nextDelta = nextTop - currentContainer.scrollTop;
         if (Math.abs(drift) <= DRIFT_TOLERANCE_PX || Math.abs(nextDelta) <= DRIFT_TOLERANCE_PX) {
           if (stablePhase === 0) {
             scheduleNextFrame(() => runCorrection(attempts, 1));
@@ -638,14 +626,14 @@ export function WordBrowseView({
           return;
         }
         updateVisibleRangeForScroll(nextTop);
-        window.scrollTo({ top: nextTop, behavior: "instant" });
+        currentContainer.scrollTo({ top: nextTop, behavior: "instant" });
         scheduleNextFrame(() => runCorrection(attempts + 1, 0));
       };
 
       if (useSmooth) {
         let triggered = false;
         const startedAt = Date.now();
-        let lastY = window.scrollY;
+        let lastY = container.scrollTop;
         let idleTicks = 0;
 
         const trigger = () => {
@@ -658,7 +646,7 @@ export function WordBrowseView({
         };
 
         const intervalId = window.setInterval(() => {
-          const y = window.scrollY;
+          const y = listBodyRef.current?.scrollTop ?? 0;
           if (Math.abs(y - lastY) < 1) {
             idleTicks += 1;
           } else {
@@ -670,10 +658,10 @@ export function WordBrowseView({
           }
         }, SMOOTH_POLL_MS);
 
-        window.addEventListener("scrollend", trigger, { once: true });
+        container.addEventListener("scrollend", trigger, { once: true });
         cleanupJumpRef.current = () => {
           window.clearInterval(intervalId);
-          window.removeEventListener("scrollend", trigger);
+          container.removeEventListener("scrollend", trigger);
         };
       } else {
         scheduleNextFrame(() => runCorrection(0, 0));
@@ -694,7 +682,6 @@ export function WordBrowseView({
   useLayoutEffect(() => {
     if (!bit || !flat || !listBodyRef.current) return;
     const container = listBodyRef.current;
-    const listTopInDoc = container.getBoundingClientRect().top + window.scrollY;
     const nodes = container.querySelectorAll<HTMLElement>("[data-vindex]");
     let anyChanged = false;
     let aboveViewportDelta = 0;
@@ -713,8 +700,8 @@ export function WordBrowseView({
       if (delta !== 0) {
         anyChanged = true;
         if (!scrollLockRef.current && !restoringPopRef.current) {
-          const itemTopInDoc = listTopInDoc + bit.prefixSum(vIndex);
-          if (itemTopInDoc + prev <= window.scrollY) {
+          const itemTop = bit.prefixSum(vIndex);
+          if (itemTop + prev <= container.scrollTop) {
             aboveViewportDelta += delta;
           }
         }
@@ -723,7 +710,7 @@ export function WordBrowseView({
 
     if (anyChanged) {
       if (Math.abs(aboveViewportDelta) > 0.5) {
-        window.scrollBy(0, aboveViewportDelta);
+        container.scrollTop += aboveViewportDelta;
       }
       setLayoutTick((t) => t + 1);
     }
@@ -758,7 +745,7 @@ export function WordBrowseView({
     updateVisibleRangeForScroll();
   }, [flat, bit, updateVisibleRangeForScroll]);
 
-  // Sync deferred filter text to ?filter= in URL and return near the list top on new filters.
+  // Sync deferred filter text to ?filter= in URL and return to list top on new filters.
   useEffect(() => {
     const urlTrimmed = urlFilter.trim();
     if (trimmedFilter === urlTrimmed) return;
@@ -771,12 +758,8 @@ export function WordBrowseView({
     setSearchParams(next, { replace: true });
     if (filterScrolledRef.current !== trimmedFilter) {
       filterScrolledRef.current = trimmedFilter;
-      if (listCardRef.current) {
-        const listTop = listCardRef.current.getBoundingClientRect().top + window.scrollY;
-        const offset = getStickyOffset();
-        if (window.scrollY > listTop - offset) {
-          window.scrollTo({ top: Math.max(0, listTop - offset), behavior: "instant" });
-        }
+      if (listBodyRef.current) {
+        listBodyRef.current.scrollTo({ top: 0, behavior: "instant" });
       }
       updateVisibleRangeForScroll(0);
     }
@@ -784,7 +767,8 @@ export function WordBrowseView({
 
   // Restore exact Back position when returning via browser Back/Forward.
   useEffect(() => {
-    if (!flat || !bit || !listBodyRef.current) return;
+    const container = listBodyRef.current;
+    if (!flat || !bit || !container) return;
     if (navigationType !== "POP") {
       restoredPopKeyRef.current = null;
       return;
@@ -806,29 +790,32 @@ export function WordBrowseView({
     restoredUrlLetterRef.current = `${activeKind ?? ""}\0${urlLetter ?? ""}`;
     restoringPopRef.current = true;
 
-    const listTopInDoc = listBodyRef.current.getBoundingClientRect().top + window.scrollY;
-    let targetY = clampScrollY(saved.scrollY);
+    let targetY = clampScrollTop(container, saved.scrollY);
     if (saved.anchorEntryId) {
       const idx = flat.indexByEntryId.get(saved.anchorEntryId);
       if (idx !== undefined) {
-        targetY = clampScrollY(listTopInDoc + bit.prefixSum(idx) - saved.anchorViewportTop);
+        targetY = clampScrollTop(container, bit.prefixSum(idx) - saved.anchorViewportTop);
       }
     }
 
     updateVisibleRangeForScroll(targetY);
-    window.scrollTo({ top: targetY, behavior: "instant" });
+    container.scrollTo({ top: targetY, behavior: "instant" });
 
     const rafId = window.requestAnimationFrame(() => {
       if (saved.anchorLetter) {
         setActiveLetter(saved.anchorLetter);
       }
-      if (saved.anchorEntryId && flat.indexByEntryId.has(saved.anchorEntryId) && listBodyRef.current) {
+      const c = listBodyRef.current;
+      if (saved.anchorEntryId && flat.indexByEntryId.has(saved.anchorEntryId) && c) {
         const idx = flat.indexByEntryId.get(saved.anchorEntryId)!;
-        const rowEl = listBodyRef.current.querySelector<HTMLElement>(`[data-vindex="${idx}"]`);
+        const rowEl = c.querySelector<HTMLElement>(`[data-vindex="${idx}"]`);
         if (rowEl) {
-          const drift = rowEl.getBoundingClientRect().top - saved.anchorViewportTop;
+          const drift =
+            rowEl.getBoundingClientRect().top -
+            c.getBoundingClientRect().top -
+            saved.anchorViewportTop;
           if (Math.abs(drift) > 1) {
-            window.scrollTo({ top: clampScrollY(window.scrollY + drift), behavior: "instant" });
+            c.scrollTo({ top: clampScrollTop(c, c.scrollTop + drift), behavior: "instant" });
           }
         }
       }
@@ -878,40 +865,44 @@ export function WordBrowseView({
 
   // Cancel scroll lock and pending correction immediately on direct user input.
   useEffect(() => {
+    const container = listBodyRef.current;
     const onUserInput = () => cancelJump({ stopSmooth: true });
     window.addEventListener("wheel", onUserInput, { passive: true });
     window.addEventListener("touchstart", onUserInput, { passive: true });
     window.addEventListener("keydown", onUserInput, { passive: true });
+    container?.addEventListener("wheel", onUserInput, { passive: true });
+    container?.addEventListener("touchstart", onUserInput, { passive: true });
     return () => {
       window.removeEventListener("wheel", onUserInput);
       window.removeEventListener("touchstart", onUserInput);
       window.removeEventListener("keydown", onUserInput);
+      container?.removeEventListener("wheel", onUserInput);
+      container?.removeEventListener("touchstart", onUserInput);
       cancelJump();
     };
   }, [cancelJump]);
 
-  // Combined O(log N) scroll-spy and virtual window update.
+  // Combined O(log N) scroll-spy and virtual window update on the inner list container.
   useEffect(() => {
-    if (!grouped || !flat || !bit || grouped.sections.length === 0) return;
+    const container = listBodyRef.current;
+    if (!container || !grouped || !flat || !bit || grouped.sections.length === 0) return;
     let rafId = 0;
 
     const onScrollOrResize = () => {
       if (rafId !== 0) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = 0;
-        updateVisibleRangeForScroll();
+        const c = listBodyRef.current;
+        if (!c) return;
+        updateVisibleRangeForScroll(c.scrollTop);
 
         if (!scrollLockRef.current) {
           const sections = grouped.sections;
-          const listBottom = listCardRef.current?.getBoundingClientRect().bottom ?? Infinity;
-          const docAtBottom =
-            window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8;
-          if (docAtBottom || listBottom <= window.innerHeight + 8) {
+          const atBottom = c.clientHeight + c.scrollTop >= c.scrollHeight - 8;
+          if (atBottom) {
             setActiveLetter(sections[sections.length - 1].letter);
-          } else if (listBodyRef.current) {
-            const listTopInDoc = listBodyRef.current.getBoundingClientRect().top + window.scrollY;
-            const threshold = getStickyOffset() + 48;
-            const offset = Math.max(0, window.scrollY + threshold - listTopInDoc);
+          } else {
+            const offset = Math.max(0, c.scrollTop + 48);
             const idx = bit.findIndexForOffset(offset);
             const row = flat.rows[idx];
             setActiveLetter(row ? row.letter : sections[0].letter);
@@ -921,10 +912,10 @@ export function WordBrowseView({
       });
     };
 
-    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    container.addEventListener("scroll", onScrollOrResize, { passive: true });
     window.addEventListener("resize", onScrollOrResize, { passive: true });
     return () => {
-      window.removeEventListener("scroll", onScrollOrResize);
+      container.removeEventListener("scroll", onScrollOrResize);
       window.removeEventListener("resize", onScrollOrResize);
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
     };
@@ -1086,20 +1077,39 @@ export function WordBrowseView({
       : meta?.info.inscriptions_pack?.source
         ? [meta.info.inscriptions_pack.source]
         : [];
-  const stickyStyle = {
-    "--word-browse-sticky-top": `${stickyOffset}px`,
-  } as CSSProperties;
   const hasAnyFilter = Boolean(activeKind || trimmedFilter);
 
   return (
-    <div className="entry-page word-browse-page" style={stickyStyle}>
-      <h1 className="word-browse-title">All {data.count.toLocaleString()} words</h1>
+    <div
+      className={
+        mobileFiltersOpen
+          ? "entry-page word-browse-page word-filters-open"
+          : "entry-page word-browse-page"
+      }
+    >
+      <div className="word-browse-top-bar">
+        <h1 className="word-browse-title">All {data.count.toLocaleString()} words</h1>
+        <button
+          type="button"
+          className="btn-secondary word-mobile-filters-btn"
+          aria-expanded={mobileFiltersOpen}
+          onClick={() => setMobileFiltersOpen((open) => !open)}
+        >
+          {mobileFiltersOpen
+            ? "Hide filters"
+            : activeKind
+              ? "Filters (1)"
+              : "Filters"}
+        </button>
+      </div>
 
-      <EntryLookupForm
-        lookup={lookup}
-        onLookupChange={onLookupChange}
-        onLookupSubmit={onLookupSubmit}
-      />
+      <div className="word-lookup-collapsible">
+        <EntryLookupForm
+          lookup={lookup}
+          onLookupChange={onLookupChange}
+          onLookupSubmit={onLookupSubmit}
+        />
+      </div>
 
       <div className="word-browse-layout">
         <div className="word-browse-content">
@@ -1165,7 +1175,44 @@ export function WordBrowseView({
               </div>
             )}
 
-            <div ref={listBodyRef} className="word-virtual-list">
+            <div
+              ref={listBodyRef}
+              className="word-virtual-list wurda-scroll"
+              tabIndex={0}
+              role="region"
+              aria-label="Word list"
+              onKeyDown={(e) => {
+                const el = e.currentTarget;
+                if (e.key === "Home") {
+                  e.preventDefault();
+                  cancelJump({ stopSmooth: true });
+                  updateVisibleRangeForScroll(0);
+                  el.scrollTo({ top: 0, behavior: "instant" });
+                } else if (e.key === "End") {
+                  e.preventDefault();
+                  cancelJump({ stopSmooth: true });
+                  const target = Math.max(0, bit.total() - el.clientHeight);
+                  updateVisibleRangeForScroll(target);
+                  el.scrollTo({ top: target, behavior: "instant" });
+                } else if (e.key === "PageDown") {
+                  e.preventDefault();
+                  cancelJump({ stopSmooth: true });
+                  el.scrollBy({ top: Math.max(120, el.clientHeight * 0.85), behavior: "instant" });
+                } else if (e.key === "PageUp") {
+                  e.preventDefault();
+                  cancelJump({ stopSmooth: true });
+                  el.scrollBy({ top: -Math.max(120, el.clientHeight * 0.85), behavior: "instant" });
+                } else if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  cancelJump({ stopSmooth: true });
+                  el.scrollBy({ top: 44, behavior: "instant" });
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  cancelJump({ stopSmooth: true });
+                  el.scrollBy({ top: -44, behavior: "instant" });
+                }
+              }}
+            >
               {grouped.sections.length === 0 ? (
                 <p className="entry-muted word-empty-msg">No words match this filter.</p>
               ) : (
@@ -1239,7 +1286,12 @@ export function WordBrowseView({
                                 draggable={false}
                                 onClick={(e) => {
                                   const row = (e.currentTarget as HTMLElement).closest(".word-row");
-                                  const top = row ? row.getBoundingClientRect().top : 0;
+                                  const container = listBodyRef.current;
+                                  const top =
+                                    row && container
+                                      ? row.getBoundingClientRect().top -
+                                        container.getBoundingClientRect().top
+                                      : 0;
                                   saveCurrentBrowsePosition(item.entry.id, top);
                                 }}
                               >
@@ -1282,6 +1334,10 @@ export function WordBrowseView({
 
             {inscriptionsSources.length > 0 && hasAttested && (
               <div className="word-list-attribution">
+                <p className="print-only-note">
+                  Printed view shows the currently visible slice of {data.count.toLocaleString()}{" "}
+                  words. Open the web page to browse all entries.
+                </p>
                 <InscriptionAttribution sources={inscriptionsSources} />
               </div>
             )}

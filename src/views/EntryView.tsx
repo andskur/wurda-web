@@ -622,7 +622,12 @@ export function EntryView() {
             current.found.attestations.length > 0 && (
               <section className="card attested-in-card" aria-label="Attested in">
               <h2 className="section-heading">Attested in</h2>
-              <div className="attestation-list">
+              <div
+                className="attestation-list scroll-card-body wurda-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Attestation cards"
+              >
                 {current.found.attestations.map((att, idx) => {
                   const place = formatCompactAttestationPlace(att.signum, att.find_place);
                   const metaParts = [att.object_type_en, place, formatDatingEn(att.dating)].filter(

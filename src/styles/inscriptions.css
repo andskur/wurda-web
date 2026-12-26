@@ -1,34 +1,52 @@
 .inscriptions-page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 12px;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .inscriptions-header {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.inscriptions-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inscriptions-mobile-filters-btn,
+.inscriptions-mobile-count {
+  display: none;
 }
 
 .inscriptions-title {
   margin: 0;
   font-family: var(--wurda-font-family-lemma);
-  font-size: 38px;
+  font-size: 28px;
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.15;
   color: var(--wurda-color-text-primary);
 }
 
 .inscriptions-sub {
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--wurda-color-text-secondary);
 }
 
 .inscriptions-controls {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+  padding: 14px 18px;
+  flex-shrink: 0;
 }
 
 .inscriptions-filter-row {
@@ -98,6 +116,41 @@
   color: var(--wurda-color-text-muted);
 }
 
+.inscriptions-list-card {
+  padding: 0;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.inscriptions-list-status {
+  padding: 16px 20px;
+}
+
+.inscriptions-scroll-viewport {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  position: relative;
+}
+
+.inscriptions-list-attribution {
+  padding: 6px 18px;
+  border-top: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-surface);
+  flex-shrink: 0;
+}
+
+.inscriptions-list-attribution .rundata-attribution {
+  margin: 0;
+  padding-top: 0;
+  border-top: 0;
+  font-size: 11px;
+}
+
 .inscriptions-table {
   width: 100%;
   border-collapse: collapse;
@@ -108,16 +161,26 @@
 .inscriptions-table td {
   text-align: left;
   vertical-align: top;
-  padding: 10px 12px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--wurda-color-border);
 }
 
 .inscriptions-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--wurda-color-bg-card);
+  box-shadow: inset 0 -1px 0 var(--wurda-color-border);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--wurda-color-text-muted);
   white-space: nowrap;
+}
+
+.inscriptions-spacer-row td {
+  padding: 0;
+  border: 0;
 }
 
 .inscriptions-table tbody tr:last-child td {
@@ -163,12 +226,56 @@
 
 @media (max-width: 720px) {
   .inscriptions-title {
-    font-size: 30px;
+    font-size: 24px;
   }
 
   .inscriptions-field {
     width: 100%;
     min-width: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .inscriptions-sub {
+    display: none;
+  }
+
+  .inscriptions-mobile-filters-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .inscriptions-mobile-count {
+    display: block;
+    font-size: 12px;
+    color: var(--wurda-color-text-muted);
+    flex-shrink: 0;
+  }
+
+  .inscriptions-page:not(.inscriptions-filters-open) .inscriptions-controls {
+    display: none;
+  }
+}
+
+@media (max-height: 499px) {
+  .inscriptions-page,
+  .inscriptions-list-card {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  /* Keep the inner scroller active so virtualization, Home/End, and Back restore still work. */
+  .inscriptions-scroll-viewport {
+    flex: none;
+    min-height: 240px;
+    max-height: 75dvh;
+    overflow: auto;
+    overscroll-behavior: auto;
   }
 }
 

@@ -17,8 +17,6 @@ import { useWurda } from "../context/WurdaContext";
 import { InscriptionAttribution } from "./InscriptionAttribution";
 import type { AttestsResult, CarvedOnSummary } from "../wasm/pkg/web/types";
 
-const PAGE_SIZE = 10;
-
 export interface CarvedOnSectionProps {
   entryId: string;
   language: string;
@@ -56,7 +54,6 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
   const [region, setRegion] = useState("");
   const [appliedRegion, setAppliedRegion] = useState("");
   const [period, setPeriod] = useState("");
-  const [offset, setOffset] = useState(0);
   const [fetchState, setFetchState] = useState<{
     key: string;
     data: AttestsResult | null;
@@ -230,9 +227,6 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
   const computedIsStaveless = computed ? isStavelessPairing(computed.pairing) : false;
 
   const totalMatching = activeData ? filteredAttestations.length : totalCount;
-  const pageAttestations = filteredAttestations.slice(offset, offset + PAGE_SIZE);
-  const hasMore = offset + PAGE_SIZE < filteredAttestations.length;
-  const nextOffset = offset + PAGE_SIZE;
 
   return (
     <section className="card attested-in-card carved-on-card" aria-label="Carved on">
@@ -255,7 +249,6 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
           aria-expanded={expanded}
           onClick={() => {
             setExpanded((prev) => !prev);
-            setOffset(0);
           }}
         >
           {expanded ? "Hide full list" : "Browse and filter"}
@@ -330,7 +323,6 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
             onSubmit={(e) => {
               e.preventDefault();
               setAppliedRegion(region.trim());
-              setOffset(0);
             }}
           >
             <label className="inscriptions-field">
@@ -340,7 +332,6 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
                 value={period}
                 onChange={(e) => {
                   setPeriod(e.target.value);
-                  setOffset(0);
                 }}
               >
                 <option value="">All periods</option>
@@ -356,7 +347,6 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
                 value={country}
                 onChange={(e) => {
                   setCountry(e.target.value);
-                  setOffset(0);
                 }}
               >
                 <option value="">All countries</option>
@@ -394,16 +384,20 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
           {activeData && !loading && (
             <>
               <p className="entry-muted" role="status">
-                Showing {pageAttestations.length === 0 ? 0 : offset + 1} to{" "}
-                {offset + pageAttestations.length} of {totalMatching} inscriptions
+                Showing {totalMatching} {totalMatching === 1 ? "inscription" : "inscriptions"}
                 {filteredPeriodText ? ` (${filteredPeriodText})` : ""}
               </p>
 
-              {pageAttestations.length === 0 ? (
+              {filteredAttestations.length === 0 ? (
                 <p className="entry-muted">No linked inscriptions match these filters.</p>
               ) : (
-                <div className="attestation-list">
-                  {pageAttestations.map((att, idx) => {
+                <div
+                  className="attestation-list scroll-card-body wurda-scroll"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Matching inscription cards"
+                >
+                  {filteredAttestations.map((att, idx) => {
                     const place = formatCompactAttestationPlace(att.signum, att.find_place);
                     const periodLabel = formatPeriodLabel(att.period);
                     const metaParts = [
@@ -454,27 +448,6 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
                       </article>
                     );
                   })}
-                </div>
-              )}
-
-              {(offset > 0 || hasMore) && (
-                <div className="carved-pagination">
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={offset === 0}
-                    onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_SIZE))}
-                  >
-                    Previous
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={!hasMore}
-                    onClick={() => setOffset(nextOffset)}
-                  >
-                    Next
-                  </button>
                 </div>
               )}
             </>

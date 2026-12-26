@@ -28,7 +28,13 @@ export function DescendantsTree({
 
   return (
     <div className="desc-tree-wrap">
-      <ul className="desc-list">
+      <div
+        className="scroll-card-body wurda-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Descendants list"
+      >
+        <ul className="desc-list">
         {items.map(({ node, depth, key }) => {
           const fontCls = scriptFontClass(node.lang);
           const resolvedTargetId = resolveDescendantTargetId(node, nonLinkMap);
@@ -48,7 +54,8 @@ export function DescendantsTree({
             </li>
           );
         })}
-      </ul>
+        </ul>
+      </div>
 
       {(truncated || expanded) && (
         <button type="button" className="link-btn" onClick={() => setExpanded((prev) => !prev)}>

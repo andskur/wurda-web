@@ -98,10 +98,10 @@ test("carved words from Gotland stand on the entry and lead to the inscription",
   await expect(carved).toContainText(`${allSteinnCount} inscriptions`);
   await carved.getByRole("button", { name: "Browse and filter" }).click();
   if (FULL_PACK) {
-    await expect(carved).toContainText(`Showing 1 to 10 of ${allSteinnCount} inscriptions`, {
+    await expect(carved).toContainText(`Showing ${allSteinnCount} inscriptions`, {
       timeout: 15_000,
     });
-    await expect(carved.locator(".attestation-card")).toHaveCount(10);
+    await expect(carved.locator(".attestation-card")).toHaveCount(allSteinnCount);
   } else {
     await expect(carved.locator(".attestation-card")).toHaveCount(allSteinnCount, {
       timeout: 15_000,
@@ -116,10 +116,10 @@ test("carved words from Gotland stand on the entry and lead to the inscription",
   await expect(own).toContainText(`${ogtSteinnCount} inscriptions`);
   await own.getByRole("button", { name: "Browse and filter" }).click();
   if (FULL_PACK) {
-    await expect(own).toContainText(`Showing 1 to 10 of ${ogtSteinnCount} inscriptions`, {
+    await expect(own).toContainText(`Showing ${ogtSteinnCount} inscriptions`, {
       timeout: 15_000,
     });
-    await expect(own.locator(".attestation-card")).toHaveCount(10);
+    await expect(own.locator(".attestation-card")).toHaveCount(ogtSteinnCount);
   } else {
     await expect(own.locator(".attestation-card")).toHaveCount(ogtSteinnCount, {
       timeout: 15_000,
@@ -153,7 +153,8 @@ test("the inscriptions of Old Norse can be browsed by age", async ({ page }) => 
       "Showing 2764 of 2764 inscriptions",
       { timeout: 30_000 },
     );
-    await expect(page.locator(".inscriptions-row")).toHaveCount(50);
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "2765");
+    expect(await page.locator(".inscriptions-row").count()).toBeLessThan(80);
   } else {
     await expect(page.locator(".inscriptions-row")).toHaveCount(6);
   }
@@ -163,7 +164,8 @@ test("the inscriptions of Old Norse can be browsed by age", async ({ page }) => 
       "Showing 3400 of 3400 inscriptions",
       { timeout: 30_000 },
     );
-    await expect(page.locator(".inscriptions-row")).toHaveCount(50);
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "3401");
+    expect(await page.locator(".inscriptions-row").count()).toBeLessThan(80);
   } else {
     await expect(page.locator(".inscriptions-row")).toHaveCount(5);
   }

@@ -553,7 +553,12 @@ export function InscriptionView() {
             {linkedRows.length === 0 ? (
               <p className="inscription-muted">No accepted links to dictionary entries.</p>
             ) : (
-              <div className="paradigm-scroll">
+              <div
+                className="paradigm-scroll scroll-table-wrap wurda-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Token links"
+              >
                 <table className="inscription-tokens-table">
                   <thead>
                     <tr>
