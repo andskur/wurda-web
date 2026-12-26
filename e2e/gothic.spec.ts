@@ -134,7 +134,12 @@ for (const width of [390, 1440]) {
           .getByRole("region", { name: "Search in" })
           .getByRole("radio", { name: "Gothic" })
           .click();
-        await expect(page.locator("#word-letter-hwair")).toBeVisible({ timeout: 20_000 });
+        // The full list draws only the rows near the screen, so go to the letter first.
+        await page
+          .getByRole("navigation", { name: "Jump to letter" })
+          .getByRole("button", { name: /^(letter )?ƕ/i })
+          .click({ timeout: 20_000 });
+        await expect(page.locator("#word-letter-hwair")).toBeVisible();
       }
       const axe = await new AxeBuilder({ page })
         .include("main")
