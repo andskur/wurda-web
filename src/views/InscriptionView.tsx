@@ -5,6 +5,7 @@ import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { InscriptionPhotoSection, useInscriptionPhotos } from "../components/InscriptionPhotos";
+import { InscriptionSkeleton } from "../components/InscriptionSkeleton";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { displayLemma, entryHref, normalizeLemmaForDisplay } from "../lib/format";
@@ -307,11 +308,7 @@ export function InscriptionView() {
 
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
-      {target && !detail && !current?.error && status === "ready" && (
-        <p className="inscription-muted" role="status">
-          Loading inscription...
-        </p>
-      )}
+      {target && !detail && !current?.error && status !== "error" && <InscriptionSkeleton />}
 
       {detail && (
         <>

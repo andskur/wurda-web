@@ -135,3 +135,41 @@ test("without a photo the runes use the full width", async ({ page }) => {
   const layoutBox = (await page.locator(".inscription-layout").boundingBox())!;
   expect(runesBox.width).toBeCloseTo(layoutBox.width, 0);
 });
+
+test("several photos are a carousel with arrows", async ({ page }) => {
+  await servePhotos(page);
+  await page.goto("/inscription/dr-207");
+  const section = page.getByRole("region", { name: "Photos" });
+  const images = section.getByRole("img", { name: "Photo of DR 207" });
+  await expect(section).toContainText("1 of 2");
+  await section.getByRole("button", { name: "Next photo" }).click();
+  await expect(section).toContainText("2 of 2");
+  await expect(images.nth(1)).toBeInViewport({ ratio: 0.9 });
+  await section.getByRole("button", { name: "Next photo" }).click();
+  await expect(section).toContainText("1 of 2");
+  await expect(images.first()).toBeInViewport({ ratio: 0.9 });
+});
+
+test("one photo has no carousel controls", async ({ page }) => {
+  await servePhotos(page, [photo("dr-207-1.webp")]);
+  await page.goto("/inscription/dr-207");
+  const section = page.getByRole("region", { name: "Photos" });
+  await expect(section.getByRole("img", { name: "Photo of DR 207" })).toHaveCount(1);
+  await expect(section.getByRole("button")).toHaveCount(0);
+});
+
+test("inscription pages show an outline while they load", async ({ page, context }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await context.route("**/*.wpk", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/inscription/dr-207");
+  await expect(page.locator(".inscription-skeleton")).toBeVisible();
+  release();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("DR 207");
+  await expect(page.locator(".inscription-skeleton")).toHaveCount(0);
+});

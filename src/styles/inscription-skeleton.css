@@ -1,0 +1,84 @@
+/* Appears a moment late, so a fast load does not flash it. */
+.inscription-skeleton {
+  animation: inscription-skeleton-in 200ms ease-out 120ms backwards;
+}
+
+@keyframes inscription-skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes inscription-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.inscription-skeleton-bar {
+  display: block;
+  height: 14px;
+  border-radius: var(--wurda-radius-nav-pill);
+  background: var(--wurda-color-border);
+  animation: inscription-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.inscription-skeleton-title,
+.inscription-skeleton-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.inscription-skeleton-name {
+  width: 200px;
+  max-width: 60%;
+  height: 44px;
+}
+
+.inscription-skeleton-photo {
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 8px;
+}
+
+.inscription-skeleton-runes .inscription-skeleton-bar {
+  height: 32px;
+  background: var(--wurda-color-rune-panel-hover);
+}
+
+.inscription-skeleton-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr 1.5fr;
+  gap: 24px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--wurda-color-border);
+}
+
+.inscription-skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+/* The loading message floats here, so the page does not jump when it goes away. */
+.main-container:has(.inscription-skeleton) > .status-bar {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: 24px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  transform: translateX(-50%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inscription-skeleton,
+  .inscription-skeleton-bar {
+    animation: none;
+  }
+}

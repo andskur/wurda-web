@@ -1,22 +1,9 @@
-.inscription-photos {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  align-items: start;
-}
-
 .inscription-photo {
   margin: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-}
-
-/* The first photo is the large one; so is a last photo that would sit alone in its row. */
-.inscription-photo:first-child,
-.inscription-photo:last-child:nth-child(even) {
-  grid-column: 1 / -1;
 }
 
 .inscription-photo-frame {
@@ -68,4 +55,92 @@
 .inscription-photo figcaption a,
 .inscription-photo-link a {
   text-decoration: underline;
+}
+
+.inscription-carousel {
+  position: relative;
+}
+
+.inscription-carousel-track {
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+.inscription-carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.inscription-carousel .inscription-photo {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+}
+
+.inscription-carousel .inscription-photo-frame,
+.inscription-carousel .inscription-photo-missing,
+.inscription-carousel-controls {
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: var(--carousel-ratio);
+  max-height: 640px;
+}
+
+.inscription-carousel .inscription-photo img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+
+/* Lies over the photo; only the buttons take clicks. */
+.inscription-carousel-controls {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  pointer-events: none;
+}
+
+.inscription-carousel-controls button {
+  width: 40px;
+  height: 40px;
+  padding: 0 0 4px;
+  border: 1px solid var(--wurda-color-rune-panel-meta);
+  border-radius: 50%;
+  background: var(--wurda-color-rune-panel-bg);
+  color: var(--wurda-color-rune-panel-fg);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.inscription-carousel-controls button:hover {
+  background: var(--wurda-color-rune-panel-hover);
+}
+
+.inscription-carousel-controls button:focus-visible {
+  outline: 2px solid var(--wurda-color-accent);
+  outline-offset: 2px;
+}
+
+.inscription-carousel-count {
+  align-self: flex-end;
+  margin-bottom: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--wurda-color-rune-panel-bg);
+  color: var(--wurda-color-rune-panel-fg);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inscription-carousel-track {
+    scroll-behavior: auto;
+  }
 }

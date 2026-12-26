@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { InscriptionListSkeleton } from "../components/InscriptionSkeleton";
 import { useWurda } from "../context/WurdaContext";
 import {
   countryName,
@@ -313,11 +314,7 @@ export function InscriptionsView() {
       </section>
 
       <section className="card" aria-label="Inscriptions list">
-        {loading && !data && (
-          <p className="inscriptions-muted" role="status">
-            Loading inscriptions...
-          </p>
-        )}
+        {(status === "loading" || loading) && !data && <InscriptionListSkeleton />}
 
         {data && filtered.length === 0 && (
           <p className="inscriptions-muted">No inscriptions match the current filters.</p>

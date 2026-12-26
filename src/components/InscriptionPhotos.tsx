@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import {
   photoAlt,
@@ -59,6 +59,52 @@ function PhotoFigure({ signum, photo }: { signum: string; photo: InscriptionPhot
   );
 }
 
+/** Several photos, one at a time: swipe, scroll or use the arrows. */
+function PhotoCarousel({ signum, photos }: { signum: string; photos: InscriptionPhoto[] }) {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [index, setIndex] = useState(0);
+  const count = photos.length;
+  // One frame for all, with the shape of the tallest photo, so the page does not move.
+  const ratio = Math.min(...photos.map((photo) => photo.width / photo.height));
+
+  const show = (next: number) => {
+    const track = trackRef.current;
+    const slide = track?.children[(next + count) % count] as HTMLElement | undefined;
+    if (track && slide) track.scrollTo({ left: slide.offsetLeft - track.offsetLeft });
+  };
+
+  const onScroll = () => {
+    const track = trackRef.current;
+    if (track && track.clientWidth > 0) {
+      setIndex(Math.min(count - 1, Math.round(track.scrollLeft / track.clientWidth)));
+    }
+  };
+
+  return (
+    <div
+      className="inscription-carousel"
+      style={{ "--carousel-ratio": Math.max(ratio, 0.6) } as CSSProperties}
+    >
+      <div className="inscription-carousel-track" ref={trackRef} onScroll={onScroll}>
+        {photos.map((photo) => (
+          <PhotoFigure key={photo.file ?? photo.remote_url} signum={signum} photo={photo} />
+        ))}
+      </div>
+      <div className="inscription-carousel-controls">
+        <button type="button" aria-label="Previous photo" onClick={() => show(index - 1)}>
+          ‹
+        </button>
+        <span className="inscription-carousel-count" aria-live="polite">
+          {index + 1} of {count}
+        </span>
+        <button type="button" aria-label="Next photo" onClick={() => show(index + 1)}>
+          ›
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function InscriptionPhotoSection({
   signum,
   entry,
@@ -71,12 +117,10 @@ export function InscriptionPhotoSection({
   return (
     <section className="card inscription-photo-card" aria-label="Photos">
       <h2 className="section-heading">Photos</h2>
-      {entry.photos.length > 0 ? (
-        <div className="inscription-photos">
-          {entry.photos.map((photo) => (
-            <PhotoFigure key={photo.file ?? photo.remote_url} signum={signum} photo={photo} />
-          ))}
-        </div>
+      {entry.photos.length > 1 ? (
+        <PhotoCarousel key={entry.signum} signum={signum} photos={entry.photos} />
+      ) : entry.photos.length === 1 ? (
+        <PhotoFigure signum={signum} photo={entry.photos[0]} />
       ) : (
         <p className="inscription-photo-link">
           We have no openly licensed photo of this find.{" "}
