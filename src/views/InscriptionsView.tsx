@@ -1,5 +1,12 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Link, useLocation, useNavigationType } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
@@ -18,12 +25,50 @@ import {
   objectTypeGroup,
 } from "../lib/inscriptionsFormat";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
+import {
+  BinaryIndexedTree,
+  computeVisibleRange,
+  type VisibleRange,
+} from "../lib/wordVirtualizer";
 import "../styles/inscriptions.css";
 import type { InscriptionSummary } from "../wasm/pkg/web/types";
 
 type SortMode = "signature" | "dating";
 
-const PAGE_SIZE = 50;
+const ESTIMATED_ROW_HEIGHT_DESKTOP = 58;
+const ESTIMATED_ROW_HEIGHT_MOBILE = 84;
+const OVERSCAN_BEFORE = 12;
+const OVERSCAN_AFTER = 20;
+const SCROLL_STORE_PREFIX = "wurda.inscriptions.scroll.";
+
+interface SavedInscriptionsScroll {
+  scopeKey: string;
+  scrollTop: number;
+  anchorId: string | null;
+  anchorTop: number;
+}
+
+function readSavedScroll(key: string): SavedInscriptionsScroll | null {
+  try {
+    const raw = sessionStorage.getItem(SCROLL_STORE_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SavedInscriptionsScroll;
+    if (typeof parsed.scrollTop !== "number" || typeof parsed.scopeKey !== "string") {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedScroll(key: string, value: SavedInscriptionsScroll): void {
+  try {
+    sessionStorage.setItem(SCROLL_STORE_PREFIX + key, JSON.stringify(value));
+  } catch {
+    // Ignore quota errors.
+  }
+}
 
 const NATURAL_COLLATOR = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
@@ -44,30 +89,30 @@ function formatRowPlace(ins: InscriptionSummary): string {
   return "-";
 }
 
+function isNarrowViewport(): boolean {
+  return typeof window !== "undefined" && window.innerWidth <= 600;
+}
+
 export function InscriptionsView() {
   usePageTitle(formatPageTitle("Inscriptions"));
+  const location = useLocation();
+  const navigationType = useNavigationType();
   const { status, meta, retry, deferredInscriptionsLoading } = useWurda();
-  const {
-    data,
-    loading,
-    isAgeLoading,
-    error,
-    hasPack,
-    age,
-    region,
-  } = useInscriptions();
+  const { data, loading, isAgeLoading, error, hasPack, age, region } = useInscriptions();
 
   const [query, setQuery] = useState("");
   const [objectType, setObjectType] = useState("");
   const [sort, setSort] = useState<SortMode>("signature");
   const [onlyAttesting, setOnlyAttesting] = useState(false);
-  const [page, setPage] = useState(0);
-  const scopeKey = `${age}|${region}`;
-  const [lastScopeKey, setLastScopeKey] = useState(scopeKey);
-  if (lastScopeKey !== scopeKey) {
-    setLastScopeKey(scopeKey);
-    if (page !== 0) setPage(0);
-  }
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [widthBucket, setWidthBucket] = useState<boolean>(() => isNarrowViewport());
+  const [layoutTick, setLayoutTick] = useState(0);
+  const [hasMoreBelow, setHasMoreBelow] = useState(false);
+
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const restoringPopRef = useRef(false);
+  const restoredPopKeyRef = useRef<string | null>(null);
+  const pinnedToBottomRef = useRef(false);
 
   const ageAndRegionScoped = useMemo(() => {
     if (!data) return [];
@@ -123,9 +168,260 @@ export function InscriptionsView() {
     return sorted;
   }, [ageAndRegionScoped, query, effectiveObjectType, sort, onlyAttesting]);
 
+  const indexById = useMemo(() => {
+    const map = new Map<string, number>();
+    for (let i = 0; i < filtered.length; i += 1) {
+      map.set(filtered[i].id, i);
+    }
+    return map;
+  }, [filtered]);
+
+  const scopeKey = `${age}|${region}|${query.trim()}|${effectiveObjectType}|${sort}|${onlyAttesting ? 1 : 0}`;
+  const fallbackScrollKey = `latest:${scopeKey}`;
+  const [prevScopeKey, setPrevScopeKey] = useState(scopeKey);
+  const scopeChanged = prevScopeKey !== scopeKey;
+  if (scopeChanged) {
+    setPrevScopeKey(scopeKey);
+  }
+
+  const bit = useMemo(() => {
+    const est = widthBucket ? ESTIMATED_ROW_HEIGHT_MOBILE : ESTIMATED_ROW_HEIGHT_DESKTOP;
+    const heights = new Float64Array(filtered.length);
+    heights.fill(est);
+    return new BinaryIndexedTree(heights);
+  }, [filtered, widthBucket]);
+
+  const [visibleRange, setVisibleRange] = useState<VisibleRange>({
+    startIndex: 0,
+    endIndex: 40,
+  });
+
+  const effectiveRange = useMemo<VisibleRange>(() => {
+    if (filtered.length === 0) return { startIndex: 0, endIndex: -1 };
+    const maxIdx = filtered.length - 1;
+    const start = Math.max(0, Math.min(maxIdx, visibleRange.startIndex));
+    const end = Math.max(start, Math.min(maxIdx, visibleRange.endIndex));
+    return { startIndex: start, endIndex: end };
+  }, [filtered.length, visibleRange]);
+
+  const updateVisibleRange = useCallback(
+    (scrollTopOverride?: number) => {
+      const el = viewportRef.current;
+      const scrollTop = Math.max(0, scrollTopOverride ?? el?.scrollTop ?? 0);
+      const viewHeight =
+        el && el.clientHeight > 0
+          ? el.clientHeight
+          : typeof window !== "undefined"
+            ? window.innerHeight
+            : 700;
+      const next = computeVisibleRange(
+        bit,
+        filtered.length,
+        scrollTop,
+        viewHeight,
+        OVERSCAN_BEFORE,
+        OVERSCAN_AFTER,
+      );
+      setVisibleRange((prev) =>
+        prev.startIndex === next.startIndex && prev.endIndex === next.endIndex ? prev : next,
+      );
+      if (el) {
+        setHasMoreBelow(el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+      }
+    },
+    [bit, filtered.length],
+  );
+
+  const saveScrollState = useCallback(
+    (anchorId: string | null = null, anchorTop = 0) => {
+      const el = viewportRef.current;
+      const scrollTop = el?.scrollTop ?? 0;
+      let resolvedId = anchorId;
+      let resolvedTop = anchorTop;
+      if (!resolvedId && el && filtered.length > 0) {
+        const idx = bit.findIndexForOffset(Math.max(0, scrollTop + 40));
+        const row = filtered[idx];
+        if (row) {
+          resolvedId = row.id;
+          resolvedTop = bit.prefixSum(idx) - scrollTop;
+        }
+      }
+      const payload: SavedInscriptionsScroll = {
+        scopeKey,
+        scrollTop,
+        anchorId: resolvedId,
+        anchorTop: resolvedTop,
+      };
+      writeSavedScroll(location.key, payload);
+      writeSavedScroll(fallbackScrollKey, payload);
+    },
+    [bit, filtered, scopeKey, location.key, fallbackScrollKey],
+  );
+
+  // Measure rendered rows for variable rune-wrapping heights.
+  useLayoutEffect(() => {
+    const el = viewportRef.current;
+    if (!el || filtered.length === 0) return;
+    const rows = el.querySelectorAll<HTMLTableRowElement>("tr[data-vindex]");
+    let changed = false;
+    let aboveDelta = 0;
+
+    for (const row of rows) {
+      const raw = row.getAttribute("data-vindex");
+      if (raw === null) continue;
+      const idx = Number(raw);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= bit.length) continue;
+      const h = row.getBoundingClientRect().height;
+      if (h <= 0) continue;
+      const prev = bit.get(idx);
+      if (Math.abs(h - prev) <= 0.5) continue;
+      const delta = bit.set(idx, h);
+      if (delta !== 0) {
+        changed = true;
+        if (!restoringPopRef.current && bit.prefixSum(idx) + prev <= el.scrollTop) {
+          aboveDelta += delta;
+        }
+      }
+    }
+
+    if (changed) {
+      if (pinnedToBottomRef.current) {
+        el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+      } else if (Math.abs(aboveDelta) > 0.5) {
+        el.scrollTop += aboveDelta;
+      }
+      setLayoutTick((t) => t + 1);
+    }
+    setHasMoreBelow(el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+  }, [effectiveRange, bit, filtered.length]);
+
+  // Watch resize / narrow breakpoint.
+  useEffect(() => {
+    const onResize = () => {
+      const narrow = isNarrowViewport();
+      setWidthBucket((prev) => (prev === narrow ? prev : narrow));
+      updateVisibleRange();
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [updateVisibleRange]);
+
+  // Reset scroll position to top when filters, sort, age, or region change (except POP restore).
+  useEffect(() => {
+    if (navigationType === "POP" && restoringPopRef.current) return;
+    const el = viewportRef.current;
+    if (el) {
+      el.scrollTop = 0;
+    }
+    updateVisibleRange(0);
+  }, [scopeKey, navigationType, updateVisibleRange]);
+
+  // Restore scroll row on browser Back navigation.
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el || filtered.length === 0) return;
+    if (navigationType !== "POP") {
+      restoredPopKeyRef.current = null;
+      return;
+    }
+    const popId = `${location.key}|${scopeKey}`;
+    if (restoredPopKeyRef.current === popId) return;
+
+    const saved = readSavedScroll(location.key) ?? readSavedScroll(fallbackScrollKey);
+    if (!saved || saved.scopeKey !== scopeKey) return;
+
+    restoredPopKeyRef.current = popId;
+    restoringPopRef.current = true;
+    const maxTop = Math.max(0, el.scrollHeight - el.clientHeight);
+    let targetTop = Math.min(maxTop, Math.max(0, saved.scrollTop));
+    if (saved.anchorId) {
+      const idx = indexById.get(saved.anchorId);
+      if (idx !== undefined) {
+        targetTop = Math.min(
+          Math.max(0, bit.total() - el.clientHeight),
+          Math.max(0, bit.prefixSum(idx) - saved.anchorTop),
+        );
+      }
+    }
+    updateVisibleRange(targetTop);
+    el.scrollTop = targetTop;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const c = viewportRef.current;
+      if (saved.anchorId && c) {
+        const idx = indexById.get(saved.anchorId);
+        if (idx !== undefined) {
+          const rowEl = c.querySelector<HTMLTableRowElement>(`tr[data-vindex="${idx}"]`);
+          if (rowEl) {
+            const drift =
+              rowEl.getBoundingClientRect().top -
+              c.getBoundingClientRect().top -
+              saved.anchorTop;
+            if (Math.abs(drift) > 1) {
+              c.scrollTop = Math.max(0, c.scrollTop + drift);
+            }
+          }
+        }
+      }
+      restoringPopRef.current = false;
+    });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      restoringPopRef.current = false;
+    };
+  }, [
+    filtered.length,
+    navigationType,
+    location.key,
+    scopeKey,
+    fallbackScrollKey,
+    indexById,
+    bit,
+    updateVisibleRange,
+  ]);
+
+  // Listen to inner scroll container.
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el || filtered.length === 0) return;
+    let rafId = 0;
+    const onScroll = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        updateVisibleRange();
+        if (!restoringPopRef.current) {
+          saveScrollState();
+        }
+      });
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
+  }, [filtered.length, updateVisibleRange, saveScrollState]);
+
+  const { topSpacerPx, bottomSpacerPx, visibleRows } = useMemo(() => {
+    void layoutTick;
+    if (filtered.length === 0 || effectiveRange.endIndex < effectiveRange.startIndex) {
+      return { topSpacerPx: 0, bottomSpacerPx: 0, visibleRows: [] as Array<{ ins: InscriptionSummary; index: number }> };
+    }
+    const topPx = bit.prefixSum(effectiveRange.startIndex);
+    const bottomPx = Math.max(0, bit.total() - bit.prefixSum(effectiveRange.endIndex + 1));
+    const slice: Array<{ ins: InscriptionSummary; index: number }> = [];
+    for (let i = effectiveRange.startIndex; i <= effectiveRange.endIndex; i += 1) {
+      slice.push({ ins: filtered[i], index: i });
+    }
+    return { topSpacerPx: topPx, bottomSpacerPx: bottomPx, visibleRows: slice };
+  }, [filtered, effectiveRange, bit, layoutTick]);
+
   const visibleSources = useMemo(() => {
     if (!data) return [];
-    const perRow = filtered.map((ins) => ins.source).filter((s): s is NonNullable<typeof s> => Boolean(s));
+    const perRow = filtered
+      .map((ins) => ins.source)
+      .filter((s): s is NonNullable<typeof s> => Boolean(s));
     if (perRow.length > 0) return perRow;
     if (filtered.length === 0) return [];
     return data.sources ?? (data.source ? [data.source] : []);
@@ -137,6 +433,12 @@ export function InscriptionsView() {
     Boolean(data?.inscriptions.some((ins) => ins.corpus === "gotland-medieval"));
   const ageLabel = ageDefinition(age).label;
   const regionLabel = regionDefinition(region).label;
+
+  const activeMobileFilterCount =
+    (query.trim() ? 1 : 0) +
+    (effectiveObjectType ? 1 : 0) +
+    (onlyAttesting ? 1 : 0) +
+    (sort !== "signature" ? 1 : 0);
 
   if (status === "ready" && (!hasPack || error?.code === "not_available")) {
     return (
@@ -170,9 +472,29 @@ export function InscriptionsView() {
   }
 
   return (
-    <div className="inscriptions-page">
+    <div
+      className={
+        mobileFiltersOpen
+          ? "inscriptions-page inscriptions-filters-open"
+          : "inscriptions-page"
+      }
+    >
       <header className="inscriptions-header">
-        <h1 className="inscriptions-title">Inscriptions</h1>
+        <div className="inscriptions-header-top">
+          <h1 className="inscriptions-title">Inscriptions</h1>
+          <button
+            type="button"
+            className="btn-secondary inscriptions-mobile-filters-btn"
+            aria-expanded={mobileFiltersOpen}
+            onClick={() => setMobileFiltersOpen((open) => !open)}
+          >
+            {mobileFiltersOpen
+              ? "Hide filters"
+              : activeMobileFilterCount > 0
+                ? `Filters (${activeMobileFilterCount})`
+                : "Filters"}
+          </button>
+        </div>
         <p className="inscriptions-sub">
           Browse {hasMedieval ? "early, Viking Age, and medieval" : "early and Viking Age"} runic
           inscriptions from Scandinavia, {hasNorthAtlantic ? "the North Atlantic, " : ""}Germany, and
@@ -199,10 +521,7 @@ export function InscriptionsView() {
               className="inscriptions-input"
               placeholder="Signature, find place, title, or word in reading..."
               value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(0);
-              }}
+              onChange={(e) => setQuery(e.target.value)}
             />
           </label>
 
@@ -211,10 +530,7 @@ export function InscriptionsView() {
             <select
               className="inscriptions-select"
               value={effectiveObjectType}
-              onChange={(e) => {
-                setObjectType(e.target.value);
-                setPage(0);
-              }}
+              onChange={(e) => setObjectType(e.target.value)}
             >
               <option value="">All objects</option>
               {objectTypes.map((t) => (
@@ -243,10 +559,7 @@ export function InscriptionsView() {
             <input
               type="checkbox"
               checked={onlyAttesting}
-              onChange={(e) => {
-                setOnlyAttesting(e.target.checked);
-                setPage(0);
-              }}
+              onChange={(e) => setOnlyAttesting(e.target.checked)}
             />
             <span>Only those that attest a word</span>
           </label>
@@ -261,22 +574,78 @@ export function InscriptionsView() {
         </div>
       </section>
 
-      <section className="card" aria-label="Inscriptions list">
+      {data && !isAgeLoading && (
+        <div className="inscriptions-mobile-count">
+          Showing {filtered.length} of {ageAndRegionScoped.length} inscriptions
+          {age !== "all" || region !== "all"
+            ? ` (${ageLabel}${region !== "all" ? `, ${regionLabel}` : ""})`
+            : ""}
+        </div>
+      )}
+
+      <section className="card inscriptions-list-card" aria-label="Inscriptions list">
         {(loading || isAgeLoading) && (
-          <p className="inscriptions-muted" role="status">
-            {isAgeLoading ? `Loading ${ageLabel.toLowerCase()} inscriptions...` : "Loading inscriptions..."}
+          <p className="inscriptions-muted inscriptions-list-status" role="status">
+            {isAgeLoading
+              ? `Loading ${ageLabel.toLowerCase()} inscriptions...`
+              : "Loading inscriptions..."}
           </p>
         )}
 
         {!isAgeLoading && data && filtered.length === 0 && (
-          <p className="inscriptions-muted">No inscriptions match the current filters.</p>
+          <p className="inscriptions-muted inscriptions-list-status">
+            No inscriptions match the current filters.
+          </p>
         )}
 
         {!isAgeLoading && data && filtered.length > 0 && (
-          <div className="paradigm-scroll">
-            <table className="inscriptions-table">
+          <div
+            ref={viewportRef}
+            className={
+              hasMoreBelow
+                ? "inscriptions-scroll-viewport wurda-scroll scroll-has-more"
+                : "inscriptions-scroll-viewport wurda-scroll"
+            }
+            tabIndex={0}
+            role="region"
+            aria-label="Inscriptions table"
+            onKeyDown={(e) => {
+              const el = e.currentTarget;
+              if (e.key === "Home") {
+                e.preventDefault();
+                pinnedToBottomRef.current = false;
+                el.scrollTo({ top: 0, behavior: "instant" });
+              } else if (e.key === "End") {
+                e.preventDefault();
+                pinnedToBottomRef.current = true;
+                const target = Math.max(0, bit.total() - el.clientHeight);
+                updateVisibleRange(target);
+                el.scrollTo({ top: target, behavior: "instant" });
+              } else if (e.key === "PageDown") {
+                e.preventDefault();
+                pinnedToBottomRef.current = false;
+                el.scrollBy({ top: Math.max(120, el.clientHeight * 0.85), behavior: "instant" });
+              } else if (e.key === "PageUp") {
+                e.preventDefault();
+                pinnedToBottomRef.current = false;
+                el.scrollBy({ top: -Math.max(120, el.clientHeight * 0.85), behavior: "instant" });
+              } else if (e.key === "ArrowDown") {
+                e.preventDefault();
+                pinnedToBottomRef.current = false;
+                el.scrollBy({ top: 56, behavior: "instant" });
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                pinnedToBottomRef.current = false;
+                el.scrollBy({ top: -56, behavior: "instant" });
+              }
+            }}
+          >
+            <table
+              className="inscriptions-table"
+              aria-rowcount={filtered.length + 1}
+            >
               <thead>
-                <tr>
+                <tr aria-rowindex={1}>
                   <th scope="col">Signature</th>
                   <th scope="col">Find place</th>
                   <th scope="col">Object</th>
@@ -286,10 +655,32 @@ export function InscriptionsView() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((ins) => (
-                  <tr key={ins.id} className="inscriptions-row">
+                {topSpacerPx > 0 && (
+                  <tr className="inscriptions-spacer-row" aria-hidden="true">
+                    <td colSpan={6} style={{ height: topSpacerPx }} />
+                  </tr>
+                )}
+                {visibleRows.map(({ ins, index }) => (
+                  <tr
+                    key={ins.id}
+                    data-vindex={index}
+                    aria-rowindex={index + 2}
+                    className="inscriptions-row"
+                  >
                     <td>
-                      <Link to={inscriptionHref(ins.id)} className="inscription-row-signum">
+                      <Link
+                        to={inscriptionHref(ins.id)}
+                        className="inscription-row-signum"
+                        onClick={(e) => {
+                          const row = (e.currentTarget as HTMLElement).closest("tr");
+                          const vp = viewportRef.current;
+                          const top =
+                            row && vp
+                              ? row.getBoundingClientRect().top - vp.getBoundingClientRect().top
+                              : 0;
+                          saveScrollState(ins.id, top);
+                        }}
+                      >
                         {ins.signum}
                       </Link>
                       {ins.title_en && <div className="inscription-row-title">{ins.title_en}</div>}
@@ -309,36 +700,21 @@ export function InscriptionsView() {
                     <td className="inscription-row-count">{ins.attests_count}</td>
                   </tr>
                 ))}
+                {bottomSpacerPx > 0 && (
+                  <tr className="inscriptions-spacer-row" aria-hidden="true">
+                    <td colSpan={6} style={{ height: bottomSpacerPx }} />
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
         )}
 
-        {!isAgeLoading && data && filtered.length > PAGE_SIZE && (
-          <div className="carved-pagination">
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={page === 0}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-            >
-              Previous
-            </button>
-            <span className="inscriptions-count">
-              Page {page + 1} of {Math.ceil(filtered.length / PAGE_SIZE)}
-            </span>
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={(page + 1) * PAGE_SIZE >= filtered.length}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </button>
+        {!isAgeLoading && data && (
+          <div className="inscriptions-list-attribution">
+            <InscriptionAttribution sources={visibleSources} />
           </div>
         )}
-
-        {!isAgeLoading && data && <InscriptionAttribution sources={visibleSources} />}
       </section>
     </div>
   );

@@ -578,7 +578,12 @@ export function CompareView() {
 
       {payload && (
         <section className="card" aria-label="Comparison table">
-          <div className="compare-table-wrap">
+          <div
+            className="compare-table-wrap scroll-table-wrap wurda-scroll"
+            tabIndex={0}
+            role="region"
+            aria-label="Side-by-side matrix"
+          >
             <table className="compare-table">
               <thead>
                 <tr>

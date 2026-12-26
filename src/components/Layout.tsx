@@ -178,7 +178,9 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const primaryPack = meta?.info.packs[0] ?? null;
   const totalEntries = meta?.info.packs.reduce((sum, p) => sum + p.counts.entries, 0) ?? 0;
-  const showDraftBar = pathname.replace(/\/+$/, "") !== "/draft" && activeDraft.items.length > 0;
+  const cleanPath = pathname.replace(/\/+$/, "") || "/";
+  const isListViewportPage = cleanPath === "/entry" || cleanPath === "/inscriptions";
+  const showDraftBar = cleanPath !== "/draft" && activeDraft.items.length > 0;
   const progressPct =
     progress && progress.phase === "downloading" && progress.totalBytes > 0
       ? Math.min(100, Math.round((progress.loadedBytes / progress.totalBytes) * 100))
@@ -234,8 +236,16 @@ export function Layout({ children }: { children: ReactNode }) {
   const currentAgeDef = ageDefinition(inscriptionsAge);
   const currentRegionDef = regionDefinition(inscriptionsRegion);
 
+  const shellClassName = [
+    "app-shell",
+    showDraftBar ? "app-shell-with-draft-bar" : "",
+    isListViewportPage ? "app-shell-fixed" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div className={showDraftBar ? "app-shell app-shell-with-draft-bar" : "app-shell"}>
+    <div className={shellClassName}>
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
@@ -491,49 +501,17 @@ export function Layout({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <footer className="site-footer">
-        <div className="footer-inner">
-          <div className="footer-meta">
-            {primaryPack ? (
-              <>
-                <span>
-                  {meta?.packMeta.file} · {primaryPack.data_version}
-                  {meta?.fixtureBuild ? " (fixture)" : ""}
-                </span>
-                <span>{totalEntries.toLocaleString()} entries</span>
-              </>
-            ) : (
-              <span>Wurda · Old Germanic dictionary and runes</span>
-            )}
-            <span>Runs locally in your browser</span>
-            <Link to="/licences" className="footer-link">
-              Licences
-            </Link>
-          </div>
-
-          <div className="footer-attr">
-            <div>
+      {isListViewportPage ? (
+        <footer className="site-footer site-footer-compact">
+          <div className="footer-inner footer-compact-inner">
+            <span className="footer-compact-text">
+              {primaryPack
+                ? `${meta?.packMeta.file} · ${primaryPack.data_version}${meta?.fixtureBuild ? " (fixture)" : ""} · ${totalEntries.toLocaleString()} entries · `
+                : ""}
               <a href="https://en.wiktionary.org/" target="_blank" rel="noreferrer">
                 Wiktionary
               </a>{" "}
-              (
-              <a
-                href="https://creativecommons.org/licenses/by-sa/4.0/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                CC BY-SA 4.0
-              </a>
-              ) · Old Norse supplementary glosses from Zoëga (1910 book, public domain) via{" "}
-              <a
-                href="https://github.com/stscoundrel/old-icelandic-zoega"
-                target="_blank"
-                rel="noreferrer"
-              >
-                old-icelandic-zoega
-              </a>{" "}
-              1.2.5 (digital text licence not stated) · Old Gutnish from Pipping (1905&ndash;1907, public domain) · Inscriptions
-              based on{" "}
+              (CC BY-SA 4.0) · Zoëga · Pipping ·{" "}
               <a
                 href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
                 target="_blank"
@@ -541,35 +519,98 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 Rundata 3.1
               </a>{" "}
-              (
-              <a
-                href="https://opendatacommons.org/licenses/odbl/1-0/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                ODbL
-              </a>
-              ) ·{" "}
-              <a
-                href="https://zenodo.org/records/17531311"
-                target="_blank"
-                rel="noreferrer"
-              >
+              (ODbL) ·{" "}
+              <a href="https://zenodo.org/records/17531311" target="_blank" rel="noreferrer">
                 RunesDB.de
               </a>{" "}
-              (RuneS,{" "}
-              <a
-                href="https://creativecommons.org/licenses/by-sa/4.0/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                CC BY-SA 4.0
-              </a>
-              )
+              (CC BY-SA 4.0)
+            </span>
+            <Link to="/licences" className="footer-link footer-compact-link">
+              Licences
+            </Link>
+          </div>
+        </footer>
+      ) : (
+        <footer className="site-footer">
+          <div className="footer-inner">
+            <div className="footer-meta">
+              {primaryPack ? (
+                <>
+                  <span>
+                    {meta?.packMeta.file} · {primaryPack.data_version}
+                    {meta?.fixtureBuild ? " (fixture)" : ""}
+                  </span>
+                  <span>{totalEntries.toLocaleString()} entries</span>
+                </>
+              ) : (
+                <span>Wurda · Old Germanic dictionary and runes</span>
+              )}
+              <span>Runs locally in your browser</span>
+              <Link to="/licences" className="footer-link">
+                Licences
+              </Link>
+            </div>
+
+            <div className="footer-attr">
+              <div>
+                <a href="https://en.wiktionary.org/" target="_blank" rel="noreferrer">
+                  Wiktionary
+                </a>{" "}
+                (
+                <a
+                  href="https://creativecommons.org/licenses/by-sa/4.0/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  CC BY-SA 4.0
+                </a>
+                ) · Old Norse supplementary glosses from Zoëga (1910 book, public domain) via{" "}
+                <a
+                  href="https://github.com/stscoundrel/old-icelandic-zoega"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  old-icelandic-zoega
+                </a>{" "}
+                1.2.5 (digital text licence not stated) · Old Gutnish from Pipping (1905&ndash;1907, public domain) · Inscriptions
+                based on{" "}
+                <a
+                  href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Rundata 3.1
+                </a>{" "}
+                (
+                <a
+                  href="https://opendatacommons.org/licenses/odbl/1-0/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  ODbL
+                </a>
+                ) ·{" "}
+                <a
+                  href="https://zenodo.org/records/17531311"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  RunesDB.de
+                </a>{" "}
+                (RuneS,{" "}
+                <a
+                  href="https://creativecommons.org/licenses/by-sa/4.0/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  CC BY-SA 4.0
+                </a>
+                )
+              </div>
             </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      )}
 
       <DraftBar />
     </div>

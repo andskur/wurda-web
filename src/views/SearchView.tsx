@@ -936,7 +936,13 @@ export function SearchView() {
             </section>
           ) : (
             <section className="card search-results-card" aria-label="Search results">
-              <ul className="search-hit-list">
+              <div
+                className="search-results-scroll scroll-card-body wurda-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Matching entries"
+              >
+                <ul className="search-hit-list">
                 {current.result.hits.map((hit) => (
                   <li key={`${hit.entry_id}-${hit.matched.kind}`} className="search-hit-row">
                     <div className="search-hit-main">
@@ -967,7 +973,8 @@ export function SearchView() {
                     </div>
                   </li>
                 ))}
-              </ul>
+                </ul>
+              </div>
               {showInscriptionsCredit && (
                 <div className="search-results-attribution">
                   <InscriptionAttribution sources={inscriptionsSources} />

@@ -875,7 +875,12 @@ export function MetreView() {
           {collapsible && (
             <section className="card metre-summary-card" aria-label="Metre summary">
               <h2 className="section-heading">Summary</h2>
-              <div className="metre-summary-wrap">
+              <div
+                className="metre-summary-wrap scroll-table-wrap wurda-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Summary rows"
+              >
                 <table className="metre-summary-table">
                   <thead>
                     <tr>

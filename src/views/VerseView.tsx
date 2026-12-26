@@ -732,7 +732,14 @@ export function VerseView() {
                     {visibleAllitRes.same_root_hidden === 1 ? "" : "s"} hidden.
                   </p>
                 )}
-                <HitList hits={visibleAllitRes.hits} />
+                <div
+                  className="verse-results-scroll scroll-card-body wurda-scroll"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Alliteration hits"
+                >
+                  <HitList hits={visibleAllitRes.hits} />
+                </div>
                 {visibleAllitRes.truncated && limit < 200 && (
                   <button type="button" className="verse-more" onClick={handleShowMore}>
                     Show more
@@ -768,7 +775,14 @@ export function VerseView() {
                     {visibleRhymeRes.same_root_hidden === 1 ? "" : "s"} hidden.
                   </p>
                 )}
-                <HitList hits={visibleRhymeRes.hits} />
+                <div
+                  className="verse-results-scroll scroll-card-body wurda-scroll"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Rhyme hits"
+                >
+                  <HitList hits={visibleRhymeRes.hits} />
+                </div>
                 {visibleRhymeRes.truncated && limit < 200 && (
                   <button type="button" className="verse-more" onClick={handleShowMore}>
                     Show more

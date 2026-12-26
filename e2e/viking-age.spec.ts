@@ -60,7 +60,6 @@ test("Viking Age stones load only when chosen, keep chosen language, render Carv
   const totalSteinn = FULL_PACK ? 980 : 8;
   const vikingSteinn = FULL_PACK ? 928 : 2;
   const medievalSteinn = FULL_PACK ? 52 : 6;
-  const firstPageCount = FULL_PACK ? 10 : 8;
 
   await page.goto("/entry/non%2Fsteinn-1");
   const carved = page.getByRole("region", { name: "Carved on" });
@@ -74,13 +73,10 @@ test("Viking Age stones load only when chosen, keep chosen language, render Carv
   await expect(carved).toContainText("long-branch Younger Futhark");
   await expect(carved).toContainText("Uppsala University (ODbL)");
 
-  // Browse and filter inside Carved on (including Period filter).
+  // Browse and filter inside Carved on (all matching shown in scrolling card, no pagination).
   await carved.getByRole("button", { name: "Browse and filter" }).click();
   await expect(carved.getByLabel("Period")).toBeVisible();
-  await expect(carved).toContainText(
-    `Showing 1 to ${firstPageCount} of ${totalSteinn} inscriptions`,
-    { timeout: 15_000 },
-  );
+  await expect(carved).toContainText(`Showing ${totalSteinn} inscriptions`, { timeout: 15_000 });
 
   // Unnamed Viking Age stone shows transliteration note.
   await page.goto(FULL_PACK ? "/inscription/dr-42" : "/inscription/dr-fixture-1");

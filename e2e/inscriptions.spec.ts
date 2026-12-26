@@ -159,12 +159,15 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
   await expect(page).toHaveURL(/\/inscriptions$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Inscriptions");
 
-  const rows = page.getByLabel("Inscriptions list").locator("tbody tr");
+  const rows = page.getByLabel("Inscriptions list").locator("tbody tr.inscriptions-row");
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
       "Showing 429 of 429 inscriptions",
     );
-    await expect(rows).toHaveCount(50);
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "430");
+    const domCount = await rows.count();
+    expect(domCount).toBeGreaterThan(0);
+    expect(domCount).toBeLessThan(80);
   } else {
     const count = await rows.count();
     expect(count).toBeGreaterThanOrEqual(2);
@@ -530,4 +533,116 @@ test("picking Old Norse during an in-flight inscriptions load reverts cleanly on
   await expect(alert).toBeVisible({ timeout: 15_000 });
   await expect(page.locator("#header-language-dropdown")).toContainText("Proto-Germanic");
   await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
+test("All words and Inscriptions stay fixed-height, virtualize rows, scroll by keyboard, and allow low-height page scroll", async ({
+  page,
+}) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/inscriptions");
+    await waitForPackReady(page);
+    await expect(page.locator(".inscriptions-row").first()).toBeVisible();
+
+    const insOverflowY = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    );
+    expect(insOverflowY, `inscriptions fixed height at ${width}px`).toBeLessThanOrEqual(1);
+
+    await page.goto("/entry");
+    await expect(page.locator(".word-row").first()).toBeVisible({ timeout: 20_000 });
+    const entryOverflowY = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    );
+    expect(entryOverflowY, `entry fixed height at ${width}px`).toBeLessThanOrEqual(1);
+  }
+
+  // On a low viewport (< 500px height), normal page scrolling resumes cleanly.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.goto("/inscriptions");
+  await waitForPackReady(page);
+  const lowOverflowMode = await page.evaluate(
+    () => getComputedStyle(document.querySelector(".app-shell")!).overflow,
+  );
+  expect(lowOverflowMode).toBe("visible");
+
+  // Full-pack: scroll to the last of 6,593 inscriptions inside the viewport while header stays visible.
+  if (FULL_PACK) {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/inscriptions");
+    await waitForPackReady(page);
+    await selectHeaderAge(page, "All ages");
+    await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+      "Showing 6593 of 6593 inscriptions",
+      { timeout: 30_000 },
+    );
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "6594");
+    const initialDomRows = await page.locator("tr.inscriptions-row").count();
+    expect(initialDomRows).toBeLessThan(80);
+
+    const vp = page.locator(".inscriptions-scroll-viewport");
+    await vp.focus();
+    await page.keyboard.press("End");
+    await expect
+      .poll(async () => vp.evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 4))
+      .toBe(true);
+    const headerTop = await page.locator(".site-header").evaluate((el) => el.getBoundingClientRect().top);
+    expect(headerTop).toBeGreaterThanOrEqual(0);
+    expect(headerTop).toBeLessThanOrEqual(2);
+
+    // Back from an inscription restores the same visible row in the virtualized list.
+    await vp.evaluate((el) => el.scrollTo({ top: 4000, behavior: "instant" }));
+    await expect
+      .poll(async () => vp.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(3500);
+    await page.waitForTimeout(150);
+    const targetRowLink = page.locator("tr.inscriptions-row a.inscription-row-signum").nth(15);
+    const clickedSignum = (await targetRowLink.innerText()).trim();
+    const beforeOpen = await vp.evaluate((el) => el.scrollTop);
+    await targetRowLink.click();
+    await expect(page).toHaveURL(/\/inscription\/.+/);
+    await page.goBack();
+    await expect(vp).toBeVisible({ timeout: 15_000 });
+    await expect(vp.getByRole("link", { name: clickedSignum, exact: true })).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect
+      .poll(
+        async () => vp.evaluate((el, target) => Math.abs(el.scrollTop - target), beforeOpen),
+        { timeout: 10_000 },
+      )
+      .toBeLessThanOrEqual(200);
+  }
+});
+
+test("long forms table scrolls inside its card while short table does not", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  // wulfaz (noun) has a short forms table; verify no inner vertical scrollbar.
+  await page.goto("/entry/gem-pro%2Fwulfaz-1");
+  await waitForPackReady(page);
+  const shortScroll = page.locator(".paradigm-scroll").first();
+  await expect(shortScroll).toBeVisible();
+  const shortHasVScroll = await shortScroll.evaluate(
+    (el) => el.scrollHeight > el.clientHeight + 2,
+  );
+  expect(shortHasVScroll).toBe(false);
+
+  // Full-pack: at 500px height (70dvh = 350px), a multi-mood verb table scrolls inside its card
+  // and keeps overscroll-behavior-y: auto so scrolling hands off to the page.
+  if (FULL_PACK) {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await page.goto("/entry/gem-pro%2Ftalgijana-1");
+    await expect(page.locator(".paradigm-scroll").first()).toBeVisible({ timeout: 15_000 });
+    const scrollInfo = await page.evaluate(() => {
+      const boxes = Array.from(document.querySelectorAll<HTMLElement>(".paradigm-scroll"));
+      return boxes.map((el) => ({
+        scrolls: el.scrollHeight > el.clientHeight + 2,
+        overscrollY: getComputedStyle(el).overscrollBehaviorY,
+        sh: el.scrollHeight,
+        ch: el.clientHeight,
+      }));
+    });
+    expect(scrollInfo.some((b) => b.scrolls), JSON.stringify(scrollInfo)).toBe(true);
+    expect(scrollInfo.every((b) => b.overscrollY === "auto")).toBe(true);
+  }
 });
