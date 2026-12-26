@@ -249,6 +249,9 @@ for (const width of [390, 1440]) {
           .getByRole("button", { name: /^(letter )?ƕ/i })
           .click({ timeout: 20_000 });
         await expect(page.locator("#word-letter-hwair")).toBeVisible();
+        if (width <= 600) {
+          await page.getByRole("button", { name: /^Filters/ }).click();
+        }
         const filter = page.getByRole("searchbox", { name: "Filter this word list" });
         await filter.fill("𐍅𐌿𐌻𐍆𐍃");
         await expect(page.locator(".word-list-card")).toContainText("wulfs");

@@ -899,7 +899,7 @@
 .word-browse-page {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
@@ -928,18 +928,47 @@
 .word-browse-title {
   margin: 0;
   font-family: var(--wurda-font-family-lemma);
-  font-size: var(--wurda-font-size-title);
+  font-size: 24px;
   font-weight: var(--wurda-font-weight-semibold);
-  line-height: var(--wurda-line-height-title);
+  line-height: 1.2;
   color: var(--wurda-color-text-primary);
 }
 
 .word-lookup-card {
-  padding: 12px 16px;
+  padding: 8px 12px;
+}
+
+.word-controls-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
 }
 
 .word-lookup-card .entry-lookup-form {
   margin-top: 0;
+  gap: 8px;
+}
+
+.word-lookup-card .entry-lookup-input {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.word-lookup-card .btn-primary {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.word-list-filter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .word-browse-layout {
@@ -1218,7 +1247,7 @@
 }
 
 .word-list-attribution {
-  padding: 6px var(--wurda-space-5);
+  padding: 5px var(--wurda-space-4);
   border-top: 1px solid var(--wurda-color-border);
   background: var(--wurda-color-bg-surface);
   flex-shrink: 0;
@@ -1369,14 +1398,20 @@
 
 @media (max-width: 600px) {
   .word-browse-title {
-    font-size: 24px;
+    font-size: 22px;
     line-height: 1.2;
+  }
+
+  .word-controls-card {
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
 
   .word-mobile-filters-btn {
     display: inline-flex;
     align-items: center;
-    min-height: 40px;
+    min-height: 44px;
+    padding: 0 12px;
   }
 
   .word-browse-page:not(.word-filters-open) .word-lookup-collapsible,
@@ -1386,6 +1421,22 @@
 
   .word-browse-page:not(.word-filters-open) .word-browse-layout {
     grid-template-rows: minmax(0, 1fr);
+  }
+
+  .word-browse-page.word-filters-open,
+  .word-browse-page.word-filters-open .word-browse-layout,
+  .word-browse-page.word-filters-open .word-browse-content,
+  .word-browse-page.word-filters-open .word-list-card {
+    overflow: visible;
+    min-height: auto;
+  }
+
+  .word-browse-page.word-filters-open .word-virtual-list,
+  .word-browse-page.word-filters-open .word-alpha-nav {
+    min-height: 240px;
+    max-height: 60dvh;
+    flex: none;
+    overflow-y: auto;
   }
 
   .word-browse-content {

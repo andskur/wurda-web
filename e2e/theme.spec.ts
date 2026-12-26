@@ -7,8 +7,13 @@ import { expect, test, type Page } from "@playwright/test";
 const SCREENSHOT_DIR = process.env.WURDA_SCREENSHOT_DIR;
 
 async function waitForPackReady(page: Page) {
-  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
-  await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
+  const path = new URL(page.url()).pathname.replace(/\/+$/, "") || "/";
+  if (path === "/entry" || path === "/inscriptions") {
+    await expect(page.locator(".compact-source-line")).toBeVisible({ timeout: 15_000 });
+  } else {
+    await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
+    await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
+  }
   await page.evaluate(async () => {
     await document.fonts.ready;
   });

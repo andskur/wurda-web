@@ -668,7 +668,7 @@ a:hover {
   .mobile-area-bar {
     display: block;
     border-top: 1px solid var(--wurda-color-border);
-    padding: 8px 0;
+    padding: 4px 0;
   }
 
   .mobile-area-bar-inner {
@@ -714,9 +714,9 @@ a:hover {
   }
 
   .header-row-2-inner {
-    min-height: 56px;
-    padding-top: 6px;
-    padding-bottom: 6px;
+    min-height: 52px;
+    padding-top: 4px;
+    padding-bottom: 4px;
     gap: 8px;
   }
 
@@ -871,12 +871,27 @@ a:hover {
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    padding-top: 14px;
+    padding-top: 10px;
     padding-bottom: 10px;
   }
 
   .app-shell-fixed.app-shell-with-draft-bar {
     padding-bottom: 64px;
+  }
+}
+
+@media (max-width: 600px) and (min-height: 500px) {
+  .app-shell-fixed .main-container {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .app-shell-fixed:has(.word-filters-open),
+  .app-shell-fixed:has(.inscriptions-filters-open) {
+    height: auto;
+    min-height: 100dvh;
+    max-height: none;
+    overflow: visible;
   }
 }
 
@@ -888,36 +903,35 @@ a:hover {
   }
 }
 
-.site-footer-compact {
-  padding: 6px 0;
-  flex-shrink: 0;
-}
-
-.footer-compact-inner {
-  flex-direction: row;
+/* Single-line source credit under fixed-height lists (All words and Inscriptions) */
+.compact-source-line {
+  display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px 12px;
-  flex-wrap: wrap;
+  gap: 10px;
   min-width: 0;
-}
-
-.footer-compact-text {
   font-size: 11px;
   line-height: 1.35;
   color: var(--wurda-color-text-muted);
+}
+
+.compact-source-text {
   min-width: 0;
-}
-
-.footer-compact-text a {
-  color: var(--wurda-color-text-secondary);
-  text-decoration: underline;
-}
-
-.footer-compact-link {
-  flex-shrink: 0;
-  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.compact-source-link {
+  flex-shrink: 0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .compact-source-licence {
+    display: none;
+  }
 }
 
 /* Shared inner scroll styling using design tokens */

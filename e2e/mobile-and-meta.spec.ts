@@ -75,7 +75,11 @@ test("390px layout hides single tab strip, keeps >=44px header targets, tall inp
 
   for (const route of MOBILE_ROUTES) {
     await page.goto(route);
-    await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
+    if (route === "/entry" || route === "/inscriptions") {
+      await expect(page.locator(".compact-source-line")).toBeVisible({ timeout: 15_000 });
+    } else {
+      await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
+    }
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
