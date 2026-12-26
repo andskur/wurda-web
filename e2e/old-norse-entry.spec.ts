@@ -105,3 +105,106 @@ test("switches Younger Futhark variants inline on konungr", async ({ page }) => 
     /pairing=non\.younger-futhark\.staveless/,
   );
 });
+
+test("keeps yr runes consistent across Entry, Table, Compare, and Draft in all 3 variants", async ({
+  page,
+}) => {
+  await page.goto("/entry/non%2Fulfr-1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("ulfr", {
+    timeout: 20_000,
+  });
+
+  const runePanel = page.getByLabel("Runic spelling");
+  await page.getByRole("checkbox", { name: "Show runes" }).check();
+  const table = page.locator(".paradigm-table--definite");
+
+  const expected = [
+    { label: "Long-branch", pairing: "non.younger-futhark.long-branch", ulfr: "ᚢᛚᚠᛦ", ulfar: "ᚢᛚᚠᛅᛦ", konungr: "ᚴᚢᚾᚢᚴᛦ" },
+    { label: "Short-twig", pairing: "non.younger-futhark.short-twig", ulfr: "ᚢᛚᚠᛧ", ulfar: "ᚢᛚᚠᛆᛧ", konungr: "ᚴᚢᚿᚢᚴᛧ" },
+    { label: "Staveless", pairing: "non.younger-futhark.staveless", ulfr: "ᚢᛚᚠᛦ", ulfar: "ᚢᛚᚠᛆᛦ", konungr: "ᚴᚢᚿᚢᚴᛦ" },
+  ] as const;
+
+  for (const variant of expected) {
+    await runePanel.getByRole("radio", { name: variant.label }).click();
+    await expect(runePanel.locator(".entry-runes-large")).toHaveText(variant.ulfr);
+    await expect(table).toContainText(variant.ulfr);
+    await expect(table).toContainText(variant.ulfar);
+  }
+
+  // Add ulfr and konungr from Compare -> Draft and verify Draft preserves yr runes in all 3 variants.
+  await page.goto("/compare?words=non%2Fulfr-1,non%2Fkonungr-1");
+  await expect(page.getByRole("button", { name: "Add ulfr to draft" }).first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "Add ulfr to draft" }).first().click();
+  await page.getByRole("button", { name: "Add konungr to draft" }).first().click();
+  await page.getByRole("button", { name: "Open draft" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Draft", { timeout: 10_000 });
+  const draftPreview = page.getByLabel("Draft preview");
+  const scriptSelect = page.getByLabel("Draft script");
+  for (const variant of expected) {
+    await scriptSelect.selectOption(variant.pairing);
+    await expect(draftPreview).toContainText(variant.ulfr);
+    await expect(draftPreview).toContainText(variant.konungr);
+    await expect(draftPreview).not.toContainText("ᚢᛚᚠᚱ");
+    await expect(draftPreview).not.toContainText("ᚴᚢᚾᚢᚴᚱ");
+  }
+});
+
+test("Compare early click and legacy saved draft without runicText both draw yr runes", async ({
+  page,
+}) => {
+  // 1. Saved draft persisted by an earlier version (no runicText, bare case label slot).
+  await page.addInitScript(() => {
+    const legacy = {
+      version: 1,
+      windows: {},
+      lastActiveWindowId: null,
+      savedWords: [],
+      recentEntries: [],
+      drafts: [
+        {
+          id: "draft-legacy-ulfr",
+          name: "Legacy ulfr",
+          separator: "space",
+          pairing: "non.younger-futhark.long-branch",
+          items: [
+            {
+              id: "item-legacy-ulfr",
+              kind: "entry",
+              entryId: "non/ulfr-1",
+              form: "ulfr",
+              runicText: null,
+              slot: "nominative",
+              lineBreakAfter: false,
+            },
+          ],
+          createdAt: "2026-12-25T00:00:00.000Z",
+          updatedAt: "2026-12-25T00:00:00.000Z",
+        },
+      ],
+      activeDraftId: "draft-legacy-ulfr",
+    };
+    window.localStorage.setItem("wurda.web.v1", JSON.stringify(legacy));
+  });
+
+  await page.goto("/draft");
+  const draftPreview = page.getByLabel("Draft preview");
+  await expect(draftPreview).toContainText("ᚢᛚᚠᛦ", { timeout: 20_000 });
+  await expect(draftPreview).not.toContainText("ᚢᛚᚠᚱ");
+  await page.getByLabel("Draft script").selectOption("non.younger-futhark.short-twig");
+  await expect(draftPreview).toContainText("ᚢᛚᚠᛧ");
+  await page.getByLabel("Draft script").selectOption("non.medieval-runes");
+  await expect(draftPreview).toContainText("ᚢᛚᚠᚱ");
+
+  // 2. Clicking Add to draft on Compare immediately before paradigm meta can preload.
+  await page.evaluate(() => window.localStorage.clear());
+  await page.goto("/compare?words=non%2Fulfr-1,non%2Fkonungr-1");
+  const addUlfr = page.getByRole("button", { name: "Add ulfr to draft" }).first();
+  await expect(addUlfr).toBeVisible({ timeout: 20_000 });
+  await addUlfr.click();
+  await expect(page.getByLabel("Current draft inscription")).toContainText("ᚢᛚᚠᛦ", {
+    timeout: 15_000,
+  });
+  await expect(page.getByLabel("Current draft inscription")).not.toContainText("ᚢᛚᚠᚱ");
+});

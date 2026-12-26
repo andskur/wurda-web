@@ -12,7 +12,7 @@ test("Gothic downloads on demand and searches by meaning, letters, and form", as
   expect(packRequests).toEqual([]);
 
   await page.getByRole("button", { name: "Switch to Gothic" }).click();
-  const langBar = page.getByRole("region", { name: "Dictionary" });
+  const langBar = page.getByRole("region", { name: "Search in" });
   await expect(langBar.getByRole("radio", { name: "Gothic" })).toHaveAttribute(
     "aria-checked",
     "true",
@@ -85,7 +85,7 @@ test("a Gothic entry shows both scripts, and verses beside attested forms", asyn
 test("names, verse, and metre say that they do not cover Gothic", async ({ page }) => {
   await page.goto("/verse");
   await page
-    .getByRole("region", { name: "Dictionary" })
+    .getByRole("region", { name: "Search in" })
     .getByRole("radio", { name: "Gothic" })
     .click();
   await expect(page.getByRole("note", { name: "Not available for Gothic" })).toBeVisible();
@@ -131,7 +131,7 @@ for (const width of [390, 1440]) {
       if (target === "list") {
         await page.goto("/entry");
         await page
-          .getByRole("region", { name: "Dictionary" })
+          .getByRole("region", { name: "Search in" })
           .getByRole("radio", { name: "Gothic" })
           .click();
         await expect(page.locator("#word-letter-hwair")).toBeVisible({ timeout: 20_000 });

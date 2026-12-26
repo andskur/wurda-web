@@ -27,14 +27,14 @@ test("shows attested badges, attested-only toggle, entry Attested in section, an
   await expect(harjazRow.locator(".pill-attested")).toHaveText("attested");
   await expect(results).toContainText(RUNDATA_TEXT);
 
-  // 2. Empty search + "Attested only" lists all attested entries (75 in full pack), all badged.
+  // 2. Empty search + "Attested only" lists all attested entries (91 in full pack), all badged.
   await searchInput.fill("");
   await page.getByLabel(/Attested only/i).check();
   await expect(page).toHaveURL(/attested=1/);
   const attRows = page.getByLabel("Search results").locator(".search-hit-row");
   if (FULL_PACK) {
-    await expect(page.locator(".search-summary")).toContainText("78 attested entries");
-    await expect(attRows).toHaveCount(78);
+    await expect(page.locator(".search-summary")).toContainText("91 attested entries");
+    await expect(attRows).toHaveCount(91);
   } else {
     await expect(page.locator(".search-summary")).toContainText("attested entries");
     const count = await attRows.count();
@@ -45,12 +45,19 @@ test("shows attested badges, attested-only toggle, entry Attested in section, an
   await expect(page.getByLabel("Search results")).toContainText(RUNDATA_TEXT);
 
   // 3. harjaz entry shows "Attested in" with DR 207 direct before Bo KJ73 compound, full text & highlight.
+  //    The full continental pack also attests it on SG-134 (hari), which sorts first.
   await page.getByLabel("Search results").getByRole("link", { name: "harjaz", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("harjaz");
   const attestedSection = page.getByLabel("Attested in");
   await expect(attestedSection).toBeVisible();
   await expect(attestedSection).toContainText(RUNDATA_TEXT);
-  const cards = attestedSection.locator(".attestation-card");
+  const allCards = attestedSection.locator(".attestation-card");
+  await expect(allCards).toHaveCount(FULL_PACK ? 3 : 2);
+  if (FULL_PACK) {
+    await expect(allCards.nth(0)).toContainText("SG-134");
+    await expect(allCards.nth(0).locator("mark")).toContainText(["hari"]);
+  }
+  const cards = allCards.filter({ hasNotText: "SG-134" });
   await expect(cards).toHaveCount(2);
 
   await expect(cards.nth(0)).toContainText("DR 207");
@@ -145,7 +152,10 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
 
   const rows = page.getByLabel("Inscriptions list").locator("tbody tr");
   if (FULL_PACK) {
-    await expect(rows).toHaveCount(429);
+    await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+      "Showing 429 of 429 inscriptions",
+    );
+    await expect(rows).toHaveCount(50);
   } else {
     const count = await rows.count();
     expect(count).toBeGreaterThanOrEqual(2);
@@ -198,8 +208,11 @@ test("separates word labels, rune labels, carved line, and reconstructed table f
       wordLabel: "attested",
       runeLabel: "reconstructed",
       expectRuneNote: true,
-      expectCarved: "Carved: harja (DR 207), in swabaharjaz (Bo KJ73)",
+      expectCarved: FULL_PACK
+        ? "Carved: hari (SG-134), harja (DR 207), in swabaharjaz (Bo KJ73)"
+        : "Carved: harja (DR 207), in swabaharjaz (Bo KJ73)",
       carvedLinks: [
+        ...(FULL_PACK ? [{ text: "SG-134", href: "/inscription/sg-134-c" }] : []),
         { text: "DR 207", href: "/inscription/dr-207" },
         { text: "Bo KJ73", href: "/inscription/bo-kj73" },
       ],

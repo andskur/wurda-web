@@ -2,13 +2,18 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { useDraft } from "../context/DraftContext";
+import { useRequiredLanguages } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import {
   countRunesWithoutSeparators,
   draftItemText,
+  draftItemWriteArgs,
   draftSeparatorChar,
 } from "../lib/draft";
+import { resolveDraftItemForWrite } from "../lib/draftResolve";
+import type { ParadigmResult } from "../wasm/pkg/web/types";
 import {
+  languageForEntryId,
   languageLabel,
   pairingDisplayLabel,
   PGMC_PAIRING,
@@ -21,15 +26,31 @@ import "../styles/draft.css";
 
 export function DraftBar() {
   const { pathname } = useLocation();
-  const { activeDraft, pendingLanguageSwitch, confirmLanguageSwitch, cancelLanguageSwitch } =
-    useDraft();
+  const {
+    activeDraft,
+    pendingLanguageSwitch,
+    confirmLanguageSwitch,
+    cancelLanguageSwitch,
+    updateItemForm,
+  } = useDraft();
   const { status, client, meta } = useWurda();
   const pairing = activeDraft.pairing ?? PGMC_PAIRING;
+  const waitingPack = useRequiredLanguages(
+    activeDraft.items.map((item) =>
+      item.kind === "entry" ? languageForEntryId(item.entryId) : null,
+    ),
+  );
+  const waitingLanguage = waitingPack?.available ? waitingPack.language : null;
 
   const isVisible = pathname !== "/draft" && activeDraft.items.length > 0;
   const cacheKey = useMemo(
     () =>
-      `${pairing}\0${activeDraft.separator}\0${activeDraft.items.map(draftItemText).join("\0")}`,
+      `${pairing}\0${activeDraft.separator}\0${activeDraft.items
+        .map((it) => {
+          const args = draftItemWriteArgs(it, pairing);
+          return `${args.textOrId}:${args.slot ?? ""}`;
+        })
+        .join("\0")}`,
     [pairing, activeDraft.separator, activeDraft.items],
   );
   const [rendered, setRendered] = useState<{ key: string; runes: string; count: number } | null>(
@@ -38,15 +59,26 @@ export function DraftBar() {
 
   useEffect(() => {
     if (!isVisible || status !== "ready" || !client) return;
+    if (waitingLanguage) return;
     let active = true;
     const sepChar = draftSeparatorChar(activeDraft.separator);
 
+    const paradigmCache = new Map<string, ParadigmResult | null>();
     Promise.all(
       activeDraft.items.map(async (item) => {
         try {
+          const { args, resolved } = await resolveDraftItemForWrite(
+            client,
+            item,
+            pairing,
+            paradigmCache,
+          );
+          if (active && resolved && item.kind === "entry") {
+            updateItemForm(item.id, item.form, resolved.slot, resolved.runicText);
+          }
           const env = await client.write(
             buildWriteRequest({
-              textOrId: draftItemText(item),
+              ...args,
               pairing,
               separator: "none",
               trace: false,
@@ -68,7 +100,17 @@ export function DraftBar() {
     return () => {
       active = false;
     };
-  }, [isVisible, status, client, pairing, activeDraft.items, activeDraft.separator, cacheKey]);
+  }, [
+    isVisible,
+    status,
+    client,
+    pairing,
+    activeDraft.items,
+    activeDraft.separator,
+    cacheKey,
+    updateItemForm,
+    waitingLanguage,
+  ]);
 
   const switchBanner = pendingLanguageSwitch ? (
     <div className="draft-switch-banner" role="alertdialog" aria-label="Start new draft">

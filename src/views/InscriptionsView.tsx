@@ -3,19 +3,31 @@ import { Link } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import {
   countryName,
   formatDatingEn,
   formatSummaryFindPlace,
   inscriptionHref,
+  objectTypeGroup,
 } from "../lib/inscriptionsFormat";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/inscriptions.css";
 import type { InscriptionsListResult, InscriptionSummary } from "../wasm/pkg/web/types";
 
 type SortMode = "signature" | "dating";
-type CorpusFilter = "all" | "scandinavia" | "continental";
+
+/** Tabs in this order. Other collections follow with the name from their pack. */
+const CORPUS_LABELS = new Map([
+  ["scandinavia", "Scandinavia (Proto-Norse)"],
+  ["viking-age", "Viking Age"],
+  ["medieval", "Middle Ages"],
+  ["gotland-medieval", "Gotland (Middle Ages)"],
+  ["continental", "Germany and neighbours"],
+]);
+
+const PAGE_SIZE = 50;
 
 const NATURAL_COLLATOR = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
@@ -29,7 +41,7 @@ function compareByDating(a: InscriptionSummary, b: InscriptionSummary): number {
   return NATURAL_COLLATOR.compare(a.signum, b.signum);
 }
 
-function recordCorpus(ins: InscriptionSummary): "scandinavia" | "continental" | string {
+function recordCorpus(ins: InscriptionSummary): string {
   if (ins.corpus) return ins.corpus;
   const db = ins.source?.database?.toLowerCase() ?? "";
   if (db.includes("runesdb")) return "continental";
@@ -40,26 +52,35 @@ function formatRowPlace(ins: InscriptionSummary): string {
   const place = formatSummaryFindPlace(ins.signum, ins.find_place);
   if (place) return place;
   if (ins.find_place.unknown_provenance) return "Unknown find place";
-  return "—";
+  return "-";
 }
 
 export function InscriptionsView() {
   usePageTitle(formatPageTitle("Inscriptions"));
-  const { status, client, meta, retry } = useWurda();
+  const { status, client, meta, retry, inscriptionsRevision, deferredInscriptionsLoading } =
+    useWurda();
+  const { packs, loadLanguage } = useLanguage();
+  const oldNorsePack = packs.non;
   const hasPack =
     (meta?.info.inscriptions_packs?.length ?? 0) > 0 || Boolean(meta?.info.inscriptions_pack);
+  const hasVikingAvailable =
+    !oldNorsePack.loaded &&
+    Boolean(meta?.packMeta.optionalPacks?.non?.inscriptionsPacks?.length);
 
   const [data, setData] = useState<InscriptionsListResult | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
 
-  const [corpus, setCorpus] = useState<CorpusFilter>("all");
+  const [corpus, setCorpus] = useState("all");
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("");
   const [objectType, setObjectType] = useState("");
   const [sort, setSort] = useState<SortMode>("signature");
   const [onlyAttesting, setOnlyAttesting] = useState(false);
+  const [page, setPage] = useState(0);
 
   const loading = status === "ready" && hasPack && !data && !error;
+  const loadedPackCount =
+    meta?.info.inscriptions_packs?.length ?? (meta?.info.inscriptions_pack ? 1 : 0);
 
   useEffect(() => {
     if (status !== "ready" || !client || !hasPack) return;
@@ -85,15 +106,18 @@ export function InscriptionsView() {
     return () => {
       active = false;
     };
-  }, [status, client, hasPack]);
+  }, [status, client, hasPack, loadedPackCount, inscriptionsRevision]);
 
   const availableCorpora = useMemo(() => {
     if (!data) return [];
-    const set = new Set<string>();
+    const labels = new Map<string, string>();
     for (const ins of data.inscriptions) {
-      set.add(recordCorpus(ins));
+      const id = recordCorpus(ins);
+      if (!labels.has(id)) labels.set(id, CORPUS_LABELS.get(id) ?? ins.corpus_label ?? id);
     }
-    return Array.from(set);
+    const order = [...CORPUS_LABELS.keys()];
+    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+    return [...labels].sort(([a], [b]) => rank(a) - rank(b));
   }, [data]);
 
   const corpusScoped = useMemo(() => {
@@ -101,6 +125,10 @@ export function InscriptionsView() {
     if (corpus === "all" || availableCorpora.length <= 1) return data.inscriptions;
     return data.inscriptions.filter((ins) => recordCorpus(ins) === corpus);
   }, [data, corpus, availableCorpora.length]);
+
+  const hasNorthAtlantic = availableCorpora.some(([id]) => id === "medieval");
+  const hasMedieval =
+    hasNorthAtlantic || availableCorpora.some(([id]) => id === "gotland-medieval");
 
   const countries = useMemo(() => {
     const codes = new Set<string>();
@@ -115,7 +143,7 @@ export function InscriptionsView() {
   const objectTypes = useMemo(() => {
     const types = new Set<string>();
     for (const ins of corpusScoped) {
-      if (ins.object_type_en) types.add(ins.object_type_en);
+      if (ins.object_type_en) types.add(objectTypeGroup(ins.object_type_en));
     }
     return Array.from(types).sort((a, b) => NATURAL_COLLATOR.compare(a, b));
   }, [corpusScoped]);
@@ -125,7 +153,12 @@ export function InscriptionsView() {
     const list = corpusScoped.filter((ins) => {
       if (onlyAttesting && ins.attests_count === 0) return false;
       if (country && ins.find_place.country !== country) return false;
-      if (objectType && ins.object_type_en !== objectType) return false;
+      if (
+        objectType &&
+        (!ins.object_type_en || objectTypeGroup(ins.object_type_en) !== objectType)
+      ) {
+        return false;
+      }
       if (q) {
         const place = formatSummaryFindPlace(ins.signum, ins.find_place).toLowerCase();
         const rawPlace = [
@@ -198,9 +231,37 @@ export function InscriptionsView() {
       <header className="inscriptions-header">
         <h1 className="inscriptions-title">Inscriptions</h1>
         <p className="inscriptions-sub">
-          Browse early runic inscriptions from Scandinavia, Germany, and neighbouring regions.
+          Browse {hasMedieval ? "early, Viking Age, and medieval" : "early and Viking Age"} runic
+          inscriptions from Scandinavia, {hasNorthAtlantic ? "the North Atlantic, " : ""}Germany, and
+          neighbouring regions.
         </p>
       </header>
+
+      {hasVikingAvailable && (
+        <section className="card inscriptions-viking-prompt" aria-label="Viking Age and medieval inscriptions">
+          <div className="inscriptions-viking-prompt-row">
+            <p className="inscriptions-empty-copy">
+              Viking Age and medieval inscriptions download after the Old Norse dictionary.
+            </p>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={oldNorsePack.state.status === "loading"}
+              onClick={() => void loadLanguage("non")}
+            >
+              {oldNorsePack.state.status === "loading"
+                ? "Loading Old Norse..."
+                : "Load Old Norse and inscriptions"}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {deferredInscriptionsLoading && (
+        <p className="inscriptions-muted" role="status">
+          Loading medieval inscriptions...
+        </p>
+      )}
 
       {error && error.code !== "not_available" && (
         <ErrorBanner code={error.code} message={error.message} />
@@ -209,29 +270,24 @@ export function InscriptionsView() {
       <section className="card inscriptions-controls" aria-label="Filter inscriptions">
         {availableCorpora.length > 1 && (
           <div className="inscriptions-corpus-tabs" role="group" aria-label="Region">
-            {(
-              [
-                ["all", "All"],
-                ["scandinavia", "Scandinavia"],
-                ["continental", "Germany and neighbours"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className={
-                  corpus === value
-                    ? "inscriptions-corpus-btn active"
-                    : "inscriptions-corpus-btn"
-                }
-                aria-pressed={corpus === value}
-                onClick={() => {
-                  setCorpus(value);
-                  setCountry("");
-                }}
-              >
-                {label}
-              </button>
+            {[["all", "All"], ...availableCorpora].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={
+                    corpus === value
+                      ? "inscriptions-corpus-btn active"
+                      : "inscriptions-corpus-btn"
+                  }
+                  aria-pressed={corpus === value}
+                  onClick={() => {
+                    setCorpus(value);
+                    setCountry("");
+                    setPage(0);
+                  }}
+                >
+                  {label}
+                </button>
             ))}
           </div>
         )}
@@ -244,7 +300,10 @@ export function InscriptionsView() {
               className="inscriptions-input"
               placeholder="Signature, find place, title, or word in reading..."
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(0);
+              }}
             />
           </label>
 
@@ -254,7 +313,10 @@ export function InscriptionsView() {
               <select
                 className="inscriptions-select"
                 value={country}
-                onChange={(e) => setCountry(e.target.value)}
+                onChange={(e) => {
+                  setCountry(e.target.value);
+                  setPage(0);
+                }}
               >
                 <option value="">All countries</option>
                 {countries.map((code) => (
@@ -271,7 +333,10 @@ export function InscriptionsView() {
             <select
               className="inscriptions-select"
               value={objectType}
-              onChange={(e) => setObjectType(e.target.value)}
+              onChange={(e) => {
+                setObjectType(e.target.value);
+                setPage(0);
+              }}
             >
               <option value="">All objects</option>
               {objectTypes.map((t) => (
@@ -300,7 +365,10 @@ export function InscriptionsView() {
             <input
               type="checkbox"
               checked={onlyAttesting}
-              onChange={(e) => setOnlyAttesting(e.target.checked)}
+              onChange={(e) => {
+                setOnlyAttesting(e.target.checked);
+                setPage(0);
+              }}
             />
             <span>Only those that attest a word</span>
           </label>
@@ -337,7 +405,7 @@ export function InscriptionsView() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((ins) => (
+                {filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((ins) => (
                   <tr key={ins.id} className="inscriptions-row">
                     <td>
                       <Link to={inscriptionHref(ins.id)} className="inscription-row-signum">
@@ -346,14 +414,46 @@ export function InscriptionsView() {
                       {ins.title_en && <div className="inscription-row-title">{ins.title_en}</div>}
                     </td>
                     <td>{formatRowPlace(ins)}</td>
-                    <td>{ins.object_type_en ?? "—"}</td>
+                    <td>{ins.object_type_en ?? "-"}</td>
                     <td>{formatDatingEn(ins.dating.text)}</td>
-                    <td className="runes inscription-row-runes">{ins.runes ?? "—"}</td>
+                    <td
+                      className={
+                        ins.rune_variant?.includes("staveless")
+                          ? "runes runes-staveless inscription-row-runes"
+                          : "runes inscription-row-runes"
+                      }
+                    >
+                      {ins.runes ?? "-"}
+                    </td>
                     <td className="inscription-row-count">{ins.attests_count}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {data && filtered.length > PAGE_SIZE && (
+          <div className="carved-pagination">
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={page === 0}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+            >
+              Previous
+            </button>
+            <span className="inscriptions-count">
+              Page {page + 1} of {Math.ceil(filtered.length / PAGE_SIZE)}
+            </span>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={(page + 1) * PAGE_SIZE >= filtered.length}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+            </button>
           </div>
         )}
 

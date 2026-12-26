@@ -3,6 +3,7 @@ import type {
   AlliterateResult,
   AnalyseRequest,
   AnalyseResult,
+  AttestsRequest,
   AttestsResult,
   CompareRequest,
   CompareResult,
@@ -50,6 +51,8 @@ export interface InscriptionsPackMeta {
 
 export interface OptionalPackMeta {
   language: string;
+  /** Set on a dictionary that is loaded together with another optional one. */
+  companionOf?: string;
   file: string;
   packSig?: string;
   manifest?: string;
@@ -58,6 +61,8 @@ export interface OptionalPackMeta {
   version?: string;
   size?: number;
   entryCount?: number;
+  inscriptionsPacks?: InscriptionsPackMeta[];
+  deferredInscriptionsPacks?: InscriptionsPackMeta[];
 }
 
 export interface PackMeta {
@@ -110,6 +115,7 @@ export interface LanguageReadyPayload {
   openMs: number;
   verifyMs: number | null;
   verification: VerifyReleaseResult | null;
+  inscriptionsWarning?: string | null;
   info: InfoResult;
 }
 
@@ -123,7 +129,7 @@ export interface WorkerMethodMap {
   etymology: { arg: EtymologyRequest; env: Envelope<EtymologyResult, "etymology"> };
   paradigm: { arg: ParadigmRequest | string; env: Envelope<ParadigmResult, "forms"> };
   analyse: { arg: AnalyseRequest; env: Envelope<AnalyseResult, "analyse"> };
-  attestations: { arg: string; env: Envelope<AttestsResult, "attests"> };
+  attestations: { arg: AttestsRequest | string; env: Envelope<AttestsResult, "attests"> };
   inscription: { arg: string; env: Envelope<InscriptionResult, "inscription"> };
   inscriptions: { arg: undefined; env: Envelope<InscriptionsListResult, "inscriptions"> };
   buildName: { arg: { first: string; second: string; female?: boolean }; env: Envelope<NameResult, "name"> };
@@ -162,6 +168,13 @@ export type WorkerResponseMessage =
       code: WorkerInitErrorCode;
       message: string;
       devMessage?: string;
+    }
+  | {
+      type: "deferred-inscriptions-status";
+      language: string;
+      status: "loading" | "ready" | "error";
+      info?: InfoResult;
+      inscriptionsWarning?: string | null;
     }
   | { type: "result"; id: number; envelope: Envelope<unknown> }
   | { type: "call-error"; id: number; message: string };

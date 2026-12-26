@@ -26,7 +26,7 @@ import { formatDatingEn, inscriptionHref, splitBySpan } from "../lib/inscription
 import {
   formatBytesMb,
   isLanguageCode,
-  languageForEntryId,
+  entryLanguageCode,
   languageLabel,
   languageSettings,
   type LanguageChoice,
@@ -970,7 +970,7 @@ export function SearchView() {
                       )}
                     </span>
                     <span className="analyser-badges">
-                      <LanguageBadge language={languageForEntryId(hit.entry_id) ?? activeQuery.lang} compact />
+                      <LanguageBadge language={entryLanguageCode(hit.entry_id) ?? activeQuery.lang} compact />
                       <LabelPill label={hit.label} showInscriptions={false} />
                     </span>
                   </div>

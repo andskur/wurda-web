@@ -20,8 +20,11 @@ const PACK_CACHE_NAME = "wurda-packs-v1";
 let engine: Wurda | null = null;
 let loadedPackMeta: PackMeta | null = null;
 let pgmcPackBytes: Uint8Array | null = null;
-let inscriptionsBytesListRef: Uint8Array[] = [];
+let baseInscriptionsBytesList: Uint8Array[] = [];
 const optionalPackBytes = new Map<string, Uint8Array>();
+const optionalInscriptionsBytes = new Map<string, Uint8Array[]>();
+const deferredInscriptionsBytes = new Map<string, Uint8Array[]>();
+const deferredInscriptionsInflight = new Set<string>();
 
 function post(msg: WorkerResponseMessage): void {
   ctx.postMessage(msg);
@@ -240,6 +243,8 @@ function listConfiguredInscriptionsPacks(packMeta: PackMeta): InscriptionsPackMe
 function inscriptionsPackLabel(meta: InscriptionsPackMeta): string {
   if (meta.label) return meta.label;
   if (meta.corpus === "continental") return "Germany and neighbours";
+  if (meta.corpus === "viking-age") return "Viking Age Scandinavia";
+  if (meta.corpus === "medieval") return "Medieval Scandinavia and North Atlantic";
   if (meta.corpus === "scandinavia") return "Scandinavia";
   return meta.file;
 }
@@ -643,8 +648,11 @@ async function handleInit(forceReload = false): Promise<void> {
     engine?.free();
     engine = nextEngine;
     pgmcPackBytes = lexDownloaded.packBytes;
-    inscriptionsBytesListRef = verifiedInsBytes;
+    baseInscriptionsBytesList = verifiedInsBytes;
     optionalPackBytes.clear();
+    optionalInscriptionsBytes.clear();
+    deferredInscriptionsBytes.clear();
+    deferredInscriptionsInflight.clear();
 
     const inscriptionsWarning = formatMissingInscriptionsWarning(missingIns, verifiedInsBytes.length);
     const effectiveMeta: PackMeta = {
@@ -682,6 +690,80 @@ async function handleInit(forceReload = false): Promise<void> {
   } catch (err) {
     postInitError("load_failed", "The dictionary could not be opened.", errorMessage(err));
   }
+}
+
+interface CompanionPack {
+  language: string;
+  meta: OptionalPackMeta;
+  downloaded: DownloadedRelease;
+}
+
+/**
+ * Downloads and verifies the packs that belong to an optional language, such as
+ * the words from Gotland beside Old Norse. A companion that cannot be used is left out,
+ * so it never keeps the language itself from opening.
+ */
+async function loadCompanionPacks(
+  language: string,
+  tracker: ProgressTracker,
+  fixtureBuild: boolean,
+  forceReload: boolean,
+): Promise<CompanionPack[]> {
+  const companions = Object.entries(loadedPackMeta?.optionalPacks ?? {}).filter(
+    ([, meta]) => meta.companionOf === language && Boolean(meta.file),
+  );
+  for (const [key, meta] of companions) {
+    if (typeof meta.size === "number" && meta.size > 0) {
+      tracker.setTotal(`opt-${key}-pack`, meta.size);
+    }
+  }
+  const loaded = await Promise.all(
+    companions.map(async ([key, meta]): Promise<CompanionPack | null> => {
+      try {
+        const signed = hasSignatures(meta);
+        if (!signed && !fixtureBuild) throw new Error("signature files are missing");
+        const fetchPart = (file: string, part: string) =>
+          fetchBytesWithProgress(`/packs/${file}`, `opt-${key}-${part}`, tracker, { forceReload });
+        const [pack, sigs] = await Promise.all([
+          fetchPart(meta.file, "pack"),
+          signed
+            ? Promise.all([
+                fetchPart(meta.manifest!, "manifest"),
+                fetchPart(meta.manifestSig!, "manifest-sig"),
+                fetchPart(meta.packSig!, "pack-sig"),
+              ])
+            : Promise.resolve(null),
+        ]);
+        if (sigs) {
+          const env = verifyRelease(
+            sigs[0].bytes,
+            decoder.decode(sigs[1].bytes),
+            pack.bytes,
+            decoder.decode(sigs[2].bytes),
+          );
+          if (!env.ok) throw new Error(`${env.error.code}: ${env.error.message}`);
+          if (meta.version && env.result.data_version !== meta.version) {
+            throw new Error(`version ${meta.version} !== verified ${env.result.data_version}`);
+          }
+        }
+        return {
+          language: key,
+          meta,
+          downloaded: {
+            packBytes: pack.bytes,
+            manifestBytes: sigs ? sigs[0].bytes : null,
+            manifestSigBytes: sigs ? sigs[1].bytes : null,
+            packSigBytes: sigs ? sigs[2].bytes : null,
+            fromCache: pack.fromCache && (!sigs || sigs.every((s) => s.fromCache)),
+          },
+        };
+      } catch (err) {
+        console.warn(`Companion pack ${key} was left out: ${errorMessage(err)}`);
+        return null;
+      }
+    }),
+  );
+  return loaded.filter((c): c is CompanionPack => c !== null);
 }
 
 async function handleLoadLanguage(language: string, forceReload = false): Promise<void> {
@@ -736,15 +818,31 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
     return;
   }
 
-  const tracker = new ProgressTracker(typeof optMeta.size === "number" ? optMeta.size : 0, (p) =>
+  const optInsMetas = Array.isArray(optMeta.inscriptionsPacks) ? optMeta.inscriptionsPacks : [];
+  const expectedTotal =
+    (typeof optMeta.size === "number" ? optMeta.size : 0) +
+    optInsMetas.reduce((sum, p) => sum + (typeof p.size === "number" ? p.size : 0), 0);
+  const tracker = new ProgressTracker(expectedTotal, (p) =>
     post({ type: "language-progress", language, progress: p }),
   );
   if (typeof optMeta.size === "number" && optMeta.size > 0) {
     tracker.setTotal(`opt-${language}-pack`, optMeta.size);
   }
+  optInsMetas.forEach((p, idx) => {
+    if (typeof p.size === "number" && p.size > 0) {
+      tracker.setTotal(`opt-${language}-ins-${idx}-pack`, p.size);
+    }
+  });
   tracker.emit("downloading");
 
+  const companionsPromise = loadCompanionPacks(language, tracker, fixtureBuild, forceReload);
+
   let downloaded: DownloadedRelease;
+  let optInsDownloads: Array<{
+    downloaded: DownloadedRelease | null;
+    signed: boolean;
+    missing: { label: string; reason: "load" | "verify" | "mismatch" } | null;
+  }>;
   try {
     const fetchOpts = { forceReload };
     const packPromise = fetchBytesWithProgress(
@@ -775,7 +873,19 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
             fetchOpts,
           ),
         ]);
-    const [packRes, sigRes] = await Promise.all([packPromise, sigPromise]);
+    const optInsPromise = Promise.all(
+      optInsMetas.map((ins, idx) =>
+        downloadOneInscriptionsRelease(
+          ins,
+          `opt-${language}-ins-${idx}`,
+          tracker,
+          fixtureBuild,
+          forceReload,
+        ),
+      ),
+    );
+    const [packRes, sigRes, insRes] = await Promise.all([packPromise, sigPromise, optInsPromise]);
+    optInsDownloads = insRes;
     downloaded = {
       packBytes: packRes.bytes,
       manifestBytes: sigRes ? sigRes[0].bytes : null,
@@ -835,26 +945,91 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
     verifyMs = Math.round((performance.now() - tVerify0) * 10) / 10;
   }
 
+  const verifiedOptInsBytes: Uint8Array[] = [];
+  const missingOptIns: Array<{ label: string; reason: "load" | "verify" | "mismatch" }> = [];
+  for (const item of optInsDownloads) {
+    if (item.missing) {
+      missingOptIns.push(item.missing);
+      continue;
+    }
+    const dl = item.downloaded;
+    if (!dl || !dl.meta) continue;
+    const label = inscriptionsPackLabel(dl.meta);
+    if (!item.signed) {
+      if (fixtureBuild) {
+        verifiedOptInsBytes.push(dl.packBytes);
+      } else {
+        missingOptIns.push({ label, reason: "verify" });
+      }
+      continue;
+    }
+    try {
+      const insManifestSig = decoder.decode(dl.manifestSigBytes!);
+      const insPackSig = decoder.decode(dl.packSigBytes!);
+      const insEnv = verifyRelease(dl.manifestBytes!, insManifestSig, dl.packBytes, insPackSig);
+      if (!insEnv.ok) {
+        missingOptIns.push({ label, reason: "verify" });
+      } else if (dl.meta.version && insEnv.result.data_version !== dl.meta.version) {
+        missingOptIns.push({ label, reason: "mismatch" });
+      } else {
+        verifiedOptInsBytes.push(dl.packBytes);
+        void cacheVerifiedRelease(dl.meta.file, dl.meta, dl);
+      }
+    } catch {
+      missingOptIns.push({ label, reason: "verify" });
+    }
+  }
+
+  const companions = await companionsPromise;
   tracker.emit("opening");
-  const nextOptional = new Map(optionalPackBytes);
-  nextOptional.set(language, downloaded.packBytes);
+  const nextOptIns = new Map(optionalInscriptionsBytes);
+  nextOptIns.set(language, verifiedOptInsBytes);
+  const nextAllIns = [...baseInscriptionsBytesList];
+  for (const list of nextOptIns.values()) {
+    nextAllIns.push(...list);
+  }
+  for (const list of deferredInscriptionsBytes.values()) {
+    nextAllIns.push(...list);
+  }
 
   try {
     const t0 = performance.now();
-    const nextEngine = buildEngine(pgmcPackBytes, nextOptional, inscriptionsBytesListRef);
-    const infoEnv = nextEngine.info();
-    if (!infoEnv.ok) {
-      nextEngine.free();
-      throw new Error(`${infoEnv.error.code}: ${infoEnv.error.message}`);
+    const openWith = (extra: CompanionPack[]) => {
+      const nextOptional = new Map(optionalPackBytes);
+      nextOptional.set(language, downloaded.packBytes);
+      for (const c of extra) nextOptional.set(c.language, c.downloaded.packBytes);
+      const core = buildEngine(pgmcPackBytes!, nextOptional, nextAllIns);
+      const env = core.info();
+      if (!env.ok) {
+        core.free();
+        throw new Error(`${env.error.code}: ${env.error.message}`);
+      }
+      return { core, info: env.result };
+    };
+    let opened: ReturnType<typeof openWith>;
+    let usedCompanions = companions;
+    try {
+      opened = openWith(companions);
+    } catch (err) {
+      if (companions.length === 0) throw err;
+      console.warn(`Companion packs were left out: ${errorMessage(err)}`);
+      usedCompanions = [];
+      opened = openWith([]);
     }
     const openMs = Math.round((performance.now() - t0) * 10) / 10;
 
     // Only swap after construction succeeds so Proto-Germanic keeps working on failure.
     engine.free();
-    engine = nextEngine;
+    engine = opened.core;
     optionalPackBytes.set(language, downloaded.packBytes);
+    optionalInscriptionsBytes.set(language, verifiedOptInsBytes);
 
     void cacheVerifiedRelease(optMeta.file, optMeta, downloaded);
+    for (const c of usedCompanions) {
+      optionalPackBytes.set(c.language, c.downloaded.packBytes);
+      void cacheVerifiedRelease(c.meta.file, c.meta, c.downloaded);
+    }
+    const optInsWarning = formatMissingInscriptionsWarning(missingOptIns, nextAllIns.length);
 
     post({
       type: "language-ready",
@@ -864,9 +1039,17 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
         openMs,
         verifyMs,
         verification,
-        info: infoEnv.result,
+        inscriptionsWarning: optInsWarning,
+        info: opened.info,
       },
     });
+
+    const deferredMetas = Array.isArray(optMeta.deferredInscriptionsPacks)
+      ? optMeta.deferredInscriptionsPacks
+      : [];
+    if (deferredMetas.length > 0 && (forceReload || !deferredInscriptionsBytes.has(language))) {
+      void handleLoadDeferredInscriptions(language, deferredMetas, forceReload);
+    }
   } catch (err) {
     postLanguageError(
       language,
@@ -874,6 +1057,121 @@ async function handleLoadLanguage(language: string, forceReload = false): Promis
       `The ${languageLabel(language)} dictionary could not be opened.`,
       errorMessage(err),
     );
+  }
+}
+
+async function handleLoadDeferredInscriptions(
+  language: string,
+  metas: InscriptionsPackMeta[],
+  forceReload = false,
+): Promise<void> {
+  if (!pgmcPackBytes || !engine || deferredInscriptionsInflight.has(language)) {
+    return;
+  }
+  deferredInscriptionsInflight.add(language);
+  post({ type: "deferred-inscriptions-status", language, status: "loading" });
+
+  const fixtureBuild = __WURDA_FIXTURE_BUILD__;
+  const tracker = new ProgressTracker(
+    metas.reduce((sum, p) => sum + (typeof p.size === "number" ? p.size : 0), 0),
+    () => {},
+  );
+
+  try {
+    const downloads = await Promise.all(
+      metas.map((ins, idx) =>
+        downloadOneInscriptionsRelease(
+          ins,
+          `def-${language}-ins-${idx}`,
+          tracker,
+          fixtureBuild,
+          forceReload,
+        ),
+      ),
+    );
+
+    const verifiedBytes: Uint8Array[] = [];
+    const missing: Array<{ label: string; reason: "load" | "verify" | "mismatch" }> = [];
+    for (const item of downloads) {
+      if (item.missing) {
+        missing.push(item.missing);
+        continue;
+      }
+      const dl = item.downloaded;
+      if (!dl || !dl.meta) continue;
+      const label = inscriptionsPackLabel(dl.meta);
+      if (!item.signed) {
+        if (fixtureBuild) {
+          verifiedBytes.push(dl.packBytes);
+        } else {
+          missing.push({ label, reason: "verify" });
+        }
+        continue;
+      }
+      try {
+        const insManifestSig = decoder.decode(dl.manifestSigBytes!);
+        const insPackSig = decoder.decode(dl.packSigBytes!);
+        const insEnv = verifyRelease(dl.manifestBytes!, insManifestSig, dl.packBytes, insPackSig);
+        if (!insEnv.ok) {
+          missing.push({ label, reason: "verify" });
+        } else if (dl.meta.version && insEnv.result.data_version !== dl.meta.version) {
+          missing.push({ label, reason: "mismatch" });
+        } else {
+          verifiedBytes.push(dl.packBytes);
+          void cacheVerifiedRelease(dl.meta.file, dl.meta, dl);
+        }
+      } catch {
+        missing.push({ label, reason: "verify" });
+      }
+    }
+
+    if (verifiedBytes.length === 0) {
+      const warning = formatMissingInscriptionsWarning(missing, baseInscriptionsBytesList.length);
+      post({
+        type: "deferred-inscriptions-status",
+        language,
+        status: "error",
+        inscriptionsWarning: warning,
+      });
+      return;
+    }
+
+    const nextDeferred = new Map(deferredInscriptionsBytes);
+    nextDeferred.set(language, verifiedBytes);
+    const nextAllIns = [...baseInscriptionsBytesList];
+    for (const list of optionalInscriptionsBytes.values()) {
+      nextAllIns.push(...list);
+    }
+    for (const list of nextDeferred.values()) {
+      nextAllIns.push(...list);
+    }
+
+    const nextEngine = buildEngine(pgmcPackBytes, optionalPackBytes, nextAllIns);
+    const infoEnv = nextEngine.info();
+    if (!infoEnv.ok) {
+      nextEngine.free();
+      throw new Error(`${infoEnv.error.code}: ${infoEnv.error.message}`);
+    }
+    engine.free();
+    engine = nextEngine;
+    deferredInscriptionsBytes.set(language, verifiedBytes);
+
+    const warning = formatMissingInscriptionsWarning(missing, nextAllIns.length);
+    post({
+      type: "deferred-inscriptions-status",
+      language,
+      status: "ready",
+      info: infoEnv.result,
+      inscriptionsWarning: warning,
+    });
+  } catch {
+    post({
+      type: "deferred-inscriptions-status",
+      language,
+      status: "error",
+    });
+  } finally {
+    deferredInscriptionsInflight.delete(language);
   }
 }
 
@@ -898,7 +1196,7 @@ function dispatch(w: Wurda, method: WorkerMethod, arg: unknown): unknown {
     case "analyse":
       return w.analyse(arg as Parameters<Wurda["analyse"]>[0]);
     case "attestations":
-      return w.attestations(arg as string);
+      return w.attestations(arg as Parameters<Wurda["attestations"]>[0]);
     case "inscription":
       return w.inscription(arg as string);
     case "inscriptions":

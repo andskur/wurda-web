@@ -14,8 +14,15 @@ export interface WordIndexData {
   language?: string;
   lexiconRelease: string | null;
   inscriptionsRelease: string | null;
+  /** Data versions of packs whose words are listed with this language. */
+  companionReleases?: Record<string, string>;
   count: number;
   entries: WordIndexEntry[];
+}
+
+export interface WordIndexProgress {
+  loadedBytes: number;
+  totalBytes: number;
 }
 
 export type WordIndexLoadResult =
@@ -92,6 +99,7 @@ export const NON_INDEX_LETTER_ORDER = [
   "ø",
   "ǫ",
   "-",
+  "runes",
 ] as const;
 
 /** Gothic keeps ƕ and þ as letters of their own, after h and t. */
@@ -114,6 +122,10 @@ const LETTER_RANKS: Readonly<Record<string, ReadonlyMap<string, number>>> = {
   got: rankLetters(GOT_INDEX_LETTER_ORDER),
 };
 
+function isAsciiLetter(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
 /**
  * Maps a headword lemma to its index bucket letter ("a".."z", "þ", or "-" for suffixes).
  */
@@ -124,6 +136,10 @@ export function indexLetterForLemma(lemma: string, language?: string): string {
   const cleaned = lemma.trim().replace(/^\*+/, "");
   if (!cleaned || cleaned.startsWith("-")) {
     return "-";
+  }
+  const code = cleaned.charCodeAt(0);
+  if (isAsciiLetter(code)) {
+    return cleaned[0].toLowerCase();
   }
   const first = Array.from(cleaned)[0]?.toLowerCase() ?? "";
   if (first === "þ") return "þ";
@@ -136,15 +152,38 @@ export function indexLetterForLemma(lemma: string, language?: string): string {
   return base || "-";
 }
 
+const RUNIC_RE = /[\u{16A0}-\u{16FF}]/u;
+
+/**
+ * Returns true when an Old Norse lemma belongs in the trailing "Runes and signs"
+ * group (contains any Unicode Runic code point U+16A0..=U+16FF or starts with the
+ * scribal abbreviation signs ꝥ / ꝧ).
+ */
+export function isRuneOrSignLemma(lemma: string): boolean {
+  const trimmed = lemma.trim().replace(/^\*+/, "");
+  if (!trimmed) return false;
+  if (RUNIC_RE.test(trimmed)) return true;
+  const first = Array.from(trimmed)[0];
+  return first === "ꝥ" || first === "ꝧ";
+}
+
 /**
  * Maps an Old Norse headword lemma to its index bucket letter in traditional
- * Old Norse order: a, á, b, c, d, ð, e, é, f, ..., þ, æ, ø, ǫ, -.
+ * Old Norse order: a, á, b, c, d, ð, e, é, f, ..., þ, æ, ø, ǫ, -, runes.
  */
 export function nonIndexLetterForLemma(lemma: string): string {
-  const cleaned = lemma.trim().replace(/^\*+/, "").normalize("NFC");
-  if (!cleaned || cleaned.startsWith("-")) {
+  const trimmed = lemma.trim().replace(/^\*+/, "");
+  if (isRuneOrSignLemma(trimmed)) {
+    return "runes";
+  }
+  if (!trimmed || trimmed.startsWith("-")) {
     return "-";
   }
+  const code = trimmed.charCodeAt(0);
+  if (isAsciiLetter(code)) {
+    return trimmed[0].toLowerCase();
+  }
+  const cleaned = trimmed.normalize("NFC");
   const first = Array.from(cleaned)[0]?.toLowerCase() ?? "";
   if (first === "þ" || first === "ð") return first;
   if (first === "á" || first === "é" || first === "í" || first === "ó" || first === "ú" || first === "ý") {
@@ -159,6 +198,94 @@ export function nonIndexLetterForLemma(lemma: string): string {
   if (base === "ø" || base === "œ") return "ø";
   if (base === "ǫ") return "ǫ";
   return base || "-";
+}
+
+const FOLD_MAP: Readonly<Record<string, string>> = {
+  á: "a",
+  à: "a",
+  â: "a",
+  ā: "a",
+  ą: "a",
+  ǎ: "a",
+  ä: "a",
+  ã: "a",
+  å: "a",
+  é: "e",
+  è: "e",
+  ê: "e",
+  ē: "e",
+  ę: "e",
+  ě: "e",
+  ë: "e",
+  í: "i",
+  ì: "i",
+  î: "i",
+  ī: "i",
+  į: "i",
+  ǐ: "i",
+  ï: "i",
+  ó: "o",
+  ò: "o",
+  ô: "o",
+  ō: "o",
+  ǫ: "o",
+  ǭ: "o",
+  ö: "o",
+  ø: "o",
+  ǿ: "o",
+  œ: "o",
+  ǒ: "o",
+  õ: "o",
+  ú: "u",
+  ù: "u",
+  û: "u",
+  ū: "u",
+  ų: "u",
+  ǔ: "u",
+  ü: "u",
+  ý: "y",
+  ỳ: "y",
+  ŷ: "y",
+  ȳ: "y",
+  ÿ: "y",
+  æ: "ae",
+  ǽ: "ae",
+  ǣ: "ae",
+  þ: "th",
+  ð: "d",
+  ƕ: "hv",
+  ʀ: "r",
+  ß: "ss",
+};
+
+/**
+ * Case- and diacritic-folds text for fast client-side filtering of word lists.
+ */
+export function foldForFilter(text: string): string {
+  const lower = text.toLowerCase();
+  let needsFold = false;
+  for (let i = 0; i < lower.length; i += 1) {
+    if (lower.charCodeAt(i) >= 128) {
+      needsFold = true;
+      break;
+    }
+  }
+  if (!needsFold) return lower;
+
+  let out = "";
+  let hasUnmappedNonAscii = false;
+  for (const ch of lower) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (code < 128) {
+      out += ch;
+    } else if (ch in FOLD_MAP) {
+      out += FOLD_MAP[ch];
+    } else {
+      out += ch;
+      hasUnmappedNonAscii = true;
+    }
+  }
+  return hasUnmappedNonAscii ? out.normalize("NFD").replace(/\p{M}/gu, "") : out;
 }
 
 export function compareIndexLetters(a: string, b: string, language?: string): number {
@@ -205,6 +332,13 @@ function unavailableMessage(
 
 function defaultIsDev(): boolean {
   return Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+}
+
+function readCompanionReleases(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object") return {};
+  return Object.fromEntries(
+    Object.entries(value).filter((e): e is [string, string] => typeof e[1] === "string"),
+  );
 }
 
 function expectedPackForLanguage(info: InfoResult, language?: string) {
@@ -270,6 +404,21 @@ export function parseAndValidateWordIndex(
     };
   }
 
+  const companionReleases = readCompanionReleases(obj.companionReleases);
+  const missingCompanions = new Set<string>();
+  for (const [code, version] of Object.entries(companionReleases)) {
+    const pack = info.packs.find((p) => p.languages.includes(code));
+    if (!pack) {
+      missingCompanions.add(code);
+    } else if (pack.data_version !== version) {
+      return {
+        status: "unavailable",
+        reason: "stale",
+        message: unavailableMessage("stale", isDev),
+      };
+    }
+  }
+
   if (obj.count !== obj.entries.length) {
     return {
       status: "unavailable",
@@ -287,6 +436,8 @@ export function parseAndValidateWordIndex(
         message: unavailableMessage("invalid", isDev),
       };
     }
+    // A companion pack that could not be loaded must not leave dead links.
+    if (missingCompanions.size > 0 && missingCompanions.has(row[0].split("/")[0])) continue;
     entries.push({
       id: row[0],
       lemma: row[1],
@@ -304,6 +455,7 @@ export function parseAndValidateWordIndex(
       language: typeof obj.language === "string" ? obj.language : language,
       lexiconRelease: obj.lexiconRelease,
       inscriptionsRelease: obj.inscriptionsRelease,
+      ...(Object.keys(companionReleases).length > 0 ? { companionReleases } : {}),
       count: entries.length,
       entries,
     },
@@ -341,21 +493,12 @@ async function writeIndexCache(url: string, rawText: string): Promise<void> {
 }
 
 const cachedByKey = new Map<string, Promise<WordIndexLoadResult>>();
+const syncCacheByKey = new Map<string, WordIndexData>();
 
-export function resetWordIndexCache(): void {
-  cachedByKey.clear();
-}
-
-/**
- * Lazily fetches and validates a word-index JSON file. Views that need the
- * full word list call this on demand so initial page load is unaffected.
- */
-export function loadWordIndex(
+function buildWordIndexCacheKey(
   info: InfoResult,
-  fetchImpl: typeof fetch = fetch,
-  options?: { file?: string; language?: string; forceReload?: boolean; isDev?: boolean },
-): Promise<WordIndexLoadResult> {
-  const isDev = options?.isDev ?? defaultIsDev();
+  options?: { file?: string; language?: string },
+): { key: string; url: string; fileName: string } {
   const language = options?.language;
   const targetPack = expectedPackForLanguage(info, language);
   const expectedInsVersions =
@@ -368,7 +511,92 @@ export function loadWordIndex(
     language && language !== "gem-pro" ? "" : expectedInsVersions.join("+");
   const fileName = options?.file?.trim() || "word-index.json";
   const url = `/packs/${fileName}`;
-  const key = `${language ?? ""}\0${targetPack?.data_version ?? ""}\0${expectedIns}\0${fileName}`;
+  const packVersions = info.packs.map((p) => p.data_version).join("+");
+  const key = `${language ?? ""}\0${packVersions}\0${targetPack?.data_version ?? ""}\0${expectedIns}\0${fileName}`;
+  return { key, url, fileName };
+}
+
+export function getCachedWordIndex(
+  info: InfoResult | null,
+  options?: { file?: string; language?: string },
+): WordIndexData | null {
+  if (!info) return null;
+  const { key } = buildWordIndexCacheKey(info, options);
+  return syncCacheByKey.get(key) ?? null;
+}
+
+export function resetWordIndexCache(): void {
+  cachedByKey.clear();
+  syncCacheByKey.clear();
+}
+
+async function readResponseTextWithProgress(
+  res: Response,
+  onProgress?: (progress: WordIndexProgress) => void,
+): Promise<string> {
+  if (!onProgress || !res.body || typeof res.body.getReader !== "function") {
+    if (typeof res.text === "function") {
+      return res.text();
+    }
+    return JSON.stringify(await res.json());
+  }
+
+  const contentLength = Number(res.headers?.get?.("content-length") ?? 0);
+  const rawTotal = Number.isFinite(contentLength) && contentLength > 0 ? contentLength : 0;
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loadedBytes = 0;
+  let lastEmit = 0;
+
+  onProgress({ loadedBytes: 0, totalBytes: rawTotal });
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value && value.byteLength > 0) {
+      chunks.push(value);
+      loadedBytes += value.byteLength;
+      const now = performance.now();
+      if (now - lastEmit >= 32) {
+        lastEmit = now;
+        onProgress({
+          loadedBytes,
+          totalBytes: rawTotal > 0 && loadedBytes <= rawTotal ? rawTotal : 0,
+        });
+      }
+    }
+  }
+  onProgress({
+    loadedBytes,
+    totalBytes: rawTotal > 0 && loadedBytes <= rawTotal ? rawTotal : loadedBytes,
+  });
+
+  const combined = new Uint8Array(loadedBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8").decode(combined);
+}
+
+/**
+ * Lazily fetches and validates a word-index JSON file. Views that need the
+ * full word list call this on demand so initial page load is unaffected.
+ */
+export function loadWordIndex(
+  info: InfoResult,
+  fetchImpl: typeof fetch = fetch,
+  options?: {
+    file?: string;
+    language?: string;
+    forceReload?: boolean;
+    isDev?: boolean;
+    onProgress?: (progress: WordIndexProgress) => void;
+  },
+): Promise<WordIndexLoadResult> {
+  const isDev = options?.isDev ?? defaultIsDev();
+  const language = options?.language;
+  const { key, url } = buildWordIndexCacheKey(info, options);
   const existing = cachedByKey.get(key);
   if (!options?.forceReload && existing) {
     return existing;
@@ -389,15 +617,18 @@ export function loadWordIndex(
       }
       let raw: unknown;
       let rawText: string | null = null;
-      if (typeof res.text === "function") {
-        rawText = await res.text();
+      if (options?.onProgress || typeof res.text === "function") {
+        rawText = await readResponseTextWithProgress(res, options?.onProgress);
         raw = JSON.parse(rawText) as unknown;
       } else {
         raw = (await res.json()) as unknown;
       }
       const parsed = parseAndValidateWordIndex(raw, info, isDev, language);
-      if (parsed.status === "ready" && rawText !== null) {
-        void writeIndexCache(url, rawText);
+      if (parsed.status === "ready") {
+        syncCacheByKey.set(key, parsed.data);
+        if (rawText !== null) {
+          void writeIndexCache(url, rawText);
+        }
       }
       return parsed;
     } catch {
@@ -406,6 +637,7 @@ export function loadWordIndex(
         if (cachedRaw !== null) {
           const parsed = parseAndValidateWordIndex(cachedRaw, info, isDev, language);
           if (parsed.status === "ready") {
+            syncCacheByKey.set(key, parsed.data);
             return parsed;
           }
         }

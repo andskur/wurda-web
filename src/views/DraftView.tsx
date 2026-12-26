@@ -14,6 +14,7 @@ import {
   languageSettings,
   scriptClassForPairing,
   signNoun,
+  languageForEntryId,
   languageForPairing,
   languageLabel,
   pairingDisplayLabel,
@@ -42,6 +43,7 @@ import {
   buildWriteRequest,
 } from "../lib/requests";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
+import { resolveDraftItemForWrite } from "../lib/draftResolve";
 import "../styles/draft.css";
 import type {
   AttestsResult,
@@ -99,8 +101,14 @@ export function DraftView() {
   const draftLanguage = languageForPairing(pairing) ?? "gem-pro";
   const staveless = isStavelessPairing(pairing);
   const scriptClass = scriptClassForPairing(pairing);
-  // Changing the script of a draft downloads the dictionary that goes with it.
-  useRequiredLanguages([draftLanguage]);
+  // A draft downloads the dictionaries of its script and of its words.
+  const waitingPack = useRequiredLanguages([
+    draftLanguage,
+    ...activeDraft.items.map((item) =>
+      item.kind === "entry" ? languageForEntryId(item.entryId) : null,
+    ),
+  ]);
+  const waitingLanguage = waitingPack?.available ? waitingPack.language : null;
   const pairingOptions = useMemo(() => buildPairingOptions(meta), [meta]);
 
   const [dictQuery, setDictQuery] = useState("");
@@ -176,26 +184,44 @@ export function DraftView() {
 
   // Compute runes and stave for every item in the active draft.
   const itemsSignature = useMemo(
-    () => activeDraft.items.map((item) => `${item.id}:${draftItemText(item)}`).join("|"),
+    () =>
+      activeDraft.items
+        .map((item) =>
+          item.kind === "entry"
+            ? `${item.id}:${item.form}:${item.slot ?? ""}:${item.runicText ?? ""}`
+            : `${item.id}:${item.text}`,
+        )
+        .join("|"),
     [activeDraft.items],
   );
 
   useEffect(() => {
     if (status !== "ready" || !client || activeDraft.items.length === 0) return;
+    if (waitingLanguage) return;
     let active = true;
 
     async function computeItems() {
       const updates: Record<string, ItemEnrichment> = {};
+      const paradigmCache = new Map<string, ParadigmResult | null>();
       await Promise.all(
         activeDraft.items.map(async (item) => {
           const text = draftItemText(item);
+          const { args, resolved } = await resolveDraftItemForWrite(
+            client!,
+            item,
+            pairing,
+            paradigmCache,
+          );
+          if (active && resolved && item.kind === "entry") {
+            updateItemForm(item.id, item.form, resolved.slot, resolved.runicText);
+          }
           const key = `${item.id}:${text}`;
           let runes: string | null = null;
           let stave: StaveInfo | null = null;
           try {
             const wEnv = await client!.write(
               buildWriteRequest({
-                textOrId: text,
+                ...args,
                 pairing,
                 separator: "none",
                 trace: false,
@@ -234,7 +260,16 @@ export function DraftView() {
     return () => {
       active = false;
     };
-  }, [status, client, pairing, draftLanguage, activeDraft.items, itemsSignature]);
+  }, [
+    status,
+    client,
+    pairing,
+    draftLanguage,
+    activeDraft.items,
+    itemsSignature,
+    updateItemForm,
+    waitingLanguage,
+  ]);
 
   // Fetch entry detail, paradigm forms, and accepted attestations for dictionary items.
   const uniqueEntryIds = useMemo(() => {
@@ -282,7 +317,7 @@ export function DraftView() {
     return () => {
       active = false;
     };
-  }, [status, client, uniqueEntryIds, entryMeta]);
+  }, [status, client, uniqueEntryIds, entryMeta, waitingLanguage]);
 
   async function handleAddFreeWord(event: FormEvent) {
     event.preventDefault();
@@ -480,7 +515,13 @@ export function DraftView() {
   function getParadigmOptions(item: DraftItem) {
     if (item.kind !== "entry") return [];
     const loaded = entryMeta[item.entryId];
-    const options: { value: string; form: string; slot: string | null; label: string }[] = [];
+    const options: {
+      value: string;
+      form: string;
+      runicText: string | null;
+      slot: string | null;
+      label: string;
+    }[] = [];
     const seen = new Set<string>();
     if (loaded?.detail) {
       const head = loaded.detail.lemma;
@@ -488,6 +529,7 @@ export function DraftView() {
       options.push({
         value: `${head}\0`,
         form: head,
+        runicText: null,
         slot: null,
         label: `${normalizeLemmaForDisplay(head)} (headword)`,
       });
@@ -500,6 +542,7 @@ export function DraftView() {
           options.push({
             value: `${f.form}\0${row.slot}`,
             form: f.form,
+            runicText: f.runic_text ?? null,
             slot: row.slot,
             label: `${normalizeLemmaForDisplay(f.form)} (${row.slot})`,
           });
@@ -510,6 +553,7 @@ export function DraftView() {
       options.unshift({
         value: `${item.form}\0${item.slot ?? ""}`,
         form: item.form,
+        runicText: item.runicText ?? null,
         slot: item.slot,
         label: normalizeLemmaForDisplay(item.form),
       });
@@ -908,7 +952,7 @@ export function DraftView() {
                         onChange={(e) => {
                           const picked = options.find((opt) => opt.value === e.target.value);
                           if (picked) {
-                            updateItemForm(item.id, picked.form, picked.slot);
+                            updateItemForm(item.id, picked.form, picked.slot, picked.runicText);
                           }
                         }}
                       >

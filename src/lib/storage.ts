@@ -41,7 +41,11 @@ export interface SavedWordRecord {
 }
 
 export type StoredLanguageChoice = "gem-pro" | "non" | "got";
-export type StoredYoungerFutharkVariant = "long-branch" | "short-twig" | "staveless";
+export type StoredYoungerFutharkVariant =
+  | "long-branch"
+  | "short-twig"
+  | "staveless"
+  | "medieval";
 
 export interface StoredData {
   version: typeof STORAGE_VERSION;
@@ -177,6 +181,7 @@ const VALID_YF_VARIANTS = new Set<StoredYoungerFutharkVariant>([
   "long-branch",
   "short-twig",
   "staveless",
+  "medieval",
 ]);
 
 export function isDraftRecordValid(value: unknown): value is DraftRecord {

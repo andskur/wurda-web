@@ -90,10 +90,18 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     () =>
       buildPacks((language) => {
         const packMeta = optionalPacks?.[language];
+        // Companion packs and the first inscriptions download together with the dictionary.
+        const together = [
+          ...Object.values(optionalPacks ?? {}).filter((m) => m.companionOf === language),
+          ...(packMeta?.inscriptionsPacks ?? []),
+        ];
         const loaded = loadedLanguages.includes(language);
         return {
           available: Boolean(packMeta?.file) || loaded,
-          sizeBytes: typeof packMeta?.size === "number" ? packMeta.size : null,
+          sizeBytes:
+            typeof packMeta?.size === "number"
+              ? together.reduce((sum, m) => sum + (m.size ?? 0), packMeta.size)
+              : null,
           entryCount: typeof packMeta?.entryCount === "number" ? packMeta.entryCount : null,
           loaded,
           state:

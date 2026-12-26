@@ -201,3 +201,111 @@
   font-size: 12px;
   color: var(--wurda-color-text-muted);
 }
+
+.inscriptions-viking-prompt {
+  padding: 14px 18px;
+}
+
+.inscriptions-viking-prompt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.carved-on-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.carved-on-note {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--wurda-color-text-muted);
+}
+
+.carved-spellings-box {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.carved-spellings-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.carved-origin-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+
+.carved-origin-carved {
+  background: var(--wurda-color-label-attested-bg);
+  color: var(--wurda-color-label-attested-fg);
+}
+
+.carved-origin-computed {
+  background: var(--wurda-color-bg-card);
+  border: 1px solid var(--wurda-color-border);
+  color: var(--wurda-color-text-secondary);
+}
+
+.carved-spellings-list {
+  font-size: 14px;
+  color: var(--wurda-color-text-primary);
+}
+
+.carved-browser {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.carved-pagination {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.inscription-sections-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.inscription-section-item {
+  padding: 10px 12px;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: 8px;
+  background: var(--wurda-color-bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inscription-section-line {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
