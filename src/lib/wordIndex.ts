@@ -1,4 +1,11 @@
 import type { InfoResult } from "../wasm/pkg/web/types";
+import type { InscriptionsPackMeta, OptionalPackMeta } from "../worker/protocol";
+
+export interface WordIndexValidationMeta {
+  inscriptions?: Pick<InscriptionsPackMeta, "corpus" | "version"> | null;
+  inscriptionsPacks?: readonly Pick<InscriptionsPackMeta, "corpus" | "version">[];
+  optionalPacks?: Record<string, Pick<OptionalPackMeta, "language" | "companionOf">>;
+}
 
 export interface WordIndexEntry {
   id: string;
@@ -332,15 +339,71 @@ function expectedPackForLanguage(info: InfoResult, language?: string) {
   return info.packs[0] ?? null;
 }
 
+function expectedInscriptionsRelease(
+  info: InfoResult,
+  language?: string,
+  packMeta?: WordIndexValidationMeta,
+): string | null {
+  if (language && language !== "gem-pro") {
+    return null;
+  }
+  const openPacks =
+    info.inscriptions_packs && info.inscriptions_packs.length > 0
+      ? info.inscriptions_packs
+      : info.inscriptions_pack
+        ? [info.inscriptions_pack]
+        : [];
+  const relevantPacks = packMeta
+    ? (() => {
+        const baseMeta =
+          packMeta.inscriptionsPacks !== undefined
+            ? packMeta.inscriptionsPacks
+            : packMeta.inscriptions
+              ? [packMeta.inscriptions]
+              : [];
+        if (baseMeta.length === 0) return [];
+        const baseCorpora = new Set(baseMeta.map((p) => p.corpus ?? "scandinavia"));
+        return openPacks.filter((p) => baseCorpora.has(p.corpus_id ?? "scandinavia"));
+      })()
+    : openPacks;
+  return relevantPacks.length > 0 ? relevantPacks.map((p) => p.data_version).join("+") : null;
+}
+
+function companionPackVersions(
+  info: InfoResult,
+  language?: string,
+  packMeta?: WordIndexValidationMeta,
+): string {
+  const effectiveLang = language ?? "gem-pro";
+  if (packMeta?.optionalPacks) {
+    const companionLangs = Object.values(packMeta.optionalPacks)
+      .filter((m) => m.companionOf === effectiveLang)
+      .map((m) => m.language)
+      .sort();
+    return companionLangs
+      .map((code) => `${code}=${info.packs.find((p) => p.languages.includes(code))?.data_version ?? ""}`)
+      .join("+");
+  }
+  if (effectiveLang === "gem-pro") {
+    return "";
+  }
+  return info.packs
+    .filter((p) => !p.languages.includes(effectiveLang))
+    .map((p) => `${p.languages.join(",")}=${p.data_version}`)
+    .join("+");
+}
+
 /**
  * Validates raw parsed JSON from a word-index file against the currently
- * open lexicon (for the requested language, or the primary pack) and inscriptions releases.
+ * open lexicon (for the requested language, or the primary pack) and the
+ * inscription packs that belong to that language.
  */
 export function parseAndValidateWordIndex(
   raw: unknown,
   info: InfoResult,
   isDev: boolean = defaultIsDev(),
   language?: string,
+  packMeta?: WordIndexValidationMeta,
 ): WordIndexLoadResult {
   if (!raw || typeof raw !== "object") {
     return {
@@ -367,18 +430,7 @@ export function parseAndValidateWordIndex(
 
   const targetPack = expectedPackForLanguage(info, language);
   const expectedLexicon = targetPack?.data_version ?? null;
-  const expectedInsVersions =
-    info.inscriptions_packs && info.inscriptions_packs.length > 0
-      ? info.inscriptions_packs.map((p) => p.data_version)
-      : info.inscriptions_pack?.data_version
-        ? [info.inscriptions_pack.data_version]
-        : [];
-  const expectedInscriptions =
-    language && language !== "gem-pro"
-      ? null
-      : expectedInsVersions.length > 0
-        ? expectedInsVersions.join("+")
-        : null;
+  const expectedInscriptions = expectedInscriptionsRelease(info, language, packMeta);
 
   if (obj.lexiconRelease !== expectedLexicon || obj.inscriptionsRelease !== expectedInscriptions) {
     return {
@@ -481,28 +533,21 @@ const syncCacheByKey = new Map<string, WordIndexData>();
 
 function buildWordIndexCacheKey(
   info: InfoResult,
-  options?: { file?: string; language?: string },
+  options?: { file?: string; language?: string; packMeta?: WordIndexValidationMeta },
 ): { key: string; url: string; fileName: string } {
   const language = options?.language;
   const targetPack = expectedPackForLanguage(info, language);
-  const expectedInsVersions =
-    info.inscriptions_packs && info.inscriptions_packs.length > 0
-      ? info.inscriptions_packs.map((p) => p.data_version)
-      : info.inscriptions_pack?.data_version
-        ? [info.inscriptions_pack.data_version]
-        : [];
-  const expectedIns =
-    language && language !== "gem-pro" ? "" : expectedInsVersions.join("+");
+  const expectedIns = expectedInscriptionsRelease(info, language, options?.packMeta) ?? "";
   const fileName = options?.file?.trim() || "word-index.json";
   const url = `/packs/${fileName}`;
-  const packVersions = info.packs.map((p) => p.data_version).join("+");
-  const key = `${language ?? ""}\0${packVersions}\0${targetPack?.data_version ?? ""}\0${expectedIns}\0${fileName}`;
+  const companionVersions = companionPackVersions(info, language, options?.packMeta);
+  const key = `${language ?? ""}\0${companionVersions}\0${targetPack?.data_version ?? ""}\0${expectedIns}\0${fileName}`;
   return { key, url, fileName };
 }
 
 export function getCachedWordIndex(
   info: InfoResult | null,
-  options?: { file?: string; language?: string },
+  options?: { file?: string; language?: string; packMeta?: WordIndexValidationMeta },
 ): WordIndexData | null {
   if (!info) return null;
   const { key } = buildWordIndexCacheKey(info, options);
@@ -573,6 +618,7 @@ export function loadWordIndex(
   options?: {
     file?: string;
     language?: string;
+    packMeta?: WordIndexValidationMeta;
     forceReload?: boolean;
     isDev?: boolean;
     onProgress?: (progress: WordIndexProgress) => void;
@@ -580,6 +626,7 @@ export function loadWordIndex(
 ): Promise<WordIndexLoadResult> {
   const isDev = options?.isDev ?? defaultIsDev();
   const language = options?.language;
+  const packMeta = options?.packMeta;
   const { key, url } = buildWordIndexCacheKey(info, options);
   const existing = cachedByKey.get(key);
   if (!options?.forceReload && existing) {
@@ -607,7 +654,7 @@ export function loadWordIndex(
       } else {
         raw = (await res.json()) as unknown;
       }
-      const parsed = parseAndValidateWordIndex(raw, info, isDev, language);
+      const parsed = parseAndValidateWordIndex(raw, info, isDev, language, packMeta);
       if (parsed.status === "ready") {
         syncCacheByKey.set(key, parsed.data);
         if (rawText !== null) {
@@ -619,7 +666,7 @@ export function loadWordIndex(
       if (!options?.forceReload) {
         const cachedRaw = await readIndexCache(url);
         if (cachedRaw !== null) {
-          const parsed = parseAndValidateWordIndex(cachedRaw, info, isDev, language);
+          const parsed = parseAndValidateWordIndex(cachedRaw, info, isDev, language, packMeta);
           if (parsed.status === "ready") {
             syncCacheByKey.set(key, parsed.data);
             return parsed;

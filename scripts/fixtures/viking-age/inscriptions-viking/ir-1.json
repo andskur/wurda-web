@@ -1,0 +1,172 @@
+{
+  "format_version": 1,
+  "id": "ir-1",
+  "signum": "IR 1",
+  "rundata_signum": "IR 1",
+  "other_signa": [],
+  "object": {
+    "type": "ändskoning till rem",
+    "object_type_sv": "ändskoning till rem",
+    "object_type_en": "strap end fitting",
+    "material_type": "metall",
+    "material_type_sv": "metall",
+    "material_type_en": "metal",
+    "material": "brons",
+    "material_sv": "brons",
+    "material_en": "bronze",
+    "find_place": {
+      "place": "Greenmount",
+      "parish": "Co. Louth",
+      "district": null,
+      "municipality": null,
+      "country": "IE"
+    },
+    "current_location": "National Museum of Ireland (X2893)",
+    "lost": false
+  },
+  "dating": {
+    "text": "V ca 1100",
+    "period": "viking",
+    "year_from": 1100,
+    "year_to": 1100,
+    "basis": null
+  },
+  "inscription": {
+    "transliteration": "tomnal selshofoþ a soerþ| |þeta",
+    "ornamental": false,
+    "sections": [
+      {
+        "label": "§A",
+        "variant_group": null,
+        "period": "viking",
+        "lines": [
+          {
+            "index": 0,
+            "text": "tomnal selshofoþ a soerþ| |þeta"
+          }
+        ]
+      }
+    ],
+    "rune_variant": []
+  },
+  "readings": [
+    {
+      "kind": "fvn",
+      "language_label": "Old West Norse (FVN)",
+      "text": "\"Domnall \"Selshôfuð á sverð þetta.",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "FVN",
+        "signum": "IR 1"
+      }
+    },
+    {
+      "kind": "english",
+      "language_label": "English",
+      "text": "Domnall seal's head owns this sword.",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "ENGLISH",
+        "signum": "IR 1"
+      }
+    }
+  ],
+  "tokens": [
+    {
+      "index": 0,
+      "section": "§A",
+      "raw": "tomnal",
+      "span": {
+        "start": 0,
+        "end": 6
+      },
+      "normalised": "tomnal",
+      "fvn": "Domnall",
+      "is_name": true,
+      "links": [],
+      "unlinked_reason": "name_unmatched"
+    },
+    {
+      "index": 1,
+      "section": "§A",
+      "raw": "selshofoþ",
+      "span": {
+        "start": 7,
+        "end": 17
+      },
+      "normalised": "selshofoþ",
+      "fvn": "Selshôfuð",
+      "is_name": true,
+      "links": [],
+      "unlinked_reason": "name_unmatched"
+    },
+    {
+      "index": 2,
+      "section": "§A",
+      "raw": "a",
+      "span": {
+        "start": 18,
+        "end": 19
+      },
+      "normalised": "a",
+      "fvn": "á",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 3,
+      "section": "§A",
+      "raw": "soerþ",
+      "span": {
+        "start": 20,
+        "end": 26
+      },
+      "normalised": "soerþ",
+      "fvn": "sverð",
+      "is_name": false,
+      "links": [
+        {
+          "entry": "non/sverd-1",
+          "kind": "direct",
+          "basis": "fvn_analyse_unique",
+          "status": "accepted",
+          "matched_form": "sverð",
+          "why": "fixture unique match",
+          "sources": [
+            {
+              "kind": "rundata",
+              "database": "Rundata 3.1",
+              "file": "FVN",
+              "signum": "IR 1"
+            }
+          ]
+        }
+      ],
+      "unlinked_reason": null
+    },
+    {
+      "index": 4,
+      "section": "§A",
+      "raw": "þeta",
+      "span": {
+        "start": 29,
+        "end": 34
+      },
+      "normalised": "þeta",
+      "fvn": "þetta",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    }
+  ],
+  "source": {
+    "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+    "version": "Rundata 3.1",
+    "archive": "srd2014.zip",
+    "sha256": "7ca23e9ef9355581bacb7dcffe00bf19bbfd67c1f4d4225291b1f0c1f5c3ed2b",
+    "downloaded": "2026-12-19",
+    "url": "https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas",
+    "licence": "ODbL-1.0 AND DbCL-1.0"
+  }
+}

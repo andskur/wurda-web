@@ -5,8 +5,19 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { allFeaturedEntryIds, allFeaturedSignums } from "../src/lib/featured";
-import { filterWordOfTheDayPool, isLivingGermanicLang, pickLivingDescendants } from "../src/lib/searchEmpty";
+import {
+  CARVED_IN_RUNES_BY_LANGUAGE,
+  NON_WORD_OF_THE_DAY,
+  WORD_OF_THE_DAY_BY_LANGUAGE,
+  allFeaturedEntryIds,
+  allFeaturedSignums,
+} from "../src/lib/featured";
+import {
+  extractCarvedEvidence,
+  filterWordOfTheDayPool,
+  isLivingGermanicLang,
+  pickLivingDescendants,
+} from "../src/lib/searchEmpty";
 import type { EntryResult, Envelope, InscriptionResult, SearchResult } from "../src/wasm/pkg/web/types";
 
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
@@ -15,6 +26,7 @@ const require = createRequire(import.meta.url);
 interface NodeWurdaInstance {
   search(req: {
     query: string;
+    language?: string;
     attested_only: boolean;
     limit: number;
   }): Envelope<SearchResult, "search">;
@@ -44,13 +56,34 @@ test("all featured entry IDs and signums exist in the full packs", () => {
   const meta = JSON.parse(fs.readFileSync(path.join(packsDir, "pack-meta.json"), "utf8")) as {
     file: string;
     inscriptions?: { file: string } | null;
+    inscriptionsPacks?: Array<{ corpus?: string; file: string }>;
+    optionalPacks?: {
+      non?: {
+        file: string;
+        inscriptionsPacks?: Array<{ corpus?: string; file: string }>;
+      };
+    };
   };
   expect(meta.inscriptions?.file).toBeTruthy();
+  expect(meta.optionalPacks?.non?.file).toBeTruthy();
+  const nonInsFiles = (meta.optionalPacks?.non?.inscriptionsPacks ?? []).map((p) => p.file);
+  expect(nonInsFiles.length).toBeGreaterThan(0);
+
+  const baseInsFiles =
+    meta.inscriptionsPacks && meta.inscriptionsPacks.length > 0
+      ? meta.inscriptionsPacks.map((p) => p.file)
+      : [meta.inscriptions!.file];
 
   const { Wurda } = require(path.resolve(process.cwd(), "src/wasm/pkg/nodejs/wurda_wasm.js")) as NodeWurdaModule;
-  const lexBytes = new Uint8Array(fs.readFileSync(path.join(packsDir, meta.file)));
-  const insBytes = new Uint8Array(fs.readFileSync(path.join(packsDir, meta.inscriptions!.file)));
-  const core = Wurda.withInscriptions([lexBytes], insBytes);
+  const lexPacks = [
+    new Uint8Array(fs.readFileSync(path.join(packsDir, meta.file))),
+    new Uint8Array(fs.readFileSync(path.join(packsDir, meta.optionalPacks!.non!.file))),
+  ];
+  // Intentionally omit deferred medieval packs so we verify the cards need only Viking Age.
+  const insPacks = [...baseInsFiles, ...nonInsFiles].map(
+    (file) => new Uint8Array(fs.readFileSync(path.join(packsDir, file))),
+  );
+  const core = Wurda.withInscriptionsPacks(lexPacks, insPacks);
 
   try {
     const missingEntries: string[] = [];
@@ -67,8 +100,46 @@ test("all featured entry IDs and signums exist in the full packs", () => {
         missingSignums.push(signum);
       }
     }
+    const pairIssues: string[] = [];
+    const checkPairs = (
+      kind: string,
+      byLang: Readonly<Record<string, readonly { entryId: string; signum: string }[] | undefined>>,
+    ) => {
+      for (const [lang, items] of Object.entries(byLang)) {
+        if (!items) continue;
+        for (const item of items) {
+          const entryEnv = core.entry({ id_or_lemma: item.entryId });
+          const insEnv = core.inscription(item.signum);
+          if (!entryEnv.ok || !("found" in entryEnv.result)) {
+            pairIssues.push(`${kind}:${lang}:${item.entryId}@${item.signum} missing entry`);
+            continue;
+          }
+          if (!insEnv.ok) {
+            pairIssues.push(`${kind}:${lang}:${item.entryId}@${item.signum} missing inscription`);
+            continue;
+          }
+          const detail = entryEnv.result.found;
+          const ins = insEnv.result;
+          if (!ins.tokens.some((t) => t.links.some((l) => l.entry === detail.id))) {
+            pairIssues.push(`${kind}:${lang}:${item.entryId}@${item.signum} entry not linked in inscription`);
+          }
+          const ev = extractCarvedEvidence(detail, ins);
+          if (!ev.runes) pairIssues.push(`${kind}:${lang}:${item.entryId}@${item.signum} missing runes`);
+          if (!ev.transliteration) pairIssues.push(`${kind}:${lang}:${item.entryId}@${item.signum} missing transliteration`);
+          if (!ev.tokenSpan) pairIssues.push(`${kind}:${lang}:${item.entryId}@${item.signum} missing tokenSpan`);
+          if (lang === "non") {
+            if (!ev.translation) pairIssues.push(`${kind}:${lang}:${item.entryId}@${item.signum} missing translation`);
+            if (ev.tokenRunesSpan !== null) pairIssues.push(`${kind}:${lang}:${item.entryId}@${item.signum} unexpected tokenRunesSpan`);
+          }
+        }
+      }
+    };
+    checkPairs("carved", CARVED_IN_RUNES_BY_LANGUAGE);
+    checkPairs("wotd", WORD_OF_THE_DAY_BY_LANGUAGE);
+
     expect(missingEntries).toEqual([]);
     expect(missingSignums).toEqual([]);
+    expect(pairIssues).toEqual([]);
   } finally {
     core.free();
   }
@@ -122,36 +193,52 @@ test("Word of the day pool lists only living Germanic descendants in the full pa
   const meta = JSON.parse(fs.readFileSync(path.join(packsDir, "pack-meta.json"), "utf8")) as {
     file: string;
     inscriptions?: { file: string } | null;
+    optionalPacks?: {
+      non?: {
+        file: string;
+        inscriptionsPacks?: Array<{ file: string }>;
+      };
+    };
   };
   const { Wurda } = require(path.resolve(process.cwd(), "src/wasm/pkg/nodejs/wurda_wasm.js")) as NodeWurdaModule;
-  const lexBytes = new Uint8Array(fs.readFileSync(path.join(packsDir, meta.file)));
-  const insBytes = new Uint8Array(fs.readFileSync(path.join(packsDir, meta.inscriptions!.file)));
-  const core = Wurda.withInscriptions([lexBytes], insBytes);
+  const lexPacks = [new Uint8Array(fs.readFileSync(path.join(packsDir, meta.file)))];
+  if (meta.optionalPacks?.non?.file) {
+    lexPacks.push(new Uint8Array(fs.readFileSync(path.join(packsDir, meta.optionalPacks.non.file))));
+  }
+  const insPacks = [new Uint8Array(fs.readFileSync(path.join(packsDir, meta.inscriptions!.file)))];
+  for (const p of meta.optionalPacks?.non?.inscriptionsPacks ?? []) {
+    insPacks.push(new Uint8Array(fs.readFileSync(path.join(packsDir, p.file))));
+  }
+  const core = Wurda.withInscriptionsPacks(lexPacks, insPacks);
 
   try {
-    const searchEnv = core.search({ query: "", attested_only: true, limit: 100 });
+    const searchEnv = core.search({ query: "", language: "gem-pro", attested_only: true, limit: 100 });
     expect(searchEnv.ok).toBe(true);
     if (!searchEnv.ok) return;
     expect(searchEnv.result.truncated).toBe(false);
     const pool = filterWordOfTheDayPool(searchEnv.result.hits);
     expect(pool.length).toBeGreaterThan(0);
 
-    for (const item of pool) {
-      const env = core.entry({ id_or_lemma: item.entry_id });
+    const checkEntryIds = [
+      ...pool.map((item) => item.entry_id),
+      ...NON_WORD_OF_THE_DAY.map((item) => item.entryId),
+    ];
+    for (const entryId of checkEntryIds) {
+      const env = core.entry({ id_or_lemma: entryId });
       expect(env.ok).toBe(true);
       if (!env.ok || !("found" in env.result)) continue;
       const descs = pickLivingDescendants(env.result.found.etymology.descendants, 5);
       for (const d of descs) {
         expect(
           isLivingGermanicLang(d.lang),
-          `${item.entry_id} returned non-living code "${d.lang}"`,
+          `${entryId} returned non-living code "${d.lang}"`,
         ).toBe(true);
         expect(
           DEAD_OR_HISTORICAL_CODES.has(d.lang),
-          `${item.entry_id} returned dead/historical code "${d.lang}"`,
+          `${entryId} returned dead/historical code "${d.lang}"`,
         ).toBe(false);
       }
-      if (item.entry_id === "gem-pro/talgijana-1") {
+      if (entryId === "gem-pro/talgijana-1") {
         expect(descs.map((d) => d.lang)).toEqual(["sv", "nb", "nn", "is"]);
       }
     }
@@ -183,7 +270,7 @@ test("Word of the day for talgijaną excludes Proto-Norse from Living descendant
 
   let targetDate: Date;
   try {
-    const searchEnv = core.search({ query: "", attested_only: true, limit: 100 });
+    const searchEnv = core.search({ query: "", language: "gem-pro", attested_only: true, limit: 100 });
     expect(searchEnv.ok).toBe(true);
     if (!searchEnv.ok) return;
     expect(searchEnv.result.truncated).toBe(false);
