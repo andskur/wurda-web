@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { selectHeaderLanguage } from "./helpers/header";
+import { selectHeaderAge, selectHeaderLanguage } from "./helpers/header";
 
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 
@@ -143,23 +143,25 @@ test("a medieval inscription opens from its address with its medieval runes", as
   await expect(page.getByRole("region", { name: "Linked words" })).toContainText("steinn");
 });
 
-test("the inscriptions of Old Norse can be browsed by period", async ({ page }) => {
+test("the inscriptions of Old Norse can be browsed by age", async ({ page }) => {
   await page.goto("/");
   await selectHeaderLanguage(page, "Old Norse");
   await page.goto("/inscriptions");
-  await page.getByRole("button", { name: "Gotland (Middle Ages)" }).click({ timeout: 20_000 });
+  await selectHeaderAge(page, "Middle Ages");
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 302 of 6593 inscriptions",
+      "Showing 2764 of 2764 inscriptions",
+      { timeout: 30_000 },
     );
     await expect(page.locator(".inscriptions-row")).toHaveCount(50);
   } else {
     await expect(page.locator(".inscriptions-row")).toHaveCount(6);
   }
-  await page.getByRole("button", { name: "Viking Age", exact: true }).click();
+  await selectHeaderAge(page, "Viking Age");
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 3400 of 6593 inscriptions",
+      "Showing 3400 of 3400 inscriptions",
+      { timeout: 30_000 },
     );
     await expect(page.locator(".inscriptions-row")).toHaveCount(50);
   } else {

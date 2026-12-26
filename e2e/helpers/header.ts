@@ -17,6 +17,43 @@ export async function expectHeaderLanguage(page: Page, languageName: "Proto-Germ
   await expect(languageDropdownTrigger(page)).toContainText(languageName);
 }
 
+export function ageDropdownTrigger(page: Page) {
+  return page.locator("#header-age-dropdown");
+}
+
+export function regionDropdownTrigger(page: Page) {
+  return page.locator("#header-region-dropdown");
+}
+
+export async function selectHeaderAge(
+  page: Page,
+  ageName: "All ages" | "Early runes" | "Viking Age" | "Middle Ages",
+) {
+  const trigger = ageDropdownTrigger(page);
+  await trigger.click();
+  const listbox = page.getByRole("listbox", { name: "Age" });
+  await expect(listbox).toBeVisible();
+  await listbox.getByRole("option", { name: new RegExp(`^${ageName}`, "i") }).click();
+  await expect(trigger).toContainText(ageName);
+}
+
+export async function selectHeaderRegion(page: Page, regionName: string) {
+  const trigger = regionDropdownTrigger(page);
+  await trigger.click();
+  const listbox = page.getByRole("listbox", { name: "Region" });
+  await expect(listbox).toBeVisible();
+  await listbox.getByRole("option", { name: new RegExp(`^${regionName}`, "i") }).click();
+  await expect(trigger).toContainText(regionName);
+}
+
+export async function expectHeaderAge(page: Page, ageName: string) {
+  await expect(ageDropdownTrigger(page)).toContainText(ageName);
+}
+
+export async function expectHeaderRegion(page: Page, regionName: string) {
+  await expect(regionDropdownTrigger(page)).toContainText(regionName);
+}
+
 export async function openHeaderPage(
   page: Page,
   area: "Dictionary" | "Inscriptions" | "Runes" | "Saved" | "About",

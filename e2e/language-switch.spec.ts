@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { NON_WORD_OF_THE_DAY } from "../src/lib/featured";
-import { selectHeaderLanguage } from "./helpers/header";
+import { selectHeaderAge, selectHeaderLanguage } from "./helpers/header";
 
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 
@@ -134,9 +134,11 @@ test("Entry lists all Proto-Germanic words after switching to Old Norse and back
 
   await selectHeaderLanguage(page, "Old Norse");
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Inscriptions", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Gotland (Middle Ages)" })).toBeVisible({
-    timeout: 30_000,
-  });
+  await selectHeaderAge(page, "Middle Ages");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+    FULL_PACK ? "Showing 2764 of 2764 inscriptions" : "Middle Ages",
+    { timeout: 30_000 },
+  );
 
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Dictionary", exact: true }).click();
   await page.getByRole("navigation", { name: "Dictionary pages" }).getByRole("link", { name: "All words", exact: true }).click();
@@ -166,9 +168,11 @@ test("Entry lists all Proto-Germanic words after reloading with Old Norse stored
   });
 
   await page.goto("/inscriptions");
-  await expect(page.getByRole("button", { name: "Gotland (Middle Ages)" })).toBeVisible({
-    timeout: 30_000,
-  });
+  await selectHeaderAge(page, "Middle Ages");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+    FULL_PACK ? "Showing 2764 of 2764 inscriptions" : "Middle Ages",
+    { timeout: 30_000 },
+  );
 
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Dictionary", exact: true }).click();
   await selectHeaderLanguage(page, "Proto-Germanic");

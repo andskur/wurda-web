@@ -121,7 +121,11 @@ test("failed Old Norse download reverts to Proto-Germanic and offers Try again",
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
 
-  await selectHeaderLanguage(page, "Old Norse");
+  // Pick Old Norse while the download is blocked; fast local abort may revert before polling.
+  await page.locator("#header-language-dropdown").click();
+  const listbox = page.getByRole("listbox", { name: "Language" });
+  await expect(listbox).toBeVisible();
+  await listbox.getByRole("option", { name: /^Old Norse/i }).click();
   const alert = page.getByRole("alert");
   await expect(alert).toBeVisible({ timeout: 15_000 });
   await expect(alert).toContainText("Proto-Germanic continues to work normally.");

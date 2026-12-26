@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { expectHeaderAge, selectHeaderRegion } from "./helpers/header";
+
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 
 async function waitForPackReady(page: import("@playwright/test").Page) {
@@ -58,24 +60,26 @@ test("partial inscriptions pack failure keeps surviving pack working and names m
 test.describe("continental corpus (full pack)", () => {
   test.skip(!FULL_PACK, "requires WURDA_FULL_PACK=1 with both inscriptions packs");
 
-  test("filters by corpus and strictly separates attribution", async ({ page }) => {
+  test("filters by region and strictly separates attribution", async ({ page }) => {
     await page.goto("/inscriptions");
     await waitForPackReady(page);
 
     const list = page.getByLabel("Inscriptions list");
     const count = page.locator(".inscriptions-count[role='status']");
 
+    await expectHeaderAge(page, "Early runes");
     await expect(count).toContainText("Showing 429 of 429 inscriptions");
     await expect(list).toContainText("Scandinavian Runic-text Database");
     await expect(list).toContainText("RunesDB.de");
 
-    await page.getByRole("button", { name: "Scandinavia (Proto-Norse)", exact: true }).click();
-    await expect(count).toContainText("Showing 278 of 429 inscriptions");
+    await selectHeaderRegion(page, "Sweden");
+    await expect(count).toContainText("Showing 75 of 75 inscriptions");
     await expect(list).toContainText("Scandinavian Runic-text Database");
     await expect(list).not.toContainText("RunesDB.de");
 
-    await page.getByRole("button", { name: "Germany and neighbours", exact: true }).click();
-    await expect(count).toContainText("Showing 151 of 429 inscriptions");
+    await selectHeaderRegion(page, "Germany and neighbours");
+    await expect(count).toContainText("Showing 155 of 155 inscriptions");
+    await page.getByLabel("Filter", { exact: true }).fill("SG-");
     await expect(list).toContainText("RunesDB.de");
     await expect(list).not.toContainText("Scandinavian Runic-text Database");
     await expect(list).not.toContainText("Uppsala");

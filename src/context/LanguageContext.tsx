@@ -398,14 +398,22 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const retryFailedLanguage = useCallback(async (): Promise<boolean> => {
     const target = failedLanguageChoice ?? "non";
     if (target === "non") {
+      const shouldSwitchToNon =
+        failedLanguageChoice === "non" && !isInscriptionsRoute(window.location.pathname);
       setFailedLanguageChoice(null);
       setNonErrorDismissed(false);
       previousLanguageRef.current = languageChoiceRef.current;
       setPreviousLanguage(languageChoiceRef.current);
+      if (!shouldSwitchToNon && isInscriptionsRoute(window.location.pathname)) {
+        inscriptionsLoadOnlyRef.current = true;
+      }
       const ok = await ensureLanguage("non", { forceReload: true });
+      inscriptionsLoadOnlyRef.current = false;
       if (ok) {
-        persistChoice("non");
-      } else {
+        if (shouldSwitchToNon) {
+          persistChoice("non");
+        }
+      } else if (shouldSwitchToNon) {
         setFailedLanguageChoice("non");
       }
       return ok;
