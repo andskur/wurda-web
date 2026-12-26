@@ -251,7 +251,11 @@ export function WordBrowseView({
 
   const syncCachedData =
     status === "ready" && meta && !needsOldNorse && indexAttempt === 0
-      ? getCachedWordIndex(meta.info, { file: indexFile, language: indexLang })
+      ? getCachedWordIndex(meta.info, {
+          file: indexFile,
+          language: indexLang,
+          packMeta: meta.packMeta,
+        })
       : null;
 
   const [loadedIndex, setLoadedIndex] = useState<{
@@ -317,6 +321,7 @@ export function WordBrowseView({
     void loadWordIndex(meta.info, fetch, {
       file: indexFile,
       language: indexLang,
+      packMeta: meta.packMeta,
       forceReload: indexAttempt > 0,
       onProgress: (progress) => {
         if (!active) return;
