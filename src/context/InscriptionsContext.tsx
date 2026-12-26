@@ -86,6 +86,12 @@ function isAnyInscriptionsRoute(pathname: string): boolean {
   return clean === "/inscriptions" || clean.startsWith("/inscription/");
 }
 
+function isStillOnAgeUrl(expectedAge: AgeId): boolean {
+  if (!isInscriptionsListRoute(window.location.pathname)) return false;
+  const currentAge = parseAgeParam(new URLSearchParams(window.location.search).get("age"));
+  return currentAge === expectedAge;
+}
+
 export function InscriptionsProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -120,7 +126,7 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
   const urlRegion = onListRoute ? parseRegionParam(params.get("region")) : null;
 
   const age: AgeId = onListRoute ? (urlAge ?? defaultAge) : (rememberedAge ?? defaultAge);
-  const region: RegionId = onListRoute ? (urlRegion ?? "all") : rememberedRegion;
+  const rawRegion: RegionId = onListRoute ? (urlRegion ?? "all") : rememberedRegion;
 
   const [lastSyncedSearch, setLastSyncedSearch] = useState<string>("");
   const currentKey = onListRoute ? `${location.pathname}${location.search}` : "";
@@ -158,9 +164,11 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
     };
   }, [onAnyInscriptionsRoute, status, client, hasPack, loadedPackCount, inscriptionsRevision]);
 
+  const loadSeqRef = useRef(0);
+  const autoLoadAttemptedKeyRef = useRef<string>("");
+
   // If the user navigates directly to an optional age URL before Old Norse is loaded,
   // start downloading Old Norse and its inscription packs without changing the app language.
-  const autoLoadAttemptedKeyRef = useRef<string>("");
   useEffect(() => {
     if (!onListRoute || status !== "ready" || !hasPack) return;
     if (!optionalInscriptionsAvailable || optionalInscriptionsLoaded) {
@@ -168,18 +176,26 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (!urlAge || !ageRequiresOptionalPack(urlAge)) return;
-    if (oldNorseState.status !== "idle") return;
+    if (oldNorseState.status !== "idle" && oldNorseState.status !== "error") return;
 
-    const attemptKey = `${urlAge}|${urlRegion ?? "all"}`;
+    const attemptKey = `${location.key}|${urlAge}|${urlRegion ?? "all"}`;
     if (autoLoadAttemptedKeyRef.current === attemptKey) return;
     autoLoadAttemptedKeyRef.current = attemptKey;
 
-    void loadOldNorse().then((ok) => {
-      if (!ok) {
+    const seq = ++loadSeqRef.current;
+    const expectedAge = urlAge;
+    const forceReload = oldNorseState.status === "error";
+
+    void loadOldNorse(forceReload).then((ok) => {
+      if (ok || loadSeqRef.current !== seq) return;
+      if (isStillOnAgeUrl(expectedAge)) {
+        setRememberedAge("early");
+        setRememberedRegion("all");
         navigate("/inscriptions", { replace: true });
       }
     });
   }, [
+    location.key,
     onListRoute,
     status,
     hasPack,
@@ -222,6 +238,19 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
     deferredInscriptionsLoading,
   ]);
 
+  const waitingOptionalForAge =
+    optionalInscriptionsAvailable && !optionalInscriptionsLoaded && ageRequiresOptionalPack(age);
+  const waitingDeferredForAge =
+    deferredInscriptionsLoading && (age === "medieval" || age === "all");
+  const region: RegionId =
+    data &&
+    !waitingOptionalForAge &&
+    !waitingDeferredForAge &&
+    rawRegion !== "all" &&
+    regionCounts[rawRegion] === 0
+      ? "all"
+      : rawRegion;
+
   const selectAge = useCallback(
     (nextAge: AgeId) => {
       const needsOptional =
@@ -231,11 +260,13 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
 
       if (needsOptional) {
         const nextRegion: RegionId = "all";
+        const seq = ++loadSeqRef.current;
         setRememberedAge(nextAge);
         setRememberedRegion(nextRegion);
         navigate(buildInscriptionsUrl(nextAge, nextRegion));
         void loadOldNorse(oldNorseState.status === "error").then((ok) => {
-          if (!ok) {
+          if (ok || loadSeqRef.current !== seq) return;
+          if (isStillOnAgeUrl(nextAge)) {
             setRememberedAge("early");
             setRememberedRegion("all");
             navigate("/inscriptions", { replace: true });

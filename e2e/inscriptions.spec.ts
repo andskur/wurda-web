@@ -460,3 +460,74 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
     await page.keyboard.press("Escape");
   }
 });
+
+test("zero-count region URL normalizes to All regions", async ({ page }) => {
+  await page.goto("/inscriptions?age=early&region=north-atlantic");
+  await waitForPackReady(page);
+  await expectHeaderAge(page, "Early runes");
+  await expectHeaderRegion(page, "All regions");
+  await expect(page.getByLabel("Inscriptions list").locator("tbody tr").first()).toBeVisible();
+});
+
+test("failed optional download after navigating away does not hijack Dictionary word page", async ({
+  page,
+}) => {
+  let releaseAbort: (() => void) | null = null;
+  const held = new Promise<void>((resolve) => {
+    releaseAbort = resolve;
+  });
+  await page.route(/\/packs\/.*non.*\.wpk$/, async (route) => {
+    await held;
+    await route.abort("failed");
+  });
+
+  await page.goto("/inscriptions");
+  await waitForPackReady(page);
+
+  await ageDropdownTrigger(page).click();
+  await page.getByRole("listbox", { name: "Age" }).getByRole("option", { name: /^Viking Age/i }).click();
+  await expect(page).toHaveURL(/\/inscriptions\?age=viking/);
+
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Dictionary", exact: true }).click();
+  await page.getByRole("navigation", { name: "Dictionary pages" }).getByRole("link", { name: "All words", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("All ", { timeout: 15_000 });
+  await page.getByLabel("Entry ID or lemma").fill("gem-pro/harjaz-1");
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("harjaz", { timeout: 15_000 });
+
+  // Release the held abort and confirm the word page is not replaced by /inscriptions.
+  releaseAbort!();
+  await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/entry\/gem-pro%2Fharjaz-1/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("harjaz");
+});
+
+test("picking Old Norse during an in-flight inscriptions load reverts cleanly on failure", async ({
+  page,
+}) => {
+  let releaseAbort: (() => void) | null = null;
+  const held = new Promise<void>((resolve) => {
+    releaseAbort = resolve;
+  });
+  await page.route(/\/packs\/.*non.*\.wpk$/, async (route) => {
+    await held;
+    await route.abort("failed");
+  });
+
+  await page.goto("/inscriptions");
+  await waitForPackReady(page);
+
+  await ageDropdownTrigger(page).click();
+  await page.getByRole("listbox", { name: "Age" }).getByRole("option", { name: /^Viking Age/i }).click();
+
+  // Switch to Dictionary and pick Old Norse while the same load is still in flight.
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Dictionary", exact: true }).click();
+  await page.locator("#header-language-dropdown").click();
+  await page.getByRole("listbox", { name: "Language" }).getByRole("option", { name: /^Old Norse/i }).click();
+
+  releaseAbort!();
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("#header-language-dropdown")).toContainText("Proto-Germanic");
+  await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
+});

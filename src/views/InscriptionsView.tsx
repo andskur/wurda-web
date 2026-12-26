@@ -82,13 +82,16 @@ export function InscriptionsView() {
     return Array.from(types).sort((a, b) => NATURAL_COLLATOR.compare(a, b));
   }, [ageAndRegionScoped]);
 
+  const effectiveObjectType =
+    objectType && objectTypes.includes(objectType) ? objectType : "";
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = ageAndRegionScoped.filter((ins) => {
       if (onlyAttesting && ins.attests_count === 0) return false;
       if (
-        objectType &&
-        (!ins.object_type_en || objectTypeGroup(ins.object_type_en) !== objectType)
+        effectiveObjectType &&
+        (!ins.object_type_en || objectTypeGroup(ins.object_type_en) !== effectiveObjectType)
       ) {
         return false;
       }
@@ -118,7 +121,7 @@ export function InscriptionsView() {
       sorted.sort((a, b) => NATURAL_COLLATOR.compare(a.signum, b.signum));
     }
     return sorted;
-  }, [ageAndRegionScoped, query, objectType, sort, onlyAttesting]);
+  }, [ageAndRegionScoped, query, effectiveObjectType, sort, onlyAttesting]);
 
   const visibleSources = useMemo(() => {
     if (!data) return [];
@@ -207,7 +210,7 @@ export function InscriptionsView() {
             <span className="inscriptions-field-label">Object type</span>
             <select
               className="inscriptions-select"
-              value={objectType}
+              value={effectiveObjectType}
               onChange={(e) => {
                 setObjectType(e.target.value);
                 setPage(0);
