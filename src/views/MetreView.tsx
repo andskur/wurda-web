@@ -246,6 +246,19 @@ export function MetreView() {
   const [loading, setLoading] = useState(false);
 
   const lastAutoKeyRef = useRef<string>("");
+  const mountedRef = useRef(true);
+  const languageRef = useRef(language);
+
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const applyResult = useCallback((next: MetreResult | null) => {
     setResult(next);
@@ -354,16 +367,12 @@ export function MetreView() {
       lastAutoKeyRef.current = key;
       const reqId = ++requestSeqRef.current;
 
-      let active = true;
       const c = client;
       const runIns = async () => {
         setActiveExample(null);
         setDraftWords(null);
         setDraftName("");
         setText("");
-        if (language !== "gem-pro") {
-          setLanguageChoice("gem-pro");
-        }
         setMetre("");
         setLoading(true);
         setError(null);
@@ -378,7 +387,7 @@ export function MetreView() {
               }),
             ),
           ]);
-          if (!active || reqId !== requestSeqRef.current) return;
+          if (!mountedRef.current || reqId !== requestSeqRef.current) return;
           setInsDetail(insEnv && insEnv.ok ? insEnv.result : null);
           if (metreEnv.ok) {
             applyResult(metreEnv.result);
@@ -393,25 +402,20 @@ export function MetreView() {
             });
           }
         } catch (err: unknown) {
-          if (!active || reqId !== requestSeqRef.current) return;
+          if (!mountedRef.current || reqId !== requestSeqRef.current) return;
           applyResult(null);
           setError({
             code: "worker_error",
             message: err instanceof Error ? err.message : String(err),
           });
         } finally {
-          if (active && reqId === requestSeqRef.current) {
+          if (mountedRef.current && reqId === requestSeqRef.current) {
             setLoading(false);
           }
         }
       };
       void runIns();
-      return () => {
-        active = false;
-        if (lastAutoKeyRef.current === key) {
-          lastAutoKeyRef.current = "";
-        }
-      };
+      return;
     }
 
     if (sourceParam === "draft") {
@@ -426,13 +430,12 @@ export function MetreView() {
       const incomingName = locState?.draftName ?? activeDraft.name;
       const incomingLang =
         locState?.draftLanguage ??
-        (activeDraft.pairing?.startsWith("non.") ? "non" : language);
+        (activeDraft.pairing?.startsWith("non.") ? "non" : "gem-pro");
       const key = `draft:${incomingLang}:${incomingText}:${incomingWords.map((w) => `${w.entry_id ?? ""}:${w.form}:${w.line_break_after ? 1 : 0}`).join(",")}`;
       if (lastAutoKeyRef.current === key) return;
       lastAutoKeyRef.current = key;
       const reqId = ++requestSeqRef.current;
 
-      let active = true;
       const c = client;
       const runDraft = async () => {
         setActiveExample(null);
@@ -442,7 +445,7 @@ export function MetreView() {
         setText(incomingText);
         if (
           (incomingLang === "gem-pro" || incomingLang === "non") &&
-          incomingLang !== language
+          incomingLang !== languageRef.current
         ) {
           setLanguageChoice(incomingLang);
         }
@@ -457,7 +460,7 @@ export function MetreView() {
               words: incomingWords,
             }),
           );
-          if (!active || reqId !== requestSeqRef.current) return;
+          if (!mountedRef.current || reqId !== requestSeqRef.current) return;
           if (env.ok) {
             applyResult(env.result);
             setError(null);
@@ -471,29 +474,24 @@ export function MetreView() {
             });
           }
         } catch (err: unknown) {
-          if (!active || reqId !== requestSeqRef.current) return;
+          if (!mountedRef.current || reqId !== requestSeqRef.current) return;
           applyResult(null);
           setError({
             code: "worker_error",
             message: err instanceof Error ? err.message : String(err),
           });
         } finally {
-          if (active && reqId === requestSeqRef.current) {
+          if (mountedRef.current && reqId === requestSeqRef.current) {
             setLoading(false);
           }
         }
       };
       void runDraft();
-      return () => {
-        active = false;
-        if (lastAutoKeyRef.current === key) {
-          lastAutoKeyRef.current = "";
-        }
-      };
+      return;
     }
 
     lastAutoKeyRef.current = "";
-  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, language, applyResult, setLanguageChoice]);
+  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, applyResult, setLanguageChoice]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();

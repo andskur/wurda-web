@@ -1,3 +1,5 @@
+import { languageForEntryId, languageForPairing, languageForPath, type LanguageCode } from "./pairings";
+
 // Central definition of the web app's navigation areas and pages.
 
 export type AreaId = "dictionary" | "inscriptions" | "runes" | "saved" | "about";
@@ -108,4 +110,62 @@ export function classifyRoute(pathname: string): RouteClassification {
   }
 
   return { area: null, activePage: null };
+}
+
+/**
+ * Returns the remembered URL for an area adjusted so clicking an area pill
+ * never switches the active header language back.
+ */
+export function resolveAreaHref(
+  areaId: AreaId,
+  rememberedPath: string | undefined,
+  activeLanguage: LanguageCode,
+): string {
+  const def = AREAS[areaId];
+  if (!rememberedPath) return def.defaultPath;
+
+  const qIdx = rememberedPath.indexOf("?");
+  const pathname = qIdx >= 0 ? rememberedPath.slice(0, qIdx) : rememberedPath;
+  const search = qIdx >= 0 ? rememberedPath.slice(qIdx + 1) : "";
+
+  if (areaId === "inscriptions" || areaId === "about" || areaId === "saved") {
+    return rememberedPath;
+  }
+
+  // Word pages carry their language in the path; fall back to All words if it differs.
+  if (areaId === "dictionary") {
+    const pathLang = languageForPath(pathname);
+    if (pathLang && pathLang !== activeLanguage) {
+      return "/entry";
+    }
+  }
+
+  if (!search) return pathname;
+
+  const params = new URLSearchParams(search);
+  let changed = false;
+
+  if (params.has("lang")) {
+    params.delete("lang");
+    changed = true;
+  }
+
+  if (areaId === "runes") {
+    const pairing = params.get("pairing");
+    const pairLang = languageForPairing(pairing);
+    if (pairLang && pairLang !== activeLanguage) {
+      params.delete("pairing");
+      changed = true;
+    }
+    const write = params.get("write");
+    const writeLang = languageForEntryId(write);
+    if (writeLang && writeLang !== activeLanguage) {
+      params.delete("write");
+      changed = true;
+    }
+  }
+
+  if (!changed) return rememberedPath;
+  const qs = params.toString();
+  return qs ? `${pathname}?${qs}` : pathname;
 }

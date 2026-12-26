@@ -11,6 +11,7 @@ import {
   PRIMARY_AREAS,
   UTILITY_AREAS,
   classifyRoute,
+  resolveAreaHref,
   type AreaId,
 } from "../lib/navigation";
 import { formatBytesMb, type LanguageCode } from "../lib/pairings";
@@ -147,7 +148,7 @@ export function Layout({ children }: { children: ReactNode }) {
   }, [activeAreaDef, routeInfo.activePage]);
 
   function areaHref(areaId: AreaId): string {
-    return lastPathByArea[areaId] ?? AREAS[areaId].defaultPath;
+    return resolveAreaHref(areaId, lastPathByArea[areaId], languageChoice);
   }
 
   const primaryPack = meta?.info.packs[0] ?? null;

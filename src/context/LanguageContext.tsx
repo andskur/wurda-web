@@ -54,6 +54,7 @@ export interface LanguageContextValue {
   oldNorsePack: OldNorsePackSummary;
   loadOldNorse: (forceReload?: boolean) => Promise<boolean>;
   failedLanguageChoice: LanguageCode | null;
+  nonErrorDismissed: boolean;
   retryFailedLanguage: () => Promise<boolean>;
   dismissFailedLanguage: () => void;
 }
@@ -85,6 +86,7 @@ const LanguageContext = createContext<LanguageContextValue>({
   oldNorsePack: { available: false, sizeBytes: null, entryCount: null, loaded: false },
   loadOldNorse: async () => false,
   failedLanguageChoice: null,
+  nonErrorDismissed: false,
   retryFailedLanguage: async () => false,
   dismissFailedLanguage: () => {},
 });
@@ -166,6 +168,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   });
 
   const [failedLanguageChoice, setFailedLanguageChoice] = useState<LanguageCode | null>(null);
+  const [nonErrorDismissed, setNonErrorDismissed] = useState(false);
   const [previousLanguage, setPreviousLanguage] = useState<LanguageChoice | null>(null);
   const syncKey = `${location.key}|${location.pathname}|${location.search}|${navType}`;
   const [lastSyncKey, setLastSyncKey] = useState<string>(syncKey);
@@ -256,9 +259,32 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     writeStoredData({ ...latest, youngerFutharkVariant: variant });
   }, []);
 
+  const revertFailedNonLoad = useCallback(() => {
+    if (inscriptionsLoadOnlyRef.current) {
+      inscriptionsLoadOnlyRef.current = false;
+      return;
+    }
+    if (languageChoiceRef.current !== "non") return;
+    const clean = window.location.pathname.replace(/\/+$/, "") || "/";
+    const isOnNonWord =
+      clean.startsWith("/entry/") &&
+      languageForEntryId(decodeURIComponent(clean.slice("/entry/".length))) === "non";
+    if (isOnNonWord) return;
+    const fallback =
+      previousLanguageRef.current && previousLanguageRef.current !== "non"
+        ? previousLanguageRef.current
+        : "gem-pro";
+    previousLanguageRef.current = null;
+    setPreviousLanguage(null);
+    setNonErrorDismissed(false);
+    setFailedLanguageChoice("non");
+    persistChoice(fallback);
+  }, [persistChoice]);
+
   const loadOldNorse = useCallback(
     (forceReload = false) => {
       if (status !== "ready") return Promise.resolve(false);
+      setNonErrorDismissed(false);
       if (isInscriptionsRoute(window.location.pathname) && languageChoiceRef.current !== "non") {
         inscriptionsLoadOnlyRef.current = true;
       }
@@ -266,11 +292,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         if (ok) {
           inscriptionsLoadOnlyRef.current = false;
           setFailedLanguageChoice(null);
+          setNonErrorDismissed(false);
+        } else {
+          revertFailedNonLoad();
         }
         return ok;
       });
     },
-    [status, ensureLanguage],
+    [status, ensureLanguage, revertFailedNonLoad],
   );
 
   const setLanguageChoice = useCallback(
@@ -281,6 +310,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         previousLanguageRef.current = current;
       }
       setFailedLanguageChoice(null);
+      setNonErrorDismissed(false);
       persistChoice(choice);
     },
     [persistChoice],
@@ -294,7 +324,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         previousLanguageRef.current = current;
       }
       setFailedLanguageChoice(null);
+      setNonErrorDismissed(false);
       persistChoice(choice);
+
+      // If the user explicitly picks Old Norse again after a previous failure, retry immediately.
+      if (choice === "non" && !nonLoaded && status === "ready" && oldNorseState.status === "error") {
+        void loadOldNorse(true);
+      }
 
       const cleanPath = location.pathname.replace(/\/+$/, "") || "/";
 
@@ -326,7 +362,17 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [location.pathname, location.search, location.state, navigate, persistChoice],
+    [
+      location.pathname,
+      location.search,
+      location.state,
+      navigate,
+      persistChoice,
+      nonLoaded,
+      status,
+      oldNorseState.status,
+      loadOldNorse,
+    ],
   );
 
   // Automatically load the Old Norse pack when the user's persisted or selected
@@ -342,33 +388,18 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       if (ok) {
         inscriptionsLoadOnlyRef.current = false;
         setFailedLanguageChoice(null);
+        setNonErrorDismissed(false);
         return;
       }
-      if (inscriptionsLoadOnlyRef.current) {
-        inscriptionsLoadOnlyRef.current = false;
-        return;
-      }
-      if (languageChoiceRef.current !== "non") return;
-      const clean = window.location.pathname.replace(/\/+$/, "") || "/";
-      const isOnNonWord =
-        clean.startsWith("/entry/") &&
-        languageForEntryId(decodeURIComponent(clean.slice("/entry/".length))) === "non";
-      if (isOnNonWord) return;
-      const fallback =
-        previousLanguageRef.current && previousLanguageRef.current !== "non"
-          ? previousLanguageRef.current
-          : "gem-pro";
-      previousLanguageRef.current = null;
-      setPreviousLanguage(null);
-      setFailedLanguageChoice("non");
-      persistChoice(fallback);
+      revertFailedNonLoad();
     });
-  }, [status, languageChoice, nonLoaded, nonMeta, oldNorseState.status, ensureLanguage, persistChoice]);
+  }, [status, languageChoice, nonLoaded, nonMeta, oldNorseState.status, ensureLanguage, revertFailedNonLoad]);
 
   const retryFailedLanguage = useCallback(async (): Promise<boolean> => {
     const target = failedLanguageChoice ?? "non";
     if (target === "non") {
       setFailedLanguageChoice(null);
+      setNonErrorDismissed(false);
       previousLanguageRef.current = languageChoiceRef.current;
       setPreviousLanguage(languageChoiceRef.current);
       const ok = await ensureLanguage("non", { forceReload: true });
@@ -384,6 +415,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const dismissFailedLanguage = useCallback(() => {
     setFailedLanguageChoice(null);
+    setNonErrorDismissed(true);
   }, []);
 
   const oldNorsePack: OldNorsePackSummary = useMemo(
@@ -456,6 +488,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       oldNorsePack,
       loadOldNorse,
       failedLanguageChoice,
+      nonErrorDismissed,
       retryFailedLanguage,
       dismissFailedLanguage,
     }),
@@ -470,6 +503,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       oldNorsePack,
       loadOldNorse,
       failedLanguageChoice,
+      nonErrorDismissed,
       retryFailedLanguage,
       dismissFailedLanguage,
     ],

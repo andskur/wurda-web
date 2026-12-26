@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { AREAS, PRIMARY_AREAS, UTILITY_AREAS, classifyRoute, normalizeRoutePath } from "../navigation";
+import {
+  AREAS,
+  PRIMARY_AREAS,
+  UTILITY_AREAS,
+  classifyRoute,
+  normalizeRoutePath,
+  resolveAreaHref,
+} from "../navigation";
 
 describe("navigation", () => {
   it("normalizes trailing slashes except root", () => {
@@ -51,5 +58,22 @@ describe("navigation", () => {
     expect(AREAS.inscriptions.hasLanguageDropdown).toBe(false);
     expect(AREAS.saved.hasLanguageDropdown).toBe(false);
     expect(AREAS.about.hasLanguageDropdown).toBe(false);
+  });
+
+  it("strips conflicting language and pairing parameters when resolving remembered area links", () => {
+    expect(resolveAreaHref("dictionary", undefined, "gem-pro")).toBe("/");
+    expect(resolveAreaHref("dictionary", "/?q=hestr&lang=non", "gem-pro")).toBe("/?q=hestr");
+    expect(resolveAreaHref("dictionary", "/?q=hestr&lang=non", "non")).toBe("/?q=hestr");
+    expect(resolveAreaHref("dictionary", "/entry/non%2Fulfr-1", "gem-pro")).toBe("/entry");
+    expect(resolveAreaHref("dictionary", "/entry/non%2Fulfr-1", "non")).toBe("/entry/non%2Fulfr-1");
+    expect(
+      resolveAreaHref("runes", "/runes?write=non%2Fkonungr-1&pairing=non.younger-futhark.staveless", "gem-pro"),
+    ).toBe("/runes");
+    expect(
+      resolveAreaHref("runes", "/runes?write=non%2Fkonungr-1&pairing=non.younger-futhark.staveless", "non"),
+    ).toBe("/runes?write=non%2Fkonungr-1&pairing=non.younger-futhark.staveless");
+    expect(resolveAreaHref("inscriptions", "/inscriptions?age=viking", "gem-pro")).toBe(
+      "/inscriptions?age=viking",
+    );
   });
 });

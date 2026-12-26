@@ -171,13 +171,23 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
   }, [needsOldNorse, status, oldNorsePack.available, loadOldNorse]);
 
   const prevWritePairingRef = useRef(activePairing);
+  const initialWriteHandledKeyRef = useRef<string | null>(null);
 
   // Re-run a typed write query automatically when the header language or variant changes.
+  // Update prevWritePairingRef only once ready so a load-pending Old Norse switch runs after arrival.
   useEffect(() => {
     if (prevWritePairingRef.current === activePairing) return;
-    prevWritePairingRef.current = activePairing;
-    if (section !== "write" || !writeInput.trim() || status !== "ready" || !client) return;
+    if (section !== "write") {
+      prevWritePairingRef.current = activePairing;
+      return;
+    }
+    if (!writeInput.trim()) {
+      prevWritePairingRef.current = activePairing;
+      return;
+    }
+    if (status !== "ready" || !client) return;
     if (activeLang === "non" && !oldNorsePack.loaded) return;
+    prevWritePairingRef.current = activePairing;
     let active = true;
     void client
       .write(
@@ -225,12 +235,16 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
     showTrace,
   ]);
 
-  // Run initial ?write=...&pairing=... query on /runes.
+  // Run initial ?write=...&pairing=... query once per arrival on /runes.
   useEffect(() => {
     if (section !== "write" || !initialWrite || status !== "ready" || !client) return;
     if (languageForEntryId(initialWrite) === "non" && !oldNorsePack.loaded) return;
-    let active = true;
     const reqPairing = initialPairing || activePairing;
+    const arrivalKey = `${initialWrite}|${initialPairing}`;
+    if (initialWriteHandledKeyRef.current === arrivalKey) return;
+    initialWriteHandledKeyRef.current = arrivalKey;
+    prevWritePairingRef.current = reqPairing;
+    let active = true;
     void client
       .write(
         buildWriteRequest({
