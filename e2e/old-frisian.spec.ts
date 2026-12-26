@@ -100,8 +100,10 @@ test("an Old Frisian word and its Proto-Germanic ancestor link to each other", a
 test("Runes writes Old Frisian in the Anglo-Saxon futhorc", async ({ page }) => {
   await openReady(page, "/entry/ofs%2Fkening-1");
   await page.getByRole("link", { name: /Open in Runes/ }).click();
+  // The entry page shows the same runes, so wait until the Runes page is open.
+  await expect(page).toHaveURL(/\/runes\?/);
   await expect(page.locator("main")).toContainText("ᚳᛖᚾᛁᛝ", { timeout: 15_000 });
-  await expect(page.locator("main")).toContainText("a convention of Wurda");
+  await expect(page.locator("main")).toContainText("basis: convention");
   await expect(page.getByLabel("Pairing").first()).toHaveValue("ofs.anglo-frisian-futhorc");
 });
 
