@@ -1,38 +1,41 @@
 {
   "format_version": 1,
-  "id": "ir-1",
-  "signum": "IR 1",
-  "rundata_signum": "IR 1",
-  "other_signa": [],
+  "id": "e-4",
+  "signum": "E 4",
+  "rundata_signum": "E 4",
+  "other_signa": [
+    "DR 418",
+    "Br E4"
+  ],
   "object": {
-    "type": "ändskoning till rem",
-    "object_type_sv": "ändskoning till rem",
-    "object_type_en": "strap end fitting",
-    "material_type": "metall",
-    "material_type_sv": "metall",
-    "material_type_en": "metal",
-    "material": "brons",
-    "material_sv": "brons",
-    "material_en": "bronze",
+    "type": "kamfodral",
+    "object_type_sv": "kamfodral",
+    "object_type_en": "comb case",
+    "material_type": "ben/horn",
+    "material_type_sv": "ben/horn",
+    "material_type_en": "bone/horn",
+    "material": "hjorthorn",
+    "material_sv": "hjorthorn",
+    "material_en": "deer antler",
     "find_place": {
-      "place": "Greenmount",
-      "parish": "Co. Louth",
-      "district": null,
+      "place": "Lincoln (I)",
+      "parish": null,
+      "district": "Lincolnshire, England",
       "municipality": null,
-      "country": "IE"
+      "country": "GB"
     },
-    "current_location": "National Museum of Ireland (X2893)",
+    "current_location": "British Museum (67 3-20 12)",
     "lost": false
   },
   "dating": {
-    "text": "V ca 1100",
+    "text": "V",
     "period": "viking",
-    "year_from": 1100,
-    "year_to": 1100,
+    "year_from": null,
+    "year_to": null,
     "basis": null
   },
   "inscription": {
-    "transliteration": "tomnal selshofoþ a soerþ| |þeta",
+    "transliteration": "kamb : koþan : kiari : þorfastr",
     "ornamental": false,
     "sections": [
       {
@@ -42,7 +45,7 @@
         "lines": [
           {
             "index": 0,
-            "text": "tomnal selshofoþ a soerþ| |þeta"
+            "text": "kamb : koþan : kiari : þorfastr"
           }
         ]
       }
@@ -53,21 +56,21 @@
     {
       "kind": "fvn",
       "language_label": "Old West Norse (FVN)",
-      "text": "\"Domnall \"Selshôfuð á sverð þetta.",
+      "text": "Kamb góðan gerði \"Þorfastr.",
       "source": {
         "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
         "file": "FVN",
-        "signum": "IR 1"
+        "signum": "E 4"
       }
     },
     {
       "kind": "english",
       "language_label": "English",
-      "text": "Domnall seal's head owns this sword.",
+      "text": "A good comb Þorfastr made.",
       "source": {
         "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
         "file": "ENGLISH",
-        "signum": "IR 1"
+        "signum": "E 4"
       }
     }
   ],
@@ -75,70 +78,42 @@
     {
       "index": 0,
       "section": "§A",
-      "raw": "tomnal",
+      "raw": "kamb",
       "span": {
         "start": 0,
-        "end": 6
+        "end": 4
       },
-      "normalised": "tomnal",
-      "fvn": "Domnall",
-      "is_name": true,
-      "links": [],
-      "unlinked_reason": "name_unmatched"
-    },
-    {
-      "index": 1,
-      "section": "§A",
-      "raw": "selshofoþ",
-      "span": {
-        "start": 7,
-        "end": 17
-      },
-      "normalised": "selshofoþ",
-      "fvn": "Selshôfuð",
-      "is_name": true,
-      "links": [],
-      "unlinked_reason": "name_unmatched"
-    },
-    {
-      "index": 2,
-      "section": "§A",
-      "raw": "a",
-      "span": {
-        "start": 18,
-        "end": 19
-      },
-      "normalised": "a",
-      "fvn": "á",
+      "normalised": "kamb",
+      "fvn": "Kamb",
       "is_name": false,
       "links": [],
       "unlinked_reason": "no_entry"
     },
     {
-      "index": 3,
+      "index": 1,
       "section": "§A",
-      "raw": "soerþ",
+      "raw": "koþan",
       "span": {
-        "start": 20,
-        "end": 26
+        "start": 7,
+        "end": 13
       },
-      "normalised": "soerþ",
-      "fvn": "sverð",
+      "normalised": "koþan",
+      "fvn": "góðan",
       "is_name": false,
       "links": [
         {
-          "entry": "non/sverd-1",
+          "entry": "non/godr-1",
           "kind": "direct",
           "basis": "fvn_analyse_unique",
           "status": "accepted",
-          "matched_form": "sverð",
+          "matched_form": "góðan",
           "why": "fixture unique match",
           "sources": [
             {
               "kind": "rundata",
               "database": "Rundata 3.1",
               "file": "FVN",
-              "signum": "IR 1"
+              "signum": "E 4"
             }
           ]
         }
@@ -146,18 +121,32 @@
       "unlinked_reason": null
     },
     {
-      "index": 4,
+      "index": 2,
       "section": "§A",
-      "raw": "þeta",
+      "raw": "kiari",
       "span": {
-        "start": 29,
-        "end": 34
+        "start": 16,
+        "end": 21
       },
-      "normalised": "þeta",
-      "fvn": "þetta",
+      "normalised": "kiari",
+      "fvn": "gerði",
       "is_name": false,
       "links": [],
       "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 3,
+      "section": "§A",
+      "raw": "þorfastr",
+      "span": {
+        "start": 24,
+        "end": 33
+      },
+      "normalised": "þorfastr",
+      "fvn": "Þorfastr",
+      "is_name": true,
+      "links": [],
+      "unlinked_reason": "name_unmatched"
     }
   ],
   "source": {

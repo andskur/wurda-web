@@ -37,9 +37,9 @@ test("Old Norse shows Word of the day and Carved in runes with only non/ links a
   page,
 }) => {
   if (!FULL_PACK) {
-    const sverdIndex = NON_WORD_OF_THE_DAY.findIndex((item) => item.entryId === "non/sverd-1");
-    expect(sverdIndex).toBeGreaterThanOrEqual(0);
-    await page.clock.setFixedTime(fixedDateForIndex(sverdIndex, NON_WORD_OF_THE_DAY.length));
+    const godrIndex = NON_WORD_OF_THE_DAY.findIndex((item) => item.entryId === "non/godr-1");
+    expect(godrIndex).toBeGreaterThanOrEqual(0);
+    await page.clock.setFixedTime(fixedDateForIndex(godrIndex, NON_WORD_OF_THE_DAY.length));
   }
 
   await page.goto("/");

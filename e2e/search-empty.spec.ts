@@ -42,6 +42,15 @@ interface NodeWurdaModule {
   };
 }
 
+function countTransliteratedWords(transliteration: string): number {
+  const cleaned = transliteration.replace(/§[A-Za-z0-9]+/g, " ").replace(/[¶|]/g, " ");
+  return cleaned.split(/[\s:·×÷+']+/).filter((part) => /\p{L}/u.test(part)).length;
+}
+
+function countRunicWords(runes: string): number {
+  return runes.split(/\s+/).filter((part) => /[\u{16A0}-\u{16FF}]/u.test(part)).length;
+}
+
 async function waitForPackReady(page: import("@playwright/test").Page) {
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/);
   await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
@@ -130,6 +139,15 @@ test("all featured entry IDs and signums exist in the full packs", () => {
           if (lang === "non") {
             if (!ev.translation) pairIssues.push(`${kind}:${lang}:${item.entryId}@${item.signum} missing translation`);
             if (ev.tokenRunesSpan !== null) pairIssues.push(`${kind}:${lang}:${item.entryId}@${item.signum} unexpected tokenRunesSpan`);
+            if (ev.runes && ev.transliteration) {
+              const translitWords = countTransliteratedWords(ev.transliteration);
+              const runicWords = countRunicWords(ev.runes);
+              if (runicWords !== translitWords) {
+                pairIssues.push(
+                  `${kind}:${lang}:${item.entryId}@${item.signum} runic word count ${runicWords} !== transliterated word count ${translitWords}`,
+                );
+              }
+            }
           }
         }
       }
