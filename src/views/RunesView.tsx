@@ -230,7 +230,7 @@ export function RunesView() {
     if (status !== "ready" || !client || !isElderPalette) return;
     let active = true;
     void client
-      .search(buildSearchRequest({ query: "rune", mode: "gloss", limit: 100 }))
+      .search(buildSearchRequest({ query: "rune", language: "gem-pro", mode: "gloss", limit: 100 }))
       .then(async (env): Promise<Map<string, EntryDetail[]>> => {
         if (!env.ok) return new Map();
         const details = await Promise.all(
