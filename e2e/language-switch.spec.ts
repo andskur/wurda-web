@@ -117,13 +117,15 @@ test("no gem-pro card is visible while Old Norse downloads", async ({ page }) =>
   await expect(page.locator('.search-discover a[href^="/entry/gem-pro%2F"]')).toHaveCount(0);
 });
 
+const PGMC_WORD_INDEX_RE = /\/packs\/word-index-(?:fixture\.json|\d)/i;
+
 test("Entry lists all Proto-Germanic words after switching to Old Norse and back, keeping the cached list", async ({
   page,
 }) => {
   test.setTimeout(120_000);
   const pgmcIndexRequests: string[] = [];
   page.on("request", (req) => {
-    if (/\/packs\/word-index(?!-non).*\.json/i.test(req.url())) {
+    if (PGMC_WORD_INDEX_RE.test(req.url())) {
       pgmcIndexRequests.push(req.url());
     }
   });
@@ -180,4 +182,66 @@ test("Entry lists all Proto-Germanic words after reloading with Old Norse stored
     { timeout: 20_000 },
   );
   await expect(page.locator('.word-row-lemma[href^="/entry/gem-pro%2F"]').first()).toBeVisible();
+});
+
+test("Proto-Germanic and Gothic switch cleanly there and back on Search and Entry", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const pgmcIndexRequests: string[] = [];
+  page.on("request", (req) => {
+    if (PGMC_WORD_INDEX_RE.test(req.url())) {
+      pgmcIndexRequests.push(req.url());
+    }
+  });
+
+  await page.goto("/");
+  const wotd = page.getByRole("region", { name: "Word of the day" });
+  await expect(wotd).toBeVisible({ timeout: 20_000 });
+  const beforeHref = await wotd.locator(".search-wotd-lemma").getAttribute("href");
+  expect(beforeHref).toMatch(/^\/entry\/gem-pro%2F/);
+
+  let releaseGot: () => void = () => {};
+  const holdGot = new Promise<void>((resolve) => {
+    releaseGot = resolve;
+  });
+  await page.route(/\/packs\/.*got.*\.wpk$/, async (route) => {
+    await holdGot;
+    await route.continue();
+  });
+
+  await langBar(page).getByRole("radio", { name: "Gothic" }).click();
+  await expect(page.locator(".status-bar")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".search-discover")).toHaveCount(0);
+  releaseGot();
+
+  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/got%2F"]').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole("region", { name: "Word of the day" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Carved in runes" })).toHaveCount(0);
+
+  await langBar(page).getByRole("radio", { name: /Proto-Germanic|PGmc/i }).click();
+  await expect(wotd).toBeVisible({ timeout: 20_000 });
+  await expect(wotd.locator(".search-wotd-lemma")).toHaveAttribute("href", beforeHref!);
+
+  await page.getByRole("link", { name: "Entry", exact: true }).click();
+  const title = page.locator(".word-browse-title");
+  await expect(title).toHaveText(FULL_PACK ? "All 5,764 words" : /^All \d[\d,]* words$/, {
+    timeout: 20_000,
+  });
+  expect(pgmcIndexRequests.length).toBe(1);
+
+  await langBar(page).getByRole("radio", { name: "Gothic" }).click();
+  await expect(page.locator('.word-row-lemma[href^="/entry/got%2F"]').first()).toBeVisible({
+    timeout: 30_000,
+  });
+
+  await langBar(page).getByRole("radio", { name: /Proto-Germanic|PGmc/i }).click();
+  await expect(page.getByText(/The word list does not match/)).toHaveCount(0);
+  await expect(title).toHaveText(FULL_PACK ? "All 5,764 words" : /^All \d[\d,]* words$/, {
+    timeout: 20_000,
+  });
+  await expect(page.locator('.word-row-lemma[href^="/entry/gem-pro%2F"]').first()).toBeVisible();
+  expect(pgmcIndexRequests.length).toBe(1);
 });

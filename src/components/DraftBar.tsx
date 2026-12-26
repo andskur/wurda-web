@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { useDraft } from "../context/DraftContext";
-import { useLanguage } from "../context/LanguageContext";
+import { useRequiredLanguages } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import {
   countRunesWithoutSeparators,
@@ -13,10 +13,13 @@ import {
 import { resolveDraftItemForWrite } from "../lib/draftResolve";
 import type { ParadigmResult } from "../wasm/pkg/web/types";
 import {
-  isStavelessPairing,
+  languageForEntryId,
   languageLabel,
   pairingDisplayLabel,
   PGMC_PAIRING,
+  scriptClassForPairing,
+  scriptLangForPairing,
+  signNoun,
 } from "../lib/pairings";
 import { normalizeLemmaForDisplay } from "../lib/format";
 import { buildWriteRequest } from "../lib/requests";
@@ -32,18 +35,13 @@ export function DraftBar() {
     updateItemForm,
   } = useDraft();
   const { status, client, meta } = useWurda();
-  const { oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
   const pairing = activeDraft.pairing ?? PGMC_PAIRING;
-  const staveless = isStavelessPairing(pairing);
-  const needsOldNorse =
-    activeDraft.items.some((it) => it.kind === "entry" && it.entryId.startsWith("non/")) &&
-    !oldNorsePack.loaded;
-
-  useEffect(() => {
-    if (!needsOldNorse || status !== "ready" || !oldNorsePack.available) return;
-    if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
-    void loadOldNorse();
-  }, [needsOldNorse, status, oldNorsePack.available, oldNorseState.status, loadOldNorse]);
+  const waitingPack = useRequiredLanguages(
+    activeDraft.items.map((item) =>
+      item.kind === "entry" ? languageForEntryId(item.entryId) : null,
+    ),
+  );
+  const waitingLanguage = waitingPack?.available ? waitingPack.language : null;
 
   const isVisible = pathname !== "/draft" && activeDraft.items.length > 0;
   const cacheKey = useMemo(
@@ -62,7 +60,7 @@ export function DraftBar() {
 
   useEffect(() => {
     if (!isVisible || status !== "ready" || !client) return;
-    if (needsOldNorse && oldNorsePack.available) return;
+    if (waitingLanguage) return;
     let active = true;
     const sepChar = draftSeparatorChar(activeDraft.separator);
 
@@ -112,9 +110,7 @@ export function DraftBar() {
     activeDraft.separator,
     cacheKey,
     updateItemForm,
-    needsOldNorse,
-    oldNorsePack.available,
-    oldNorsePack.loaded,
+    waitingLanguage,
   ]);
 
   const switchBanner = pendingLanguageSwitch ? (
@@ -147,13 +143,16 @@ export function DraftBar() {
         {isVisible && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", width: "100%" }}>
             <div className="draft-bar-content">
-              <span className={staveless ? "draft-bar-runes runes runes-staveless" : "draft-bar-runes runes"}>
+              <span
+                className={`draft-bar-runes runes ${scriptClassForPairing(pairing)}`.trim()}
+                lang={scriptLangForPairing(pairing)}
+              >
                 {displayRunes}
               </span>
               <span className="pill pill-reconstructed">reconstructed</span>
               <span className="draft-bar-meta">
                 {current
-                  ? `${current.count} ${current.count === 1 ? "rune" : "runes"}`
+                  ? `${current.count} ${signNoun(pairing, current.count)}`
                   : `${activeDraft.items.length} ${activeDraft.items.length === 1 ? "word" : "words"}`}
               </span>
             </div>

@@ -9,7 +9,7 @@ import type { WorkerProgress } from "../worker/protocol";
 import { DraftBar } from "./DraftBar";
 import { ErrorBanner } from "./ErrorBanner";
 import { LanguageChoiceBar } from "./LanguageChoiceBar";
-import { OldNorseLoadBanner } from "./OldNorseLoadBanner";
+import { LanguageLoadBanner } from "./LanguageLoadBanner";
 import { TabStrip } from "./TabStrip";
 
 const NAV_ITEMS = [
@@ -105,7 +105,7 @@ export function Layout({ children }: { children: ReactNode }) {
               ᚹᚢᚱᛞᚨ
             </span>
             <span className="brand-name">Wurda</span>
-            <span className="brand-sub">Proto-Germanic and Old Norse</span>
+            <span className="brand-sub">Proto-Germanic, Old Norse and Gothic</span>
           </Link>
 
           <button
@@ -148,7 +148,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <main id="main-content" className="main-container">
         <LanguageChoiceBar />
-        <OldNorseLoadBanner />
+        <LanguageLoadBanner />
         {storageWarning && (
           <div className="storage-warning-banner" role="status" aria-live="polite">
             {storageWarning}
@@ -195,7 +195,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <span>{totalEntries.toLocaleString()} entries</span>
               </>
             ) : (
-              <span>Wurda Proto-Germanic and Old Norse dictionary</span>
+              <span>Wurda Proto-Germanic, Old Norse and Gothic dictionary</span>
             )}
             <span>Runs locally in your browser</span>
             <Link to="/licences" className="footer-link">
@@ -224,8 +224,7 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 old-icelandic-zoega
               </a>{" "}
-              1.2.5 (digital text licence not stated) · Old Gutnish from Pipping (1905&ndash;1907, public domain) · Inscriptions
-              based on{" "}
+              1.2.5 (digital text licence not stated) · Old Gutnish from Pipping (1905&ndash;1907, public domain) · Inscriptions based on{" "}
               <a
                 href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
                 target="_blank"

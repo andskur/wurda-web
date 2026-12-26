@@ -10,6 +10,7 @@ import {
 import type { InfoResult } from "../../wasm/pkg/web/types";
 import {
   NON_INDEX_LETTER_ORDER,
+  compareIndexLetters,
   foldForFilter,
   getCachedWordIndex,
   indexLetterForLemma,
@@ -237,6 +238,25 @@ describe("indexLetterForLemma", () => {
   });
 });
 
+describe("Gothic letter order", () => {
+  it("keeps ƕ after h and þ after t, in the walk and in the app", () => {
+    const lemmas = ["þiudans", "ƕas", "tagl", "hairus", "iudaius", "ūt", "-isks"];
+    const entries = lemmas.map((lemma) => ({
+      id: `got/${lemma}`,
+      lemma,
+      pos: "noun",
+      class: null,
+      gloss: "",
+      attested: true,
+    }));
+    const sorted = sortWordIndexEntries(entries, { language: "got" }).map((e) => e.lemma);
+    expect(sorted).toEqual(["hairus", "ƕas", "iudaius", "tagl", "þiudans", "ūt", "-isks"]);
+    const letters = sorted.map((lemma) => indexLetterForLemma(lemma, "got"));
+    expect(letters).toEqual(["h", "ƕ", "i", "t", "þ", "u", "-"]);
+    expect([...letters].sort((a, b) => compareIndexLetters(a, b, "got"))).toEqual(letters);
+  });
+});
+
 describe("parseAndValidateWordIndex and loadWordIndex", () => {
   afterEach(() => {
     resetWordIndexCache();
@@ -366,6 +386,9 @@ describe("parseAndValidateWordIndex and loadWordIndex", () => {
     expect(foldForFilter("þegn")).toBe("thegn");
     expect(foldForFilter("ǫl")).toBe("ol");
     expect(foldForFilter("ævi")).toBe("aevi");
+    expect(foldForFilter("ƕas")).toBe("hwas");
+    expect(foldForFilter("𐍈𐌰𐍃")).toBe("hwas");
+    expect(foldForFilter("𐌸𐌹𐌿𐌳𐌰𐌽𐍃")).toBe(foldForFilter("þiudans"));
     expect(foldForFilter("ascii")).toBe("ascii");
 
     const info = makeInfo("2026.10.01-2", "2026.12.20-1");

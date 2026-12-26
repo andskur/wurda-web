@@ -16,6 +16,7 @@ import { useWurda } from "../context/WurdaContext";
 import { entryHref, renderLemma } from "../lib/format";
 import { entryLanguageCode, formatBytesMb, languageLabel } from "../lib/pairings";
 import { readRecentEntries, type RecentEntry } from "../lib/recentEntries";
+import { isOptionalLanguage } from "../lib/pairings";
 import {
   countByWordKind,
   formatLetterHeading,
@@ -222,7 +223,7 @@ export function WordBrowseView({
   const location = useLocation();
   const navigationType = useNavigationType();
   const { status, meta, progress: coreProgress } = useWurda();
-  const { languageChoice, oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
+  const { languageChoice, packs } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const [indexAttempt, setIndexAttempt] = useState(0);
   const [recentEntries] = useState<RecentEntry[]>(() => readRecentEntries());
@@ -239,18 +240,21 @@ export function WordBrowseView({
   const [widthBucket, setWidthBucket] = useState<boolean>(() => isNarrowViewport());
   const [layoutTick, setLayoutTick] = useState(0);
 
-  const needsOldNorse = languageChoice === "non" && !oldNorsePack.loaded;
-  const nonFile = meta?.packMeta.optionalPacks?.non?.wordIndex ?? "word-index-non.json";
-  const indexFile =
-    languageChoice === "non" ? nonFile : (meta?.packMeta.wordIndex ?? "word-index.json");
-  const indexLang = languageChoice === "non" ? "non" : undefined;
+  // The language bar already starts the download of the chosen dictionary.
+  const chosenPack = isOptionalLanguage(languageChoice) ? packs[languageChoice] : null;
+  const waitingPack = chosenPack && !chosenPack.loaded ? chosenPack : null;
+  const waiting = waitingPack !== null;
+  const indexLang = isOptionalLanguage(languageChoice) ? languageChoice : undefined;
+  const indexFile = indexLang
+    ? (meta?.packMeta.optionalPacks?.[indexLang]?.wordIndex ?? `word-index-${indexLang}.json`)
+    : (meta?.packMeta.wordIndex ?? "word-index.json");
   const targetPackVersion = meta?.info.packs.find((p) =>
     p.languages.includes(languageChoice),
   )?.data_version;
   const indexKey = `${languageChoice}\0${targetPackVersion ?? ""}\0${indexFile}\0${indexAttempt}`;
 
   const syncCachedData =
-    status === "ready" && meta && !needsOldNorse && indexAttempt === 0
+    status === "ready" && meta && !waiting && indexAttempt === 0
       ? getCachedWordIndex(meta.info, {
           file: indexFile,
           language: indexLang,
@@ -290,13 +294,6 @@ export function WordBrowseView({
   }, [navigationType, location.key, urlFilter]);
 
   useEffect(() => {
-    if (!needsOldNorse || status !== "ready") return;
-    if (!oldNorsePack.available) return;
-    if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
-    void loadOldNorse();
-  }, [needsOldNorse, status, oldNorsePack.available, oldNorseState.status, loadOldNorse]);
-
-  useEffect(() => {
     const updateOffset = () => setStickyOffset(getStickyOffset());
     updateOffset();
     const strip = document.querySelector(".tab-strip-shell");
@@ -314,7 +311,7 @@ export function WordBrowseView({
 
   useEffect(() => {
     if (status !== "ready" || !meta) return;
-    if (needsOldNorse) return;
+    if (waiting) return;
     if (syncCachedData) return;
     let active = true;
 
@@ -334,7 +331,7 @@ export function WordBrowseView({
     return () => {
       active = false;
     };
-  }, [status, meta, needsOldNorse, syncCachedData, indexFile, indexLang, indexAttempt, indexKey]);
+  }, [status, meta, waiting, syncCachedData, indexFile, indexLang, indexAttempt, indexKey]);
 
   const indexResult: WordIndexLoadResult | null = syncCachedData
     ? { status: "ready", data: syncCachedData }
@@ -977,7 +974,7 @@ export function WordBrowseView({
 
   if (
     status === "loading" ||
-    (languageChoice === "non" && needsOldNorse && oldNorseState.status !== "error") ||
+    (waitingPack !== null && waitingPack.state.status !== "error") ||
     (status === "ready" && !indexResult)
   ) {
     const langName = languageLabel(languageChoice);
@@ -1005,22 +1002,22 @@ export function WordBrowseView({
       } else {
         statusText = "Loading Proto-Germanic dictionary...";
       }
-    } else if (languageChoice === "non" && needsOldNorse) {
-      const p = oldNorseState.progress;
-      const total = p?.totalBytes || oldNorsePack.sizeBytes || 0;
+    } else if (waitingPack) {
+      const p = waitingPack.state.progress;
+      const total = p?.totalBytes || waitingPack.sizeBytes || 0;
       const loaded = p?.loadedBytes ?? 0;
       if (p?.phase === "verifying") {
-        statusText = "Checking Old Norse dictionary signatures...";
+        statusText = `Checking ${langName} dictionary signatures...`;
       } else if (p?.phase === "opening") {
-        statusText = "Opening Old Norse dictionary...";
+        statusText = `Opening ${langName} dictionary...`;
       } else if (total > 0) {
-        statusText = `Downloading Old Norse dictionary (${formatBytesMb(loaded)} of ${formatBytesMb(total)})...`;
+        statusText = `Downloading ${langName} dictionary (${formatBytesMb(loaded)} of ${formatBytesMb(total)})...`;
         progressPct = Math.min(100, Math.round((loaded / total) * 100));
-        progressLabel = "Old Norse dictionary download progress";
+        progressLabel = `${langName} dictionary download progress`;
       } else if (loaded > 0) {
-        statusText = `Downloading Old Norse dictionary (${formatBytesMb(loaded)})...`;
+        statusText = `Downloading ${langName} dictionary (${formatBytesMb(loaded)})...`;
       } else {
-        statusText = "Loading Old Norse dictionary...";
+        statusText = `Loading ${langName} dictionary...`;
       }
     } else if (activeIndexProgress) {
       const { loadedBytes, totalBytes } = activeIndexProgress;

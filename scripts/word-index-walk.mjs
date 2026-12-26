@@ -90,8 +90,19 @@ export const NON_INDEX_LETTER_ORDER = [
   "runes",
 ];
 
+// Gothic keeps ƕ and þ as letters of their own, after h and t.
+export const GOT_INDEX_LETTER_ORDER = [
+  ...Array.from("abcdefgh"),
+  "ƕ",
+  ...Array.from("ijklmnopqrst"),
+  "þ",
+  ...Array.from("uvwxyz"),
+  "-",
+];
+
 const LETTER_RANK = new Map(INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
 const NON_LETTER_RANK = new Map(NON_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
+const GOT_LETTER_RANK = new Map(GOT_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
 
 /**
  * Maps a Proto-Germanic headword lemma to its index bucket letter ("a".."z", "þ", or "-").
@@ -200,15 +211,34 @@ function nonSortKey(lemma) {
 }
 
 /**
- * Deterministically sorts index entries. Uses Proto-Germanic ordering by default,
- * or traditional Old Norse ordering when `options.language === "non"`.
+ * Maps a Gothic headword lemma to its index bucket letter. Only ƕ differs from Proto-Germanic.
+ */
+export function gotIndexLetterForLemma(lemma) {
+  const cleaned = String(lemma).trim().replace(/^\*+/, "").toLowerCase();
+  return cleaned.startsWith("ƕ") ? "ƕ" : indexLetterForLemma(lemma);
+}
+
+function gotSortKey(lemma) {
+  return sortKey(String(lemma).replace(/ƕ/gi, "h\uffff"));
+}
+
+const INDEX_ORDERS = {
+  non: { bucketFn: nonIndexLetterForLemma, rankMap: NON_LETTER_RANK, keyFn: nonSortKey },
+  got: { bucketFn: gotIndexLetterForLemma, rankMap: GOT_LETTER_RANK, keyFn: gotSortKey },
+};
+const DEFAULT_INDEX_ORDER = {
+  bucketFn: indexLetterForLemma,
+  rankMap: LETTER_RANK,
+  keyFn: sortKey,
+};
+
+/**
+ * Deterministically sorts index entries in the letter order of `options.language`,
+ * or in Proto-Germanic order when the language has none of its own.
  */
 export function sortWordIndexEntries(entries, options = {}) {
-  const isNon = options.language === "non";
-  const bucketFn = isNon ? nonIndexLetterForLemma : indexLetterForLemma;
-  const rankMap = isNon ? NON_LETTER_RANK : LETTER_RANK;
-  const orderLen = isNon ? NON_INDEX_LETTER_ORDER.length : INDEX_LETTER_ORDER.length;
-  const keyFn = isNon ? nonSortKey : sortKey;
+  const { bucketFn, rankMap, keyFn } = INDEX_ORDERS[options.language] ?? DEFAULT_INDEX_ORDER;
+  const orderLen = rankMap.size;
 
   return [...entries].sort((a, b) => {
     const la = bucketFn(a.lemma);

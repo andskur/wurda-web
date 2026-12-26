@@ -55,7 +55,8 @@ export function InscriptionView() {
   const navigate = useNavigate();
   const params = useParams();
   const { status, client, meta, inscriptionsRevision, deferredInscriptionsLoading } = useWurda();
-  const { oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
+  const { packs, loadLanguage } = useLanguage();
+  const oldNorsePack = packs.non;
   const { setActiveTabTitle } = useTabs();
 
   const rawSplat = params["*"] ?? "";
@@ -95,11 +96,11 @@ export function InscriptionView() {
       }
       if (!active) return;
       if (!env.ok && env.error.code === "not_found" && canTryLoadViking) {
-        if (oldNorseState.status === "idle") {
-          void loadOldNorse();
+        if (oldNorsePack.state.status === "idle") {
+          void loadLanguage("non");
           return;
         }
-        if (oldNorseState.status === "loading") {
+        if (oldNorsePack.state.status === "loading") {
           return;
         }
       }
@@ -151,8 +152,8 @@ export function InscriptionView() {
     target,
     loadedPackCount,
     canTryLoadViking,
-    oldNorseState.status,
-    loadOldNorse,
+    oldNorsePack.state.status,
+    loadLanguage,
     setActiveTabTitle,
     inscriptionsRevision,
     deferredInscriptionsLoading,

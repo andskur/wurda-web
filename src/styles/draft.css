@@ -131,6 +131,8 @@
 
 .draft-toolbar {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: var(--wurda-space-2);
   flex-wrap: wrap;
@@ -146,6 +148,7 @@
 .draft-select,
 .draft-text-input {
   min-width: 0;
+  max-width: 100%;
   min-height: 38px;
   padding: 6px 10px;
   border: 1px solid var(--wurda-color-border);

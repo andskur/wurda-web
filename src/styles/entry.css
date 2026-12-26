@@ -1485,3 +1485,52 @@
     animation: none;
   }
 }
+
+.form-verse {
+  font-family: var(--wurda-font-family-ui);
+  font-size: 11px;
+  color: var(--wurda-color-text-secondary);
+  white-space: nowrap;
+}
+
+.verse-legend {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--wurda-color-text-secondary);
+}
+
+.verse-legend a {
+  color: var(--wurda-color-accent);
+  text-decoration: underline;
+}
+
+.listed-forms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry-in-text {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--wurda-color-text-secondary);
+}
+
+.entry-convention-runes {
+  width: 100%;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--wurda-color-rune-panel-meta) 40%, transparent);
+}
+
+.entry-convention-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+}

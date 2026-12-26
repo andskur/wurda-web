@@ -135,6 +135,8 @@ function queryHasNonAscii(value: string): boolean {
   return false;
 }
 
+const GOTHIC_LETTER_RE = /[\u{10330}-\u{1034A}]/u;
+
 export function groupEntriesByLetter(
   allEntries: readonly WordIndexEntry[],
   activeKind: WordKindId | null,
@@ -144,7 +146,9 @@ export function groupEntriesByLetter(
   const { allLetters, metas } = getPrecomputed(allEntries, language);
   const buckets = new Map<string, WordIndexEntry[]>();
   const matcher = activeKind ? KIND_BY_ID.get(activeKind)?.matches ?? null : null;
-  const rawFilter = filterQuery?.trim().toLowerCase() ?? "";
+  const typedFilter = filterQuery?.trim().toLowerCase() ?? "";
+  // Headwords are listed in Latin letters, so Gothic letters are compared by their Latin values.
+  const rawFilter = GOTHIC_LETTER_RE.test(typedFilter) ? foldForFilter(typedFilter) : typedFilter;
   const hasFilter = rawFilter.length > 0;
   const filterHasNonAscii = hasFilter && queryHasNonAscii(rawFilter);
   const foldedFilter = hasFilter ? foldForFilter(rawFilter) : "";
@@ -228,6 +232,7 @@ export function letterHeadingId(letter: string): string {
   if (letter === "-") return "word-letter-suffix";
   if (letter === "þ") return "word-letter-thorn";
   if (letter === "ð") return "word-letter-eth";
+  if (letter === "ƕ") return "word-letter-hwair";
   return `word-letter-${encodeURIComponent(letter)}`;
 }
 

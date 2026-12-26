@@ -54,10 +54,10 @@ export function AboutView() {
       <section className="card" aria-label="Privacy">
         <h2 className="section-heading">Privacy</h2>
         <p className="about-copy">
-          Searches and all dictionary tools run directly in your browser for both Proto-Germanic
-          and Old Norse. The Old Norse pack downloads only when you first choose Old Norse or open
-          an Old Norse link. Your saved words and draft inscriptions stay in this browser and are
-          never uploaded. There are no analytics and no cookies. GitHub hosts this site and
+          Searches and all dictionary tools run directly in your browser for Proto-Germanic,
+          Old Norse and Gothic. The Old Norse and Gothic packs download only when you first choose
+          the language or open one of its links. Your saved words and draft inscriptions stay in
+          this browser and are never uploaded. There are no analytics and no cookies. GitHub hosts this site and
           receives visitors&apos; IP addresses as for any website.
         </p>
       </section>
@@ -364,7 +364,7 @@ export function AboutView() {
               </p>
             ))}
             <p className="about-muted">
-              Proto-Germanic and Old Norse dictionary entries come from English Wiktionary (CC
+              Proto-Germanic, Old Norse and Gothic dictionary entries come from English Wiktionary (CC
               BY-SA 4.0). Supplementary Old Norse glosses come from Geir T. Zoëga,{" "}
               <em>A Concise Dictionary of Old Icelandic</em> (1910 book, public domain), via
               Sean Crist and the Germanic Lexicon Project, Northvegr, Tim Stridmann, and{" "}

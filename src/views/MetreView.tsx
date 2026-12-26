@@ -5,6 +5,8 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useDraft } from "../context/DraftContext";
 import { useLanguage } from "../context/LanguageContext";
+import { languageForPairing, languageSettings } from "../lib/pairings";
+import { NoProsodyNote } from "../components/NoProsodyNote";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { formatDraftTransliteration } from "../lib/draft";
@@ -230,7 +232,8 @@ export function MetreView() {
 
   const locState = (location.state as MetreLocationState | null) ?? null;
 
-  const defaultLang = languageChoice === "non" ? "non" : "gem-pro";
+  const noProsodyLanguage = languageSettings(languageChoice)?.hasProsody ? null : languageChoice;
+  const defaultLang = noProsodyLanguage ? "gem-pro" : languageChoice;
   const [text, setText] = useState("");
   const [language, setLanguage] = useState<string>(defaultLang);
   const [metre, setMetre] = useState<string>("");
@@ -425,7 +428,7 @@ export function MetreView() {
       const incomingName = locState?.draftName ?? activeDraft.name;
       const incomingLang =
         locState?.draftLanguage ??
-        (activeDraft.pairing?.startsWith("non.") ? "non" : defaultLang);
+        (languageForPairing(activeDraft.pairing) ?? defaultLang);
       const key = `draft:${incomingLang}:${incomingText}:${incomingWords.map((w) => `${w.entry_id ?? ""}:${w.form}:${w.line_break_after ? 1 : 0}`).join(",")}`;
       if (lastAutoKeyRef.current === key) return;
       lastAutoKeyRef.current = key;
@@ -622,6 +625,7 @@ export function MetreView() {
           Check Proto-Germanic or Old Norse verse lines against alliterative and skaldic metres.
         </p>
       </header>
+      <NoProsodyNote language={noProsodyLanguage} what="Metres are" />
 
       <section className="card" aria-label="Metre checker input">
         <form className="metre-form" onSubmit={handleSubmit}>

@@ -9,15 +9,20 @@ import {
   isStavelessPairing,
   languageForEntryId,
   pairingForLanguage,
+  scriptClassForPairing,
+  scriptLangForPairing,
+  signNoun,
 } from "../lib/pairings";
+import { shortVerse, summariseFormLabels, verseTitle } from "../lib/verses";
 import {
   buildParadigmView,
   formatLeftoverAsTsv,
   formatTableAsTsv,
 } from "../lib/paradigmGrid";
 import { buildWriteRequest } from "../lib/requests";
-import type { ParadigmForm, ParadigmRow } from "../wasm/pkg/web/types";
+import type { ParadigmForm, ParadigmRow, TextSource } from "../wasm/pkg/web/types";
 import { CopyButton } from "./CopyButton";
+import { VerseLegend } from "./VerseLegend";
 
 interface CachedRune {
   text: string;
@@ -45,8 +50,6 @@ function FormCell({
 }) {
   if (forms.length === 0) return <span className="muted-dash">–</span>;
 
-  const staveless = isStavelessPairing(pairing);
-
   const entries = showRunes && pairing
     ? forms.map((f) => runeCache[`${pairing}\0${f.runic_text ?? f.form}`] ?? null)
     : null;
@@ -65,6 +68,12 @@ function FormCell({
               <span className="form-word lemma" title={`Origin: ${f.origin}`}>
                 {display}
               </span>
+              {f.in_text && (
+                <span className="form-verse" title={verseTitle(f.in_text)}>
+                  {" "}
+                  {shortVerse(f.in_text)}
+                </span>
+              )}
               {entryId && onAddForm && (
                 <button
                   type="button"
@@ -83,7 +92,10 @@ function FormCell({
         })}
       </div>
       {entries !== null && (
-        <div className={staveless ? "form-runes runes runes-staveless" : "form-runes runes"}>
+        <div
+          className={`form-runes runes ${scriptClassForPairing(pairing)}`.trim()}
+          lang={scriptLangForPairing(pairing)}
+        >
           {entries.map((e) => e?.text ?? "…").join(", ")}
           {cellWarnings.length > 0 && (
             <span
@@ -101,14 +113,23 @@ function FormCell({
   );
 }
 
+function FormsPill({ forms }: { forms: ParadigmForm[] }) {
+  const { kind, text } = summariseFormLabels(forms);
+  return <span className={`pill pill-${kind}`}>{text}</span>;
+}
+
 export function ParadigmTable({
   rows,
   entryId,
   language,
   pairingOverride,
   noTableReason,
+  otherForms = [],
+  textSource,
 }: {
   rows: ParadigmRow[];
+  otherForms?: ParadigmForm[];
+  textSource?: TextSource;
   entryId?: string;
   language?: string;
   pairingOverride?: string;
@@ -212,16 +233,44 @@ export function ParadigmTable({
     };
   }, [showRunes, pairing, uniqueForms, runeCache]);
 
+  const listedForms = otherForms.length > 0 && (
+    <div className="paradigm-block" aria-label="Forms without a place in the table" role="group">
+      <h3 className="paradigm-block-title">Forms without a place in the table</h3>
+      <p className="entry-muted">
+        Wiktionary lists these as forms of this word and does not say which case or person they are.
+      </p>
+      <ul className="listed-forms">
+        {otherForms.map((form) => (
+          <li key={form.form}>
+            <span className="lemma">{normalizeLemmaForDisplay(form.form)}</span>
+            {form.in_text && (
+              <span className="form-verse" title={verseTitle(form.in_text)}>
+                {" "}
+                {shortVerse(form.in_text)}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  const legend = (
+    <VerseLegend forms={[...rows.flatMap((row) => row.forms), ...otherForms]} source={textSource} />
+  );
+
   if (rows.length === 0) {
-    if (noTableReason) {
-      const cleaned = noTableReason.trim().replace(/\.$/, "");
-      return (
-        <p className="entry-muted paradigm-no-table">
-          No inflection table: {cleaned}.
-        </p>
-      );
-    }
-    return <p className="entry-muted">No stored paradigm forms for this entry.</p>;
+    const cleaned = noTableReason?.trim().replace(/\.$/, "");
+    return (
+      <>
+        {cleaned ? (
+          <p className="entry-muted paradigm-no-table">No inflection table: {cleaned}.</p>
+        ) : (
+          <p className="entry-muted">No stored paradigm forms for this entry.</p>
+        )}
+        {listedForms}
+        {listedForms && legend}
+      </>
+    );
   }
 
   const staveless = isStavelessPairing(pairing);
@@ -231,7 +280,7 @@ export function ParadigmTable({
       <div className="paradigm-block-head">
         <div className="paradigm-block-meta">
           {block.title && <h3 className="paradigm-block-title">{block.title}</h3>}
-          <span className="pill pill-reconstructed">reconstructed</span>
+          <FormsPill forms={block.rows.flatMap((row) => row.cells.flat())} />
         </div>
         <CopyButton
           label="Copy table"
@@ -291,11 +340,11 @@ export function ParadigmTable({
                 checked={showRunes}
                 onChange={(e) => setShowRunes(e.target.checked)}
               />
-              <span>Show runes</span>
+              <span>Show {signNoun(pairing, 2)}</span>
             </label>
             {runeSummary && (
               <span className="paradigm-runes-note">
-                Runes:{" "}
+                {signNoun(pairing, 2) === "letters" ? "Letters" : "Runes"}:{" "}
                 {runeSummary.labelText ? `${runeSummary.labelText} · ` : ""}
                 {runeSummary.basisText ? `basis: ${runeSummary.basisText} · ` : ""}
                 draft spelling rules (pairing {pairing})
@@ -382,7 +431,7 @@ export function ParadigmTable({
           <div className="paradigm-block-head">
             <div className="paradigm-block-meta">
               {view.tables.length > 0 && <h3 className="paradigm-block-title">Other forms</h3>}
-              <span className="pill pill-reconstructed">reconstructed</span>
+              <FormsPill forms={view.leftover.flatMap((row) => row.forms)} />
             </div>
             <CopyButton
               label="Copy table"
@@ -420,6 +469,8 @@ export function ParadigmTable({
           </div>
         </div>
       )}
+      {listedForms}
+      {legend}
     </div>
   );
 }

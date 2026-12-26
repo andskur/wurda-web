@@ -123,7 +123,7 @@ test("sets distinct per-page titles and serves favicon and Open Graph metadata",
 }) => {
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
-  await expect(page).toHaveTitle("Wurda · Proto-Germanic and Old Norse dictionary");
+  await expect(page).toHaveTitle("Wurda · Proto-Germanic, Old Norse and Gothic dictionary");
 
   const expectedSiteUrl = config.siteUrl.replace(/\/+$/, "");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(

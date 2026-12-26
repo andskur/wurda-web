@@ -59,7 +59,8 @@ export function InscriptionsView() {
   usePageTitle(formatPageTitle("Inscriptions"));
   const { status, client, meta, retry, inscriptionsRevision, deferredInscriptionsLoading } =
     useWurda();
-  const { oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
+  const { packs, loadLanguage } = useLanguage();
+  const oldNorsePack = packs.non;
   const hasPack =
     (meta?.info.inscriptions_packs?.length ?? 0) > 0 || Boolean(meta?.info.inscriptions_pack);
   const hasVikingAvailable =
@@ -245,10 +246,10 @@ export function InscriptionsView() {
             <button
               type="button"
               className="btn-secondary"
-              disabled={oldNorseState.status === "loading"}
-              onClick={() => void loadOldNorse()}
+              disabled={oldNorsePack.state.status === "loading"}
+              onClick={() => void loadLanguage("non")}
             >
-              {oldNorseState.status === "loading"
+              {oldNorsePack.state.status === "loading"
                 ? "Loading Old Norse..."
                 : "Load Old Norse and inscriptions"}
             </button>

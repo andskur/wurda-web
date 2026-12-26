@@ -13,7 +13,8 @@
 // beside it in the same way. `--viking-pack <path>`
 // (`WURDA_VIKING_PREVIEW_PACK`) and `--gotland-pack <path>`
 // (`WURDA_GOTLAND_PREVIEW_PACK`) attach the Viking Age inscriptions and
-// Gotland's medieval ones, which are also downloaded only with Old Norse.
+// Gotland's medieval ones, which are also downloaded only with Old Norse. `--got-pack
+// <path>` (`WURDA_GOT_PREVIEW_PACK`) attaches the Gothic dictionary.
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -42,6 +43,7 @@ const PREVIEW_FLAGS = {
   "--viking-pack": "WURDA_VIKING_PREVIEW_PACK",
   "--medieval-pack": "WURDA_MEDIEVAL_PREVIEW_PACK",
   "--gotland-pack": "WURDA_GOTLAND_PREVIEW_PACK",
+  "--got-pack": "WURDA_GOT_PREVIEW_PACK",
 };
 
 /** Paths of preview packs by flag, from the command line or the environment. */
@@ -223,6 +225,7 @@ const optionalLanguages = [
     release: config.gotlandInscriptionsRelease,
     preview: previewPaths["--gotland-pack"],
   },
+  { language: "got", label: "Gothic", release: config.gothicDataRelease, preview: previewPaths["--got-pack"] },
 ];
 for (const opt of optionalLanguages) {
   const magic = opt.kind === "inscriptions" ? INSCRIPTIONS_MAGIC : LEXICON_MAGIC;
