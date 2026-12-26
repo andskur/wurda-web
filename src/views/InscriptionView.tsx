@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { InscriptionSkeleton } from "../components/InscriptionSkeleton";
 import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
@@ -240,10 +241,8 @@ export function InscriptionView() {
 
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
-      {target && !current && status === "ready" && (
-        <p className="inscription-muted" role="status">
-          Loading inscription...
-        </p>
+      {target && ((status === "loading") || (!current && status === "ready")) && (
+        <InscriptionSkeleton label="Loading inscription…" />
       )}
 
       {detail && (

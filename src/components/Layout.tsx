@@ -25,35 +25,11 @@ import {
   type AreaId,
 } from "../lib/navigation";
 import { formatBytesMb, type LanguageCode } from "../lib/pairings";
-import type { WorkerProgress } from "../worker/protocol";
+import { DownloadToast } from "./DownloadToast";
 import { DraftBar } from "./DraftBar";
 import { ErrorBanner } from "./ErrorBanner";
 import { HeaderDropdown, type DropdownOption } from "./HeaderDropdown";
-import { OldNorseLoadBanner } from "./OldNorseLoadBanner";
 import { TabStrip } from "./TabStrip";
-
-function formatMb(bytes: number): string {
-  return (bytes / (1024 * 1024)).toFixed(1);
-}
-
-function loadingMessage(progress: WorkerProgress | null): string {
-  if (!progress) {
-    return "Loading dictionary in your browser…";
-  }
-  if (progress.phase === "verifying") {
-    return "Checking dictionary signatures in this browser…";
-  }
-  if (progress.phase === "opening") {
-    return "Opening dictionary in this browser…";
-  }
-  if (progress.totalBytes > 0) {
-    return `Downloading dictionary data (${formatMb(progress.loadedBytes)} of ${formatMb(progress.totalBytes)} MB)…`;
-  }
-  if (progress.loadedBytes > 0) {
-    return `Downloading dictionary data (${formatMb(progress.loadedBytes)} MB)…`;
-  }
-  return "Downloading dictionary data…";
-}
 
 function formatLanguageMeta(
   wordCount: number | null,
@@ -72,7 +48,7 @@ function formatLanguageMeta(
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const { status, error, errorCode, devError, progress, meta, retry, deferredInscriptionsLoading } =
+  const { status, error, errorCode, devError, meta, retry, deferredInscriptionsLoading } =
     useWurda();
   const { languageChoice, selectLanguage, availableLanguages } = useLanguage();
   const {
@@ -181,10 +157,6 @@ export function Layout({ children }: { children: ReactNode }) {
   const cleanPath = pathname.replace(/\/+$/, "") || "/";
   const isListViewportPage = cleanPath === "/entry" || cleanPath === "/inscriptions";
   const showDraftBar = cleanPath !== "/draft" && activeDraft.items.length > 0;
-  const progressPct =
-    progress && progress.phase === "downloading" && progress.totalBytes > 0
-      ? Math.min(100, Math.round((progress.loadedBytes / progress.totalBytes) * 100))
-      : null;
 
   const showLanguageDropdown =
     Boolean(activeAreaDef?.hasLanguageDropdown) && languageOptions.length > 0;
@@ -200,7 +172,7 @@ export function Layout({ children }: { children: ReactNode }) {
             ? formatBytesMb(optionalDownloadSizeBytes)
             : undefined;
       } else if (deferredInscriptionsLoading && (def.id === "medieval" || def.id === "all")) {
-        metaText = "Loading…";
+        metaText = "…";
       } else if (inscriptionsData) {
         metaText = ageCounts[def.id].toLocaleString();
       }
@@ -466,23 +438,9 @@ export function Layout({ children }: { children: ReactNode }) {
       <TabStrip />
 
       <main id="main-content" className="main-container">
-        <OldNorseLoadBanner />
         {storageWarning && (
           <div className="storage-warning-banner" role="status" aria-live="polite">
             {storageWarning}
-          </div>
-        )}
-        {status === "loading" && (
-          <div className="status-bar" role="status" aria-live="polite">
-            <div className="status-bar-text">{loadingMessage(progress)}</div>
-            {progressPct !== null && (
-              <progress
-                className="status-progress"
-                max={100}
-                value={progressPct}
-                aria-label="Dictionary download progress"
-              />
-            )}
           </div>
         )}
         {status === "ready" && meta?.inscriptionsWarning && (
@@ -644,6 +602,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </footer>
       )}
 
+      <DownloadToast />
       <DraftBar />
     </div>
   );

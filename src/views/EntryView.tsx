@@ -11,6 +11,7 @@ import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { EntrySkeleton } from "../components/PageSkeleton";
 import { WordBrowseView } from "../components/WordBrowseView";
 import { useDraft } from "../context/DraftContext";
 import { useLanguage } from "../context/LanguageContext";
@@ -385,10 +386,8 @@ export function EntryView() {
         ← Back to Search
       </Link>
 
-      {needsOldNorse && oldNorseState.status === "loading" && (
-        <p className="entry-muted" role="status">
-          Loading Old Norse dictionary for this entry…
-        </p>
+      {needsOldNorse && oldNorsePack.available && oldNorseState.status !== "error" && (
+        <EntrySkeleton label="Loading Old Norse dictionary for this entry…" />
       )}
 
       {needsOldNorse && oldNorseState.status === "error" && (
@@ -415,10 +414,8 @@ export function EntryView() {
 
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
-      {!current && !needsOldNorse && status === "ready" && (
-        <p className="entry-muted" role="status">
-          Loading entry…
-        </p>
+      {((!current && !needsOldNorse && status === "ready") || status === "loading") && (
+        <EntrySkeleton label="Loading entry…" />
       )}
 
       {current?.ambiguous && (

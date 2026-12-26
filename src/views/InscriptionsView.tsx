@@ -10,6 +10,7 @@ import { Link, useLocation, useNavigationType } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { InscriptionListSkeleton } from "../components/InscriptionSkeleton";
 import { useInscriptions } from "../context/InscriptionsContext";
 import { useWurda } from "../context/WurdaContext";
 import {
@@ -97,7 +98,7 @@ export function InscriptionsView() {
   usePageTitle(formatPageTitle("Inscriptions"));
   const location = useLocation();
   const navigationType = useNavigationType();
-  const { status, meta, retry, deferredInscriptionsLoading } = useWurda();
+  const { status, meta, retry } = useWurda();
   const { data, loading, isAgeLoading, error, hasPack, age, region } = useInscriptions();
 
   const [query, setQuery] = useState("");
@@ -525,12 +526,6 @@ export function InscriptionsView() {
         </p>
       </header>
 
-      {deferredInscriptionsLoading && !isAgeLoading && (
-        <p className="inscriptions-muted" role="status">
-          Loading medieval inscriptions...
-        </p>
-      )}
-
       {error && error.code !== "not_available" && (
         <ErrorBanner code={error.code} message={error.message} />
       )}
@@ -607,12 +602,14 @@ export function InscriptionsView() {
       )}
 
       <section className="card inscriptions-list-card" aria-label="Inscriptions list">
-        {(loading || isAgeLoading) && (
-          <p className="inscriptions-muted inscriptions-list-status" role="status">
-            {isAgeLoading
-              ? `Loading ${ageLabel.toLowerCase()} inscriptions...`
-              : "Loading inscriptions..."}
-          </p>
+        {(status === "loading" || loading || isAgeLoading) && (
+          <InscriptionListSkeleton
+            label={
+              isAgeLoading
+                ? `Loading ${ageLabel.toLowerCase()} inscriptions…`
+                : "Loading inscriptions…"
+            }
+          />
         )}
 
         {!isAgeLoading && data && filtered.length === 0 && (

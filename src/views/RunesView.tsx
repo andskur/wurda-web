@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
+import { RunesSkeleton } from "../components/PageSkeleton";
 import { SpecialCharBar } from "../components/SpecialCharBar";
 import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
@@ -100,7 +101,8 @@ const SECTION_TITLES: Record<RunesSection, string> = {
 export function RunesView({ section = "write" }: { section?: RunesSection }) {
   usePageTitle(formatPageTitle(SECTION_TITLES[section]));
   const { status, client, meta } = useWurda();
-  const { languageChoice, yfVariant, setYfVariant, oldNorsePack, loadOldNorse } = useLanguage();
+  const { languageChoice, yfVariant, setYfVariant, oldNorsePack, oldNorseState, loadOldNorse } =
+    useLanguage();
   const [searchParams] = useSearchParams();
   const initialWrite = searchParams.get("write") ?? "";
   const initialPairing = searchParams.get("pairing") ?? "";
@@ -633,6 +635,21 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
 
             {writeErr && <ErrorBanner code={writeErr.code} message={writeErr.message} />}
 
+            {(status === "loading" ||
+              (activeLang === "non" &&
+                !oldNorsePack.loaded &&
+                oldNorsePack.available &&
+                oldNorseState.status !== "error")) && (
+              <RunesSkeleton
+                variant="write"
+                label={
+                  activeLang === "non" && !oldNorsePack.loaded
+                    ? "Loading Old Norse dictionary…"
+                    : "Loading runes…"
+                }
+              />
+            )}
+
             {showWriteExample && currentWriteExample && (
               <div className="runes-write-example" aria-label="Write example">
                 <div className="runes-example-head">
@@ -1003,6 +1020,21 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
 
           {readErr && <ErrorBanner code={readErr.code} message={readErr.message} />}
 
+          {(status === "loading" ||
+            (activeLang === "non" &&
+              !oldNorsePack.loaded &&
+              oldNorsePack.available &&
+              oldNorseState.status !== "error")) && (
+            <RunesSkeleton
+              variant="read"
+              label={
+                activeLang === "non" && !oldNorsePack.loaded
+                  ? "Loading Old Norse dictionary…"
+                  : "Loading runes…"
+              }
+            />
+          )}
+
           {currentReadRes && (
             <div>
               <p className="runes-meta-line">
@@ -1069,6 +1101,13 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
       )}
 
       {section === "alphabets" && (
+        status === "loading" ||
+        (activeLang === "non" &&
+          !oldNorsePack.loaded &&
+          oldNorsePack.available &&
+          oldNorseState.status !== "error") ? (
+          <RunesSkeleton variant="alphabets" />
+        ) : (
         <>
           <section className="card" aria-label="Selected script notes">
             {activeLang === "non" && (
@@ -1166,6 +1205,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
             </section>
           )}
         </>
+        )
       )}
     </div>
   );

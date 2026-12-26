@@ -5,6 +5,7 @@ import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { NameSkeleton } from "../components/PageSkeleton";
 import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import { normalizeLemmaForDisplay } from "../lib/format";
@@ -477,7 +478,9 @@ export function NameView() {
         </section>
       )}
 
-      {elements && !result && (
+      {(busy || status === "loading") && !result && <NameSkeleton />}
+
+      {elements && !result && !busy && (
         <section className="card" aria-label="Attested name elements">
           <h2 className="name-section-title">
             Attested elements ({elements.first_elements.length} first,{" "}
