@@ -119,11 +119,8 @@ test("Gallehus example gives 20 runes, DR 12 and Vr 1, and 31 runes with hlewaga
   // Switch tawjaną form to tawidǭ.
   const formSelect = page.getByLabel(/Form for tawjaną/i);
   await expect(formSelect).toBeVisible();
-  // The forms are filled in after the pack opens.
-  await expect(formSelect.locator("option").filter({ hasText: "tawidǭ" })).not.toHaveCount(0);
-  const tawidoOption = await formSelect
-    .locator("option")
-    .evaluateAll((opts) => {
+  const findTawido = () =>
+    formSelect.locator("option").evaluateAll((opts) => {
       const found = opts.find(
         (o) =>
           (o as HTMLOptionElement).value.normalize("NFC").includes("tawidǭ") ||
@@ -131,7 +128,9 @@ test("Gallehus example gives 20 runes, DR 12 and Vr 1, and 31 runes with hlewaga
       );
       return found ? (found as HTMLOptionElement).value : null;
     });
-  expect(tawidoOption).not.toBeNull();
+  // The forms are filled in after the pack opens.
+  await expect.poll(findTawido).not.toBeNull();
+  const tawidoOption = await findTawido();
   await formSelect.selectOption(tawidoOption!);
 
   await expect(page.getByLabel("Rune count")).toContainText("20 runes");
