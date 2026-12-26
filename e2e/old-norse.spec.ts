@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { languageDropdownTrigger, selectHeaderLanguage } from "./helpers/header";
+
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 
 test.describe("Old Norse full-pack checks", () => {
@@ -19,9 +21,7 @@ test.describe("Old Norse full-pack checks", () => {
 
         // First visit defaults to Proto-Germanic with two options and no duplicate dropdown.
         await page.goto("/?q=wolf");
-        const langBar = page.getByRole("region", { name: "Search in" });
-        await expect(langBar.getByRole("radio")).toHaveCount(2);
-        await expect(langBar.getByRole("radio", { name: "Both" })).toHaveCount(0);
+        await expect(languageDropdownTrigger(page)).toContainText("Proto-Germanic");
         await expect(page.getByRole("search").getByLabel("Language")).toHaveCount(0);
         const results = page.getByLabel("Search results");
         await expect(results).toContainText("wulfaz", { timeout: 20_000 });
@@ -31,7 +31,7 @@ test.describe("Old Norse full-pack checks", () => {
 
         // Switch to Old Norse and measure load-to-first-result time.
         const t0 = Date.now();
-        await langBar.getByRole("radio", { name: /Old Norse/i }).click();
+        await selectHeaderLanguage(page, "Old Norse");
         await expect(results).toContainText("sverð", { timeout: 30_000 });
         const nonLoadMs = Date.now() - t0;
         console.log(`OLD_NORSE_FIRST_RESULT_MS=${nonLoadMs} (${vp.width}px ${scheme})`);
@@ -41,7 +41,7 @@ test.describe("Old Norse full-pack checks", () => {
         await page.getByRole("button", { name: "Search", exact: true }).click();
         await expect(results).toContainText("ulfr");
 
-        await langBar.getByRole("radio", { name: /Proto-Germanic|PGmc/i }).click();
+        await selectHeaderLanguage(page, "Proto-Germanic");
         await expect(results).toContainText("wulfaz");
 
         // Bidirectional navigation: ulfr -> *wulfaz -> ulfr (via cross-links and family tree).
@@ -150,16 +150,16 @@ test.describe("Old Norse full-pack checks", () => {
 
     await context.setOffline(true);
     try {
-      await page.getByRole("link", { name: "Search", exact: true }).click();
-      const langBar = page.getByRole("region", { name: "Search in" });
-      await langBar.getByRole("radio", { name: /Old Norse/i }).click();
+      await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Dictionary", exact: true }).click();
+      await page.getByRole("navigation", { name: "Dictionary pages" }).getByRole("link", { name: "Search", exact: true }).click();
+      await selectHeaderLanguage(page, "Old Norse");
       await page.getByRole("searchbox").fill("wolf");
       await page.getByRole("button", { name: "Search", exact: true }).click();
       await expect(page.getByLabel("Search results")).toContainText("ulfr");
-      await langBar.getByRole("radio", { name: /Proto-Germanic|PGmc/i }).click();
+      await selectHeaderLanguage(page, "Proto-Germanic");
       await expect(page.getByLabel("Search results")).toContainText("wulfaz");
-      await page.getByRole("link", { name: "Runes", exact: true }).click();
-      await expect(page.getByRole("heading", { level: 1 })).toContainText("Runes");
+      await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Runes", exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Write runes");
     } finally {
       await context.setOffline(false);
     }
@@ -198,7 +198,7 @@ test.describe("Old Norse full-pack checks", () => {
 
     // 4. Old Norse Entry word list groups remaining 8 rune/sign entries under Runes and signs.
     await page.goto("/entry");
-    await page.getByRole("region", { name: "Search in" }).getByRole("radio", { name: /Old Norse/i }).click();
+    await selectHeaderLanguage(page, "Old Norse");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("32,249", {
       timeout: 20_000,
     });

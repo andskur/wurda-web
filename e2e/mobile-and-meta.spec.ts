@@ -24,7 +24,7 @@ const MOBILE_ROUTES = [
   "/licences",
 ];
 
-test("390px layout keeps header and tab strip <= 120px, inputs tall, and zero sideways scroll", async ({
+test("390px layout hides single tab strip, keeps >=44px header targets, tall inputs, and zero sideways scroll", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -35,29 +35,38 @@ test("390px layout keeps header and tab strip <= 120px, inputs tall, and zero si
   expect(searchInputBox).not.toBeNull();
   expect(searchInputBox!.height).toBeGreaterThanOrEqual(48);
 
+  // Single open tab hides the tab strip.
+  await expect(page.locator(".tab-strip-shell")).toHaveCount(0);
   const headerBox = await page.locator(".site-header").boundingBox();
-  const tabBox = await page.locator(".tab-strip-shell").boundingBox();
   expect(headerBox).not.toBeNull();
-  expect(tabBox).not.toBeNull();
-  expect(headerBox!.height + tabBox!.height).toBeLessThanOrEqual(120);
+  expect(headerBox!.height).toBeLessThanOrEqual(190);
 
   // Compact menu keyboard and screen reader behavior
   const menuBtn = page.getByRole("button", { name: /^(Menu|Close)$/ });
   await expect(menuBtn).toBeVisible();
   const menuBtnBox = await menuBtn.boundingBox();
-  expect(menuBtnBox!.height).toBeGreaterThanOrEqual(24);
-  expect(menuBtnBox!.width).toBeGreaterThanOrEqual(24);
+  expect(menuBtnBox!.height).toBeGreaterThanOrEqual(44);
+  expect(menuBtnBox!.width).toBeGreaterThanOrEqual(44);
   await expect(menuBtn).toHaveAttribute("aria-expanded", "false");
+
+  // Segmented area control links are >= 44px high.
+  const areasNav = page.getByRole("navigation", { name: "Areas" });
+  for (const label of ["Dictionary", "Inscriptions", "Runes"]) {
+    const link = areasNav.getByRole("link", { name: label, exact: true });
+    await expect(link).toBeVisible();
+    const box = await link.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
 
   await menuBtn.click();
   await expect(menuBtn).toHaveAttribute("aria-expanded", "true");
-  const nav = page.getByRole("navigation", { name: "Primary" });
-  await expect(nav).toBeVisible();
-  for (const label of ["Search", "Entry", "Inscriptions", "Name", "Runes", "Verse", "Metre", "Saved", "About"]) {
-    const link = nav.getByRole("link", { name: new RegExp(`^${label}\\b`) });
+  const utilityNav = page.getByRole("navigation", { name: "Account and info" });
+  await expect(utilityNav).toBeVisible();
+  for (const label of ["Saved", "About"]) {
+    const link = utilityNav.getByRole("link", { name: new RegExp(`^${label}\\b`) });
     await expect(link).toBeVisible();
     const box = await link.boundingBox();
-    expect(box!.height).toBeGreaterThanOrEqual(24);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
   }
 
   await page.keyboard.press("Escape");
@@ -74,10 +83,7 @@ test("390px layout keeps header and tab strip <= 120px, inputs tall, and zero si
     expect(overflow, `Horizontal overflow on ${route} at 390px`).toBe(false);
 
     const h1 = await page.locator(".site-header").boundingBox();
-    const t1 = await page.locator(".tab-strip-shell").boundingBox();
-    expect(h1!.height + t1!.height, `Header + tab strip height on ${route}`).toBeLessThanOrEqual(
-      120,
-    );
+    expect(h1!.height, `Header height on ${route}`).toBeLessThanOrEqual(190);
 
     const shortInputs = await page.evaluate(() => {
       const els = Array.from(
@@ -123,7 +129,7 @@ test("sets distinct per-page titles and serves favicon and Open Graph metadata",
 }) => {
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
-  await expect(page).toHaveTitle("Wurda · Proto-Germanic and Old Norse dictionary");
+  await expect(page).toHaveTitle("Wurda · Old Germanic dictionary and runes");
 
   const expectedSiteUrl = config.siteUrl.replace(/\/+$/, "");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
@@ -150,7 +156,13 @@ test("sets distinct per-page titles and serves favicon and Open Graph metadata",
   expect(ogRes.headers()["content-type"]).toContain("image/png");
 
   await page.goto("/runes");
-  await expect(page).toHaveTitle("Runes · Wurda");
+  await expect(page).toHaveTitle("Write runes · Wurda");
+
+  await page.goto("/runes/read");
+  await expect(page).toHaveTitle("Read runes · Wurda");
+
+  await page.goto("/runes/alphabets");
+  await expect(page).toHaveTitle("Runic alphabets · Wurda");
 
   await page.goto("/licences");
   await expect(page).toHaveTitle("Licences · Wurda");

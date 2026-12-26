@@ -448,9 +448,11 @@ test("Entry browse supports alphabet jump, scroll-spy, kind filter, Back, and re
   // Wait for smooth scroll and content-visibility settle check to finish.
   await assertLandedOnLetter(page, targetLetter);
   const headingTop = await targetHeading.evaluate((el) => el.getBoundingClientRect().top);
-  const stripBottom = await page
-    .locator(".tab-strip-shell")
-    .evaluate((el) => el.getBoundingClientRect().bottom);
+  const stripCount = await page.locator(".tab-strip-shell").count();
+  const stripBottom =
+    stripCount > 0
+      ? await page.locator(".tab-strip-shell").evaluate((el) => el.getBoundingClientRect().bottom)
+      : 0;
   expect(headingTop).toBeGreaterThanOrEqual(stripBottom - 4);
   expect(headingTop).toBeLessThanOrEqual(stripBottom + 48);
 

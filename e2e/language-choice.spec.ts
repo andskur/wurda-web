@@ -3,6 +3,12 @@ import path from "node:path";
 
 import { expect, test } from "@playwright/test";
 
+import {
+  expectHeaderLanguage,
+  languageDropdownTrigger,
+  selectHeaderLanguage,
+} from "./helpers/header";
+
 function loadNonPackFile(): string {
   const metaPath = path.resolve(process.cwd(), "public/packs/pack-meta.json");
   const meta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as {
@@ -11,27 +17,29 @@ function loadNonPackFile(): string {
   return meta.optionalPacks?.non?.file ?? "fixture-non.wpk";
 }
 
-test("language choice has two options, no duplicate dropdown, and switches cleanly to Old Norse", async ({
+test("language dropdown has two released options, no duplicate bar or offer card, and switches cleanly to Old Norse", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
 
-  const langBar = page.getByRole("region", { name: "Search in" });
-  await expect(langBar.getByRole("radio")).toHaveCount(2);
-  await expect(langBar.getByRole("radio", { name: /Proto-Germanic|PGmc/i })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await expect(langBar.getByRole("radio", { name: "Both" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Search in" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Old Norse dictionary available" })).toHaveCount(0);
   await expect(page.getByRole("search").getByLabel("Language")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Old Norse dictionary available" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Switch to Old Norse" }).click();
-  await expect(langBar.getByRole("radio", { name: "Old Norse" })).toHaveAttribute(
-    "aria-checked",
-    "true",
+  const trigger = languageDropdownTrigger(page);
+  await expectHeaderLanguage(page, "Proto-Germanic");
+  await trigger.click();
+  const listbox = page.getByRole("listbox", { name: "Language" });
+  await expect(listbox.getByRole("option")).toHaveCount(2);
+  await expect(listbox.getByRole("option", { name: /Proto-Germanic/i })).toContainText(
+    "Elder Futhark",
   );
+  await expect(listbox.getByRole("option", { name: /Old Norse/i })).toContainText(
+    "Younger Futhark and medieval runes",
+  );
+  await listbox.getByRole("option", { name: /Old Norse/i }).click();
+  await expectHeaderLanguage(page, "Old Norse");
 
   // Search wolf in Old Norse and verify special letter bar appears
   const searchInput = page.getByRole("searchbox");
@@ -50,7 +58,7 @@ test("language choice has two options, no duplicate dropdown, and switches clean
   await expect(results).toContainText("sverð", { timeout: 15_000 });
 
   // Switch back to Proto-Germanic and confirm wulfaz returns
-  await langBar.getByRole("radio", { name: /Proto-Germanic|PGmc/i }).click();
+  await selectHeaderLanguage(page, "Proto-Germanic");
   await searchInput.fill("wolf");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(results).toContainText("wulfaz", { timeout: 15_000 });
@@ -92,17 +100,12 @@ test("stored both language choice migrates to Proto-Germanic without errors or O
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
 
-  const langBar = page.getByRole("region", { name: "Search in" });
-  await expect(langBar.getByRole("radio")).toHaveCount(2);
-  await expect(langBar.getByRole("radio", { name: /Proto-Germanic|PGmc/i })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  await expectHeaderLanguage(page, "Proto-Germanic");
   expect(nonRequests).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test("failed Old Norse download keeps Proto-Germanic working and offers Try again", async ({
+test("failed Old Norse download reverts to Proto-Germanic and offers Try again", async ({
   page,
 }) => {
   const nonPackFile = loadNonPackFile();
@@ -118,13 +121,13 @@ test("failed Old Norse download keeps Proto-Germanic working and offers Try agai
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
 
-  await page.getByRole("button", { name: "Switch to Old Norse" }).click();
+  await selectHeaderLanguage(page, "Old Norse");
   const alert = page.getByRole("alert");
   await expect(alert).toBeVisible({ timeout: 15_000 });
   await expect(alert).toContainText("Proto-Germanic continues to work normally.");
+  await expectHeaderLanguage(page, "Proto-Germanic");
 
   // Proto-Germanic search still works while Old Norse failed
-  await page.getByRole("region", { name: "Search in" }).getByRole("radio", { name: /Proto-Germanic|PGmc/i }).click();
   await page.getByRole("searchbox").fill("wolf");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByRole("region", { name: "Search results" })).toContainText("wulfaz", {
@@ -135,4 +138,5 @@ test("failed Old Norse download keeps Proto-Germanic working and offers Try agai
   block = false;
   await alert.getByRole("button", { name: "Try again" }).click();
   await expect(alert).toHaveCount(0, { timeout: 15_000 });
+  await expectHeaderLanguage(page, "Old Norse");
 });

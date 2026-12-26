@@ -2,7 +2,15 @@ import { useLanguage } from "../context/LanguageContext";
 import { formatBytesMb } from "../lib/pairings";
 
 export function OldNorseLoadBanner() {
-  const { oldNorseState, oldNorsePack, loadOldNorse } = useLanguage();
+  const {
+    oldNorseState,
+    oldNorsePack,
+    loadOldNorse,
+    failedLanguageChoice,
+    nonErrorDismissed,
+    retryFailedLanguage,
+    dismissFailedLanguage,
+  } = useLanguage();
 
   if (oldNorseState.status === "loading") {
     const p = oldNorseState.progress;
@@ -39,7 +47,8 @@ export function OldNorseLoadBanner() {
     );
   }
 
-  if (oldNorseState.status === "error" && oldNorseState.error) {
+  if (oldNorseState.status === "error" && oldNorseState.error && !nonErrorDismissed) {
+    const isRetryingLanguage = failedLanguageChoice === "non";
     return (
       <div className="error-banner" role="alert">
         <div className="error-banner-body">
@@ -51,10 +60,19 @@ export function OldNorseLoadBanner() {
         <button
           type="button"
           className="btn-primary error-retry-btn"
-          onClick={() => void loadOldNorse(true)}
+          onClick={() => void (isRetryingLanguage ? retryFailedLanguage() : loadOldNorse(true))}
         >
           Try again
         </button>
+        {isRetryingLanguage && (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={dismissFailedLanguage}
+          >
+            Dismiss
+          </button>
+        )}
       </div>
     );
   }

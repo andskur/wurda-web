@@ -1,19 +1,27 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  COMPANIONS,
+  LANGUAGES,
+  LANGUAGE_SETTINGS,
+  OPTIONAL_LANGUAGES,
   PGMC_PAIRING,
   buildPairingOptions,
   formatBytesMb,
   formatDictionarySource,
+  isLanguageCode,
+  isOptionalLanguage,
   isStavelessPairing,
   languageForEntryId,
   languageForPairing,
   languageForPath,
   languageLabel,
+  languageSettings,
   orthographyKeyFamily,
   pairingForLanguage,
   scriptFontNote,
   scriptForPairing,
+  settingsForWordsIn,
   yfVariantFromPairing,
 } from "../pairings";
 
@@ -21,10 +29,26 @@ describe("pairings", () => {
   it("maps entry IDs, paths, and pairings without defaulting across languages", () => {
     expect(languageForEntryId("gem-pro/wulfaz-1")).toBe("gem-pro");
     expect(languageForEntryId("non/ulfr-1")).toBe("non");
+    expect(languageForEntryId("gmq-ogt/dagr-1")).toBe("non");
     expect(languageForEntryId("got/wulfs-1")).toBeNull();
     expect(languageForPath("/entry/non%2Fulfr-1")).toBe("non");
+    expect(languageForPath("/entry/gmq-ogt%2Fdagr-1")).toBe("non");
     expect(languageForPath("/entry/gem-pro%2Fwulfaz-1")).toBe("gem-pro");
     expect(languageForPath("/runes")).toBeNull();
+
+    expect(LANGUAGES.map((l) => l.code)).toEqual(["gem-pro", "non"]);
+    expect(OPTIONAL_LANGUAGES).toEqual(["non"]);
+    expect(LANGUAGE_SETTINGS["gem-pro"].scriptLabel).toBe("Elder Futhark");
+    expect(LANGUAGE_SETTINGS.non.scriptLabel).toBe("Younger Futhark and medieval runes");
+    expect(LANGUAGE_SETTINGS.non.carvedIn).toEqual(["viking-age", "medieval", "gotland-medieval"]);
+    expect(COMPANIONS["gmq-ogt"]).toEqual({ language: "non", label: "Old Gutnish" });
+    expect(isLanguageCode("gem-pro")).toBe(true);
+    expect(isLanguageCode("non")).toBe(true);
+    expect(isLanguageCode("gmq-ogt")).toBe(false);
+    expect(isOptionalLanguage("non")).toBe(true);
+    expect(isOptionalLanguage("gem-pro")).toBe(false);
+    expect(languageSettings("gmq-ogt")).toBeNull();
+    expect(settingsForWordsIn("gmq-ogt")?.code).toBe("non");
 
     expect(pairingForLanguage("gem-pro", "staveless")).toBe(PGMC_PAIRING);
     expect(pairingForLanguage("non", "long-branch")).toBe("non.younger-futhark.long-branch");

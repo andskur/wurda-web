@@ -16,12 +16,12 @@ test("builds attested, new, guessed, and feminine names via the Name page", asyn
   await waitForPackReady(page);
 
   const navLink = page
-    .getByRole("navigation", { name: "Primary" })
-    .getByRole("link", { name: "Name", exact: true });
+    .getByRole("navigation", { name: "Dictionary pages" })
+    .getByRole("link", { name: "Names", exact: true });
   await expect(navLink).toBeVisible();
   await navLink.click();
   await expect(page).toHaveURL(/\/name$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Name builder");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Names");
 
   const firstInput = page.getByLabel("First element");
   const secondInput = page.getByLabel("Second element");
@@ -120,8 +120,8 @@ test("app works and Name page explains missing name data on a format 2.0 pack", 
   await expect(page.getByLabel("Search results")).toContainText("swerdą");
 
   await page
-    .getByRole("navigation", { name: "Primary" })
-    .getByRole("link", { name: "Name", exact: true })
+    .getByRole("navigation", { name: "Dictionary pages" })
+    .getByRole("link", { name: "Names", exact: true })
     .click();
   await expect(page).toHaveURL(/\/name$/);
 

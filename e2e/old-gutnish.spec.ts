@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { selectHeaderLanguage } from "./helpers/header";
+
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 
 test("an Old Norse word shows its form on Gotland with places and its own meaning", async ({
@@ -61,7 +63,7 @@ test("search and the word list find Gutnish words with Old Norse", async ({ page
   await expect(hit).toContainText("Old Gutnish", { timeout: 20_000 });
 
   await page.goto("/");
-  await page.getByRole("radio", { name: "Old Norse" }).first().click();
+  await selectHeaderLanguage(page, "Old Norse");
   await page.goto("/entry");
   if (FULL_PACK) {
     await page.getByRole("searchbox", { name: "Filter this word list" }).fill("boathook");
@@ -143,7 +145,7 @@ test("a medieval inscription opens from its address with its medieval runes", as
 
 test("the inscriptions of Old Norse can be browsed by period", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("radio", { name: "Old Norse" }).first().click();
+  await selectHeaderLanguage(page, "Old Norse");
   await page.goto("/inscriptions");
   await page.getByRole("button", { name: "Gotland (Middle Ages)" }).click({ timeout: 20_000 });
   if (FULL_PACK) {
