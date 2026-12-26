@@ -1,8 +1,8 @@
 .inscription-photos {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
-  align-items: flex-start;
+  align-items: start;
 }
 
 .inscription-photo {
@@ -10,12 +10,18 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: 420px;
+  min-width: 0;
+}
+
+/* The first photo is the large one; so is a last photo that would sit alone in its row. */
+.inscription-photo:first-child,
+.inscription-photo:last-child:nth-child(even) {
+  grid-column: 1 / -1;
 }
 
 .inscription-photo-frame {
   display: block;
-  align-self: flex-start;
+  background: var(--wurda-color-rune-panel-bg);
   border: 1px solid var(--wurda-color-border);
   border-radius: 8px;
   overflow: hidden;
@@ -28,10 +34,15 @@
 
 .inscription-photo img {
   display: block;
+  margin: 0 auto;
   width: auto;
   max-width: 100%;
   height: auto;
-  max-height: 460px;
+  max-height: 640px;
+}
+
+.inscription-layout-brief .inscription-photo img {
+  max-height: 440px;
 }
 
 .inscription-photo figcaption,

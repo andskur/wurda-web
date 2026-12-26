@@ -109,3 +109,29 @@ test("pages work without a photo collection", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Licences");
   await expect(page.getByRole("region", { name: "Inscription photos" })).toHaveCount(0);
 });
+
+test("the photo stands beside the runes on a wide screen and before them on a phone", async ({
+  page,
+}) => {
+  await servePhotos(page);
+  await page.goto("/inscription/dr-207");
+  const section = page.getByRole("region", { name: "Photos" });
+  const runes = page.getByLabel("Inscription text");
+  await expect(section).toBeVisible();
+  const photoBox = (await section.boundingBox())!;
+  const runesBox = (await runes.boundingBox())!;
+  expect(photoBox.x + photoBox.width).toBeLessThan(runesBox.x);
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  const photoPhone = (await section.boundingBox())!;
+  const runesPhone = (await runes.boundingBox())!;
+  expect(photoPhone.y + photoPhone.height).toBeLessThan(runesPhone.y);
+});
+
+test("without a photo the runes use the full width", async ({ page }) => {
+  await page.route("**/photos/**", (route) => route.fulfill({ status: 404, body: "Not Found" }));
+  await page.goto("/inscription/dr-207");
+  const runesBox = (await page.getByLabel("Inscription text").boundingBox())!;
+  const layoutBox = (await page.locator(".inscription-layout").boundingBox())!;
+  expect(runesBox.width).toBeCloseTo(layoutBox.width, 0);
+});

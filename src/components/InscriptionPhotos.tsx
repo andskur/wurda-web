@@ -69,7 +69,7 @@ export function InscriptionPhotoSection({
   const linkUrl = entry?.link ? safeHttpsUrl(entry.link.url) : null;
   if (!entry || (entry.photos.length === 0 && !linkUrl)) return null;
   return (
-    <section className="card" aria-label="Photos">
+    <section className="card inscription-photo-card" aria-label="Photos">
       <h2 className="section-heading">Photos</h2>
       {entry.photos.length > 0 ? (
         <div className="inscription-photos">
@@ -89,20 +89,31 @@ export function InscriptionPhotoSection({
   );
 }
 
-export function InscriptionPhotos({ id, signum }: { id: string; signum: string }) {
+/** How long a page may wait for the photo list before it is drawn without photos. */
+const PHOTO_WAIT_MS = 800;
+
+export function useInscriptionPhotos(id: string | null): {
+  ready: boolean;
+  entry: InscriptionPhotoEntry | null;
+} {
   const [loaded, setLoaded] = useState<{ id: string; entry: InscriptionPhotoEntry | null } | null>(
     null,
   );
 
   useEffect(() => {
+    if (!id) return;
     let active = true;
+    const timer = window.setTimeout(() => setLoaded({ id, entry: null }), PHOTO_WAIT_MS);
     void photoLoader.loadEntry(id).then((entry) => {
+      window.clearTimeout(timer);
       if (active) setLoaded({ id, entry });
     });
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [id]);
 
-  return <InscriptionPhotoSection signum={signum} entry={loaded?.id === id ? loaded.entry : null} />;
+  const current = loaded?.id === id ? loaded : null;
+  return { ready: current !== null, entry: current?.entry ?? null };
 }
