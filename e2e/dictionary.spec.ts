@@ -127,12 +127,13 @@ test("walks Search, Entry, Runes, Verse, and About views", async ({ page }) => {
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText(/No matching entries/i)).toBeVisible();
 
-  // Runes view: write + read via palette + transliterate
-  await page.getByRole("link", { name: "Runes", exact: true }).click();
+  // Runes view: write on /runes, read on /runes/read
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Runes", exact: true }).click();
   await page.getByLabel("Text or entry ID to write in runes").fill("hundaz");
   await page.getByRole("button", { name: "Write", exact: true }).click();
   await expect(page.locator(".runes-big")).toContainText("ᚺᚢᛞᚨᛉ");
 
+  await page.getByRole("navigation", { name: "Runes pages" }).getByRole("link", { name: "Read", exact: true }).click();
   await page.getByLabel("Runes to read").fill("ᚺᛁᛚᛞᛁᛉ");
   await page.getByRole("button", { name: "Read", exact: true }).click();
   await expect(page.getByLabel("Read runes")).toContainText("hildiz");
@@ -142,7 +143,8 @@ test("walks Search, Entry, Runes, Verse, and About views", async ({ page }) => {
   await maybeShot(page, "runes.png");
 
   // Verse view
-  await page.getByRole("link", { name: "Verse", exact: true }).click();
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Dictionary", exact: true }).click();
+  await page.getByRole("navigation", { name: "Dictionary pages" }).getByRole("link", { name: "Verse", exact: true }).click();
   await page.getByLabel("Word for alliteration and rhyme").fill("harjaz");
   await page.getByRole("button", { name: "Find", exact: true }).click();
   await expect(page.getByLabel("Alliterates")).toContainText(/stave h/i);
@@ -228,7 +230,8 @@ test("supports selectable forms, Copy table TSV, Show runes, copy buttons, and p
   expect(headwordCopied).toContain(expectedLemma);
   expect(headwordCopied).toMatch(/[\u16A0-\u16FF]/);
 
-  await page.getByRole("link", { name: "Runes", exact: true }).click();
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Runes", exact: true }).click();
+  await page.getByRole("navigation", { name: "Runes pages" }).getByRole("link", { name: "Write", exact: true }).click();
   await page.getByLabel("Text or entry ID to write in runes").fill("hundaz");
   await page.getByRole("button", { name: "Write", exact: true }).click();
   await expect(page.locator(".runes-big")).toContainText("ᚺᚢᛞᚨᛉ");

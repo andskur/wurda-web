@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import type { EntryDetail } from "../wasm/pkg/web/types";
 import { displayLemma } from "./format";
 
-export const DEFAULT_PAGE_TITLE = "Wurda · Proto-Germanic and Old Norse dictionary";
+export const DEFAULT_PAGE_TITLE = "Wurda · Old Germanic dictionary and runes";
 
 export function formatPageTitle(section: string): string {
   const clean = section.trim();

@@ -11,7 +11,6 @@ import { formatDraftTransliteration } from "../lib/draft";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
 import {
   METRE_EXAMPLES,
-  METRE_LANGUAGES,
   annotateLineWords,
   draftToMetreWords,
   extractInscriptionSections,
@@ -217,7 +216,7 @@ function MetreCard({
 export function MetreView() {
   usePageTitle(formatPageTitle("Metre"));
   const { status, client, meta } = useWurda();
-  const { languageChoice } = useLanguage();
+  const { languageChoice, setLanguageChoice } = useLanguage();
   const { setActiveTabTitle } = useTabs();
   const { activeDraft } = useDraft();
   const location = useLocation();
@@ -230,11 +229,11 @@ export function MetreView() {
 
   const locState = (location.state as MetreLocationState | null) ?? null;
 
-  const defaultLang = languageChoice === "non" ? "non" : "gem-pro";
+  const language = languageChoice;
   const [text, setText] = useState("");
-  const [language, setLanguage] = useState<string>(defaultLang);
   const [metre, setMetre] = useState<string>("");
   const [metreOptions, setMetreOptions] = useState<MetreListItem[]>([]);
+  const prevLangRef = useRef<string>(language);
 
   const [draftWords, setDraftWords] = useState<MetreWordInput[] | null>(null);
   const [draftName, setDraftName] = useState<string>("");
@@ -362,7 +361,9 @@ export function MetreView() {
         setDraftWords(null);
         setDraftName("");
         setText("");
-        setLanguage("gem-pro");
+        if (language !== "gem-pro") {
+          setLanguageChoice("gem-pro");
+        }
         setMetre("");
         setLoading(true);
         setError(null);
@@ -425,7 +426,7 @@ export function MetreView() {
       const incomingName = locState?.draftName ?? activeDraft.name;
       const incomingLang =
         locState?.draftLanguage ??
-        (activeDraft.pairing?.startsWith("non.") ? "non" : defaultLang);
+        (activeDraft.pairing?.startsWith("non.") ? "non" : language);
       const key = `draft:${incomingLang}:${incomingText}:${incomingWords.map((w) => `${w.entry_id ?? ""}:${w.form}:${w.line_break_after ? 1 : 0}`).join(",")}`;
       if (lastAutoKeyRef.current === key) return;
       lastAutoKeyRef.current = key;
@@ -439,7 +440,12 @@ export function MetreView() {
         setDraftWords(incomingWords);
         setDraftName(incomingName);
         setText(incomingText);
-        setLanguage(incomingLang);
+        if (
+          (incomingLang === "gem-pro" || incomingLang === "non") &&
+          incomingLang !== language
+        ) {
+          setLanguageChoice(incomingLang);
+        }
         setMetre("");
         if (incomingWords.length === 0) return;
         setLoading(true);
@@ -487,7 +493,7 @@ export function MetreView() {
     }
 
     lastAutoKeyRef.current = "";
-  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, defaultLang, applyResult]);
+  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, language, applyResult, setLanguageChoice]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -534,6 +540,48 @@ export function MetreView() {
     }
   }
 
+  // Re-run metre check asynchronously when the header language changes while text is entered.
+  useEffect(() => {
+    if (prevLangRef.current === language) return;
+    prevLangRef.current = language;
+    if (!text.trim() || status !== "ready" || !client) return;
+    let active = true;
+    const reqId = ++requestSeqRef.current;
+    const req = buildMetreRequest({
+      language,
+      metre: metre || undefined,
+      text,
+    });
+    client
+      .metre(req)
+      .then((env) => {
+        if (!active || reqId !== requestSeqRef.current) return;
+        if (!env.ok) {
+          applyResult(null);
+          setError({
+            code: env.error.code,
+            message: env.error.message,
+            field: env.error.details?.field,
+            candidates: env.error.details?.candidates,
+          });
+          return;
+        }
+        setError(null);
+        applyResult(env.result);
+      })
+      .catch((err: unknown) => {
+        if (!active || reqId !== requestSeqRef.current) return;
+        applyResult(null);
+        setError({
+          code: "worker_error",
+          message: err instanceof Error ? err.message : String(err),
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [language, status, client, metre, text, applyResult]);
+
   function handleExample(ex: MetreExample) {
     lastAutoKeyRef.current = "";
     setActiveExample(ex);
@@ -541,7 +589,12 @@ export function MetreView() {
     setDraftName("");
     setInsDetail(null);
     setText(ex.text);
-    setLanguage(ex.language);
+    if (
+      (ex.language === "gem-pro" || ex.language === "non") &&
+      ex.language !== language
+    ) {
+      setLanguageChoice(ex.language);
+    }
     setMetre(ex.metre);
     if (insParam || sectionParam || sourceParam) {
       setSearchParams({}, { replace: true });
@@ -654,25 +707,6 @@ export function MetreView() {
           </div>
 
           <div className="metre-controls">
-            <div className="metre-control-group">
-              <label htmlFor="metre-language" className="metre-label">
-                Language
-              </label>
-              <select
-                id="metre-language"
-                className="metre-select"
-                aria-label="Language"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-              >
-                {METRE_LANGUAGES.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
             <div className="metre-control-group">
               <label htmlFor="metre-picker" className="metre-label">
                 Metre

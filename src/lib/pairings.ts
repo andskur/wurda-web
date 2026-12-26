@@ -5,7 +5,9 @@
 import type { PairingSummary, ProfileSummary, ScriptSummary } from "../wasm/pkg/web/types";
 
 export type LanguageCode = "gem-pro" | "non";
-export type LanguageChoice = "gem-pro" | "non";
+export type LanguageChoice = LanguageCode;
+/** Languages whose dictionary downloads only when somebody asks for it. */
+export type OptionalLanguage = Exclude<LanguageCode, "gem-pro">;
 export type YoungerFutharkVariant =
   | "long-branch"
   | "short-twig"
@@ -14,6 +16,79 @@ export type YoungerFutharkVariant =
 
 export const PGMC_PAIRING = "gem-pro.elder-futhark";
 export const PGMC_SCRIPT = "elder-futhark";
+
+export interface LanguageSettings {
+  code: LanguageCode;
+  label: string;
+  shortLabel: string;
+  /** Short script description shown in the header language dropdown. */
+  scriptLabel: string;
+  /** "a" or "an", for sentences such as "Enter an Old Norse word". */
+  article: "a" | "an";
+  badgeClass: string;
+  /** Names, alliteration, rhyme and metre. */
+  hasProsody: boolean;
+  /** Inscription corpora with links to words of this language, for "Attested only". */
+  carvedIn: readonly string[];
+  /** Few enough finds to show each one in full on the word page, instead of counts and a sample. */
+  listsFinds?: boolean;
+  /** Letters that a common keyboard does not have. */
+  specialChars: readonly string[];
+  /** One short fact beside the offer to download the dictionary. */
+  offerNote: string | null;
+}
+
+export const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
+  "gem-pro": {
+    code: "gem-pro",
+    label: "Proto-Germanic",
+    shortLabel: "PGmc",
+    scriptLabel: "Elder Futhark",
+    article: "a",
+    badgeClass: "lang-badge-pgmc",
+    hasProsody: true,
+    carvedIn: ["scandinavia", "continental"],
+    specialChars: [],
+    offerNote: null,
+  },
+  non: {
+    code: "non",
+    label: "Old Norse",
+    shortLabel: "Old Norse",
+    scriptLabel: "Younger Futhark and medieval runes",
+    article: "an",
+    badgeClass: "lang-badge-non",
+    hasProsody: true,
+    carvedIn: ["viking-age", "medieval", "gotland-medieval"],
+    specialChars: ["þ", "ð", "æ", "ø", "œ", "ǫ", "á", "é", "í", "ó", "ú", "ý"],
+    offerNote: "Younger Futhark in three variants, and medieval runes",
+  },
+};
+
+/** Languages without a dictionary choice of their own: their words open with another language. */
+export const COMPANIONS: Readonly<Record<string, { language: LanguageCode; label: string }>> = {
+  "gmq-ogt": { language: "non", label: "Old Gutnish" },
+};
+
+export const LANGUAGES: readonly LanguageSettings[] = Object.values(LANGUAGE_SETTINGS);
+export const OPTIONAL_LANGUAGES: readonly OptionalLanguage[] = ["non"];
+
+export function isLanguageCode(code: string | null | undefined): code is LanguageCode {
+  return typeof code === "string" && Object.hasOwn(LANGUAGE_SETTINGS, code);
+}
+
+export function isOptionalLanguage(code: string | null | undefined): code is OptionalLanguage {
+  return isLanguageCode(code) && code !== "gem-pro";
+}
+
+export function languageSettings(code: string | null | undefined): LanguageSettings | null {
+  return isLanguageCode(code) ? LANGUAGE_SETTINGS[code] : null;
+}
+
+/** Settings of the language itself, or of the one its words open with (Old Norse for Old Gutnish). */
+export function settingsForWordsIn(code: string | null | undefined): LanguageSettings | null {
+  return languageSettings(code) ?? languageSettings(COMPANIONS[code ?? ""]?.language);
+}
 
 export interface PairingMetadataSource {
   pairings?: readonly PairingSummary[];
@@ -124,17 +199,11 @@ export const RUNDATA_VARIANT_NOTE =
   "Rundata records a specific Younger Futhark variant label for only a small number of inscriptions, so this app does not claim how common one variant was compared with another.";
 
 export function languageLabel(code: string): string {
-  if (code === "gem-pro") return "Proto-Germanic";
-  if (code === "non") return "Old Norse";
-  if (code === "gmq-ogt") return "Old Gutnish";
-  return code;
+  return languageSettings(code)?.label ?? COMPANIONS[code]?.label ?? code;
 }
 
 export function languageShortLabel(code: string): string {
-  if (code === "gem-pro") return "PGmc";
-  if (code === "non") return "Old Norse";
-  if (code === "gmq-ogt") return "Old Gutnish";
-  return code;
+  return languageSettings(code)?.shortLabel ?? COMPANIONS[code]?.label ?? code;
 }
 
 /** The language an entry is written in, such as "gmq-ogt" for a word from Gotland. */
@@ -148,17 +217,17 @@ export function entryLanguageCode(entryId: string | null | undefined): string | 
  * browsed and written in runes with Old Norse.
  */
 export function languageForEntryId(entryId: string | null | undefined): LanguageCode | null {
-  if (!entryId) return null;
-  if (entryId.startsWith("non/") || entryId.startsWith("gmq-ogt/")) return "non";
-  if (entryId.startsWith("gem-pro/")) return "gem-pro";
-  return null;
+  const code = entryLanguageCode(entryId);
+  if (!code) return null;
+  if (isLanguageCode(code)) return code;
+  return COMPANIONS[code]?.language ?? null;
 }
 
 export function languageForPairing(pairingId: string | null | undefined): LanguageCode | null {
   if (!pairingId) return null;
-  if (pairingId.startsWith("non.")) return "non";
-  if (pairingId.startsWith("gem-pro.")) return "gem-pro";
-  return null;
+  const dot = pairingId.indexOf(".");
+  const prefix = dot > 0 ? pairingId.slice(0, dot) : pairingId;
+  return isLanguageCode(prefix) ? prefix : null;
 }
 
 function entryIdFromPath(pathname: string): string | null {

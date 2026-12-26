@@ -27,8 +27,8 @@ import {
 } from "../lib/format";
 import { formatDatingEn, inscriptionHref, splitBySpan } from "../lib/inscriptionsFormat";
 import {
-  formatBytesMb,
   entryLanguageCode,
+  formatBytesMb,
   languageLabel,
   type LanguageChoice,
 } from "../lib/pairings";
@@ -260,18 +260,6 @@ export function SearchView() {
   const explicitLang: LanguageChoice | null =
     parsed.lang === "non" ? "non" : parsed.lang === "gem-pro" ? "gem-pro" : null;
   const effectiveLang: LanguageChoice = explicitLang ?? languageChoice;
-  const prevChoiceRef = useRef(languageChoice);
-
-  // When the visitor switches the Dictionary bar after mount, sync any
-  // explicit ?lang= URL param so the active search immediately follows their choice.
-  useEffect(() => {
-    if (prevChoiceRef.current === languageChoice) return;
-    prevChoiceRef.current = languageChoice;
-    if (!hasExplicitLang) return;
-    if (parsed.lang !== languageChoice) {
-      setSearchParams(toSearchParams({ ...parsed, lang: languageChoice }), { replace: true });
-    }
-  }, [languageChoice, hasExplicitLang, parsed, setSearchParams]);
   const activeQuery: SearchQueryState = { ...parsed, lang: effectiveLang };
   const trimmedQuery = activeQuery.q.trim();
   usePageTitle(trimmedQuery ? formatPageTitle(`Search: ${trimmedQuery}`) : DEFAULT_PAGE_TITLE);
@@ -625,28 +613,6 @@ export function SearchView() {
           setSearchParams(toSearchParams(next));
         }}
       />
-
-      {oldNorsePack.available && !oldNorsePack.loaded && activeQuery.lang === "gem-pro" && !shouldSearch && (
-        <section className="card old-norse-offer-card" aria-label="Old Norse dictionary available">
-          <div className="old-norse-offer-text">
-            <strong>Old Norse is also available</strong>
-            <span>
-              {oldNorsePack.entryCount
-                ? `${oldNorsePack.entryCount.toLocaleString()} words`
-                : "Full Old Norse dictionary"}
-              {oldNorsePack.sizeBytes ? ` · ${formatBytesMb(oldNorsePack.sizeBytes)} download` : ""}
-              {" · Younger Futhark in three variants"}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="btn-primary old-norse-offer-btn"
-            onClick={() => setLanguageChoice("non")}
-          >
-            Switch to Old Norse
-          </button>
-        </section>
-      )}
 
       {visibleEmptyData && (
         <div className="search-discover">

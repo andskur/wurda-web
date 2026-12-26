@@ -135,7 +135,7 @@ const VIEWS: ViewSpec[] = [
   {
     name: "runes-empty",
     open: async (page) => {
-      await page.goto("/runes");
+      await page.goto("/runes/alphabets");
       await waitForPackReady(page);
       await expect(page.getByLabel("Elder Futhark (G 88 Kylver order)")).toBeVisible();
     },
@@ -196,7 +196,7 @@ const VIEWS: ViewSpec[] = [
     open: async (page) => {
       await page.goto("/name");
       await waitForPackReady(page);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Name builder");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Names");
       const unavailable = page.getByLabel("Name builder unavailable");
       if (await unavailable.isVisible()) {
         // Format 2.0 full pack lacks NAME_ELEMENTS; still audit contrast on the unavailable state.

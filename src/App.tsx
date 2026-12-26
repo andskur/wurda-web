@@ -44,7 +44,9 @@ export function App() {
                     <Route path="/compare" element={<CompareView />} />
                     <Route path="/draft" element={<DraftView />} />
                     <Route path="/name" element={<NameView />} />
-                    <Route path="/runes" element={<RunesView />} />
+                    <Route path="/runes" element={<RunesView section="write" />} />
+                    <Route path="/runes/read" element={<RunesView section="read" />} />
+                    <Route path="/runes/alphabets" element={<RunesView section="alphabets" />} />
                     <Route path="/verse" element={<VerseView />} />
                     <Route path="/metre" element={<MetreView />} />
                     <Route path="/about" element={<AboutView />} />

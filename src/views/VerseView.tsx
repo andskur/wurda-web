@@ -23,7 +23,6 @@ import {
 import { languageLabel } from "../lib/pairings";
 import { buildAlliterateRequest, buildEntryRequest, buildRhymeRequest } from "../lib/requests";
 import { filterDefined } from "../lib/searchEmpty";
-import { getAvailableLanguages } from "../lib/searchHelpers";
 import { markStaveWords } from "../lib/verseEmpty";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/verse.css";
@@ -151,7 +150,6 @@ export function VerseView() {
   usePageTitle(formatPageTitle("Verse"));
   const { status, client, meta } = useWurda();
   const { languageChoice, oldNorsePack } = useLanguage();
-  const languages = getAvailableLanguages(meta?.info ?? null);
   const inscriptionsPacks =
     meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
       ? meta.info.inscriptions_packs
@@ -159,12 +157,15 @@ export function VerseView() {
         ? [meta.info.inscriptions_pack]
         : [];
   const hasInscriptions = inscriptionsPacks.length > 0;
+  const hasOldGutnish = Boolean(
+    meta?.info.packs.some((p) => p.languages.includes("gmq-ogt")),
+  );
   const requestSeqRef = useRef(0);
 
   const [word, setWord] = useState("");
-  const [lang, setLang] = useState("");
-  const effectiveLang = lang || (languageChoice === "non" ? "non" : "gem-pro");
-  const isOldNorseMode = effectiveLang === "non";
+  const [useOldGutnish, setUseOldGutnish] = useState(false);
+  const isOldNorseMode = languageChoice === "non";
+  const effectiveLang = isOldNorseMode && useOldGutnish && hasOldGutnish ? "gmq-ogt" : languageChoice;
   const [pos, setPos] = useState<Pos | "">("");
   const [limit, setLimit] = useState(25);
   const [prefixSkip, setPrefixSkip] = useState(true);
@@ -174,12 +175,19 @@ export function VerseView() {
   const [loose, setLoose] = useState(false);
   const [sameRoot, setSameRoot] = useState(false);
 
+  const [resultLang, setResultLang] = useState<string>(effectiveLang);
   const [allitRes, setAllitRes] = useState<AlliterateResult | null>(null);
   const [allitErr, setAllitErr] = useState<SimpleError | null>(null);
   const [rhymeRes, setRhymeRes] = useState<RhymeResult | null>(null);
   const [rhymeErr, setRhymeErr] = useState<SimpleError | null>(null);
   const [loading, setLoading] = useState(false);
   const [examples, setExamples] = useState<VerseExamplesData | null>(null);
+  const prevLangRef = useRef<string>(effectiveLang);
+
+  const visibleAllitRes = resultLang === effectiveLang ? allitRes : null;
+  const visibleAllitErr = resultLang === effectiveLang ? allitErr : null;
+  const visibleRhymeRes = resultLang === effectiveLang ? rhymeRes : null;
+  const visibleRhymeErr = resultLang === effectiveLang ? rhymeErr : null;
 
   useEffect(() => {
     if (status !== "ready" || !client) return;
@@ -297,7 +305,7 @@ export function VerseView() {
         client.alliterate(
           buildAlliterateRequest({
             word: targetWord,
-            language: lang || (languageChoice === "non" ? "non" : undefined),
+            language: effectiveLang,
             pos: posList,
             limit: effectiveLimit,
             prefixSkip,
@@ -309,7 +317,7 @@ export function VerseView() {
         client.rhyme(
           buildRhymeRequest({
             word: targetWord,
-            language: lang || (languageChoice === "non" ? "non" : undefined),
+            language: effectiveLang,
             pos: posList,
             limit: effectiveLimit,
             prefixSkip,
@@ -320,6 +328,7 @@ export function VerseView() {
         ),
       ]);
       if (reqId !== requestSeqRef.current) return;
+      setResultLang(effectiveLang);
       setAllitRes(aEnv.ok ? aEnv.result : null);
       setAllitErr(aEnv.ok ? null : aEnv.error);
       setRhymeRes(rEnv.ok ? rEnv.result : null);
@@ -330,6 +339,7 @@ export function VerseView() {
         code: "worker_error",
         message: err instanceof Error ? err.message : String(err),
       };
+      setResultLang(effectiveLang);
       setAllitRes(null);
       setAllitErr(workerErr);
       setRhymeRes(null);
@@ -340,6 +350,84 @@ export function VerseView() {
       }
     }
   }
+
+  // Re-run a typed query asynchronously when the header language or Old Gutnish toggle changes.
+  // Results are keyed by resultLang, so stale output hides immediately without setState in the effect body.
+  useEffect(() => {
+    if (prevLangRef.current === effectiveLang) return;
+    prevLangRef.current = effectiveLang;
+    const targetWord = word.trim();
+    if (!targetWord || status !== "ready" || !client) return;
+    if (effectiveLang !== "gem-pro" && !oldNorsePack.loaded) return;
+    let active = true;
+    const reqId = ++requestSeqRef.current;
+    const posList: Pos[] = pos ? [pos] : [];
+    Promise.all([
+      client.alliterate(
+        buildAlliterateRequest({
+          word: targetWord,
+          language: effectiveLang,
+          pos: posList,
+          limit,
+          prefixSkip,
+          sameVowel,
+          norse,
+          sameRoot,
+        }),
+      ),
+      client.rhyme(
+        buildRhymeRequest({
+          word: targetWord,
+          language: effectiveLang,
+          pos: posList,
+          limit,
+          prefixSkip,
+          half,
+          loose,
+          sameRoot,
+        }),
+      ),
+    ])
+      .then(([aEnv, rEnv]) => {
+        if (!active || reqId !== requestSeqRef.current) return;
+        setResultLang(effectiveLang);
+        setAllitRes(aEnv.ok ? aEnv.result : null);
+        setAllitErr(aEnv.ok ? null : aEnv.error);
+        setRhymeRes(rEnv.ok ? rEnv.result : null);
+        setRhymeErr(rEnv.ok ? null : rEnv.error);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (!active || reqId !== requestSeqRef.current) return;
+        const workerErr: SimpleError = {
+          code: "worker_error",
+          message: err instanceof Error ? err.message : String(err),
+        };
+        setResultLang(effectiveLang);
+        setAllitRes(null);
+        setAllitErr(workerErr);
+        setRhymeRes(null);
+        setRhymeErr(workerErr);
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    effectiveLang,
+    status,
+    client,
+    oldNorsePack.loaded,
+    word,
+    pos,
+    limit,
+    prefixSkip,
+    sameVowel,
+    norse,
+    half,
+    loose,
+    sameRoot,
+  ]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -361,7 +449,9 @@ export function VerseView() {
     void runVerse(undefined, lemma);
   }
 
-  const hasSearched = Boolean(allitRes || rhymeRes || allitErr || rhymeErr || loading);
+  const hasSearched = Boolean(
+    visibleAllitRes || visibleRhymeRes || visibleAllitErr || visibleRhymeErr || loading,
+  );
   const showExamples = !hasSearched && Boolean(
     examples && (examples.inscription || examples.worked || examples.easyToRhyme.length > 0),
   );
@@ -395,19 +485,17 @@ export function VerseView() {
             }}
           />
 
-          <select
-            className="verse-select"
-            aria-label="Language"
-            value={lang}
-            onChange={(e) => setLang(e.target.value)}
-          >
-            <option value="">Default ({languageLabel(effectiveLang)})</option>
-            {languages.map((code) => (
-              <option key={code} value={code}>
-                {languageLabel(code)}
-              </option>
-            ))}
-          </select>
+          {isOldNorseMode && hasOldGutnish && (
+            <select
+              className="verse-select"
+              aria-label="Variety"
+              value={useOldGutnish ? "gmq-ogt" : "non"}
+              onChange={(e) => setUseOldGutnish(e.target.value === "gmq-ogt")}
+            >
+              <option value="non">{languageLabel("non")}</option>
+              <option value="gmq-ogt">{languageLabel("gmq-ogt")}</option>
+            </select>
+          )}
 
           <select
             className="verse-select"
@@ -626,31 +714,33 @@ export function VerseView() {
               <h2 className="section-heading" style={{ margin: 0 }}>
                 Alliterates
               </h2>
-              {allitRes && (
+              {visibleAllitRes && (
                 <span className="verse-card-sub">
-                  stave {allitRes.stave.value} · {allitRes.total} word
-                  {allitRes.total === 1 ? "" : "s"}
+                  stave {visibleAllitRes.stave.value} · {visibleAllitRes.total} word
+                  {visibleAllitRes.total === 1 ? "" : "s"}
                 </span>
               )}
             </div>
-            {allitErr && <ErrorBanner code={allitErr.code} message={allitErr.message} />}
-            {allitRes ? (
+            {visibleAllitErr && (
+              <ErrorBanner code={visibleAllitErr.code} message={visibleAllitErr.message} />
+            )}
+            {visibleAllitRes ? (
               <>
-                {allitRes.same_root_hidden > 0 && (
+                {visibleAllitRes.same_root_hidden > 0 && (
                   <p className="verse-meta" style={{ marginBottom: "8px" }}>
-                    {allitRes.same_root_hidden} same-root result
-                    {allitRes.same_root_hidden === 1 ? "" : "s"} hidden.
+                    {visibleAllitRes.same_root_hidden} same-root result
+                    {visibleAllitRes.same_root_hidden === 1 ? "" : "s"} hidden.
                   </p>
                 )}
-                <HitList hits={allitRes.hits} />
-                {allitRes.truncated && limit < 200 && (
+                <HitList hits={visibleAllitRes.hits} />
+                {visibleAllitRes.truncated && limit < 200 && (
                   <button type="button" className="verse-more" onClick={handleShowMore}>
                     Show more
                   </button>
                 )}
               </>
             ) : (
-              !allitErr && (
+              !visibleAllitErr && (
                 <p className="verse-empty">
                   {loading ? "Finding alliterations…" : "Enter a word above to find alliterations."}
                 </p>
@@ -663,26 +753,30 @@ export function VerseView() {
               <h2 className="section-heading" style={{ margin: 0 }}>
                 Rhymes
               </h2>
-              {rhymeRes && <span className="verse-card-sub">{formatRhymeHeader(rhymeRes)}</span>}
+              {visibleRhymeRes && (
+                <span className="verse-card-sub">{formatRhymeHeader(visibleRhymeRes)}</span>
+              )}
             </div>
-            {rhymeErr && <ErrorBanner code={rhymeErr.code} message={rhymeErr.message} />}
-            {rhymeRes ? (
+            {visibleRhymeErr && (
+              <ErrorBanner code={visibleRhymeErr.code} message={visibleRhymeErr.message} />
+            )}
+            {visibleRhymeRes ? (
               <>
-                {rhymeRes.same_root_hidden > 0 && (
+                {visibleRhymeRes.same_root_hidden > 0 && (
                   <p className="verse-meta" style={{ marginBottom: "8px" }}>
-                    {rhymeRes.same_root_hidden} same-root result
-                    {rhymeRes.same_root_hidden === 1 ? "" : "s"} hidden.
+                    {visibleRhymeRes.same_root_hidden} same-root result
+                    {visibleRhymeRes.same_root_hidden === 1 ? "" : "s"} hidden.
                   </p>
                 )}
-                <HitList hits={rhymeRes.hits} />
-                {rhymeRes.truncated && limit < 200 && (
+                <HitList hits={visibleRhymeRes.hits} />
+                {visibleRhymeRes.truncated && limit < 200 && (
                   <button type="button" className="verse-more" onClick={handleShowMore}>
                     Show more
                   </button>
                 )}
               </>
             ) : (
-              !rhymeErr && (
+              !visibleRhymeErr && (
                 <p className="verse-empty">
                   {loading ? "Finding rhymes…" : "Enter a word above to find rhymes."}
                 </p>

@@ -1,28 +1,25 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useDraft } from "../context/DraftContext";
+import { useLanguage } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
+import {
+  AREAS,
+  PRIMARY_AREAS,
+  UTILITY_AREAS,
+  classifyRoute,
+  type AreaId,
+} from "../lib/navigation";
+import { formatBytesMb, type LanguageCode } from "../lib/pairings";
 import type { WorkerProgress } from "../worker/protocol";
 import { DraftBar } from "./DraftBar";
 import { ErrorBanner } from "./ErrorBanner";
-import { LanguageChoiceBar } from "./LanguageChoiceBar";
+import { HeaderDropdown, type DropdownOption } from "./HeaderDropdown";
 import { OldNorseLoadBanner } from "./OldNorseLoadBanner";
 import { TabStrip } from "./TabStrip";
-
-const NAV_ITEMS = [
-  { to: "/", label: "Search", end: true },
-  { to: "/entry", label: "Entry", end: false },
-  { to: "/inscriptions", label: "Inscriptions", end: false },
-  { to: "/name", label: "Name", end: false },
-  { to: "/runes", label: "Runes", end: false },
-  { to: "/verse", label: "Verse", end: false },
-  { to: "/metre", label: "Metre", end: false },
-  { to: "/saved", label: "Saved", end: false },
-  { to: "/about", label: "About", end: false },
-] as const;
 
 function formatMb(bytes: number): string {
   return (bytes / (1024 * 1024)).toFixed(1);
@@ -47,20 +44,55 @@ function loadingMessage(progress: WorkerProgress | null): string {
   return "Downloading dictionary data…";
 }
 
+function formatLanguageMeta(
+  wordCount: number | null,
+  sizeBytes: number | null,
+  loaded: boolean,
+): string | undefined {
+  if (!loaded && sizeBytes !== null && sizeBytes > 0) {
+    return formatBytesMb(sizeBytes);
+  }
+  if (wordCount !== null && wordCount > 0) {
+    return `${wordCount.toLocaleString()} words`;
+  }
+  return undefined;
+}
+
 export function Layout({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const { status, error, errorCode, devError, progress, meta, retry } = useWurda();
-  const { storageWarning } = useTabs();
+  const { languageChoice, selectLanguage, availableLanguages } = useLanguage();
+  const { storageWarning, newTab } = useTabs();
   const { totalCount } = useSaved();
   const { activeDraft } = useDraft();
+
+  const fullPath = search ? `${pathname}${search}` : pathname;
+  const routeInfo = classifyRoute(pathname);
+  const activeArea = routeInfo.area;
+  const activeAreaDef = activeArea ? AREAS[activeArea] : null;
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPath, setMenuPath] = useState(pathname);
+  const [lastTrackedPath, setLastTrackedPath] = useState(fullPath);
+  const [lastPathByArea, setLastPathByArea] = useState<Partial<Record<AreaId, string>>>(() =>
+    routeInfo.area ? { [routeInfo.area]: fullPath } : {},
+  );
   const headerRef = useRef<HTMLElement | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
 
+  // Close mobile menu on navigation.
   if (menuPath !== pathname) {
     setMenuPath(pathname);
     if (menuOpen) setMenuOpen(false);
+  }
+
+  // Remember the last visited page per area during render to avoid cascading effect renders.
+  if (lastTrackedPath !== fullPath) {
+    setLastTrackedPath(fullPath);
+    if (routeInfo.area && lastPathByArea[routeInfo.area] !== fullPath) {
+      setLastPathByArea((prev) => ({ ...prev, [routeInfo.area!]: fullPath }));
+    }
   }
 
   useEffect(() => {
@@ -84,6 +116,40 @@ export function Layout({ children }: { children: ReactNode }) {
     };
   }, [menuOpen]);
 
+  const languageOptions = useMemo<DropdownOption[]>(
+    () =>
+      availableLanguages.map((lang) => ({
+        value: lang.code,
+        label: lang.label,
+        description: lang.scriptLabel,
+        meta: formatLanguageMeta(lang.wordCount, lang.sizeBytes, lang.loaded),
+      })),
+    [availableLanguages],
+  );
+
+  const currentLangOption =
+    availableLanguages.find((l) => l.code === languageChoice) ?? availableLanguages[0] ?? null;
+
+  const pageOptions = useMemo<DropdownOption[]>(() => {
+    if (!activeAreaDef) return [];
+    return activeAreaDef.pages.map((p) => ({
+      value: p.path,
+      label: p.label,
+    }));
+  }, [activeAreaDef]);
+
+  const currentPageLabel = useMemo(() => {
+    if (!activeAreaDef) return "Pages";
+    if (routeInfo.activePage) {
+      return activeAreaDef.pages.find((p) => p.path === routeInfo.activePage)?.label ?? "Pages";
+    }
+    return "Word";
+  }, [activeAreaDef, routeInfo.activePage]);
+
+  function areaHref(areaId: AreaId): string {
+    return lastPathByArea[areaId] ?? AREAS[areaId].defaultPath;
+  }
+
   const primaryPack = meta?.info.packs[0] ?? null;
   const totalEntries = meta?.info.packs.reduce((sum, p) => sum + p.counts.entries, 0) ?? 0;
   const showDraftBar = pathname.replace(/\/+$/, "") !== "/draft" && activeDraft.items.length > 0;
@@ -92,6 +158,9 @@ export function Layout({ children }: { children: ReactNode }) {
       ? Math.min(100, Math.round((progress.loadedBytes / progress.totalBytes) * 100))
       : null;
 
+  const showLanguageDropdown =
+    Boolean(activeAreaDef?.hasLanguageDropdown) && languageOptions.length > 0;
+
   return (
     <div className={showDraftBar ? "app-shell app-shell-with-draft-bar" : "app-shell"}>
       <a className="skip-link" href="#main-content">
@@ -99,55 +168,193 @@ export function Layout({ children }: { children: ReactNode }) {
       </a>
 
       <header ref={headerRef} className="site-header">
-        <div className="header-inner">
-          <Link to="/" className="brand">
-            <span className="brand-runes" aria-hidden="true">
-              ᚹᚢᚱᛞᚨ
-            </span>
-            <span className="brand-name">Wurda</span>
-            <span className="brand-sub">Proto-Germanic and Old Norse</span>
-          </Link>
+        {/* Row 1: brand, primary areas, utility links */}
+        <div className="header-row-1">
+          <div className="header-inner header-row-1-inner">
+            <Link to="/" className="brand">
+              <span className="brand-runes" aria-hidden="true">
+                ᚹᚢᚱᛞᚨ
+              </span>
+              <span className="brand-name">Wurda</span>
+            </Link>
 
-          <button
-            ref={menuBtnRef}
-            type="button"
-            className="mobile-menu-btn"
-            aria-expanded={menuOpen}
-            aria-controls="site-nav-menu"
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            {menuOpen ? "Close" : "Menu"}
-          </button>
+            <nav className="area-pills" aria-label="Primary">
+              {PRIMARY_AREAS.map((areaId) => {
+                const def = AREAS[areaId];
+                const isActive = activeArea === areaId;
+                return (
+                  <Link
+                    key={areaId}
+                    to={areaHref(areaId)}
+                    className={isActive ? "area-pill active" : "area-pill"}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {def.label}
+                  </Link>
+                );
+              })}
+            </nav>
 
-          <nav
-            id="site-nav-menu"
-            className={menuOpen ? "nav-pills nav-pills-open" : "nav-pills"}
-            aria-label="Primary"
-          >
-            {NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                onClick={() => setMenuOpen(false)}
-                className={({ isActive }) => (isActive ? "nav-pill active" : "nav-pill")}
-              >
-                {item.label}
-                {item.to === "/saved" && totalCount > 0 && (
-                  <span className="nav-pill-count" aria-label={`${totalCount} saved`}>
-                    ({totalCount})
-                  </span>
-                )}
-              </NavLink>
-            ))}
-          </nav>
+            <div className="header-utilities">
+              {UTILITY_AREAS.map((areaId) => {
+                const def = AREAS[areaId];
+                const isActive = activeArea === areaId;
+                return (
+                  <Link
+                    key={areaId}
+                    to={areaHref(areaId)}
+                    className={isActive ? "utility-link active" : "utility-link"}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {def.label}
+                    {areaId === "saved" && totalCount > 0 && (
+                      <span className="nav-pill-count" aria-label={`${totalCount} saved`}>
+                        ({totalCount})
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+
+            <button
+              ref={menuBtnRef}
+              type="button"
+              className="mobile-menu-btn"
+              aria-expanded={menuOpen}
+              aria-controls="mobile-utility-menu"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              {menuOpen ? "Close" : "Menu"}
+            </button>
+          </div>
+
+          {menuOpen && (
+            <nav
+              id="mobile-utility-menu"
+              className="mobile-utility-menu"
+              aria-label="Account and info"
+            >
+              {UTILITY_AREAS.map((areaId) => {
+                const def = AREAS[areaId];
+                const isActive = activeArea === areaId;
+                return (
+                  <Link
+                    key={areaId}
+                    to={areaHref(areaId)}
+                    className={isActive ? "mobile-utility-item active" : "mobile-utility-item"}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {def.label}
+                    {areaId === "saved" && totalCount > 0 && (
+                      <span className="nav-pill-count" aria-label={`${totalCount} saved`}>
+                        ({totalCount})
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+        </div>
+
+        {/* Mobile segmented area control */}
+        <div className="mobile-area-bar">
+          <div className="header-inner mobile-area-bar-inner">
+            <nav className="mobile-area-segmented" aria-label="Areas">
+              {PRIMARY_AREAS.map((areaId) => {
+                const def = AREAS[areaId];
+                const isActive = activeArea === areaId;
+                return (
+                  <Link
+                    key={areaId}
+                    to={areaHref(areaId)}
+                    className={isActive ? "mobile-area-seg active" : "mobile-area-seg"}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {def.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        </div>
+
+        {/* Row 2: area dropdown, sub-pages, new tab button */}
+        <div className="header-row-2">
+          <div className="header-inner header-row-2-inner">
+            <div className="subnav-controls">
+              {showLanguageDropdown && (
+                <div className="subnav-dropdown-slot">
+                  <HeaderDropdown
+                    id="header-language-dropdown"
+                    label="Language"
+                    ariaLabel={`Language: ${currentLangOption?.label ?? "Proto-Germanic"}`}
+                    triggerText={currentLangOption?.label ?? "Proto-Germanic"}
+                    options={languageOptions}
+                    value={languageChoice}
+                    onSelect={(val) => selectLanguage(val as LanguageCode)}
+                  />
+                </div>
+              )}
+
+              {activeAreaDef && activeAreaDef.pages.length > 0 && (
+                <>
+                  <nav
+                    className="subnav-links"
+                    aria-label={`${activeAreaDef.label} pages`}
+                  >
+                    {activeAreaDef.pages.map((page) => {
+                      const isCurrent = routeInfo.activePage === page.path;
+                      return (
+                        <Link
+                          key={page.path}
+                          to={page.path}
+                          className={isCurrent ? "subnav-link active" : "subnav-link"}
+                          aria-current={isCurrent ? "page" : undefined}
+                        >
+                          {page.label}
+                        </Link>
+                      );
+                    })}
+                  </nav>
+
+                  <div className="mobile-page-select">
+                    <HeaderDropdown
+                      id="mobile-page-dropdown"
+                      label={`${activeAreaDef.label} pages`}
+                      ariaLabel={`${activeAreaDef.label} page: ${currentPageLabel}`}
+                      triggerText={currentPageLabel}
+                      options={pageOptions}
+                      value={routeInfo.activePage ?? ""}
+                      onSelect={(nextPath) => navigate(nextPath)}
+                      align="end"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="tab-new header-new-tab-btn"
+              aria-label="New tab"
+              title="New tab"
+              onClick={newTab}
+            >
+              <span aria-hidden="true">+</span>
+            </button>
+          </div>
         </div>
       </header>
 
       <TabStrip />
 
       <main id="main-content" className="main-container">
-        <LanguageChoiceBar />
         <OldNorseLoadBanner />
         {storageWarning && (
           <div className="storage-warning-banner" role="status" aria-live="polite">
@@ -195,7 +402,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <span>{totalEntries.toLocaleString()} entries</span>
               </>
             ) : (
-              <span>Wurda Proto-Germanic and Old Norse dictionary</span>
+              <span>Wurda · Old Germanic dictionary and runes</span>
             )}
             <span>Runs locally in your browser</span>
             <Link to="/licences" className="footer-link">

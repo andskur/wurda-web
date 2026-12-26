@@ -68,7 +68,7 @@ export function CompareView() {
   const { status, client } = useWurda();
   const { savedWords } = useSaved();
   const { addEntryItem } = useDraft();
-  const { setActiveTabTitle } = useTabs();
+  const { tabs, setActiveTabTitle } = useTabs();
 
   const wordsParam = searchParams.get("words");
   const words = useMemo(() => parseCompareWordsParam(wordsParam), [wordsParam]);
@@ -335,6 +335,30 @@ export function CompareView() {
     return Boolean(detail) && !words.includes(item.entryId);
   });
 
+  const openWordTabs = useMemo(() => {
+    const seen = new Set<string>();
+    const out: Array<{ entryId: string; title: string }> = [];
+    for (const tab of tabs) {
+      const match = tab.path.match(/^\/entry\/([^?#]+)/);
+      if (!match) continue;
+      let id = match[1];
+      try {
+        id = decodeURIComponent(id);
+      } catch {
+        // Keep raw segment if percent-decoding fails.
+      }
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      out.push({ entryId: id, title: tab.title });
+    }
+    return out;
+  }, [tabs]);
+
+  const unaddedWordTabs = openWordTabs.filter((t) => !words.includes(t.entryId));
+  const canCompareOpenTabs =
+    openWordTabs.length >= MIN_COMPARE_WORDS &&
+    unaddedWordTabs.length > 0;
+
   const hasAttestationData =
     payload !== null &&
     ((payload.inscriptions_sources?.length ?? 0) > 0 ||
@@ -440,6 +464,33 @@ export function CompareView() {
                   </span>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {openWordTabs.length > 0 && unaddedWordTabs.length > 0 && words.length < MAX_COMPARE_WORDS && (
+          <div className="compare-chip-group">
+            <span className="compare-chip-label">From open tabs</span>
+            <div className="compare-chip-row">
+              {canCompareOpenTabs && (
+                <button
+                  type="button"
+                  className="compare-btn compare-btn-primary"
+                  onClick={() => updateWords(openWordTabs.slice(0, MAX_COMPARE_WORDS).map((t) => t.entryId))}
+                >
+                  Compare open tabs
+                </button>
+              )}
+              {unaddedWordTabs.map((item) => (
+                <button
+                  key={item.entryId}
+                  type="button"
+                  className="compare-btn"
+                  onClick={() => handlePickWord(item.entryId)}
+                >
+                  + {item.title}
+                </button>
+              ))}
             </div>
           </div>
         )}
