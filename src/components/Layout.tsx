@@ -2,10 +2,20 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useDraft } from "../context/DraftContext";
+import { useInscriptions } from "../context/InscriptionsContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
+import {
+  AGE_DEFINITIONS,
+  REGION_DEFINITIONS,
+  ageDefinition,
+  ageRequiresOptionalPack,
+  regionDefinition,
+  type AgeId,
+  type RegionId,
+} from "../lib/inscriptionsFilter";
 import {
   AREAS,
   PRIMARY_AREAS,
@@ -62,8 +72,23 @@ function formatLanguageMeta(
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const { status, error, errorCode, devError, progress, meta, retry } = useWurda();
+  const { status, error, errorCode, devError, progress, meta, retry, deferredInscriptionsLoading } =
+    useWurda();
   const { languageChoice, selectLanguage, availableLanguages } = useLanguage();
+  const {
+    data: inscriptionsData,
+    isAgeLoading: inscriptionsAgeLoading,
+    hasPack: hasInscriptionsPack,
+    optionalInscriptionsAvailable,
+    optionalInscriptionsLoaded,
+    optionalDownloadSizeBytes,
+    age: inscriptionsAge,
+    region: inscriptionsRegion,
+    ageCounts,
+    regionCounts,
+    selectAge,
+    selectRegion,
+  } = useInscriptions();
   const { storageWarning, newTab } = useTabs();
   const { totalCount } = useSaved();
   const { activeDraft } = useDraft();
@@ -161,6 +186,53 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const showLanguageDropdown =
     Boolean(activeAreaDef?.hasLanguageDropdown) && languageOptions.length > 0;
+  const showInscriptionsDropdowns = activeArea === "inscriptions" && hasInscriptionsPack;
+
+  const ageOptions = useMemo<DropdownOption[]>(() => {
+    const waitingOptional = optionalInscriptionsAvailable && !optionalInscriptionsLoaded;
+    return AGE_DEFINITIONS.map((def) => {
+      let metaText: string | undefined;
+      if (waitingOptional && ageRequiresOptionalPack(def.id)) {
+        metaText =
+          optionalDownloadSizeBytes !== null && optionalDownloadSizeBytes > 0
+            ? formatBytesMb(optionalDownloadSizeBytes)
+            : undefined;
+      } else if (deferredInscriptionsLoading && (def.id === "medieval" || def.id === "all")) {
+        metaText = "Loading…";
+      } else if (inscriptionsData) {
+        metaText = ageCounts[def.id].toLocaleString();
+      }
+      return {
+        value: def.id,
+        label: def.label,
+        description: def.description,
+        meta: metaText,
+      };
+    });
+  }, [
+    optionalInscriptionsAvailable,
+    optionalInscriptionsLoaded,
+    optionalDownloadSizeBytes,
+    deferredInscriptionsLoading,
+    inscriptionsData,
+    ageCounts,
+  ]);
+
+  const regionOptions = useMemo<DropdownOption[]>(() => {
+    const showCounts = Boolean(inscriptionsData) && !inscriptionsAgeLoading;
+    return REGION_DEFINITIONS.map((def) => {
+      const count = regionCounts[def.id];
+      return {
+        value: def.id,
+        label: def.label,
+        meta: showCounts ? count.toLocaleString() : undefined,
+        disabled: showCounts && def.id !== "all" && count === 0,
+      };
+    });
+  }, [inscriptionsData, inscriptionsAgeLoading, regionCounts]);
+
+  const currentAgeDef = ageDefinition(inscriptionsAge);
+  const currentRegionDef = regionDefinition(inscriptionsRegion);
 
   return (
     <div className={showDraftBar ? "app-shell app-shell-with-draft-bar" : "app-shell"}>
@@ -301,6 +373,34 @@ export function Layout({ children }: { children: ReactNode }) {
                     onSelect={(val) => selectLanguage(val as LanguageCode)}
                   />
                 </div>
+              )}
+
+              {showInscriptionsDropdowns && (
+                <>
+                  <div className="subnav-dropdown-slot">
+                    <HeaderDropdown
+                      id="header-age-dropdown"
+                      label="Age"
+                      ariaLabel={`Age: ${currentAgeDef.label}`}
+                      triggerText={currentAgeDef.label}
+                      options={ageOptions}
+                      value={inscriptionsAge}
+                      onSelect={(val) => selectAge(val as AgeId)}
+                    />
+                  </div>
+                  <div className="subnav-dropdown-slot">
+                    <HeaderDropdown
+                      id="header-region-dropdown"
+                      label="Region"
+                      ariaLabel={`Region: ${currentRegionDef.label}`}
+                      triggerText={currentRegionDef.label}
+                      options={regionOptions}
+                      value={inscriptionsRegion}
+                      onSelect={(val) => selectRegion(val as RegionId)}
+                      align="end"
+                    />
+                  </div>
+                </>
               )}
 
               {activeAreaDef && activeAreaDef.pages.length > 0 && (

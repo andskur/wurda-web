@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+import { expectHeaderAge, expectHeaderLanguage, openHeaderPage, selectHeaderAge } from "./helpers/header";
+
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 
-test("Viking Age stones load only with Old Norse, render Carved on separately, and show rune variants", async ({
+test("Viking Age stones load only when chosen, keep chosen language, render Carved on separately, and show rune variants", async ({
   page,
 }) => {
   const vikingRequests: string[] = [];
@@ -12,19 +14,47 @@ test("Viking Age stones load only with Old Norse, render Carved on separately, a
     }
   });
 
-  // PGmc-only visit to /inscriptions must not download Viking Age stones.
+  // PGmc-only visit to /inscriptions opens on Early runes and must not download Viking Age stones.
   await page.goto("/inscriptions");
-  await expect(
-    page.getByText("Viking Age and medieval inscriptions download after the Old Norse dictionary."),
-  ).toBeVisible({ timeout: 15_000 });
+  await expectHeaderAge(page, "Early runes");
   expect(vikingRequests).toEqual([]);
 
-  // Loading Old Norse pulls in Viking Age stones and exposes the Viking Age corpus tab.
-  await page.getByRole("button", { name: "Load Old Norse and inscriptions" }).click();
-  await expect(page.getByRole("button", { name: "Viking Age", exact: true })).toBeVisible({
-    timeout: 20_000,
-  });
+  // Open Age dropdown: Viking Age shows download size instead of a count before loading.
+  await page.locator("#header-age-dropdown").click();
+  const ageListbox = page.getByRole("listbox", { name: "Age" });
+  await expect(ageListbox.getByRole("option", { name: /^Viking Age/i })).toContainText(
+    /\d+(\.\d+)?\s*(KB|MB)/,
+  );
+  await ageListbox.getByRole("option", { name: /^Viking Age/i }).click();
+
+  await expectHeaderAge(page, "Viking Age");
+  await expect(page).toHaveURL(/\/inscriptions\?age=viking/);
+  if (FULL_PACK) {
+    await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+      "Showing 3400 of 3400 inscriptions",
+      { timeout: 25_000 },
+    );
+  } else {
+    await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Viking Age", {
+      timeout: 20_000,
+    });
+  }
   expect(vikingRequests.length).toBeGreaterThan(0);
+
+  // Returning to Dictionary confirms the header language stayed Proto-Germanic.
+  await openHeaderPage(page, "Dictionary");
+  await expectHeaderLanguage(page, "Proto-Germanic");
+
+  // Confirm Age dropdown now shows exact counts (including Middle Ages after deferred load).
+  await openHeaderPage(page, "Inscriptions");
+  await expectHeaderAge(page, "Viking Age");
+  if (FULL_PACK) {
+    await selectHeaderAge(page, "Middle Ages");
+    await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+      "Showing 2764 of 2764 inscriptions",
+      { timeout: 25_000 },
+    );
+  }
 
   // Entry page keeps dictionary attested badge separate from Carved on (dedupes multi-section stones).
   const totalSteinn = FULL_PACK ? 980 : 8;

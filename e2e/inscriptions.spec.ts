@@ -1,6 +1,15 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import {
+  ageDropdownTrigger,
+  expectHeaderAge,
+  expectHeaderRegion,
+  regionDropdownTrigger,
+  selectHeaderAge,
+  selectHeaderRegion,
+} from "./helpers/header";
+
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 const RUNDATA_TEXT =
   "Based on the Scandinavian Runic-text Database, Uppsala University (ODbL), https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas";
@@ -315,4 +324,210 @@ test("separates word labels, rune labels, carved line, and reconstructed table f
       }
     }
   }
+});
+
+test("Age and Region dropdowns sync URL, Back, inscription detail, and 390px mobile sheet", async ({
+  page,
+}) => {
+  await page.goto("/inscriptions");
+  await waitForPackReady(page);
+
+  await expect(ageDropdownTrigger(page)).toBeVisible();
+  await expect(regionDropdownTrigger(page)).toBeVisible();
+  await expectHeaderAge(page, "Early runes");
+  await expectHeaderRegion(page, "All regions");
+
+  // Keyboard open + Escape restores focus on Age dropdown.
+  await ageDropdownTrigger(page).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("listbox", { name: "Age" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(ageDropdownTrigger(page)).toBeFocused();
+
+  // Select Denmark in Region dropdown and verify URL + Back navigation.
+  await selectHeaderRegion(page, "Denmark");
+  await expect(page).toHaveURL(/\/inscriptions\?age=early&region=denmark/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/inscriptions\/?$/);
+  await expectHeaderRegion(page, "All regions");
+
+  // Inscription detail page keeps Age & Region dropdowns and selecting opens the list with that choice.
+  await page.goto("/inscription/dr-207");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("DR 207", { timeout: 15_000 });
+  await selectHeaderRegion(page, "Sweden");
+  await expect(page).toHaveURL(/\/inscriptions\?age=early&region=sweden/);
+  await expectHeaderRegion(page, "Sweden");
+
+  // Mobile 390px: dropdown opens as bottom sheet, targets >= 44px, zero sideways scroll.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const ageBox = await ageDropdownTrigger(page).boundingBox();
+  const regionBox = await regionDropdownTrigger(page).boundingBox();
+  expect(ageBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(regionBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("full-pack Age and Region counts match released packs and disable zero-count regions", async ({
+  page,
+}) => {
+  test.skip(!FULL_PACK, "requires WURDA_FULL_PACK=1");
+
+  await page.goto("/inscriptions");
+  await waitForPackReady(page);
+  await expectHeaderAge(page, "Early runes");
+
+  // British Isles and North Atlantic have 0 records in Early runes and must be disabled.
+  await regionDropdownTrigger(page).click();
+  const earlyRegionBox = page.getByRole("listbox", { name: "Region" });
+  await expect(earlyRegionBox.getByRole("option", { name: /^British Isles/i })).toBeDisabled();
+  await expect(earlyRegionBox.getByRole("option", { name: /^North Atlantic/i })).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  // Trigger optional pack download by selecting All ages.
+  await selectHeaderAge(page, "All ages");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+    "Showing 6593 of 6593 inscriptions",
+    { timeout: 30_000 },
+  );
+
+  // Check every Age option count.
+  await ageDropdownTrigger(page).click();
+  const ageBox = page.getByRole("listbox", { name: "Age" });
+  await expect(ageBox.getByRole("option", { name: /^All ages/i })).toContainText("6,593");
+  await expect(ageBox.getByRole("option", { name: /^Early runes/i })).toContainText("429");
+  await expect(ageBox.getByRole("option", { name: /^Viking Age/i })).toContainText("3,400");
+  await expect(ageBox.getByRole("option", { name: /^Middle Ages/i })).toContainText("2,764");
+  await page.keyboard.press("Escape");
+
+  const expectedByAge: Array<{
+    age: "Early runes" | "Viking Age" | "Middle Ages";
+    regions: Array<[string, string, boolean]>;
+  }> = [
+    {
+      age: "Early runes",
+      regions: [
+        ["Sweden", "75", false],
+        ["Denmark", "126", false],
+        ["Norway", "66", false],
+        ["British Isles", "0", true],
+        ["North Atlantic", "0", true],
+        ["Germany and neighbours", "155", false],
+        ["Elsewhere or not known", "7", false],
+      ],
+    },
+    {
+      age: "Viking Age",
+      regions: [
+        ["Sweden", "2,799", false],
+        ["Denmark", "197", false],
+        ["Norway", "129", false],
+        ["British Isles", "84", false],
+        ["North Atlantic", "4", false],
+        ["Germany and neighbours", "40", false],
+        ["Elsewhere or not known", "147", false],
+      ],
+    },
+    {
+      age: "Middle Ages",
+      regions: [
+        ["Sweden", "829", false],
+        ["Denmark", "243", false],
+        ["Norway", "1,455", false],
+        ["British Isles", "63", false],
+        ["North Atlantic", "153", false],
+        ["Germany and neighbours", "17", false],
+        ["Elsewhere or not known", "4", false],
+      ],
+    },
+  ];
+
+  for (const group of expectedByAge) {
+    await selectHeaderAge(page, group.age);
+    await regionDropdownTrigger(page).click();
+    const listbox = page.getByRole("listbox", { name: "Region" });
+    for (const [label, countText, shouldDisable] of group.regions) {
+      const opt = listbox.getByRole("option", { name: new RegExp(`^${label}\\b`, "i") });
+      await expect(opt, `${group.age} / ${label}`).toContainText(countText);
+      if (shouldDisable) {
+        await expect(opt, `${group.age} / ${label} disabled`).toBeDisabled();
+      } else {
+        await expect(opt, `${group.age} / ${label} enabled`).toBeEnabled();
+      }
+    }
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("zero-count region URL normalizes to All regions", async ({ page }) => {
+  await page.goto("/inscriptions?age=early&region=north-atlantic");
+  await waitForPackReady(page);
+  await expectHeaderAge(page, "Early runes");
+  await expectHeaderRegion(page, "All regions");
+  await expect(page.getByLabel("Inscriptions list").locator("tbody tr").first()).toBeVisible();
+});
+
+test("failed optional download after navigating away does not hijack Dictionary word page", async ({
+  page,
+}) => {
+  let releaseAbort: (() => void) | null = null;
+  const held = new Promise<void>((resolve) => {
+    releaseAbort = resolve;
+  });
+  await page.route(/\/packs\/.*non.*\.wpk$/, async (route) => {
+    await held;
+    await route.abort("failed");
+  });
+
+  await page.goto("/inscriptions");
+  await waitForPackReady(page);
+
+  await ageDropdownTrigger(page).click();
+  await page.getByRole("listbox", { name: "Age" }).getByRole("option", { name: /^Viking Age/i }).click();
+  await expect(page).toHaveURL(/\/inscriptions\?age=viking/);
+
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Dictionary", exact: true }).click();
+  await page.getByRole("navigation", { name: "Dictionary pages" }).getByRole("link", { name: "All words", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("All ", { timeout: 15_000 });
+  await page.getByLabel("Entry ID or lemma").fill("gem-pro/harjaz-1");
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("harjaz", { timeout: 15_000 });
+
+  // Release the held abort and confirm the word page is not replaced by /inscriptions.
+  releaseAbort!();
+  await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/entry\/gem-pro%2Fharjaz-1/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("harjaz");
+});
+
+test("picking Old Norse during an in-flight inscriptions load reverts cleanly on failure", async ({
+  page,
+}) => {
+  let releaseAbort: (() => void) | null = null;
+  const held = new Promise<void>((resolve) => {
+    releaseAbort = resolve;
+  });
+  await page.route(/\/packs\/.*non.*\.wpk$/, async (route) => {
+    await held;
+    await route.abort("failed");
+  });
+
+  await page.goto("/inscriptions");
+  await waitForPackReady(page);
+
+  await ageDropdownTrigger(page).click();
+  await page.getByRole("listbox", { name: "Age" }).getByRole("option", { name: /^Viking Age/i }).click();
+
+  // Switch to Dictionary and pick Old Norse while the same load is still in flight.
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Dictionary", exact: true }).click();
+  await page.locator("#header-language-dropdown").click();
+  await page.getByRole("listbox", { name: "Language" }).getByRole("option", { name: /^Old Norse/i }).click();
+
+  releaseAbort!();
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("#header-language-dropdown")).toContainText("Proto-Germanic");
+  await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
 });

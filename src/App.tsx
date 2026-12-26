@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { Layout } from "./components/Layout";
 import { DraftProvider } from "./context/DraftContext";
+import { InscriptionsProvider } from "./context/InscriptionsContext";
 import { LanguageProvider } from "./context/LanguageContext";
 import { SavedProvider } from "./context/SavedContext";
 import { TabsProvider } from "./context/TabsContext";
@@ -30,10 +31,11 @@ export function App() {
     <BrowserRouter>
       <WurdaProvider>
         <LanguageProvider>
-          <SavedProvider>
-            <DraftProvider>
-              <TabsProvider>
-                <Layout>
+          <InscriptionsProvider>
+            <SavedProvider>
+              <DraftProvider>
+                <TabsProvider>
+                  <Layout>
                   <Routes>
                     <Route path="/" element={<SearchView />} />
                     <Route path="/entry" element={<EntryView />} />
@@ -66,10 +68,11 @@ export function App() {
                     />
                     <Route path="*" element={<NotFoundView />} />
                   </Routes>
-                </Layout>
-              </TabsProvider>
-            </DraftProvider>
-          </SavedProvider>
+                  </Layout>
+                </TabsProvider>
+              </DraftProvider>
+            </SavedProvider>
+          </InscriptionsProvider>
         </LanguageProvider>
       </WurdaProvider>
     </BrowserRouter>
