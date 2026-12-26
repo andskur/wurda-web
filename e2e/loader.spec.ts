@@ -158,3 +158,78 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page.locator(".download-toast")).toHaveCount(0, { timeout: 30_000 });
   });
 }
+
+test("initial pack-loading state shows outlines on every page that needs packs and names stored Gothic from frame 1", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "wurda.web.v1",
+      JSON.stringify({
+        version: 1,
+        windows: {},
+        lastActiveWindowId: null,
+        savedWords: [],
+        drafts: [],
+        activeDraftId: null,
+        recentEntries: [],
+        languageChoice: "got",
+      }),
+    );
+  });
+
+  await page.route(/\/packs\/pack-meta\.json$/, async () => {
+    // Hold indefinitely for this test so we inspect initial loading states cleanly.
+    await new Promise(() => {});
+  });
+
+  for (const route of ["/verse", "/metre", "/name"]) {
+    await page.goto(route);
+    await expectHeaderLanguage(page, "Gothic");
+    const switchPg = page.getByRole("button", { name: "Switch to Proto-Germanic" });
+    await expect(switchPg).toBeVisible();
+    const pgBox = await switchPg.boundingBox();
+    expect(pgBox!.height, `Switch button height on ${route}`).toBeGreaterThanOrEqual(40);
+    if (route === "/verse" || route === "/metre") {
+      const switchNon = page.getByRole("button", { name: "Switch to Old Norse" });
+      await expect(switchNon).toBeVisible();
+      const nonBox = await switchNon.boundingBox();
+      expect(nonBox!.height, `Switch Old Norse height on ${route}`).toBeGreaterThanOrEqual(40);
+    }
+  }
+
+  // Direct search link shows results skeleton and never says "(no inscriptions pack)" while loading.
+  await page.goto("/?q=wolf&lang=gem-pro");
+  await expect(page.locator(".skeleton-search-results")).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator("main")).not.toContainText("no inscriptions pack");
+
+  // Direct Compare link shows skeleton without raw ID or "Add one more word".
+  await page.goto("/compare?words=gem-pro/harjaz-1,gem-pro/wulfaz-1");
+  await expect(page.locator(".page-skeleton")).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator("main")).not.toContainText("gem-pro/harjaz-1");
+  await expect(page.locator("main")).not.toContainText("Add one more word");
+
+  // Single-word Compare link also hides raw ID and premature guidance while loading.
+  await page.goto("/compare?words=gem-pro/harjaz-1");
+  await expect(page.locator(".page-skeleton")).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator("main")).not.toContainText("gem-pro/harjaz-1");
+  await expect(page.locator("main")).not.toContainText("Add one more word");
+
+  // Remaining routes needing packs all show a page skeleton outline.
+  for (const route of [
+    "/?lang=gem-pro",
+    "/entry?lang=gem-pro",
+    "/entry/gem-pro%2Fharjaz-1",
+    "/inscriptions",
+    "/inscription/dr-207",
+    "/runes?lang=gem-pro",
+    "/runes/read?lang=gem-pro",
+    "/runes/alphabets?lang=gem-pro",
+    "/about",
+  ]) {
+    await page.goto(route);
+    await expect(page.locator(".page-skeleton").first(), `skeleton on ${route}`).toBeVisible({
+      timeout: 5_000,
+    });
+  }
+});

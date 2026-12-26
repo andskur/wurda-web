@@ -173,6 +173,14 @@ export function InscriptionsView() {
     return sorted;
   }, [ageAndRegionScoped, query, effectiveObjectType, sort, onlyAttesting]);
 
+  // Key the row-height Fenwick tree by row IDs + attestation counts + length so newly loaded
+  // optional collections do not reset measured row heights or scrollTop for unchanged rows.
+  const filteredSig = useMemo(
+    () => filtered.map((ins) => `${ins.id}:${ins.attests_count}`).join("|"),
+    [filtered],
+  );
+  const filteredCount = filtered.length;
+
   const indexById = useMemo(() => {
     const map = new Map<string, number>();
     for (let i = 0; i < filtered.length; i += 1) {
@@ -190,11 +198,12 @@ export function InscriptionsView() {
   }
 
   const bit = useMemo(() => {
+    void filteredSig;
     const est = widthBucket ? ESTIMATED_ROW_HEIGHT_MOBILE : ESTIMATED_ROW_HEIGHT_DESKTOP;
-    const heights = new Float64Array(filtered.length);
+    const heights = new Float64Array(filteredCount);
     heights.fill(est);
     return new BinaryIndexedTree(heights);
-  }, [filtered, widthBucket]);
+  }, [filteredSig, filteredCount, widthBucket]);
 
   const [visibleRange, setVisibleRange] = useState<VisibleRange>({
     startIndex: 0,
@@ -471,7 +480,7 @@ export function InscriptionsView() {
     return (
       <div className="inscriptions-page">
         <header className="inscriptions-header">
-          <h1 className="inscriptions-title">Inscriptions</h1>
+          <h1 className="page-title inscriptions-title">Inscriptions</h1>
           <p className="inscriptions-sub">
             Browse early runic inscriptions from Scandinavia, Germany, and neighbouring regions.
           </p>
@@ -508,7 +517,7 @@ export function InscriptionsView() {
     >
       <header className="inscriptions-header">
         <div className="inscriptions-header-top">
-          <h1 className="inscriptions-title">Inscriptions</h1>
+          <h1 className="page-title inscriptions-title">Inscriptions</h1>
           <button
             type="button"
             className="btn-secondary inscriptions-mobile-filters-btn"

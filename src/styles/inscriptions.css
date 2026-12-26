@@ -32,8 +32,8 @@
 .inscriptions-title {
   margin: 0;
   font-family: var(--wurda-font-family-lemma);
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--wurda-font-size-title);
+  font-weight: var(--wurda-font-weight-semibold);
   line-height: 1.2;
   color: var(--wurda-color-text-primary);
 }
@@ -244,7 +244,7 @@
   }
 
   .inscriptions-title {
-    font-size: 22px;
+    font-size: 24px;
   }
 
   .inscriptions-sub {
@@ -267,6 +267,16 @@
     flex-shrink: 0;
   }
 
+  .inscriptions-controls .inscriptions-count {
+    display: none;
+  }
+
+  .inscriptions-input,
+  .inscriptions-select {
+    min-height: 44px;
+    height: auto;
+  }
+
   .inscriptions-page:not(.inscriptions-filters-open) .inscriptions-controls {
     display: none;
   }
@@ -286,18 +296,26 @@
 }
 
 @media (max-height: 499px) {
-  .inscriptions-page,
-  .inscriptions-list-card {
+  .inscriptions-page {
+    flex: none;
     height: auto;
     max-height: none;
+    min-height: 0;
     overflow: visible;
+  }
+
+  .inscriptions-list-card {
+    flex: none;
+    height: auto;
+    max-height: none;
+    overflow: hidden;
   }
 
   /* Keep the inner scroller active so virtualization, Home/End, and Back restore still work. */
   .inscriptions-scroll-viewport {
     flex: none;
     min-height: 240px;
-    max-height: 75dvh;
+    max-height: 70dvh;
     overflow: auto;
     overscroll-behavior: auto;
   }

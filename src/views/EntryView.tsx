@@ -19,7 +19,14 @@ import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { ZOEGA_TRUNCATE_LIMIT, isZoegaSense, truncateGloss } from "../lib/entryHelpers";
-import { displayLemma, entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
+import {
+  displayLemma,
+  entryHref,
+  formatPosLabel,
+  formatPosLine,
+  normalizeLemmaForDisplay,
+  renderLemma,
+} from "../lib/format";
 import {
   formatCompactAttestationPlace,
   formatDatingEn,
@@ -422,7 +429,7 @@ export function EntryView() {
 
       {current?.ambiguous && (
         <section className="card">
-          <h1 className="section-heading">Multiple entries matched “{targetId}”</h1>
+          <h1 className="page-title">Multiple entries matched “{targetId}”</h1>
           <ul className="ambiguous-list">
             {current.ambiguous.map((item) => (
               <li key={item.id}>
@@ -431,7 +438,12 @@ export function EntryView() {
                 </Link>{" "}
                 <LanguageBadge language={item.language} compact />{" "}
                 <span className="entry-muted">
-                  {formatPosLine(item.pos, item.gender, item.class)} · {item.gloss_preview}
+                  {[
+                    formatPosLine(item.pos, item.gender, item.class, item.lemma),
+                    item.gloss_preview,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>{" "}
                 <LabelPill label={item.label} showInscriptions={false} />
               </li>
@@ -492,9 +504,15 @@ export function EntryView() {
                   <LanguageBadge language={current.found.language} compact />
                 )}
               </div>
-              <div className="entry-class-line">
-                {formatPosLine(current.found.pos, current.found.gender, current.found.class)}
-              </div>
+              {(() => {
+                const posLine = formatPosLine(
+                  current.found.pos,
+                  current.found.gender,
+                  current.found.class,
+                  current.found.lemma,
+                );
+                return posLine ? <div className="entry-class-line">{posLine}</div> : null;
+              })()}
               <div className="entry-id">{current.found.id}</div>
               {current.found.in_text && (
                 <p className="entry-in-text">
@@ -846,8 +864,9 @@ export function EntryView() {
                           <span className="entry-muted">{link.relation}</span>
                         )}
                         <span className="entry-muted">
-                          {link.pos}
-                          {link.gloss_preview ? ` · ${link.gloss_preview}` : ""}
+                          {[formatPosLabel(link.pos, link.lemma), link.gloss_preview]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </span>
                       </li>
                     ))}

@@ -10,10 +10,10 @@ export function NoProsodyNote({ language, what }: { language: LanguageCode | nul
 
   return (
     <section className="card" role="note" aria-label={`Not available for ${name}`}>
-      <p className="entry-muted" style={{ margin: "0 0 12px" }}>
+      <p className="entry-muted" style={{ margin: 0 }}>
         {what} not available for {name}.
       </p>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+      <div className="language-switch-actions">
         {prosodyLanguages.map((lang) => (
           <button
             key={lang.code}

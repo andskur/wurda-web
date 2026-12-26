@@ -191,7 +191,7 @@ export function NameView() {
   return (
     <div className="name-page">
       <header className="name-header">
-        <h1>Names</h1>
+        <h1 className="page-title">Names</h1>
         <p>
           Build a two-element Proto-Germanic personal name from attested elements, with clear
           labels for attested, known, new, and rule-based forms.
@@ -204,13 +204,15 @@ export function NameView() {
             Names is available for Proto-Germanic only.{" "}
             {languageLabel(languageChoice)} name building is not included.
           </p>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => selectLanguage("gem-pro")}
-          >
-            Switch to Proto-Germanic
-          </button>
+          <div className="language-switch-actions">
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => selectLanguage("gem-pro")}
+            >
+              Switch to Proto-Germanic
+            </button>
+          </div>
         </section>
       ) : (
         <>

@@ -50,7 +50,7 @@ export function AboutView() {
 
   return (
     <div className="about-page">
-      <h1 className="section-heading">About</h1>
+      <h1 className="page-title">About</h1>
 
       <section className="card" aria-label="Privacy">
         <h2 className="section-heading">Privacy</h2>

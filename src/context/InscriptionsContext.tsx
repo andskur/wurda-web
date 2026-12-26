@@ -118,8 +118,9 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
   const [rememberedAge, setRememberedAge] = useState<AgeId | null>(null);
   const [rememberedRegion, setRememberedRegion] = useState<RegionId>("all");
 
-  const defaultAge: AgeId =
-    optionalInscriptionsAvailable && !optionalInscriptionsLoaded ? "early" : "all";
+  // Without an explicit ?age= in the address bar, always open on Early runes and stay there
+  // even when optional collections (Viking Age, Middle Ages) finish downloading.
+  const defaultAge: AgeId = "early";
 
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const urlAge = onListRoute ? parseAgeParam(params.get("age")) : null;

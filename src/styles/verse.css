@@ -345,4 +345,18 @@
   .verse-ins-panel {
     padding: var(--wurda-space-3) var(--wurda-space-4);
   }
+
+  .verse-input,
+  .verse-select,
+  .verse-limit,
+  .verse-submit,
+  .verse-more {
+    min-height: 44px;
+  }
+
+  .flag-chip {
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+  }
 }

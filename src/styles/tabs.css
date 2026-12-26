@@ -199,6 +199,13 @@
   color: var(--wurda-color-text-primary);
 }
 
+@media (max-width: 600px) {
+  .open-in-tab-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+}
+
 @media (max-width: 720px) {
   .tab-strip-inner {
     flex-wrap: nowrap;

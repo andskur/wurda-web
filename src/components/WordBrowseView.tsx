@@ -908,7 +908,7 @@ export function WordBrowseView({
           : "The word list could not be loaded right now. Please try again.";
     return (
       <div className="entry-page">
-        <h1 className="section-heading">Entry lookup</h1>
+        <h1 className="page-title">Entry lookup</h1>
         <EntryLookupForm
           lookup={lookup}
           onLookupChange={onLookupChange}
@@ -956,7 +956,7 @@ export function WordBrowseView({
       }
     >
       <div className="word-browse-top-bar">
-        <h1 className="word-browse-title">All {data.count.toLocaleString()} words</h1>
+        <h1 className="page-title word-browse-title">All {data.count.toLocaleString()} words</h1>
         <button
           type="button"
           className="btn-secondary word-mobile-filters-btn"

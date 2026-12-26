@@ -109,11 +109,13 @@ function SearchForm({
   initial,
   disabled,
   hasInscriptions,
+  inscriptionsMissing,
   onSubmit,
 }: {
   initial: SearchQueryState;
   disabled: boolean;
   hasInscriptions: boolean;
+  inscriptionsMissing: boolean;
   onSubmit: (next: SearchQueryState) => void;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -177,11 +179,11 @@ function SearchForm({
           </label>
 
           {languageSettings(initial.lang)?.hasCarvedWords && (
-            <label className={hasInscriptions ? "typo-toggle" : "typo-toggle typo-toggle-disabled"}>
+            <label className={inscriptionsMissing ? "typo-toggle typo-toggle-disabled" : "typo-toggle"}>
               <input
                 type="checkbox"
                 checked={attestedOnly && hasInscriptions}
-                disabled={!hasInscriptions}
+                disabled={disabled || !hasInscriptions}
                 onChange={(e) => {
                   const next = e.target.checked;
                   setAttestedOnly(next);
@@ -190,7 +192,7 @@ function SearchForm({
               />
               <span>
                 Attested only
-                {!hasInscriptions ? " (no inscriptions pack)" : ""}
+                {inscriptionsMissing ? " (no inscriptions pack)" : ""}
               </span>
             </label>
           )}
@@ -496,7 +498,14 @@ export function SearchView() {
   ]);
 
   const current = shouldSearch && outcome?.key === queryKey ? outcome : null;
-  const searching = shouldSearch && status === "ready" && (!current || waitingPack?.available);
+  const waitingFailedOrMissing = Boolean(
+    waitingPack && (!waitingPack.available || waitingPack.state.status === "error"),
+  );
+  const searching =
+    shouldSearch &&
+    status !== "error" &&
+    !waitingFailedOrMissing &&
+    (status === "loading" || !current || Boolean(waitingPack?.available));
   const noResultsWithQuery = Boolean(
     current?.result && current.result.hits.length === 0 && trimmedQuery,
   );
@@ -600,13 +609,14 @@ export function SearchView() {
 
   return (
     <div className="search-page">
-      <h1 className="section-heading">Search dictionary</h1>
+      <h1 className="page-title">Search dictionary</h1>
 
       <SearchForm
         key={formKey}
         initial={activeQuery}
         disabled={status !== "ready"}
         hasInscriptions={hasInscriptions}
+        inscriptionsMissing={status === "ready" && !hasInscriptions}
         onSubmit={(next) => {
           setSearchParams(toSearchParams(next));
         }}
@@ -649,13 +659,15 @@ export function SearchView() {
                     <LabelPill label={visibleEmptyData.wordOfTheDay.entry.label} showInscriptions={false} />
                   </div>
                   <p className="search-wotd-gloss">{primaryGloss(visibleEmptyData.wordOfTheDay.entry)}</p>
-                  <p className="search-hit-meta">
-                    {formatPosLine(
+                  {(() => {
+                    const posLine = formatPosLine(
                       visibleEmptyData.wordOfTheDay.entry.pos,
                       visibleEmptyData.wordOfTheDay.entry.gender,
                       visibleEmptyData.wordOfTheDay.entry.class,
-                    )}
-                  </p>
+                      visibleEmptyData.wordOfTheDay.entry.lemma,
+                    );
+                    return posLine ? <p className="search-hit-meta">{posLine}</p> : null;
+                  })()}
                 </div>
                 <Link
                   to={entryHref(visibleEmptyData.wordOfTheDay.entry.id)}
@@ -895,9 +907,15 @@ export function SearchView() {
                           {hit.gloss_preview && (
                             <span className="search-hit-gloss">{hit.gloss_preview}</span>
                           )}
-                          <span className="search-hit-meta">
-                            {formatPosLine(hit.pos, hit.gender, hit.class)}
-                          </span>
+                          {(() => {
+                            const posLine = formatPosLine(
+                              hit.pos,
+                              hit.gender,
+                              hit.class,
+                              hit.lemma,
+                            );
+                            return posLine ? <span className="search-hit-meta">{posLine}</span> : null;
+                          })()}
                         </div>
                         <div className="search-hit-right">
                           <LanguageBadge language={hit.language} compact />
@@ -965,10 +983,16 @@ export function SearchView() {
                         {renderLemma(hit.lemma, hit.label)}
                       </Link>
                       {hit.gloss_preview && <span className="search-hit-gloss">{hit.gloss_preview}</span>}
-                      <span className="search-hit-meta">
-                        {formatPosLine(hit.pos, hit.gender, hit.class)}
-                        {trimmedQuery ? ` · matched on ${formatMatchReason(hit.matched)}` : ""}
-                      </span>
+                      {(() => {
+                        const posLine = formatPosLine(hit.pos, hit.gender, hit.class, hit.lemma);
+                        const meta = [
+                          posLine,
+                          trimmedQuery ? `matched on ${formatMatchReason(hit.matched)}` : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+                        return meta ? <span className="search-hit-meta">{meta}</span> : null;
+                      })()}
                     </div>
                     <div className="search-hit-right">
                       <LanguageBadge language={hit.language} compact />
