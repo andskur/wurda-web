@@ -8,7 +8,11 @@ export type LanguageCode = "gem-pro" | "non" | "got" | "ang";
 export type LanguageChoice = LanguageCode;
 /** Languages whose dictionary downloads only when somebody asks for it. */
 export type OptionalLanguage = Exclude<LanguageCode, "gem-pro">;
-export type YoungerFutharkVariant = "long-branch" | "short-twig" | "staveless";
+export type YoungerFutharkVariant =
+  | "long-branch"
+  | "short-twig"
+  | "staveless"
+  | "medieval";
 
 export const PGMC_PAIRING = "gem-pro.elder-futhark";
 export const PGMC_SCRIPT = "elder-futhark";
@@ -29,6 +33,8 @@ export interface LanguageSettings {
   hasProsody: boolean;
   /** Inscription corpora with links to words of this language, for "Attested only". */
   carvedIn: readonly string[];
+  /** Few enough finds to show each one in full on the word page, instead of counts and a sample. */
+  listsFinds?: boolean;
   /** Letters that a common keyboard does not have. */
   specialChars: readonly string[];
   /** One short fact beside the offer to download the dictionary. */
@@ -54,9 +60,9 @@ const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
     article: "an",
     badgeClass: "lang-badge-non",
     hasProsody: true,
-    carvedIn: ["scandinavia"],
+    carvedIn: ["viking-age", "medieval", "gotland-medieval"],
     specialChars: ["þ", "ð", "æ", "ø", "œ", "ǫ", "á", "é", "í", "ó", "ú", "ý"],
-    offerNote: "Younger Futhark in three variants",
+    offerNote: "Younger Futhark in three variants, and medieval runes",
   },
   got: {
     code: "got",
@@ -77,9 +83,15 @@ const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
     badgeClass: "lang-badge-ang",
     hasProsody: true,
     carvedIn: ["old-english"],
+    listsFinds: true,
     specialChars: ["þ", "ð", "æ", "ǣ", "ā", "ē", "ī", "ō", "ū", "ȳ", "ċ", "ġ"],
     offerNote: "Anglo-Saxon runes, with Clark Hall's dictionary",
   },
+};
+
+/** Languages without a dictionary choice of their own: their words open with another language. */
+const COMPANIONS: Readonly<Record<string, { language: LanguageCode; label: string }>> = {
+  "gmq-ogt": { language: "non", label: "Old Gutnish" },
 };
 
 export const LANGUAGES: readonly LanguageSettings[] = Object.values(LANGUAGE_SETTINGS);
@@ -87,6 +99,11 @@ export const OPTIONAL_LANGUAGES: readonly OptionalLanguage[] = ["non", "got", "a
 
 export function isLanguageCode(code: string | null | undefined): code is LanguageCode {
   return typeof code === "string" && Object.hasOwn(LANGUAGE_SETTINGS, code);
+}
+
+/** Settings of the language itself, or of the one its words open with (Old Norse for Old Gutnish). */
+export function settingsForWordsIn(code: string | null | undefined): LanguageSettings | null {
+  return languageSettings(code) ?? languageSettings(COMPANIONS[code ?? ""]?.language);
 }
 
 export function isOptionalLanguage(code: string | null | undefined): code is OptionalLanguage {
@@ -140,6 +157,13 @@ export const YOUNGER_FUTHARK_VARIANTS: readonly {
     pairingId: "non.younger-futhark.staveless",
     scriptId: "younger-futhark.staveless",
   },
+  {
+    id: "medieval",
+    label: "Medieval (c. 1100 to 1500)",
+    shortLabel: "Medieval",
+    pairingId: "non.medieval-runes",
+    scriptId: "medieval-runes",
+  },
 ];
 
 export const ALL_PAIRINGS: readonly {
@@ -158,7 +182,10 @@ export const ALL_PAIRINGS: readonly {
     id: v.pairingId,
     scriptId: v.scriptId,
     language: "non" as const,
-    label: `Younger Futhark, ${v.label} (Old Norse)`,
+    label:
+      v.id === "medieval"
+        ? "Medieval runes (Old Norse)"
+        : `Younger Futhark, ${v.label} (Old Norse)`,
   })),
   {
     id: GOTHIC_PAIRING,
@@ -213,6 +240,11 @@ export const SCRIPT_DESCRIPTIONS: Readonly<
       "The runes of Anglo-Saxon England: the Elder Futhark with changed and added signs for the sounds of Old English. It has 31 signs known from inscriptions, in the order of Codex Vindobonensis 795, with ᛣ, ᛤ and ᚸ added at the end.",
     source: "Codex Vindobonensis 795; R. I. Page (1984); Unicode Runic block",
   },
+  "medieval-runes": {
+    summary:
+      "The expanded medieval (dotted) rune row used in Scandinavia and the North Atlantic from about 1100 to 1500, adding distinct signs for e, g, d, p, y, ø, æ, o, and others. Inscriptions vary by region: Norwegian sticks swap s/c and y/R compared with Denmark and Sweden; Maeshowe on Orkney uses o = ᚮ as elsewhere, ô = ᚯ, and a three-stroke form of ᚯ for ø.",
+    source: "Scandinavian Runic-text Database, Uppsala University (ODbL), bskr_rdm.pdf pp. 4-5; Unicode Runic block",
+  },
 };
 
 export const GOTHIC_RUNES_NOTE =
@@ -222,17 +254,27 @@ export const RUNDATA_VARIANT_NOTE =
   "Rundata records a specific Younger Futhark variant label for only a small number of inscriptions, so this app does not claim how common one variant was compared with another.";
 
 export function languageLabel(code: string): string {
-  return languageSettings(code)?.label ?? code;
+  return languageSettings(code)?.label ?? COMPANIONS[code]?.label ?? code;
 }
 
 export function languageShortLabel(code: string): string {
-  return languageSettings(code)?.shortLabel ?? code;
+  return languageSettings(code)?.shortLabel ?? COMPANIONS[code]?.label ?? code;
 }
 
+/** The language an entry is written in, such as "gmq-ogt" for a word from Gotland. */
+export function entryLanguageCode(entryId: string | null | undefined): string | null {
+  const slash = entryId?.indexOf("/") ?? -1;
+  return slash > 0 ? entryId!.slice(0, slash) : null;
+}
+
+/**
+ * The dictionary choice an entry belongs to. Words from Gotland are loaded,
+ * browsed and written in runes with Old Norse.
+ */
 export function languageForEntryId(entryId: string | null | undefined): LanguageCode | null {
-  if (!entryId || !entryId.includes("/")) return null;
-  const code = entryId.slice(0, entryId.indexOf("/"));
-  return isLanguageCode(code) ? code : null;
+  const code = entryLanguageCode(entryId);
+  if (!code) return null;
+  return isLanguageCode(code) ? code : (COMPANIONS[code]?.language ?? null);
 }
 
 export function languageForPairing(pairingId: string | null | undefined): LanguageCode | null {
@@ -241,14 +283,24 @@ export function languageForPairing(pairingId: string | null | undefined): Langua
   return isLanguageCode(code) ? code : null;
 }
 
-export function languageForPath(pathname: string): LanguageCode | null {
+function entryIdFromPath(pathname: string): string | null {
   const match = pathname.match(/^\/entry\/(.+)$/);
   if (!match) return null;
   try {
-    return languageForEntryId(decodeURIComponent(match[1]));
+    return decodeURIComponent(match[1]);
   } catch {
-    return languageForEntryId(match[1]);
+    return match[1];
   }
+}
+
+export function languageForPath(pathname: string): LanguageCode | null {
+  return languageForEntryId(entryIdFromPath(pathname));
+}
+
+/** The language to name on a tab, such as "gmq-ogt" for a word from Gotland. */
+export function entryLanguageForPath(pathname: string): string | null {
+  const id = entryIdFromPath(pathname);
+  return languageForEntryId(id) ? entryLanguageCode(id) : null;
 }
 
 export function pairingForLanguage(
@@ -397,6 +449,7 @@ export function formatBytesMb(bytes: number): string {
 export function formatDictionarySource(source: string): string {
   if (source === "Zoega (1910)" || source === "zoega-1910") return "Zoëga (1910)";
   if (source === "clark-hall-1916") return "Clark Hall (1916)";
+  if (source === "pipping-1905") return "Pipping (1905–1907)";
   return source;
 }
 

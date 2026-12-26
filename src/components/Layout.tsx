@@ -216,7 +216,16 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 CC BY-SA 4.0
               </a>
-              ) · More words from Zoëga (1910) for Old Norse and Clark Hall (1916) for Old English, public domain · Gothic Bible verses from Streitberg (1919) and{" "}
+              ) · Old Norse supplementary glosses from Zoëga (1910 book, public domain) via{" "}
+              <a
+                href="https://github.com/stscoundrel/old-icelandic-zoega"
+                target="_blank"
+                rel="noreferrer"
+              >
+                old-icelandic-zoega
+              </a>{" "}
+              1.2.5 (digital text licence not stated) · Old Gutnish from Pipping (1905&ndash;1907, public domain) · More Old English words from Clark Hall (1916, public domain) · Gothic Bible
+              verses from Streitberg (1919) and{" "}
               <a href="https://www.wulfila.be/gothic/" target="_blank" rel="noreferrer">
                 Project Wulfila
               </a>{" "}

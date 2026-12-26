@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-test("initial Proto-Germanic visit does not download another language's pack or word index", async ({
+test("initial Proto-Germanic visit does not download another language's packs or word index", async ({
   page,
 }) => {
   const optionalRequests: string[] = [];
   page.on("request", (req) => {
     const url = req.url();
-    if (/fixture-(non|got|ang)\.wpk|preview-.*(non|got|ang).*\.wpk|word-index-(non|got|ang)/i.test(url)) {
+    if (/fixture-(non|got|ang)\.wpk|fixture-viking|preview-.*(non|viking|got|wurda-lexicon-ang).*\.wpk|word-index-(non|got|ang)/i.test(url)) {
       optionalRequests.push(url);
     }
   });
@@ -18,5 +18,8 @@ test("initial Proto-Germanic visit does not download another language's pack or 
     timeout: 15_000,
   });
 
-  expect(optionalRequests, "Optional packs and indexes must not download on PGmc-only visit").toEqual([]);
+  expect(
+    optionalRequests,
+    "Packs and indexes of other languages must not download on PGmc-only visit",
+  ).toEqual([]);
 });

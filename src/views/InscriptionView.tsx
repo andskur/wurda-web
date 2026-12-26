@@ -4,13 +4,15 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { displayLemma, entryHref, normalizeLemmaForDisplay } from "../lib/format";
 import {
   formatCoordinates,
-  formatDatingEn,
+  formatDatingWithYears,
   formatDetailFindPlace,
+  formatLinkBasis,
   formatMaterialEn,
   formatObjectTypeEn,
   formatReadingLabel,
@@ -59,7 +61,9 @@ function formatRunesBasisNote(
 export function InscriptionView() {
   const navigate = useNavigate();
   const params = useParams();
-  const { status, client } = useWurda();
+  const { status, client, meta, inscriptionsRevision, deferredInscriptionsLoading } = useWurda();
+  const { packs, loadLanguage } = useLanguage();
+  const oldNorsePack = packs.non;
   const { setActiveTabTitle } = useTabs();
 
   const rawSplat = params["*"] ?? "";
@@ -71,6 +75,14 @@ export function InscriptionView() {
   }
 
   const [state, setState] = useState<InscriptionState | null>(null);
+  const loadedPackCount =
+    meta?.info.inscriptions_packs?.length ?? (meta?.info.inscriptions_pack ? 1 : 0);
+  const canTryLoadViking =
+    !oldNorsePack.loaded &&
+    Boolean(
+      meta?.packMeta.optionalPacks?.non?.inscriptionsPacks?.length ||
+        meta?.packMeta.optionalPacks?.non?.deferredInscriptionsPacks?.length,
+    );
   const loadedSignum = state?.key === target ? state.detail?.signum : null;
   usePageTitle(
     loadedSignum
@@ -90,6 +102,18 @@ export function InscriptionView() {
         env = await client!.inscription(target.replace(/-/g, " "));
       }
       if (!active) return;
+      if (!env.ok && env.error.code === "not_found" && canTryLoadViking) {
+        if (oldNorsePack.state.status === "idle") {
+          void loadLanguage("non");
+          return;
+        }
+        if (oldNorsePack.state.status === "loading") {
+          return;
+        }
+      }
+      if (!env.ok && env.error.code === "not_found" && deferredInscriptionsLoading) {
+        return;
+      }
       if (!env.ok) {
         setState({ key: target, detail: null, entryLabels: {}, error: env.error });
         return;
@@ -129,11 +153,27 @@ export function InscriptionView() {
     return () => {
       active = false;
     };
-  }, [status, client, target, setActiveTabTitle]);
+  }, [
+    status,
+    client,
+    target,
+    loadedPackCount,
+    canTryLoadViking,
+    oldNorsePack.state.status,
+    loadLanguage,
+    setActiveTabTitle,
+    inscriptionsRevision,
+    deferredInscriptionsLoading,
+  ]);
 
   const current = state?.key === target ? state : null;
   const detail = current?.detail ?? null;
   const continental = detail ? isContinentalRecord(detail) : false;
+  const vikingAge = detail?.corpus === "viking-age";
+  const medieval = detail?.corpus === "medieval" || detail?.corpus === "gotland-medieval";
+  const detailLanguage = (detail as (InscriptionResult & { language?: string | null }) | null)
+    ?.language;
+  const isStaveless = Boolean(detail?.rune_variant?.includes("staveless"));
 
   const linkedRows = detail
     ? detail.tokens.flatMap((tok) =>
@@ -149,6 +189,7 @@ export function InscriptionView() {
         })),
       )
     : [];
+  const showLinkedRunes = linkedRows.some((row) => Boolean(row.runes));
 
   const objectEn = detail ? formatObjectTypeEn(detail.object) : null;
   const materialEn = detail ? formatMaterialEn(detail.object) : null;
@@ -242,7 +283,7 @@ export function InscriptionView() {
                   ariaLabel="Copy signum and transliteration"
                   text={`${detail.signum} (${detail.transliteration})`}
                 />
-                {!continental && (
+                {!continental && !vikingAge && !medieval && (
                   <button
                     type="button"
                     className="inscription-metre-btn"
@@ -330,7 +371,13 @@ export function InscriptionView() {
                 <>
                   {detail.runes && (
                     <div className="inscription-runes-row">
-                      <div className="inscription-runes-large">
+                      <div
+                        className={
+                          isStaveless
+                            ? "inscription-runes-large runes-staveless"
+                            : "inscription-runes-large"
+                        }
+                      >
                         {linkedRuneSegments.map((seg, idx) =>
                           seg.data ? (
                             <Link
@@ -383,6 +430,14 @@ export function InscriptionView() {
                     />
                   </div>
                 </>
+              )}
+              {detail.runes_note && (
+                <p className="inscription-certainty-note">{detail.runes_note}</p>
+              )}
+              {isStaveless && (
+                <p className="inscription-certainty-note">
+                  Staveless runes share Unicode code points with short-twig runes and are displayed using a dedicated staveless font.
+                </p>
               )}
               {detail.certainty_note && (
                 <p className="inscription-certainty-note">{detail.certainty_note}</p>
@@ -438,7 +493,22 @@ export function InscriptionView() {
                   </>
                 )}
                 <dt>Dating</dt>
-                <dd>{formatDatingEn(detail.dating.text)}</dd>
+                <dd>{formatDatingWithYears(detail.dating)}</dd>
+                {detailLanguage && (
+                  <>
+                    <dt>Language</dt>
+                    <dd>{detailLanguage}</dd>
+                  </>
+                )}
+                {detail.rune_variant && detail.rune_variant.length > 0 && (
+                  <>
+                    <dt>Rune variant</dt>
+                    <dd>
+                      {detail.rune_variant.join(", ")}
+                      {detail.rune_types_raw ? ` (${detail.rune_types_raw})` : ""}
+                    </dd>
+                  </>
+                )}
               </dl>
             </section>
 
@@ -451,7 +521,7 @@ export function InscriptionView() {
                   {detail.readings.map((reading, idx) => (
                     <div key={`${reading.kind}-${idx}`} className="inscription-reading-item">
                       <span className="inscription-reading-label">
-                        {formatReadingLabel(reading.kind)}
+                        {formatReadingLabel(reading.kind, reading.text)}
                       </span>
                       <p className="inscription-reading-text">
                         {normalizeLemmaForDisplay(reading.text)}
@@ -463,6 +533,29 @@ export function InscriptionView() {
             </section>
           </div>
 
+          {(vikingAge || medieval) && detail.sections && detail.sections.length > 1 && (
+            <section className="card" aria-label="Sections">
+              <h2 className="section-heading">Sections</h2>
+              <div className="inscription-sections-list">
+                {detail.sections.map((section) => (
+                  <div key={section.label} className="inscription-section-item">
+                    <h3 className="inscription-reading-label">{section.label}</h3>
+                    {section.lines.map((line) => (
+                      <div key={`${section.label}-${line.index}`} className="inscription-section-line">
+                        {line.runes && (
+                          <div className={isStaveless ? "runes runes-staveless" : "runes"}>
+                            {line.runes}
+                          </div>
+                        )}
+                        <div className="lemma">{line.text}</div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section className="card" aria-label="Linked words">
             <h2 className="section-heading">Linked words</h2>
             {linkedRows.length === 0 ? (
@@ -473,7 +566,7 @@ export function InscriptionView() {
                   <thead>
                     <tr>
                       <th scope="col">Token</th>
-                      <th scope="col">Runes</th>
+                      {showLinkedRunes && <th scope="col">Runes</th>}
                       <th scope="col">Dictionary entry</th>
                       <th scope="col">Match</th>
                       <th scope="col">Basis</th>
@@ -483,7 +576,11 @@ export function InscriptionView() {
                     {linkedRows.map((row) => (
                       <tr key={row.key}>
                         <td className="lemma">{normalizeLemmaForDisplay(row.raw)}</td>
-                        <td className="runes">{row.runes ?? "—"}</td>
+                        {showLinkedRunes && (
+                          <td className={isStaveless ? "runes runes-staveless" : "runes"}>
+                            {row.runes ?? "-"}
+                          </td>
+                        )}
                         <td>
                           <Link to={entryHref(row.entry)} className="lemma">
                             {normalizeLemmaForDisplay(row.lemmaLabel)}
@@ -502,7 +599,7 @@ export function InscriptionView() {
                               : "direct"}
                           </span>
                         </td>
-                        <td className="inscription-muted">{row.basis}</td>
+                        <td className="inscription-muted">{formatLinkBasis(row.basis)}</td>
                       </tr>
                     ))}
                   </tbody>

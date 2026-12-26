@@ -7,6 +7,6 @@ describe("scaffold config", () => {
     expect(config.wurdaSha).toMatch(/^[0-9a-f]{40}$/);
     expect(config.dataRelease.tag).toBe("2026.10.01-3");
     expect(config.inscriptionsRelease.tag).toBe("2026.12.20-1");
-    expect(config.continentalInscriptionsRelease.tag).toBe("2026.12.24-2");
+    expect(config.continentalInscriptionsRelease.tag).toBe("2026.12.25-1");
   });
 });

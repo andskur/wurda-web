@@ -7,7 +7,7 @@ import "../styles/about.css";
 
 const REPO_URL = "https://github.com/andskur/wurda-web";
 const ENGINE_URL = `https://github.com/andskur/wurda/tree/${config.wurdaSha}`;
-const DOCS_URL = "https://andskur.com/wurda/";
+const DOCS_URL = "https://wurda.net/docs/";
 const ISSUES_URL = "https://github.com/andskur/wurda-web/issues";
 const LEXICON_RELEASE_URL = `https://github.com/${config.dataRelease.repo}/releases/tag/${config.dataRelease.tag}`;
 const INSCRIPTIONS_RELEASE_URL = `https://github.com/${config.inscriptionsRelease.repo}/releases/tag/${config.inscriptionsRelease.tag}`;
@@ -84,7 +84,7 @@ export function AboutView() {
           <li>
             Documentation:{" "}
             <a href={DOCS_URL} target="_blank" rel="noreferrer">
-              andskur.com/wurda
+              wurda.net/docs
             </a>
           </li>
           <li>
@@ -380,17 +380,28 @@ export function AboutView() {
               </p>
             ))}
             <p className="about-muted">
-              Proto-Germanic, Old Norse, Gothic and Old English dictionary entries come from English
-              Wiktionary (CC BY-SA 4.0). More Old Norse words and glosses come from Geir T. Zoëga,{" "}
-              <em>A Concise Dictionary of Old Icelandic</em> (1910, public domain), and more Old
-              English ones from J. R. Clark Hall, <em>A Concise Anglo-Saxon Dictionary</em> (second
-              edition, 1916, public domain; text from Project Gutenberg no. 31543). Gothic Bible
-              verses come from W. Streitberg, <em>Die gotische Bibel</em> (2nd ed., 1919), in the
-              digital text of{" "}
+              Proto-Germanic, Old Norse, Gothic and Old English dictionary entries come from English Wiktionary (CC
+              BY-SA 4.0). Supplementary Old Norse glosses come from Geir T. Zoëga,{" "}
+              <em>A Concise Dictionary of Old Icelandic</em> (1910 book, public domain), via
+              Sean Crist and the Germanic Lexicon Project, Northvegr, Tim Stridmann, and{" "}
+              <a
+                href="https://github.com/stscoundrel/old-icelandic-zoega"
+                target="_blank"
+                rel="noreferrer"
+              >
+                old-icelandic-zoega
+              </a>{" "}
+              1.2.5 (no licence stated for the digital text). Words from Gotland (Old Gutnish) come from Hugo Pipping,{" "}
+              <em>Guta lag och Guta saga jämte ordbok</em> (1905&ndash;1907, public domain), with
+              English meanings translated by Wurda from its Swedish. More Old English words and
+              glosses come from J. R. Clark Hall, <em>A Concise Anglo-Saxon Dictionary</em> (second
+              edition, 1916, public domain; text from Project Gutenberg no. 31543). Gothic Bible verses come from
+              W. Streitberg, <em>Die gotische Bibel</em> (2nd ed., 1919), in the digital text of{" "}
               <a href="https://www.wulfila.be/gothic/" target="_blank" rel="noreferrer">
                 Project Wulfila
               </a>
-              . Staveless runes are displayed using BabelStone Runic Staveless v3.002 (SIL Open Font License 1.1).
+              . Staveless runes
+              are displayed using BabelStone Runic Staveless v3.002 (SIL Open Font License 1.1).
               Signatures for released data packs are checked inside this browser with WebAssembly
               before the dictionary opens. See{" "}
               <Link to="/licences">Licences and third-party notices</Link> for full code, engine,

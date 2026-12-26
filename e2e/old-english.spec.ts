@@ -15,7 +15,7 @@ test("search offers Old English, downloads only that pack, and finds words by me
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
   await page.getByRole("button", { name: "Switch to Old English" }).click();
   await expect(
-    page.getByRole("region", { name: "Dictionary" }).getByRole("radio", { name: "Old English" }),
+    page.getByRole("region", { name: "Search in" }).getByRole("radio", { name: "Old English" }),
   ).toHaveAttribute("aria-checked", "true");
   await expect(
     page.getByRole("group", { name: "Insert Old English letter into search" }),
@@ -124,11 +124,11 @@ test("full pack: Old English words of Wiktionary and of Clark Hall alone", async
 test("the Old English finds are a corpus of their own, linked to the dictionary", async ({ page }) => {
   test.skip(!FULL_PACK, "requires WURDA_FULL_PACK=1");
   await page.goto("/inscriptions");
-  await expect(page.locator(".inscriptions-count")).toContainText("Showing", { timeout: 30_000 });
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing", { timeout: 30_000 });
   const finds = page.getByRole("button", { name: "Old English finds", exact: true });
   test.skip((await finds.count()) === 0, "requires the pack of the Old English finds");
   await finds.click();
-  await expect(page.locator(".inscriptions-count")).toContainText("Showing 93 of 522");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing 93 of 522");
   const list = page.getByLabel("Inscriptions list");
   await expect(list).toContainText("RunesDB.de");
   await expect(list).not.toContainText("Uppsala");

@@ -91,6 +91,7 @@ export const NON_INDEX_LETTER_ORDER = [
   "ø",
   "ǫ",
   "-",
+  "runes",
 ];
 
 // Gothic keeps ƕ and þ as letters of their own, after h and t.
@@ -130,12 +131,25 @@ export function indexLetterForLemma(lemma) {
   return base || "-";
 }
 
+const RUNIC_RE = /[\u{16A0}-\u{16FF}]/u;
+
+export function isRuneOrSignLemma(lemma) {
+  const trimmed = String(lemma).trim().replace(/^\*+/, "");
+  if (!trimmed) return false;
+  if (RUNIC_RE.test(trimmed)) return true;
+  const first = Array.from(trimmed)[0];
+  return first === "ꝥ" || first === "ꝧ";
+}
+
 /**
  * Maps an Old Norse headword lemma to its index bucket letter in traditional
- * Old Norse order: a, á, b, c, d, ð, e, é, f, ..., þ, æ, ø, ǫ, -.
+ * Old Norse order: a, á, b, c, d, ð, e, é, f, ..., þ, æ, ø, ǫ, -, runes.
  */
 export function nonIndexLetterForLemma(lemma) {
   const cleaned = String(lemma).trim().replace(/^\*+/, "").normalize("NFC");
+  if (isRuneOrSignLemma(cleaned)) {
+    return "runes";
+  }
   if (!cleaned || cleaned.startsWith("-")) {
     return "-";
   }

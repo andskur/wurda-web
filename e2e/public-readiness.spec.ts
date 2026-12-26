@@ -67,7 +67,10 @@ test("about page shows privacy note, source links, and licences link", async ({ 
 
   const links = page.getByRole("region", { name: "Source and links" });
   await expect(links.getByRole("link", { name: /github\.com\/andskur\/wurda-web/i })).toBeVisible();
-  await expect(links.getByRole("link", { name: /andskur\.com\/wurda/i })).toBeVisible();
+  await expect(links.getByRole("link", { name: /wurda\.net\/docs/i })).toHaveAttribute(
+    "href",
+    "https://wurda.net/docs/",
+  );
   await expect(links.getByRole("link", { name: /GitHub issues/i })).toBeVisible();
   await expect(links.getByRole("link", { name: /Licences and third-party notices/i })).toBeVisible();
 

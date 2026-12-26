@@ -126,6 +126,7 @@ export function RunesView() {
   const readScriptClass = scriptClassForPairing(effectiveReadPairing);
   const readIsYounger =
     orthographyKeyFamily(meta, effectiveReadPairing) === "younger-futhark";
+  const readIsMedieval = effectiveReadScriptId === "medieval-runes";
   const isElderPalette = effectiveReadScriptId === PGMC_SCRIPT;
   const paletteLetters = useMemo(
     () =>
@@ -735,6 +736,16 @@ export function RunesView() {
               <p>
                 Younger Futhark has only 16 runes, so each rune stands for several sounds. Best
                 matching words appear first, and more than one reading is often possible.
+              </p>
+            </div>
+          )}
+
+          {readIsMedieval && (
+            <div className="rule-note-box" role="note" aria-label="Medieval runes reading note">
+              <p>
+                Medieval (dotted) runes were used c. 1100 to 1500 and add signs for sounds such as
+                e, g, d, p, y, and ø. Regional spellings vary, so more than one reading may still
+                be possible.
               </p>
             </div>
           )}
