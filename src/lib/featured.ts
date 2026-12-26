@@ -292,23 +292,116 @@ export const ANG_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
   "ang/rand-1",
 ];
 
+export const NON_CARVED_IN_RUNES: readonly CarvedInRunesItem[] = [
+  { entryId: "non/konungr-1", signum: "N 600" },
+  { entryId: "non/bru-1", signum: "U 316" },
+  { entryId: "non/kambr-1", signum: "E 4" },
+  { entryId: "non/steinn-1", signum: "Ög 38" },
+  { entryId: "non/kumbl-1", signum: "DR 17" },
+  { entryId: "non/skip-1", signum: "DR 335" },
+];
+
+export const NON_WORD_OF_THE_DAY: readonly CarvedInRunesItem[] = [
+  { entryId: "non/austr-1", signum: "Sö 148" },
+  { entryId: "non/barn-1", signum: "U 332" },
+  { entryId: "non/bjarga-1", signum: "Ög 99" },
+  { entryId: "non/bondi-1", signum: "Ög 192" },
+  { entryId: "non/brodir-1", signum: "Vr 2" },
+  { entryId: "non/bru-1", signum: "U 316" },
+  { entryId: "non/bryti-1", signum: "DR 40" },
+  { entryId: "non/daudr-1", signum: "Ög 184" },
+  { entryId: "non/dottir-1", signum: "U 314" },
+  { entryId: "non/drengr-1", signum: "DR 288" },
+  { entryId: "non/drottning-1", signum: "DR 26" },
+  { entryId: "non/drukna-1", signum: "U 455" },
+  { entryId: "non/fadir-1", signum: "Sö 240" },
+  { entryId: "non/fara-1", signum: "U 636" },
+  { entryId: "non/felagi-1", signum: "DR 262" },
+  { entryId: "non/gera-1", signum: "DR 238" },
+  { entryId: "non/godr-1", signum: "E 4" },
+  { entryId: "non/gull-1", signum: "Sö 163" },
+  { entryId: "non/haugr-1", signum: "U 135" },
+  { entryId: "non/hella-1", signum: "Ög 45" },
+  { entryId: "non/hjalpa-1", signum: "U 804" },
+  { entryId: "non/hoggva-1", signum: "DR 393" },
+  { entryId: "non/huskarl-1", signum: "U 335" },
+  { entryId: "non/kambr-1", signum: "E 4" },
+  { entryId: "non/kona-1", signum: "U 280" },
+  { entryId: "non/konungr-1", signum: "DR 41" },
+  { entryId: "non/kristr-1", signum: "DR 390" },
+  { entryId: "non/kross-1", signum: "IM MM132" },
+  { entryId: "non/kumbl-1", signum: "DR 17" },
+  { entryId: "non/kvikr-1", signum: "U 164" },
+  { entryId: "non/madr-1", signum: "N 244" },
+  { entryId: "non/magr-2", signum: "DR 69" },
+  { entryId: "non/mildr-1", signum: "DR 291" },
+  { entryId: "non/modir-1", signum: "N A53" },
+  { entryId: "non/njota-1", signum: "DR 211" },
+  { entryId: "non/ond-2", signum: "U 804" },
+  { entryId: "non/orrosta-1", signum: "Vg 40" },
+  { entryId: "non/reisa-1", signum: "Sö 123" },
+  { entryId: "non/rista-1", signum: "U 268" },
+  { entryId: "non/run-1", signum: "U 251" },
+  { entryId: "non/setja-1", signum: "Ög 38" },
+  { entryId: "non/skip-1", signum: "DR 335" },
+  { entryId: "non/sonr-1", signum: "U 244" },
+  { entryId: "non/steinn-1", signum: "Ög 38" },
+  { entryId: "non/systir-1", signum: "Vg 79" },
+  { entryId: "non/thegn-1", signum: "Vg 150" },
+];
+
+export const CARVED_IN_RUNES_BY_LANGUAGE: Readonly<
+  Partial<Record<LanguageCode, readonly CarvedInRunesItem[]>>
+> = {
+  "gem-pro": CARVED_IN_RUNES,
+  non: NON_CARVED_IN_RUNES,
+};
+
+export const WORD_OF_THE_DAY_BY_LANGUAGE: Readonly<
+  Partial<Record<LanguageCode, readonly CarvedInRunesItem[]>>
+> = {
+  non: NON_WORD_OF_THE_DAY,
+};
+
 export function allFeaturedEntryIds(): string[] {
   const ids = new Set<string>();
-  for (const item of CARVED_IN_RUNES) ids.add(item.entryId);
+  for (const list of Object.values(CARVED_IN_RUNES_BY_LANGUAGE)) {
+    if (!list) continue;
+    for (const item of list) ids.add(item.entryId);
+  }
+  for (const list of Object.values(WORD_OF_THE_DAY_BY_LANGUAGE)) {
+    if (!list) continue;
+    for (const item of list) ids.add(item.entryId);
+  }
   for (const group of BY_MEANING_GROUPS) {
+    for (const id of group.entryIds) ids.add(id);
+  }
+  for (const group of NON_BY_MEANING_GROUPS) {
     for (const id of group.entryIds) ids.add(id);
   }
   ids.add(VERSE_EXAMPLE_ENTRY_ID);
   ids.add(RUNES_WRITE_EXAMPLE_ID);
   for (const id of VERSE_EASY_TO_RHYME_IDS) ids.add(id);
+  ids.add(NON_VERSE_EXAMPLE_ENTRY_ID);
+  ids.add(NON_RUNES_WRITE_EXAMPLE_ID);
+  for (const id of NON_VERSE_EASY_TO_RHYME_IDS) ids.add(id);
   return Array.from(ids);
 }
 
 export function allFeaturedSignums(): string[] {
-  return Array.from(new Set([...CARVED_IN_RUNES.map((item) => item.signum), VERSE_EXAMPLE_SIGNUM]));
+  const signums = new Set<string>([VERSE_EXAMPLE_SIGNUM]);
+  for (const list of Object.values(CARVED_IN_RUNES_BY_LANGUAGE)) {
+    if (!list) continue;
+    for (const item of list) signums.add(item.signum);
+  }
+  for (const list of Object.values(WORD_OF_THE_DAY_BY_LANGUAGE)) {
+    if (!list) continue;
+    for (const item of list) signums.add(item.signum);
+  }
+  return Array.from(signums);
 }
 
-// Gothic entry IDs, checked in preview pack 2026.12.26-1.
+// Gothic entry IDs, checked in signed pack got-2026.12.26-1.
 export const GOT_SEARCH_TRY_CHIPS: readonly TryChip[] = [
   { query: "sword", label: "sword", hint: "meaning" },
   { query: "𐍅𐌿𐌻𐍆𐍃", label: "𐍅𐌿𐌻𐍆𐍃", hint: "Gothic letters" },
