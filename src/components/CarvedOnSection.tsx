@@ -15,6 +15,7 @@ import { isStavelessPairing } from "../lib/pairings";
 import { buildAttestsRequest } from "../lib/requests";
 import { useWurda } from "../context/WurdaContext";
 import { InscriptionAttribution } from "./InscriptionAttribution";
+import { CarvedOnSkeleton } from "./PageSkeleton";
 import type { AttestsResult, CarvedOnSummary } from "../wasm/pkg/web/types";
 
 export interface CarvedOnSectionProps {
@@ -47,7 +48,7 @@ function formatPeriodLabel(period: string | null | undefined): string | null {
 }
 
 export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionProps) {
-  const { status, client, inscriptionsRevision, deferredInscriptionsLoading } = useWurda();
+  const { status, client, inscriptionsRevision } = useWurda();
 
   const [expanded, setExpanded] = useState(false);
   const [country, setCountry] = useState("");
@@ -236,12 +237,7 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
             Carved on: {countLabel}
             {periodSummaryText ? ` (${periodSummaryText})` : ""}
           </h2>
-          <p className="carved-on-note">
-            {summary.count_note}
-            {deferredInscriptionsLoading && language === "non"
-              ? " Loading medieval inscriptions..."
-              : ""}
-          </p>
+          <p className="carved-on-note">{summary.count_note}</p>
         </div>
         <button
           type="button"
@@ -374,11 +370,7 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
             </button>
           </form>
 
-          {loading && (
-            <p className="entry-muted" role="status">
-              Loading inscriptions...
-            </p>
-          )}
+          {loading && <CarvedOnSkeleton label="Loading inscriptions…" />}
           {activeError && <p className="entry-muted">{activeError}</p>}
 
           {activeData && !loading && (

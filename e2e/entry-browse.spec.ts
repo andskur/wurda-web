@@ -710,9 +710,8 @@ test("Entry browse shows loading skeleton and progress while word index download
   });
 
   await page.goto("/entry");
-  const loadingStatus = page.locator(".word-loading-status");
-  await expect(loadingStatus).toBeVisible({ timeout: 5_000 });
-  await expect(page.locator(".word-skeleton")).toBeVisible();
+  await expect(page.locator(".word-skeleton")).toBeVisible({ timeout: 5_000 });
+  const loadingStatus = page.locator('.word-browse-page [role="status"]');
   await expect(loadingStatus).toContainText(/loading|downloading/i);
 
   gate.release?.();

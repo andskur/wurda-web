@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { Layout } from "./components/Layout";
+import { LicencesSkeleton } from "./components/PageSkeleton";
 import { DraftProvider } from "./context/DraftContext";
 import { InscriptionsProvider } from "./context/InscriptionsContext";
 import { LanguageProvider } from "./context/LanguageContext";
@@ -55,13 +56,7 @@ export function App() {
                     <Route
                       path="/licences"
                       element={
-                        <Suspense
-                          fallback={
-                            <section className="card">
-                              <p className="about-muted">Loading licences…</p>
-                            </section>
-                          }
-                        >
+                        <Suspense fallback={<LicencesSkeleton />}>
                           <LicencesView />
                         </Suspense>
                       }

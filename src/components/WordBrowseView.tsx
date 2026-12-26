@@ -13,7 +13,7 @@ import { Link, useLocation, useNavigationType, useSearchParams } from "react-rou
 import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import { entryHref, renderLemma } from "../lib/format";
-import { entryLanguageCode, formatBytesMb, languageLabel } from "../lib/pairings";
+import { entryLanguageCode, languageLabel } from "../lib/pairings";
 import { readRecentEntries, type RecentEntry } from "../lib/recentEntries";
 import {
   countByWordKind,
@@ -29,7 +29,6 @@ import {
   getCachedWordIndex,
   loadWordIndex,
   type WordIndexLoadResult,
-  type WordIndexProgress,
 } from "../lib/wordIndex";
 import {
   BinaryIndexedTree,
@@ -47,6 +46,7 @@ import type { Label } from "../wasm/pkg/web/types";
 import { LabelPill } from "./LabelPill";
 import { LanguageBadge } from "./LanguageBadge";
 import { InscriptionAttribution } from "./InscriptionAttribution";
+import { WordBrowseSkeleton } from "./PageSkeleton";
 
 const ESTIMATED_HEADING_HEIGHT = 45;
 const ESTIMATED_ROW_HEIGHT_DESKTOP = 44;
@@ -58,8 +58,6 @@ const DRIFT_TOLERANCE_PX = 2;
 const SMOOTH_POLL_MS = 80;
 const SMOOTH_MAX_WAIT_MS = 1600;
 const SETTLE_CONFIRM_MS = 120;
-const SKELETON_ALPHA_COUNT = 18;
-const SKELETON_ROW_COUNT = 12;
 
 const ATTESTED_LABEL: Label = {
   kind: "attested",
@@ -123,87 +121,6 @@ function EntryLookupForm({
   );
 }
 
-function WordBrowseSkeleton({
-  title,
-  lookup,
-  onLookupChange,
-  onLookupSubmit,
-  statusText,
-  progressPct,
-  progressLabel,
-}: {
-  title: string;
-  lookup: string;
-  onLookupChange: (value: string) => void;
-  onLookupSubmit: (event: FormEvent) => void;
-  statusText: string;
-  progressPct: number | null;
-  progressLabel: string;
-}) {
-  return (
-    <div className="entry-page word-browse-page" aria-busy="true">
-      <h1 className="word-browse-title">{title}</h1>
-      <EntryLookupForm
-        lookup={lookup}
-        onLookupChange={onLookupChange}
-        onLookupSubmit={onLookupSubmit}
-      />
-
-      <div className="word-loading-status" role="status" aria-live="polite">
-        <span className="word-loading-text">{statusText}</span>
-        {progressPct !== null && (
-          <progress
-            className="status-progress word-loading-progress"
-            max={100}
-            value={progressPct}
-            aria-label={progressLabel}
-          />
-        )}
-      </div>
-
-      <div className="word-browse-layout word-skeleton" aria-hidden="true">
-        <div className="word-browse-content">
-          <div className="word-alpha-nav word-skeleton-alpha">
-            {Array.from({ length: SKELETON_ALPHA_COUNT }).map((_, idx) => (
-              <span key={idx} className="word-skeleton-bar word-skeleton-alpha-pill" />
-            ))}
-          </div>
-
-          <div className="card word-list-card">
-            <div className="word-skeleton-heading">
-              <span className="word-skeleton-bar word-skeleton-heading-char" />
-              <span className="word-skeleton-bar word-skeleton-heading-count" />
-            </div>
-            <div className="word-skeleton-rows">
-              {Array.from({ length: SKELETON_ROW_COUNT }).map((_, idx) => (
-                <div key={idx} className="word-skeleton-row">
-                  <span
-                    className="word-skeleton-bar word-skeleton-lemma"
-                    style={{ width: `${55 + ((idx * 17) % 35)}%` }}
-                  />
-                  <span
-                    className="word-skeleton-bar word-skeleton-gloss"
-                    style={{ width: `${38 + ((idx * 23) % 48)}%` }}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <aside className="word-browse-aside">
-          <div className="card word-skeleton-aside">
-            <span className="word-skeleton-bar word-skeleton-aside-title" />
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <span key={idx} className="word-skeleton-bar word-skeleton-kind-pill" />
-            ))}
-          </div>
-        </aside>
-      </div>
-    </div>
-  );
-}
-
 export function WordBrowseView({
   lookup,
   onLookupChange,
@@ -215,7 +132,7 @@ export function WordBrowseView({
 }) {
   const location = useLocation();
   const navigationType = useNavigationType();
-  const { status, meta, progress: coreProgress } = useWurda();
+  const { status, meta } = useWurda();
   const { languageChoice, oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const [indexAttempt, setIndexAttempt] = useState(0);
@@ -255,10 +172,6 @@ export function WordBrowseView({
   const [loadedIndex, setLoadedIndex] = useState<{
     key: string;
     result: WordIndexLoadResult;
-  } | null>(null);
-  const [indexProgressState, setIndexProgressState] = useState<{
-    key: string;
-    progress: WordIndexProgress;
   } | null>(null);
 
   const listCardRef = useRef<HTMLDivElement | null>(null);
@@ -301,10 +214,6 @@ export function WordBrowseView({
       language: indexLang,
       packMeta: meta.packMeta,
       forceReload: indexAttempt > 0,
-      onProgress: (progress) => {
-        if (!active) return;
-        setIndexProgressState({ key: indexKey, progress });
-      },
     }).then((result) => {
       if (active) setLoadedIndex({ key: indexKey, result });
     });
@@ -972,66 +881,22 @@ export function WordBrowseView({
     (status === "ready" && !indexResult)
   ) {
     const langName = languageLabel(languageChoice);
-    const activeIndexProgress =
-      indexProgressState?.key === indexKey ? indexProgressState.progress : null;
-
-    let statusText = `Loading ${langName} word list...`;
-    let progressPct: number | null = null;
-    let progressLabel = `${langName} word list loading progress`;
-
-    if (status === "loading") {
-      const p = coreProgress;
-      const total = p?.totalBytes ?? 0;
-      const loaded = p?.loadedBytes ?? 0;
-      if (p?.phase === "verifying") {
-        statusText = "Checking Proto-Germanic dictionary signatures...";
-      } else if (p?.phase === "opening") {
-        statusText = "Opening Proto-Germanic dictionary...";
-      } else if (total > 0) {
-        statusText = `Downloading Proto-Germanic dictionary (${formatBytesMb(loaded)} of ${formatBytesMb(total)})...`;
-        progressPct = Math.min(100, Math.round((loaded / total) * 100));
-        progressLabel = "Proto-Germanic dictionary download progress";
-      } else if (loaded > 0) {
-        statusText = `Downloading Proto-Germanic dictionary (${formatBytesMb(loaded)})...`;
-      } else {
-        statusText = "Loading Proto-Germanic dictionary...";
-      }
-    } else if (languageChoice === "non" && needsOldNorse) {
-      const p = oldNorseState.progress;
-      const total = p?.totalBytes || oldNorsePack.sizeBytes || 0;
-      const loaded = p?.loadedBytes ?? 0;
-      if (p?.phase === "verifying") {
-        statusText = "Checking Old Norse dictionary signatures...";
-      } else if (p?.phase === "opening") {
-        statusText = "Opening Old Norse dictionary...";
-      } else if (total > 0) {
-        statusText = `Downloading Old Norse dictionary (${formatBytesMb(loaded)} of ${formatBytesMb(total)})...`;
-        progressPct = Math.min(100, Math.round((loaded / total) * 100));
-        progressLabel = "Old Norse dictionary download progress";
-      } else if (loaded > 0) {
-        statusText = `Downloading Old Norse dictionary (${formatBytesMb(loaded)})...`;
-      } else {
-        statusText = "Loading Old Norse dictionary...";
-      }
-    } else if (activeIndexProgress) {
-      const { loadedBytes, totalBytes } = activeIndexProgress;
-      if (totalBytes > 0 && loadedBytes <= totalBytes) {
-        statusText = `Downloading ${langName} word list (${formatBytesMb(loadedBytes)} of ${formatBytesMb(totalBytes)})...`;
-        progressPct = Math.min(100, Math.round((loadedBytes / totalBytes) * 100));
-      } else if (loadedBytes > 0) {
-        statusText = `Downloading ${langName} word list (${formatBytesMb(loadedBytes)})...`;
-      }
-    }
+    const label =
+      languageChoice === "non" && needsOldNorse
+        ? "Loading Old Norse dictionary…"
+        : `Loading ${langName} word list…`;
 
     return (
       <WordBrowseSkeleton
         title={`${langName} words`}
-        lookup={lookup}
-        onLookupChange={onLookupChange}
-        onLookupSubmit={onLookupSubmit}
-        statusText={statusText}
-        progressPct={progressPct}
-        progressLabel={progressLabel}
+        label={label}
+        lookupSlot={
+          <EntryLookupForm
+            lookup={lookup}
+            onLookupChange={onLookupChange}
+            onLookupSubmit={onLookupSubmit}
+          />
+        }
       />
     );
   }
@@ -1059,7 +924,6 @@ export function WordBrowseView({
               className="btn-primary error-retry-btn"
               onClick={() => {
                 setLoadedIndex(null);
-                setIndexProgressState(null);
                 setIndexAttempt((n) => n + 1);
               }}
             >

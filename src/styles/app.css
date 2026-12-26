@@ -299,51 +299,6 @@ a:hover {
   flex: 1;
 }
 
-.status-bar {
-  margin-bottom: 16px;
-  padding: 10px 14px;
-  border-radius: var(--wurda-radius-card);
-  border: 1px solid var(--wurda-color-border);
-  background: var(--wurda-color-bg-surface);
-  color: var(--wurda-color-text-secondary);
-  font-size: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.status-bar-text {
-  line-height: 1.4;
-}
-
-.status-progress {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 100%;
-  height: 6px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--wurda-color-border);
-  overflow: hidden;
-  accent-color: var(--wurda-color-accent);
-}
-
-.status-progress::-webkit-progress-bar {
-  background: var(--wurda-color-border);
-  border-radius: 999px;
-}
-
-.status-progress::-webkit-progress-value {
-  background: var(--wurda-color-accent);
-  border-radius: 999px;
-  transition: width 120ms linear;
-}
-
-.status-progress::-moz-progress-bar {
-  background: var(--wurda-color-accent);
-  border-radius: 999px;
-}
-
 .card {
   background: var(--wurda-color-bg-card);
   border: 1px solid var(--wurda-color-border);

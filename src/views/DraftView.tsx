@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { CopyButton } from "../components/CopyButton";
 import { LabelPill } from "../components/LabelPill";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { DraftSkeleton } from "../components/PageSkeleton";
 import { useDraft } from "../context/DraftContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
@@ -727,6 +728,8 @@ export function DraftView() {
             Add words from the dictionary below, from an entry page, from the Compare page, or type
             a name or word not in the dictionary.
           </p>
+        ) : status === "loading" || (needsOldNorse && oldNorseState.status === "loading") ? (
+          <DraftSkeleton />
         ) : (
           <div className="draft-preview-lines">
             <div

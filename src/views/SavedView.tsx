@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { SavedRowSkeleton } from "../components/PageSkeleton";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
@@ -255,17 +256,19 @@ export function SavedView() {
               return (
                 <li key={item.entryId} className="saved-row">
                   <div className="saved-row-main">
-                    <div className="saved-row-headline">
-                      <span className="saved-word-missing">{item.entryId}</span>
-                      {isMissing && (
-                        <span className="pill pill-mixed">Missing from current pack</span>
-                      )}
-                    </div>
-                    <span className="saved-row-meta">
-                      {isMissing
-                        ? "This entry ID is not present in the loaded lexicon pack."
-                        : "Loading entry…"}
-                    </span>
+                    {isMissing ? (
+                      <>
+                        <div className="saved-row-headline">
+                          <span className="saved-word-missing">{item.entryId}</span>
+                          <span className="pill pill-mixed">Missing from current pack</span>
+                        </div>
+                        <span className="saved-row-meta">
+                          This entry ID is not present in the loaded lexicon pack.
+                        </span>
+                      </>
+                    ) : (
+                      <SavedRowSkeleton label={`Loading ${item.entryId}…`} />
+                    )}
                   </div>
                   <div className="saved-row-actions">
                     <button

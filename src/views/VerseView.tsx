@@ -5,6 +5,7 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { VerseSkeleton } from "../components/PageSkeleton";
 import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import {
@@ -53,6 +54,7 @@ interface EasyRhymeItem {
 }
 
 interface VerseExamplesData {
+  language: "gem-pro" | "non";
   inscription: InscriptionResult | null;
   worked: WorkedExampleData | null;
   easyToRhyme: EasyRhymeItem[];
@@ -149,7 +151,7 @@ function StaveMarkedText({ text, staveChars }: { text: string; staveChars: reado
 export function VerseView() {
   usePageTitle(formatPageTitle("Verse"));
   const { status, client, meta } = useWurda();
-  const { languageChoice, oldNorsePack } = useLanguage();
+  const { languageChoice, oldNorsePack, oldNorseState } = useLanguage();
   const inscriptionsPacks =
     meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
       ? meta.info.inscriptions_packs
@@ -275,7 +277,12 @@ export function VerseView() {
         easyPromise,
       ]);
       if (!active) return;
-      setExamples({ inscription, worked, easyToRhyme });
+      setExamples({
+        language: isOldNorseMode ? "non" : "gem-pro",
+        inscription,
+        worked,
+        easyToRhyme,
+      });
     }
 
     void loadExamples();
@@ -449,18 +456,23 @@ export function VerseView() {
     void runVerse(undefined, lemma);
   }
 
+  const expectedExamplesLang: "gem-pro" | "non" = isOldNorseMode ? "non" : "gem-pro";
+  const visibleExamples =
+    examples &&
+    examples.language === expectedExamplesLang &&
+    (!isOldNorseMode || oldNorsePack.loaded)
+      ? examples
+      : null;
   const hasSearched = Boolean(
     visibleAllitRes || visibleRhymeRes || visibleAllitErr || visibleRhymeErr || loading,
   );
-  const showExamples = !hasSearched && Boolean(
-    examples && (examples.inscription || examples.worked || examples.easyToRhyme.length > 0),
-  );
+  const showExamples = !hasSearched;
   const dr12Line =
-    examples?.inscription?.readings.find((r) => r.kind === "fornspr")?.text ??
-    examples?.inscription?.transliteration ??
+    visibleExamples?.inscription?.readings.find((r) => r.kind === "fornspr")?.text ??
+    visibleExamples?.inscription?.transliteration ??
     null;
   const dr12English =
-    examples?.inscription?.readings.find((r) => r.kind === "english")?.text ?? null;
+    visibleExamples?.inscription?.readings.find((r) => r.kind === "english")?.text ?? null;
 
   return (
     <div className="verse-page">
@@ -578,26 +590,26 @@ export function VerseView() {
         </div>
       </form>
 
-      {showExamples && examples && (
+      {showExamples && visibleExamples && (
         <div className="verse-examples">
-          {examples.inscription && (
+          {visibleExamples.inscription && (
             <section className="card verse-example-ins" aria-label="Alliteration in runes">
               <div className="verse-card-head">
                 <h2 className="section-heading" style={{ margin: 0 }}>
                   Alliteration on the horn
                 </h2>
                 <span className="verse-card-sub">
-                  <Link to={inscriptionHref(examples.inscription.id)} className="verse-ins-signum">
-                    {examples.inscription.signum}
+                  <Link to={inscriptionHref(visibleExamples.inscription.id)} className="verse-ins-signum">
+                    {visibleExamples.inscription.signum}
                   </Link>
                   {" · "}
                   {[
-                    examples.inscription.object.object_type_en,
+                    visibleExamples.inscription.object.object_type_en,
                     formatSummaryFindPlace(
-                      examples.inscription.signum,
-                      examples.inscription.object.find_place,
+                      visibleExamples.inscription.signum,
+                      visibleExamples.inscription.object.find_place,
                     ),
-                    formatDatingEn(examples.inscription.dating.text),
+                    formatDatingEn(visibleExamples.inscription.dating.text),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -605,9 +617,9 @@ export function VerseView() {
               </div>
 
               <div className="rune-panel verse-ins-panel">
-                {examples.inscription.runes && (
+                {visibleExamples.inscription.runes && (
                   <div className="verse-ins-runes" lang="und-Runr">
-                    <StaveMarkedText text={examples.inscription.runes} staveChars={["ᚺ"]} />
+                    <StaveMarkedText text={visibleExamples.inscription.runes} staveChars={["ᚺ"]} />
                   </div>
                 )}
                 {dr12Line && (
@@ -618,13 +630,13 @@ export function VerseView() {
               </div>
 
               {dr12English && <p className="verse-ins-translation">{dr12English}</p>}
-              {examples.inscription?.source && (
-                <InscriptionAttribution source={examples.inscription.source} />
+              {visibleExamples.inscription?.source && (
+                <InscriptionAttribution source={visibleExamples.inscription.source} />
               )}
             </section>
           )}
 
-          {examples.worked && (
+          {visibleExamples.worked && (
             <section className="card verse-worked-card" aria-label="Worked example">
               <div className="verse-card-head">
                 <div className="verse-worked-title">
@@ -632,21 +644,21 @@ export function VerseView() {
                     Worked example
                   </h2>
                   <div className="verse-worked-headword">
-                    <Link to={entryHref(examples.worked.entry.id)} className="verse-worked-lemma">
-                      {renderLemma(examples.worked.entry.lemma, examples.worked.entry.label)}
+                    <Link to={entryHref(visibleExamples.worked.entry.id)} className="verse-worked-lemma">
+                      {renderLemma(visibleExamples.worked.entry.lemma, visibleExamples.worked.entry.label)}
                     </Link>
-                    <LabelPill label={examples.worked.entry.label} showInscriptions={false} />
-                    {primaryGloss(examples.worked.entry) && (
-                      <span className="verse-meta">{primaryGloss(examples.worked.entry)}</span>
+                    <LabelPill label={visibleExamples.worked.entry.label} showInscriptions={false} />
+                    {primaryGloss(visibleExamples.worked.entry) && (
+                      <span className="verse-meta">{primaryGloss(visibleExamples.worked.entry)}</span>
                     )}
                   </div>
                 </div>
                 <button
                   type="button"
                   className="btn-secondary"
-                  onClick={() => handleExampleSearch(examples.worked!.entry.lemma)}
+                  onClick={() => handleExampleSearch(visibleExamples.worked!.entry.lemma)}
                 >
-                  Search {renderLemma(examples.worked.entry.lemma, examples.worked.entry.label)}
+                  Search {renderLemma(visibleExamples.worked.entry.lemma, visibleExamples.worked.entry.label)}
                 </button>
               </div>
 
@@ -655,29 +667,29 @@ export function VerseView() {
                   <div className="verse-card-head">
                     <h3 className="verse-sub-heading">Alliterates</h3>
                     <span className="verse-card-sub">
-                      stave {examples.worked.allit.stave.value} · {examples.worked.allit.total} word
-                      {examples.worked.allit.total === 1 ? "" : "s"}
+                      stave {visibleExamples.worked.allit.stave.value} · {visibleExamples.worked.allit.total} word
+                      {visibleExamples.worked.allit.total === 1 ? "" : "s"}
                     </span>
                   </div>
-                  <HitList hits={examples.worked.allit.hits} />
+                  <HitList hits={visibleExamples.worked.allit.hits} />
                 </div>
 
                 <div className="verse-worked-col">
                   <div className="verse-card-head">
                     <h3 className="verse-sub-heading">Rhymes</h3>
-                    <span className="verse-card-sub">{formatRhymeHeader(examples.worked.rhyme)}</span>
+                    <span className="verse-card-sub">{formatRhymeHeader(visibleExamples.worked.rhyme)}</span>
                   </div>
-                  <HitList hits={examples.worked.rhyme.hits} />
+                  <HitList hits={visibleExamples.worked.rhyme.hits} />
                 </div>
               </div>
             </section>
           )}
 
-          {examples.easyToRhyme.length > 0 && (
+          {visibleExamples.easyToRhyme.length > 0 && (
             <section className="card" aria-label="Easy to rhyme">
               <h2 className="section-heading">Easy to rhyme</h2>
               <div className="verse-easy-grid">
-                {examples.easyToRhyme.map((item) => (
+                {visibleExamples.easyToRhyme.map((item) => (
                   <button
                     key={item.entry.id}
                     type="button"
@@ -707,7 +719,23 @@ export function VerseView() {
         </div>
       )}
 
-      {(hasSearched || (!showExamples && !examples)) && (
+      {(status === "loading" ||
+        (isOldNorseMode &&
+          !oldNorsePack.loaded &&
+          oldNorsePack.available &&
+          oldNorseState.status !== "error") ||
+        (status === "ready" && showExamples && !visibleExamples && !(isOldNorseMode && oldNorseState.status === "error")) ||
+        (loading && !visibleAllitRes && !visibleRhymeRes)) &&
+      status !== "error" ? (
+        <VerseSkeleton
+          label={
+            isOldNorseMode && !oldNorsePack.loaded
+              ? "Loading Old Norse dictionary…"
+              : "Finding verse matches…"
+          }
+        />
+      ) : (
+        (hasSearched || (!showExamples && !visibleExamples)) && (
         <div className="verse-grid">
           <section className="card" aria-label="Alliterates">
             <div className="verse-card-head">
@@ -748,9 +776,11 @@ export function VerseView() {
               </>
             ) : (
               !visibleAllitErr && (
-                <p className="verse-empty">
-                  {loading ? "Finding alliterations…" : "Enter a word above to find alliterations."}
-                </p>
+                loading ? (
+                  <VerseSkeleton label="Finding alliterations…" />
+                ) : (
+                  <p className="verse-empty">Enter a word above to find alliterations.</p>
+                )
               )
             )}
           </section>
@@ -791,13 +821,16 @@ export function VerseView() {
               </>
             ) : (
               !visibleRhymeErr && (
-                <p className="verse-empty">
-                  {loading ? "Finding rhymes…" : "Enter a word above to find rhymes."}
-                </p>
+                loading ? (
+                  <VerseSkeleton label="Finding rhymes…" />
+                ) : (
+                  <p className="verse-empty">Enter a word above to find rhymes.</p>
+                )
               )
             )}
           </section>
         </div>
+        )
       )}
     </div>
   );

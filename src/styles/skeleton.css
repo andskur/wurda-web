@@ -1,0 +1,485 @@
+/* Shared pulsing outline loader and floating bottom download toast. */
+
+/* Appears a moment late so fast responses do not flash. */
+.page-skeleton {
+  animation: wurda-skeleton-in 200ms ease-out 120ms backwards;
+}
+
+@keyframes wurda-skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes wurda-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes wurda-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+.skeleton-bar {
+  display: block;
+  height: 14px;
+  border-radius: var(--wurda-radius-nav-pill);
+  background: color-mix(in srgb, var(--wurda-color-border) 68%, var(--wurda-color-text-muted) 32%);
+  animation: wurda-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton-bar-lg {
+  height: 22px;
+}
+
+.skeleton-bar-title {
+  width: 220px;
+  max-width: 65%;
+  height: 36px;
+}
+
+.skeleton-bar-heading {
+  width: 140px;
+  max-width: 45%;
+  height: 12px;
+}
+
+.skeleton-bar-pill {
+  height: 26px;
+}
+
+.skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeleton-stack-tight {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.skeleton-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.skeleton-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.skeleton-runes {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.skeleton-runes .skeleton-bar {
+  height: 30px;
+  background: var(--wurda-color-rune-panel-hover);
+}
+
+.skeleton-card-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Search discover and search results */
+.skeleton-search-discover,
+.skeleton-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.skeleton-hit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton-hit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Entry page */
+.skeleton-entry-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.skeleton-entry-name {
+  width: 240px;
+  max-width: 65%;
+  height: 42px;
+}
+
+.skeleton-entry-runes {
+  margin-bottom: 18px;
+}
+
+.skeleton-entry-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+/* Word browse fixed-height list outline */
+.word-skeleton-alpha {
+  gap: 6px;
+  padding: var(--wurda-space-2);
+}
+
+.word-skeleton-alpha-pill {
+  height: 20px;
+  width: 100%;
+}
+
+.word-skeleton-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--wurda-space-3) var(--wurda-space-5);
+  border-bottom: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-surface);
+  border-top-left-radius: var(--wurda-radius-card);
+  border-top-right-radius: var(--wurda-radius-card);
+}
+
+.word-skeleton-heading-char {
+  width: 28px;
+  height: 20px;
+}
+
+.word-skeleton-heading-count {
+  width: 64px;
+  height: 14px;
+}
+
+.word-skeleton-rows {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.word-skeleton-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 180px) minmax(0, 1fr);
+  gap: var(--wurda-space-3);
+  align-items: center;
+  padding: 13px var(--wurda-space-5);
+  border-bottom: 1px solid var(--wurda-color-border);
+}
+
+.word-skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+.word-skeleton-lemma {
+  height: 16px;
+}
+
+.word-skeleton-gloss {
+  height: 14px;
+}
+
+.word-skeleton-aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wurda-space-2);
+}
+
+.word-skeleton-aside-title {
+  width: 120px;
+  height: 18px;
+  margin-bottom: var(--wurda-space-1);
+}
+
+.word-skeleton-kind-pill {
+  height: 30px;
+  width: 100%;
+}
+
+/* Inscriptions list and detail */
+.inscription-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.inscription-skeleton-head {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr 1.5fr;
+  gap: 24px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-surface);
+}
+
+.inscription-skeleton-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr 1.5fr;
+  gap: 24px;
+  padding: 18px;
+  border-bottom: 1px solid var(--wurda-color-border);
+}
+
+.inscription-skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+.inscription-skeleton-title,
+.inscription-skeleton-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.inscription-skeleton-name {
+  width: 200px;
+  max-width: 60%;
+  height: 44px;
+}
+
+/* Table skeleton (Compare, Metre) */
+.skeleton-table {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-card);
+  overflow: hidden;
+}
+
+.skeleton-table-row {
+  display: grid;
+  gap: 16px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--wurda-color-border);
+  align-items: center;
+}
+
+.skeleton-table-row:first-child {
+  background: var(--wurda-color-bg-surface);
+}
+
+.skeleton-table-row:last-child {
+  border-bottom: 0;
+}
+
+/* Saved row inline skeleton */
+.skeleton-saved-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 360px;
+}
+
+/* Futhark tiles skeleton (Runes Alphabets) */
+.skeleton-futhark-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+.skeleton-futhark-tile {
+  height: 82px;
+  border-radius: var(--wurda-radius-card);
+  border: 1px solid var(--wurda-color-border);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Carved on cards skeleton */
+.skeleton-carved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton-carved-card {
+  padding: 12px 14px;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Single floating bottom download toast */
+.download-toast {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: var(--wurda-radius-card);
+  border: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-card);
+  color: var(--wurda-color-text-primary);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.app-shell-with-draft-bar .download-toast {
+  bottom: 72px;
+}
+
+.download-toast-error {
+  border-color: var(--wurda-color-accent);
+}
+
+.download-toast-text {
+  line-height: 1.4;
+  color: var(--wurda-color-text-primary);
+}
+
+.download-toast-detail {
+  line-height: 1.4;
+  color: var(--wurda-color-text-secondary);
+  font-size: 13px;
+}
+
+.download-toast-error-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.download-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.download-progress {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wurda-color-border) 68%, var(--wurda-color-text-muted) 32%);
+  overflow: hidden;
+  accent-color: var(--wurda-color-accent);
+}
+
+.download-progress::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--wurda-color-border) 68%, var(--wurda-color-text-muted) 32%);
+  border-radius: 999px;
+}
+
+.download-progress::-webkit-progress-value {
+  background: var(--wurda-color-accent);
+  border-radius: 999px;
+  transition: width 120ms linear;
+}
+
+.download-progress::-moz-progress-bar {
+  background: var(--wurda-color-accent);
+  border-radius: 999px;
+}
+
+.download-progress-indeterminate {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--wurda-color-border) 68%, var(--wurda-color-text-muted) 32%);
+  overflow: hidden;
+}
+
+.download-progress-indeterminate::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: 999px;
+  background: var(--wurda-color-accent);
+  animation: wurda-indeterminate 1.4s ease-in-out infinite;
+}
+
+@media (max-width: 720px) {
+  .skeleton-grid-2,
+  .skeleton-grid-3,
+  .skeleton-entry-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .inscription-skeleton-head,
+  .inscription-skeleton-row {
+    grid-template-columns: 1fr 1.5fr;
+    gap: 12px;
+  }
+
+  .inscription-skeleton-head > :nth-child(n + 3),
+  .inscription-skeleton-row > :nth-child(n + 3) {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .word-skeleton-heading,
+  .word-skeleton-row {
+    padding-left: var(--wurda-space-3);
+    padding-right: var(--wurda-space-3);
+  }
+
+  .word-skeleton-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-skeleton,
+  .skeleton-bar,
+  .download-toast,
+  .download-progress-indeterminate::after {
+    animation: none;
+  }
+
+  .download-progress-indeterminate::after {
+    width: 100%;
+    opacity: 0.6;
+  }
+}

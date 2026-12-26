@@ -20,7 +20,7 @@ test("footer shows credits and licences link before pack loads", async ({ page }
   await expect(footer).toContainText(/Rundata/i);
   await expect(footer).toContainText(/ODbL/i);
   await expect(footer.getByRole("link", { name: "Licences" })).toBeVisible();
-  await expect(page.locator(".status-bar")).toBeVisible();
+  await expect(page.locator(".download-toast")).toBeVisible();
 
   releasePack();
   await expect(footer).toContainText(/\.wpk · \S+/);
