@@ -6,12 +6,17 @@ import { LabelPill } from "../components/LabelPill";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { DraftSkeleton } from "../components/PageSkeleton";
 import { useDraft } from "../context/DraftContext";
-import { useLanguage } from "../context/LanguageContext";
+import { useRequiredLanguages } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import {
   buildPairingOptions,
   isStavelessPairing,
+  languageSettings,
+  scriptClassForPairing,
+  scriptLangForPairing,
+  signNoun,
+  languageForEntryId,
   languageForPairing,
   languageLabel,
   pairingDisplayLabel,
@@ -93,22 +98,20 @@ export function DraftView() {
     deleteDraft,
     restoreDraft,
   } = useDraft();
-  const { loadOldNorse, oldNorsePack, oldNorseState } = useLanguage();
 
   const pairing = activeDraft.pairing ?? PGMC_PAIRING;
   const draftLanguage = languageForPairing(pairing) ?? "gem-pro";
-  const hasNonItem =
-    draftLanguage === "non" ||
-    activeDraft.items.some((item) => item.kind === "entry" && item.entryId.startsWith("non/"));
-  const needsOldNorse = hasNonItem && !oldNorsePack.loaded;
   const staveless = isStavelessPairing(pairing);
+  const scriptClass = scriptClassForPairing(pairing);
+  // A draft downloads the dictionaries of its script and of its words.
+  const waitingPack = useRequiredLanguages([
+    draftLanguage,
+    ...activeDraft.items.map((item) =>
+      item.kind === "entry" ? languageForEntryId(item.entryId) : null,
+    ),
+  ]);
+  const waitingLanguage = waitingPack?.available ? waitingPack.language : null;
   const pairingOptions = useMemo(() => buildPairingOptions(meta), [meta]);
-
-  useEffect(() => {
-    if (!needsOldNorse || status !== "ready" || !oldNorsePack.available) return;
-    if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
-    void loadOldNorse();
-  }, [needsOldNorse, status, oldNorsePack.available, oldNorseState.status, loadOldNorse]);
 
   const [dictQuery, setDictQuery] = useState("");
   const [dictHits, setDictHits] = useState<SearchHit[]>([]);
@@ -196,7 +199,7 @@ export function DraftView() {
 
   useEffect(() => {
     if (status !== "ready" || !client || activeDraft.items.length === 0) return;
-    if (hasNonItem && oldNorsePack.available && !oldNorsePack.loaded) return;
+    if (waitingLanguage) return;
     let active = true;
 
     async function computeItems() {
@@ -267,9 +270,7 @@ export function DraftView() {
     activeDraft.items,
     itemsSignature,
     updateItemForm,
-    hasNonItem,
-    oldNorsePack.available,
-    oldNorsePack.loaded,
+    waitingLanguage,
   ]);
 
   // Fetch entry detail, paradigm forms, and accepted attestations for dictionary items.
@@ -318,7 +319,7 @@ export function DraftView() {
     return () => {
       active = false;
     };
-  }, [status, client, uniqueEntryIds, entryMeta, oldNorsePack.loaded]);
+  }, [status, client, uniqueEntryIds, entryMeta, waitingLanguage]);
 
   async function handleAddFreeWord(event: FormEvent) {
     event.preventDefault();
@@ -424,9 +425,6 @@ export function DraftView() {
 
   function handleScriptChange(nextPairing: string) {
     const nextLang = languageForPairing(nextPairing) ?? "gem-pro";
-    if (nextLang === "non" && !oldNorsePack.loaded && oldNorsePack.available) {
-      void loadOldNorse();
-    }
     if (activeDraft.items.length > 0 && nextLang !== draftLanguage) {
       setFeedback(
         `A draft uses one script (${pairingDisplayLabel(pairing, meta)}). Start a new draft to write in ${languageLabel(nextLang)}.`,
@@ -633,14 +631,20 @@ export function DraftView() {
           />
           {activeDraft.items.length > 0 && (
             <>
-              <button
-                type="button"
-                className="draft-btn draft-btn-primary"
-                onClick={handleCheckMetre}
-              >
-                Check metre
-              </button>
-              <CopyButton label="Copy runes" ariaLabel="Copy runes" text={allRunesText} />
+              {languageSettings(draftLanguage)?.hasProsody && (
+                <button
+                  type="button"
+                  className="draft-btn draft-btn-primary"
+                  onClick={handleCheckMetre}
+                >
+                  Check metre
+                </button>
+              )}
+              <CopyButton
+                label={`Copy ${signNoun(pairing, 2)}`}
+                ariaLabel={`Copy ${signNoun(pairing, 2)}`}
+                text={allRunesText}
+              />
               {staveless && (
                 <span className="entry-copy-note">
                   Copied text uses standard short-twig Unicode characters.
@@ -728,17 +732,20 @@ export function DraftView() {
             Add words from the dictionary below, from an entry page, from the Compare page, or type
             a name or word not in the dictionary.
           </p>
-        ) : status === "loading" || (needsOldNorse && oldNorseState.status === "loading") ? (
-          <DraftSkeleton />
+        ) : status === "loading" || Boolean(waitingLanguage && waitingPack?.state.status !== "error") ? (
+          <DraftSkeleton
+            label={
+              waitingLanguage
+                ? `Loading ${languageLabel(waitingLanguage)} dictionary…`
+                : "Loading draft…"
+            }
+          />
         ) : (
           <div className="draft-preview-lines">
             <div
-              className={
-                staveless
-                  ? "draft-preview-runes runes runes-staveless"
-                  : "draft-preview-runes runes"
-              }
-              aria-label="Draft runes"
+              className={`draft-preview-runes runes ${scriptClass}`.trim()}
+              lang={scriptLangForPairing(pairing)}
+              aria-label={`Draft ${signNoun(pairing, 2)}`}
             >
               {renderedRuneLines.map((line, idx) => (
                 <div key={idx}>{line || "…"}</div>
@@ -753,7 +760,7 @@ export function DraftView() {
         <div className="draft-preview-meta">
           <span className="pill pill-reconstructed">reconstructed</span>
           <span aria-label="Rune count">
-            {totalRunes} {totalRunes === 1 ? "rune" : "runes"} (without separators)
+            {totalRunes} {signNoun(pairing, totalRunes)} (without separators)
           </span>
         </div>
       </section>
@@ -867,7 +874,7 @@ export function DraftView() {
                         <span className="pill pill-mixed">not in the dictionary</span>
                       )}
                       {info?.runes && (
-                        <span className={staveless ? "runes runes-staveless" : "runes"}>
+                        <span className={`runes ${scriptClass}`.trim()} lang={scriptLangForPairing(pairing)}>
                           {info.runes}
                         </span>
                       )}
@@ -944,7 +951,7 @@ export function DraftView() {
                     )}
                     {info && (
                       <span>
-                        {info.runeCount} {info.runeCount === 1 ? "rune" : "runes"}
+                        {info.runeCount} {signNoun(pairing, info.runeCount)}
                       </span>
                     )}
                     {staveLabel && <span>stave: {staveLabel}</span>}

@@ -21,7 +21,8 @@ import {
   formatSummaryFindPlace,
   inscriptionHref,
 } from "../lib/inscriptionsFormat";
-import { languageLabel } from "../lib/pairings";
+import { NoProsodyNote } from "../components/NoProsodyNote";
+import { languageLabel, languageSettings } from "../lib/pairings";
 import { buildAlliterateRequest, buildEntryRequest, buildRhymeRequest } from "../lib/requests";
 import { filterDefined } from "../lib/searchEmpty";
 import { markStaveWords } from "../lib/verseEmpty";
@@ -166,8 +167,10 @@ export function VerseView() {
 
   const [word, setWord] = useState("");
   const [useOldGutnish, setUseOldGutnish] = useState(false);
-  const isOldNorseMode = languageChoice === "non";
-  const effectiveLang = isOldNorseMode && useOldGutnish && hasOldGutnish ? "gmq-ogt" : languageChoice;
+  const noProsodyLanguage = languageSettings(languageChoice)?.hasProsody ? null : languageChoice;
+  const prosodyLanguage = noProsodyLanguage ? "gem-pro" : languageChoice;
+  const isOldNorseMode = prosodyLanguage === "non";
+  const effectiveLang = isOldNorseMode && useOldGutnish && hasOldGutnish ? "gmq-ogt" : prosodyLanguage;
   const [pos, setPos] = useState<Pos | "">("");
   const [limit, setLimit] = useState(25);
   const [prefixSkip, setPrefixSkip] = useState(true);
@@ -192,7 +195,7 @@ export function VerseView() {
   const visibleRhymeErr = resultLang === effectiveLang ? rhymeErr : null;
 
   useEffect(() => {
-    if (status !== "ready" || !client) return;
+    if (status !== "ready" || !client || noProsodyLanguage) return;
     if (isOldNorseMode && !oldNorsePack.loaded) return;
     let active = true;
 
@@ -289,7 +292,7 @@ export function VerseView() {
     return () => {
       active = false;
     };
-  }, [status, client, hasInscriptions, isOldNorseMode, oldNorsePack.loaded]);
+  }, [status, client, hasInscriptions, isOldNorseMode, oldNorsePack.loaded, noProsodyLanguage]);
 
   function clearResults() {
     requestSeqRef.current += 1;
@@ -302,7 +305,7 @@ export function VerseView() {
 
   async function runVerse(overrideLimit?: number, overrideWord?: string) {
     const targetWord = (overrideWord ?? word).trim();
-    if (!client || !targetWord) return;
+    if (!client || !targetWord || noProsodyLanguage) return;
     const reqId = ++requestSeqRef.current;
     const effectiveLimit = overrideLimit ?? limit;
     setLoading(true);
@@ -479,6 +482,15 @@ export function VerseView() {
     null;
   const dr12English =
     visibleExamples?.inscription?.readings.find((r) => r.kind === "english")?.text ?? null;
+
+  if (noProsodyLanguage) {
+    return (
+      <div className="verse-page">
+        <h1 className="section-heading">Verse: Alliteration &amp; Rhyme</h1>
+        <NoProsodyNote language={noProsodyLanguage} what="Alliteration and rhyme are" />
+      </div>
+    );
+  }
 
   return (
     <div className="verse-page">

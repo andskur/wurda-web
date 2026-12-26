@@ -15,6 +15,7 @@ import { useWurda } from "../context/WurdaContext";
 import { entryHref, renderLemma } from "../lib/format";
 import { entryLanguageCode, languageLabel } from "../lib/pairings";
 import { readRecentEntries, type RecentEntry } from "../lib/recentEntries";
+import { isOptionalLanguage } from "../lib/pairings";
 import {
   countByWordKind,
   formatLetterHeading,
@@ -133,7 +134,7 @@ export function WordBrowseView({
   const location = useLocation();
   const navigationType = useNavigationType();
   const { status, meta } = useWurda();
-  const { languageChoice, oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
+  const { languageChoice, packs } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const [indexAttempt, setIndexAttempt] = useState(0);
   const [recentEntries] = useState<RecentEntry[]>(() => readRecentEntries());
@@ -150,18 +151,21 @@ export function WordBrowseView({
   const [widthBucket, setWidthBucket] = useState<boolean>(() => isNarrowViewport());
   const [layoutTick, setLayoutTick] = useState(0);
 
-  const needsOldNorse = languageChoice === "non" && !oldNorsePack.loaded;
-  const nonFile = meta?.packMeta.optionalPacks?.non?.wordIndex ?? "word-index-non.json";
-  const indexFile =
-    languageChoice === "non" ? nonFile : (meta?.packMeta.wordIndex ?? "word-index.json");
-  const indexLang = languageChoice === "non" ? "non" : undefined;
+  // The language bar already starts the download of the chosen dictionary.
+  const chosenPack = isOptionalLanguage(languageChoice) ? packs[languageChoice] : null;
+  const waitingPack = chosenPack && !chosenPack.loaded ? chosenPack : null;
+  const waiting = waitingPack !== null;
+  const indexLang = isOptionalLanguage(languageChoice) ? languageChoice : undefined;
+  const indexFile = indexLang
+    ? (meta?.packMeta.optionalPacks?.[indexLang]?.wordIndex ?? `word-index-${indexLang}.json`)
+    : (meta?.packMeta.wordIndex ?? "word-index.json");
   const targetPackVersion = meta?.info.packs.find((p) =>
     p.languages.includes(languageChoice),
   )?.data_version;
   const indexKey = `${languageChoice}\0${targetPackVersion ?? ""}\0${indexFile}\0${indexAttempt}`;
 
   const syncCachedData =
-    status === "ready" && meta && !needsOldNorse && indexAttempt === 0
+    status === "ready" && meta && !waiting && indexAttempt === 0
       ? getCachedWordIndex(meta.info, {
           file: indexFile,
           language: indexLang,
@@ -196,16 +200,11 @@ export function WordBrowseView({
     lastLocationKeyRef.current = location.key;
   }, [navigationType, location.key, urlFilter]);
 
-  useEffect(() => {
-    if (!needsOldNorse || status !== "ready") return;
-    if (!oldNorsePack.available) return;
-    if (oldNorseState.status === "loading" || oldNorseState.status === "error") return;
-    void loadOldNorse();
-  }, [needsOldNorse, status, oldNorsePack.available, oldNorseState.status, loadOldNorse]);
+  // LanguageProvider starts downloading the chosen optional dictionary.
 
   useEffect(() => {
     if (status !== "ready" || !meta) return;
-    if (needsOldNorse) return;
+    if (waiting) return;
     if (syncCachedData) return;
     let active = true;
 
@@ -221,7 +220,7 @@ export function WordBrowseView({
     return () => {
       active = false;
     };
-  }, [status, meta, needsOldNorse, syncCachedData, indexFile, indexLang, indexAttempt, indexKey]);
+  }, [status, meta, waiting, syncCachedData, indexFile, indexLang, indexAttempt, indexKey]);
 
   const indexResult: WordIndexLoadResult | null = syncCachedData
     ? { status: "ready", data: syncCachedData }
@@ -877,14 +876,13 @@ export function WordBrowseView({
 
   if (
     status === "loading" ||
-    (languageChoice === "non" && needsOldNorse && oldNorseState.status !== "error") ||
+    (waitingPack !== null && waitingPack.state.status !== "error") ||
     (status === "ready" && !indexResult)
   ) {
     const langName = languageLabel(languageChoice);
-    const label =
-      languageChoice === "non" && needsOldNorse
-        ? "Loading Old Norse dictionary…"
-        : `Loading ${langName} word list…`;
+    const label = waitingPack
+      ? `Loading ${languageLabel(waitingPack.language)} dictionary…`
+      : `Loading ${langName} word list…`;
 
     return (
       <WordBrowseSkeleton
@@ -1058,6 +1056,17 @@ export function WordBrowseView({
                   const target = Math.max(0, bit.total() - el.clientHeight);
                   updateVisibleRangeForScroll(target);
                   el.scrollTo({ top: target, behavior: "instant" });
+                  // Re-clamp after the final rendered rows and attribution height settle.
+                  window.requestAnimationFrame(() => {
+                    const c = listBodyRef.current;
+                    if (!c) return;
+                    c.scrollTo({ top: Math.max(0, c.scrollHeight - c.clientHeight), behavior: "instant" });
+                    window.requestAnimationFrame(() => {
+                      const c2 = listBodyRef.current;
+                      if (!c2) return;
+                      c2.scrollTo({ top: Math.max(0, c2.scrollHeight - c2.clientHeight), behavior: "instant" });
+                    });
+                  });
                 } else if (e.key === "PageDown") {
                   e.preventDefault();
                   cancelJump({ stopSmooth: true });

@@ -109,8 +109,25 @@ export const NON_INDEX_LETTER_ORDER = [
   "runes",
 ] as const;
 
-const LETTER_RANK = new Map<string, number>(INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
-const NON_LETTER_RANK = new Map<string, number>(NON_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
+/** Gothic keeps ƕ and þ as letters of their own, after h and t. */
+export const GOT_INDEX_LETTER_ORDER = [
+  ...Array.from("abcdefgh"),
+  "ƕ",
+  ...Array.from("ijklmnopqrst"),
+  "þ",
+  ...Array.from("uvwxyz"),
+  "-",
+] as const;
+
+function rankLetters(order: readonly string[]): ReadonlyMap<string, number> {
+  return new Map(order.map((ch, idx) => [ch, idx]));
+}
+
+const LETTER_RANK = rankLetters(INDEX_LETTER_ORDER);
+const LETTER_RANKS: Readonly<Record<string, ReadonlyMap<string, number>>> = {
+  non: rankLetters(NON_INDEX_LETTER_ORDER),
+  got: rankLetters(GOT_INDEX_LETTER_ORDER),
+};
 
 function isAsciiLetter(code: number): boolean {
   return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
@@ -133,7 +150,7 @@ export function indexLetterForLemma(lemma: string, language?: string): string {
   }
   const first = Array.from(cleaned)[0]?.toLowerCase() ?? "";
   if (first === "þ") return "þ";
-  if (first === "ƕ") return "h";
+  if (first === "ƕ") return language === "got" ? "ƕ" : "h";
   if (first === "æ") return "a";
   const decomposed = first.normalize("NFD").replace(/\p{M}/gu, "");
   const base = Array.from(decomposed)[0] ?? first;
@@ -243,9 +260,35 @@ const FOLD_MAP: Readonly<Record<string, string>> = {
   ǣ: "ae",
   þ: "th",
   ð: "d",
-  ƕ: "hv",
+  ƕ: "hw",
   ʀ: "r",
   ß: "ss",
+  // Gothic letters
+  "𐌰": "a",
+  "𐌱": "b",
+  "𐌲": "g",
+  "𐌳": "d",
+  "𐌴": "e",
+  "𐌵": "q",
+  "𐌶": "z",
+  "𐌷": "h",
+  "𐌸": "th",
+  "𐌹": "i",
+  "𐌺": "k",
+  "𐌻": "l",
+  "𐌼": "m",
+  "𐌽": "n",
+  "𐌾": "j",
+  "𐌿": "u",
+  "𐍀": "p",
+  "𐍂": "r",
+  "𐍃": "s",
+  "𐍄": "t",
+  "𐍅": "w",
+  "𐍆": "f",
+  "𐍇": "x",
+  "𐍈": "hw",
+  "𐍉": "o",
 };
 
 /**
@@ -279,10 +322,9 @@ export function foldForFilter(text: string): string {
 }
 
 export function compareIndexLetters(a: string, b: string, language?: string): number {
-  const rankMap = language === "non" ? NON_LETTER_RANK : LETTER_RANK;
-  const fallbackLen = language === "non" ? NON_INDEX_LETTER_ORDER.length : INDEX_LETTER_ORDER.length;
-  const ra = rankMap.get(a) ?? fallbackLen - 1;
-  const rb = rankMap.get(b) ?? fallbackLen - 1;
+  const rankMap = (language && LETTER_RANKS[language]) || LETTER_RANK;
+  const ra = rankMap.get(a) ?? rankMap.size - 1;
+  const rb = rankMap.get(b) ?? rankMap.size - 1;
   if (ra !== rb) return ra - rb;
   return a < b ? -1 : a > b ? 1 : 0;
 }

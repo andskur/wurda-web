@@ -79,11 +79,11 @@ test("language dropdown works by keyboard and restores focus on Escape", async (
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await expect(trigger).toBeFocused();
 
-  // Open, press End -> Old Norse, Enter to select.
+  // Open, press End -> Gothic (last released option), Enter to select.
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
-  await expectHeaderLanguage(page, "Old Norse");
+  await expectHeaderLanguage(page, "Gothic");
   await expect(trigger).toBeFocused();
 });
 

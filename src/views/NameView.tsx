@@ -7,6 +7,7 @@ import { ParadigmTable } from "../components/ParadigmTable";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { NameSkeleton } from "../components/PageSkeleton";
 import { useLanguage } from "../context/LanguageContext";
+import { languageLabel } from "../lib/pairings";
 import { useWurda } from "../context/WurdaContext";
 import { normalizeLemmaForDisplay } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
@@ -200,7 +201,8 @@ export function NameView() {
       {languageChoice !== "gem-pro" ? (
         <section className="card" role="note" aria-label="Proto-Germanic only">
           <p className="name-muted">
-            Names is available for Proto-Germanic only.
+            Names is available for Proto-Germanic only.{" "}
+            {languageLabel(languageChoice)} name building is not included.
           </p>
           <button
             type="button"

@@ -6,6 +6,8 @@ import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { MetreSkeleton } from "../components/PageSkeleton";
 import { useDraft } from "../context/DraftContext";
 import { useLanguage } from "../context/LanguageContext";
+import { languageForPairing, languageSettings } from "../lib/pairings";
+import { NoProsodyNote } from "../components/NoProsodyNote";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { formatDraftTransliteration } from "../lib/draft";
@@ -230,7 +232,9 @@ export function MetreView() {
 
   const locState = (location.state as MetreLocationState | null) ?? null;
 
-  const language = languageChoice;
+  const noProsodyLanguage = languageSettings(languageChoice)?.hasProsody ? null : languageChoice;
+  const defaultLang = noProsodyLanguage ? "gem-pro" : languageChoice;
+  const language = defaultLang;
   const [text, setText] = useState("");
   const [metre, setMetre] = useState<string>("");
   const [metreOptions, setMetreOptions] = useState<MetreListItem[]>([]);
@@ -431,7 +435,7 @@ export function MetreView() {
       const incomingName = locState?.draftName ?? activeDraft.name;
       const incomingLang =
         locState?.draftLanguage ??
-        (activeDraft.pairing?.startsWith("non.") ? "non" : "gem-pro");
+        (languageForPairing(activeDraft.pairing) ?? defaultLang);
       const key = `draft:${incomingLang}:${incomingText}:${incomingWords.map((w) => `${w.entry_id ?? ""}:${w.form}:${w.line_break_after ? 1 : 0}`).join(",")}`;
       if (lastAutoKeyRef.current === key) return;
       lastAutoKeyRef.current = key;
@@ -492,7 +496,7 @@ export function MetreView() {
     }
 
     lastAutoKeyRef.current = "";
-  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, applyResult, setLanguageChoice]);
+  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, applyResult, setLanguageChoice, defaultLang]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -543,7 +547,7 @@ export function MetreView() {
   useEffect(() => {
     if (prevLangRef.current === language) return;
     prevLangRef.current = language;
-    if (!text.trim() || status !== "ready" || !client) return;
+    if (noProsodyLanguage || !text.trim() || status !== "ready" || !client) return;
     let active = true;
     const reqId = ++requestSeqRef.current;
     const req = buildMetreRequest({
@@ -582,7 +586,7 @@ export function MetreView() {
     return () => {
       active = false;
     };
-  }, [language, status, client, metre, text, applyResult]);
+  }, [language, noProsodyLanguage, status, client, metre, text, applyResult]);
 
   function handleExample(ex: MetreExample) {
     lastAutoKeyRef.current = "";
@@ -691,6 +695,17 @@ export function MetreView() {
 
   const draftEntryCount = draftWords ? draftWords.filter((w) => Boolean(w.entry_id)).length : 0;
   const draftFreeCount = draftWords ? draftWords.length - draftEntryCount : 0;
+
+  if (noProsodyLanguage) {
+    return (
+      <div className="metre-page">
+        <header className="metre-header">
+          <h1 className="metre-title">Metre</h1>
+        </header>
+        <NoProsodyNote language={noProsodyLanguage} what="Metre is" />
+      </div>
+    );
+  }
 
   return (
     <div className="metre-page">

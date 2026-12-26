@@ -315,3 +315,99 @@ export function allFeaturedSignums(): string[] {
   }
   return Array.from(signums);
 }
+
+// Gothic entry IDs, checked in signed pack got-2026.12.26-1.
+export const GOT_SEARCH_TRY_CHIPS: readonly TryChip[] = [
+  { query: "sword", label: "sword", hint: "meaning" },
+  { query: "𐍅𐌿𐌻𐍆𐍃", label: "𐍅𐌿𐌻𐍆𐍃", hint: "Gothic letters" },
+  { query: "hairjus", label: "hairjus", hint: "inflected form" },
+];
+
+export const GOT_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+  {
+    name: "Family",
+    entryIds: [
+      "got/atta-1",
+      "got/aithei-1",
+      "got/brothar-1",
+      "got/swistar-1",
+      "got/sunus-1",
+      "got/dauhtar-1",
+    ],
+  },
+  {
+    name: "Animals",
+    entryIds: [
+      "got/wulfs-1",
+      "got/ara-1",
+      "got/fisks-1",
+      "got/hunds-1",
+      "got/gaits-1",
+      "got/fula-1",
+    ],
+  },
+  {
+    name: "Sky and weather",
+    entryIds: [
+      "got/sunno-1",
+      "got/mena-1",
+      "got/stairno-1",
+      "got/himins-1",
+      "got/rign-1",
+      "got/winds-1",
+    ],
+  },
+  {
+    name: "War",
+    entryIds: [
+      "got/hairus-1",
+      "got/mekeis-1",
+      "got/skildus-1",
+      "got/hilms-1",
+      "got/harjis-1",
+      "got/waihjo-1",
+    ],
+  },
+  {
+    name: "Body",
+    entryIds: [
+      "got/handus-1",
+      "got/fotus-1",
+      "got/hairto-1",
+      "got/augo-1",
+      "got/auso-1",
+      "got/munths-1",
+    ],
+  },
+  {
+    name: "Time",
+    entryIds: [
+      "got/dags-1",
+      "got/nahts-1",
+      "got/jer-1",
+      "got/menoths-1",
+      "got/asans-1",
+      "got/wintrus-2",
+    ],
+  },
+];
+
+export const GOT_RUNES_WRITE_EXAMPLE_ID = "got/wulfs-1";
+
+export const SEARCH_TRY_CHIPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonly TryChip[]>> = {
+  "gem-pro": SEARCH_TRY_CHIPS,
+  non: NON_SEARCH_TRY_CHIPS,
+  got: GOT_SEARCH_TRY_CHIPS,
+};
+
+export const MEANING_GROUPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonly MeaningGroup[]>> = {
+  "gem-pro": BY_MEANING_GROUPS,
+  non: NON_BY_MEANING_GROUPS,
+  got: GOT_BY_MEANING_GROUPS,
+};
+
+export const RUNES_WRITE_EXAMPLE_BY_LANGUAGE: Readonly<Record<LanguageCode, string>> = {
+  "gem-pro": RUNES_WRITE_EXAMPLE_ID,
+  non: NON_RUNES_WRITE_EXAMPLE_ID,
+  got: GOT_RUNES_WRITE_EXAMPLE_ID,
+};

@@ -6,25 +6,35 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { RunesSkeleton } from "../components/PageSkeleton";
 import { SpecialCharBar } from "../components/SpecialCharBar";
-import { useLanguage } from "../context/LanguageContext";
+import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
-import { NON_RUNES_WRITE_EXAMPLE_ID, RUNES_WRITE_EXAMPLE_ID } from "../lib/featured";
+import { RUNES_WRITE_EXAMPLE_BY_LANGUAGE } from "../lib/featured";
 import { entryHref, renderLemma } from "../lib/format";
 import {
+  GOTHIC_PAIRING,
+  GOTHIC_RUNES_NOTE,
+  GOTHIC_RUNES_PAIRING,
   YOUNGER_FUTHARK_VARIANTS,
-  isStavelessPairing,
+  basisNoun,
+  isOptionalLanguage,
   isStavelessScript,
   languageForEntryId,
   languageForPairing,
+  languageLabel,
   orthographyKeyFamily,
   pairingForLanguage,
   PGMC_PAIRING,
   PGMC_SCRIPT,
   RUNDATA_VARIANT_NOTE,
   SCRIPT_DESCRIPTIONS,
+  scriptClassForPairing,
+  scriptClassForScript,
   scriptForPairing,
+  scriptLangForPairing,
+  scriptLangForScript,
   type YoungerFutharkVariant,
 } from "../lib/pairings";
+import { formatPlaces } from "../lib/verses";
 import {
   buildEntryRequest,
   buildReadRequest,
@@ -92,6 +102,28 @@ function VariantSelect({
   );
 }
 
+function GothicScriptSelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  return (
+    <label className="runes-field">
+      <span>Gothic script</span>
+      <select
+        className="runes-select"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value={GOTHIC_PAIRING}>Gothic alphabet</option>
+        <option value={GOTHIC_RUNES_PAIRING}>Elder Futhark (convention)</option>
+      </select>
+    </label>
+  );
+}
+
 const SECTION_TITLES: Record<RunesSection, string> = {
   write: "Write runes",
   read: "Read runes",
@@ -101,25 +133,31 @@ const SECTION_TITLES: Record<RunesSection, string> = {
 export function RunesView({ section = "write" }: { section?: RunesSection }) {
   usePageTitle(formatPageTitle(SECTION_TITLES[section]));
   const { status, client, meta } = useWurda();
-  const { languageChoice, yfVariant, setYfVariant, oldNorsePack, oldNorseState, loadOldNorse } =
-    useLanguage();
+  const { languageChoice, yfVariant, setYfVariant, packs } = useLanguage();
+  const oldNorsePack = packs.non;
   const [searchParams] = useSearchParams();
   const initialWrite = searchParams.get("write") ?? "";
   const initialPairing = searchParams.get("pairing") ?? "";
   const writeInputRef = useRef<HTMLInputElement | null>(null);
+  const [gothicPairing, setGothicPairing] = useState<string>(() =>
+    initialPairing === GOTHIC_RUNES_PAIRING ? GOTHIC_RUNES_PAIRING : GOTHIC_PAIRING,
+  );
 
   const scripts = meta?.scripts ?? [];
 
-  const activePairing =
-    (languageChoice === "non" ? pairingForLanguage("non", yfVariant) : PGMC_PAIRING) ??
-    PGMC_PAIRING;
   const activeLang = languageChoice;
+  const activePairing =
+    activeLang === "got"
+      ? gothicPairing
+      : (pairingForLanguage(activeLang, yfVariant) ?? PGMC_PAIRING);
   const activeScriptId =
     scriptForPairing(activePairing, meta) ??
     scripts.find((s) => s.id === PGMC_SCRIPT)?.id ??
     PGMC_SCRIPT;
   const activeScript = scripts.find((s) => s.id === activeScriptId);
-  const activeStaveless = isStavelessPairing(activePairing);
+  const activeScriptClass = scriptClassForPairing(activePairing);
+  const activeScriptLang = scriptLangForPairing(activePairing);
+  const activeStaveless = activeScriptClass.includes("runes-staveless");
   const activeScriptDesc = SCRIPT_DESCRIPTIONS[activeScriptId] ?? null;
 
   const [writeInput, setWriteInput] = useState(initialWrite);
@@ -161,22 +199,23 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
   const translitOutputIsRunes = translitReverse;
   const translitStaveless = translitOutputIsRunes && isStavelessScript(effectiveTranslitScript);
 
-  const needsOldNorse =
-    (activeLang === "non" ||
-      languageForEntryId(initialWrite) === "non" ||
-      languageForPairing(initialPairing) === "non") &&
-    !oldNorsePack.loaded;
-
-  useEffect(() => {
-    if (!needsOldNorse || status !== "ready" || !oldNorsePack.available) return;
-    void loadOldNorse();
-  }, [needsOldNorse, status, oldNorsePack.available, loadOldNorse]);
+  const waitingPack = useRequiredLanguages([
+    activeLang,
+    languageForEntryId(initialWrite),
+    languageForPairing(initialPairing),
+  ]);
+  const activeLangReady = !isOptionalLanguage(activeLang) || packs[activeLang].loaded;
+  const initialLang = languageForEntryId(initialWrite);
+  const initialReady = !isOptionalLanguage(initialLang) || packs[initialLang].loaded;
+  const showSkeleton =
+    status === "loading" ||
+    Boolean(waitingPack && waitingPack.available && waitingPack.state.status !== "error");
 
   const prevWritePairingRef = useRef(activePairing);
   const initialWriteHandledKeyRef = useRef<string | null>(null);
 
   // Re-run a typed write query automatically when the header language or variant changes.
-  // Update prevWritePairingRef only once ready so a load-pending Old Norse switch runs after arrival.
+  // Update prevWritePairingRef only once ready so a load-pending optional language runs after arrival.
   useEffect(() => {
     if (prevWritePairingRef.current === activePairing) return;
     if (section !== "write") {
@@ -188,7 +227,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
       return;
     }
     if (status !== "ready" || !client) return;
-    if (activeLang === "non" && !oldNorsePack.loaded) return;
+    if (!activeLangReady) return;
     prevWritePairingRef.current = activePairing;
     let active = true;
     void client
@@ -226,8 +265,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
   }, [
     section,
     activePairing,
-    activeLang,
-    oldNorsePack.loaded,
+    activeLangReady,
     writeInput,
     status,
     client,
@@ -240,7 +278,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
   // Run initial ?write=...&pairing=... query once per arrival on /runes.
   useEffect(() => {
     if (section !== "write" || !initialWrite || status !== "ready" || !client) return;
-    if (languageForEntryId(initialWrite) === "non" && !oldNorsePack.loaded) return;
+    if (!initialReady) return;
     const reqPairing = initialPairing || activePairing;
     const arrivalKey = `${initialWrite}|${initialPairing}`;
     if (initialWriteHandledKeyRef.current === arrivalKey) return;
@@ -279,16 +317,16 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
     return () => {
       active = false;
     };
-  }, [section, initialWrite, initialPairing, activePairing, oldNorsePack.loaded, status, client]);
+  }, [section, initialWrite, initialPairing, activePairing, initialReady, status, client]);
 
   // Load worked Write example matching the active language and pairing.
   useEffect(() => {
     if (section !== "write" || status !== "ready" || !client) return;
-    const isNon = activeLang === "non";
-    if (isNon && !oldNorsePack.loaded) return;
+    if (!activeLangReady) return;
     let active = true;
 
-    const exId = isNon ? NON_RUNES_WRITE_EXAMPLE_ID : RUNES_WRITE_EXAMPLE_ID;
+    const exId = RUNES_WRITE_EXAMPLE_BY_LANGUAGE[activeLang];
+    if (!exId) return;
     const writeExPromise = client
       .entry(buildEntryRequest({ idOrLemma: exId }))
       .then(async (env): Promise<WriteExampleData | null> => {
@@ -316,7 +354,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
     return () => {
       active = false;
     };
-  }, [section, status, client, activeLang, activePairing, oldNorsePack.loaded]);
+  }, [section, status, client, activeLang, activePairing, activeLangReady]);
 
   // Load Elder Futhark rune names for the Read palette and Alphabets table.
   useEffect(() => {
@@ -545,7 +583,9 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                   placeholder={
                     activeLang === "non"
                       ? "Old Norse word or entry ID…"
-                      : "Latin lemma or entry ID…"
+                      : activeLang === "got"
+                        ? "Gothic word or entry ID…"
+                        : "Latin lemma or entry ID…"
                   }
                   value={writeInput}
                   onChange={(e) => {
@@ -563,20 +603,24 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                 </button>
               </div>
 
-              {activeLang === "non" && (
-                <SpecialCharBar
-                  inputRef={writeInputRef}
-                  value={writeInput}
-                  onChange={setWriteInput}
-                  label="Insert Old Norse letter"
-                />
-              )}
+              <SpecialCharBar
+                inputRef={writeInputRef}
+                value={writeInput}
+                onChange={setWriteInput}
+                language={activeLang}
+              />
 
               <div className="runes-options">
                 {activeLang === "non" && (
                   <VariantSelect
                     value={yfVariant}
                     onChange={(next) => void handleVariantChange(next)}
+                  />
+                )}
+                {activeLang === "got" && (
+                  <GothicScriptSelect
+                    value={gothicPairing}
+                    onChange={(next) => setGothicPairing(next)}
                   />
                 )}
 
@@ -633,18 +677,20 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
               </div>
             </form>
 
+            {activePairing === GOTHIC_RUNES_PAIRING && (
+              <div className="rule-note-box" role="note" aria-label="Gothic Elder Futhark note">
+                <p>{GOTHIC_RUNES_NOTE}</p>
+              </div>
+            )}
+
             {writeErr && <ErrorBanner code={writeErr.code} message={writeErr.message} />}
 
-            {(status === "loading" ||
-              (activeLang === "non" &&
-                !oldNorsePack.loaded &&
-                oldNorsePack.available &&
-                oldNorseState.status !== "error")) && (
+            {showSkeleton && (
               <RunesSkeleton
                 variant="write"
                 label={
-                  activeLang === "non" && !oldNorsePack.loaded
-                    ? "Loading Old Norse dictionary…"
+                  waitingPack
+                    ? `Loading ${languageLabel(waitingPack.language)} dictionary…`
                     : "Loading runes…"
                 }
               />
@@ -668,9 +714,8 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                 <div className="rune-panel runes-output-panel">
                   <div className="runes-output-head">
                     <div
-                      className={
-                        activeStaveless ? "runes-example-big runes-staveless" : "runes-example-big"
-                      }
+                      className={`runes-example-big ${activeScriptClass}`.trim()}
+                      lang={activeScriptLang}
                     >
                       {currentWriteExample.written.text}
                     </div>
@@ -692,7 +737,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                 <div className="runes-example-foot">
                   <span className="runes-muted">
                     {currentWriteExample.written.pairing.id} · basis:{" "}
-                    {currentWriteExample.written.basis.kind}
+                    {basisNoun(currentWriteExample.written.pairing.id, currentWriteExample.written.basis.kind)}
                   </span>
                   <button
                     type="button"
@@ -712,7 +757,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
               <div>
                 <div className="rune-panel runes-output-panel">
                   <div className="runes-output-head">
-                    <div className={activeStaveless ? "runes-big runes-staveless" : "runes-big"}>
+                    <div className={`runes-big ${activeScriptClass}`.trim()} lang={activeScriptLang}>
                       {currentWriteRes.text}
                     </div>
                     <CopyButton
@@ -731,7 +776,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                 )}
                 <div className="runes-meta-line">
                   <LabelPill label={currentWriteRes.label} /> · {currentWriteRes.pairing.id} · basis:{" "}
-                  {currentWriteRes.basis.kind} (draft spelling rules)
+                  {basisNoun(currentWriteRes.pairing.id, currentWriteRes.basis.kind)} (draft spelling rules)
                   {visibleWriteOtherWarnings.length > 0 &&
                     ` · notes: ${visibleWriteOtherWarnings.map((w) => w.message).join("; ")}`}
                 </div>
@@ -772,9 +817,8 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                       {currentWriteRes.glyphs.map((g, idx) => (
                         <li key={`${g.letter ?? "sep"}-${idx}`} className="glyph-cell">
                           <span
-                            className={
-                              activeStaveless ? "glyph-char runes-staveless" : "glyph-char"
-                            }
+                            className={`glyph-char ${activeScriptClass}`.trim()}
+                            lang={activeScriptLang}
                           >
                             {g.char ?? " "}
                           </span>
@@ -790,12 +834,12 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                     <h3 className="section-heading">Alternatives</h3>
                     <ul className="alt-list">
                       {currentWriteRes.alternatives.map((alt, idx) => (
-                        <li key={`${alt.text}-${idx}`}>
-                          <span className={activeStaveless ? "runes runes-staveless" : "runes"}>
-                            {alt.text}
-                          </span>{" "}
-                          ({alt.transliteration})
-                        </li>
+                      <li key={`${alt.text}-${idx}`}>
+                        <span className={`runes ${activeScriptClass}`.trim()} lang={activeScriptLang}>
+                          {alt.text}
+                        </span>{" "}
+                        ({alt.transliteration})
+                      </li>
                       ))}
                     </ul>
                   </>
@@ -823,7 +867,12 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
             <form className="runes-form" onSubmit={(e) => void handleTranslit(e)}>
               <div className="runes-input-row">
                 <input
-                  className="runes-text-input"
+                  className={
+                    translitReverse
+                      ? "runes-text-input"
+                      : `runes-text-input ${scriptClassForScript(effectiveTranslitScript)}`.trim()
+                  }
+                  lang={translitReverse ? undefined : scriptLangForScript(effectiveTranslitScript)}
                   type="text"
                   aria-label="Text to transliterate"
                   placeholder={translitReverse ? "Latin transliteration…" : "Runic text…"}
@@ -865,12 +914,11 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
               <div className="translit-output-row">
                 <div
                   className={
-                    translitStaveless
-                      ? "translit-output runes runes-staveless"
-                      : translitRes.reverse
-                        ? "translit-output runes"
-                        : "translit-output"
+                    translitRes.reverse
+                      ? `translit-output runes ${scriptClassForScript(effectiveTranslitScript)}`.trim()
+                      : "translit-output"
                   }
+                  lang={translitRes.reverse ? scriptLangForScript(effectiveTranslitScript) : undefined}
                 >
                   {translitRes.output}
                 </div>
@@ -896,9 +944,8 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
           <form className="runes-form" onSubmit={(e) => void handleRead(e)}>
             <div className="runes-input-row">
               <input
-                className={
-                  activeStaveless ? "runes-text-input runes runes-staveless" : "runes-text-input runes"
-                }
+                className={`runes-text-input runes ${activeScriptClass}`.trim()}
+                lang={activeScriptLang}
                 type="text"
                 aria-label="Runes to read"
                 placeholder="Type or click runes below…"
@@ -924,6 +971,12 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                   onChange={(next) => void handleVariantChange(next)}
                 />
               )}
+              {activeLang === "got" && (
+                <GothicScriptSelect
+                  value={gothicPairing}
+                  onChange={(next) => setGothicPairing(next)}
+                />
+              )}
               <label className="runes-field">
                 <input
                   type="checkbox"
@@ -937,6 +990,12 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
               </label>
             </div>
           </form>
+
+          {activePairing === GOTHIC_RUNES_PAIRING && (
+            <div className="rule-note-box" role="note" aria-label="Gothic Elder Futhark note">
+              <p>{GOTHIC_RUNES_NOTE}</p>
+            </div>
+          )}
 
           {readIsYounger && (
             <div className="rule-note-box" role="note" aria-label="Younger Futhark reading note">
@@ -969,7 +1028,8 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                     <button
                       key={glyph}
                       type="button"
-                      className={activeStaveless ? "palette-btn runes-staveless" : "palette-btn"}
+                      className={`palette-btn ${activeScriptClass}`.trim()}
+                      lang={activeScriptLang}
                       title={`${glyph} (${letter.translit})`}
                       aria-label={`${glyph} ${letter.translit}`}
                       onClick={() => setReadInput((prev) => prev + glyph)}
@@ -1020,16 +1080,12 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
 
           {readErr && <ErrorBanner code={readErr.code} message={readErr.message} />}
 
-          {(status === "loading" ||
-            (activeLang === "non" &&
-              !oldNorsePack.loaded &&
-              oldNorsePack.available &&
-              oldNorseState.status !== "error")) && (
+          {showSkeleton && (
             <RunesSkeleton
               variant="read"
               label={
-                activeLang === "non" && !oldNorsePack.loaded
-                  ? "Loading Old Norse dictionary…"
+                waitingPack
+                  ? `Loading ${languageLabel(waitingPack.language)} dictionary…`
                   : "Loading runes…"
               }
             />
@@ -1056,7 +1112,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                 currentReadRes.words.map((word, widx) => (
                   <div key={`${word.runes}-${widx}`} style={{ marginBottom: "14px" }}>
                     <h3 className="section-heading">
-                      <span className={activeStaveless ? "runes runes-staveless" : "runes"}>
+                      <span className={`runes ${activeScriptClass}`.trim()} lang={activeScriptLang}>
                         {word.runes}
                       </span>{" "}
                       · {word.transliteration}
@@ -1082,6 +1138,11 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                               </span>
                               <LabelPill label={cand.label} showInscriptions={false} />
                             </div>
+                            {cand.in_text && (
+                              <span className="reading-meta">
+                                {cand.in_text.text}: {formatPlaces(cand.in_text)}
+                              </span>
+                            )}
                             <span className="reading-meta">
                               source: {cand.source} · score: {cand.score}
                               {cand.assumptions.length > 0
@@ -1101,11 +1162,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
       )}
 
       {section === "alphabets" && (
-        status === "loading" ||
-        (activeLang === "non" &&
-          !oldNorsePack.loaded &&
-          oldNorsePack.available &&
-          oldNorseState.status !== "error") ? (
+        showSkeleton ? (
           <RunesSkeleton variant="alphabets" />
         ) : (
         <>
@@ -1119,7 +1176,19 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                 />
               </div>
             )}
-            {activeScriptDesc ? (
+            {activeLang === "got" && (
+              <div className="runes-options" style={{ marginBottom: "12px" }}>
+                <GothicScriptSelect
+                  value={gothicPairing}
+                  onChange={(next) => setGothicPairing(next)}
+                />
+              </div>
+            )}
+            {activePairing === GOTHIC_RUNES_PAIRING ? (
+              <p className="runes-muted" style={{ margin: 0 }}>
+                {GOTHIC_RUNES_NOTE}
+              </p>
+            ) : activeScriptDesc ? (
               <>
                 <p className="runes-muted" style={{ margin: 0 }}>
                   <strong>{activeScript?.name ?? activeScriptId}:</strong>{" "}
@@ -1189,9 +1258,8 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                       return (
                         <div key={glyph} className="futhark-tile" data-rune={glyph}>
                           <span
-                            className={
-                              activeStaveless ? "futhark-glyph runes-staveless" : "futhark-glyph"
-                            }
+                            className={`futhark-glyph ${activeScriptClass}`.trim()}
+                            lang={activeScriptLang}
                           >
                             {glyph}
                           </span>

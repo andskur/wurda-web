@@ -39,6 +39,7 @@ export interface DeployConfig {
   inscriptionsRelease?: unknown;
   oldNorseDataRelease?: DeployReleaseEntry | null;
   oldGutnishDataRelease?: DeployReleaseEntry | null;
+  gothicDataRelease?: DeployReleaseEntry | null;
   vikingInscriptionsRelease?: DeployReleaseEntry | null;
   medievalInscriptionsRelease?: DeployReleaseEntry | null;
   gotlandInscriptionsRelease?: DeployReleaseEntry | null;
@@ -79,6 +80,33 @@ function assertSignedPackAsset(
       throw new Error(`Deploy build is missing required ${label} asset: public/packs/${name}`);
     }
   }
+}
+
+/** Checks the signed release, pack and word index of a dictionary that downloads on demand. */
+function assertSignedDictionary(
+  label: string,
+  release: DeployReleaseEntry | null | undefined,
+  meta: DeployPackMeta,
+  language: string,
+  packsDir: string,
+): DeployOptionalPackMeta {
+  assertSignedReleaseEntry(label, release);
+  const packMeta = meta.optionalPacks?.[language];
+  if (!packMeta) {
+    throw new Error(
+      `Deploy build requires a signed and pinned ${label} release in public/packs/pack-meta.json.`,
+    );
+  }
+  assertSignedPackAsset(packsDir, `${label} dictionary pack`, packMeta);
+  if (!packMeta.wordIndex || !fs.existsSync(path.join(packsDir, packMeta.wordIndex))) {
+    throw new Error(
+      `Deploy build requires a built ${label} wordIndex file referenced by public/packs/pack-meta.json.`,
+    );
+  }
+  if (/fixture|preview/i.test(packMeta.wordIndex)) {
+    throw new Error(`Deploy build refuses non-release ${label} word index "${packMeta.wordIndex}".`);
+  }
+  return packMeta;
 }
 
 function findNonInscriptionPack(
@@ -129,24 +157,8 @@ export function validateDeployPacksFromDir(rootDir: string, fixtureBuild: boolea
     );
   }
 
-  assertSignedReleaseEntry("Old Norse", config.oldNorseDataRelease);
-  const nonMeta = meta.optionalPacks?.non;
-  if (!nonMeta) {
-    throw new Error(
-      "Deploy build requires a signed and pinned Old Norse release in public/packs/pack-meta.json.",
-    );
-  }
-  assertSignedPackAsset(packsDir, "Old Norse dictionary pack", nonMeta);
-  if (!nonMeta.wordIndex || !fs.existsSync(path.join(packsDir, nonMeta.wordIndex))) {
-    throw new Error(
-      "Deploy build requires a built Old Norse wordIndex file referenced by public/packs/pack-meta.json.",
-    );
-  }
-  if (/fixture|preview/i.test(nonMeta.wordIndex)) {
-    throw new Error(
-      `Deploy build refuses non-release Old Norse word index "${nonMeta.wordIndex}".`,
-    );
-  }
+  const nonMeta = assertSignedDictionary("Old Norse", config.oldNorseDataRelease, meta, "non", packsDir);
+  assertSignedDictionary("Gothic", config.gothicDataRelease, meta, "got", packsDir);
 
   assertSignedReleaseEntry("Old Gutnish", config.oldGutnishDataRelease);
   const ogtMeta = meta.optionalPacks?.["gmq-ogt"];
