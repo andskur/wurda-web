@@ -619,7 +619,7 @@ export function SearchView() {
       {!shouldSearch &&
         !visibleEmptyData &&
         status !== "error" &&
-        !(needsNon && !nonReady && oldNorseState.status === "error") && (
+        !(needsNon && !nonReady && (!oldNorsePack.available || oldNorseState.status === "error")) && (
           <SearchDiscoverSkeleton
             label={
               needsNon && !nonReady

@@ -457,16 +457,22 @@ export function VerseView() {
   }
 
   const expectedExamplesLang: "gem-pro" | "non" = isOldNorseMode ? "non" : "gem-pro";
-  const visibleExamples =
+  const examplesLoadedForLang = Boolean(
     examples &&
-    examples.language === expectedExamplesLang &&
-    (!isOldNorseMode || oldNorsePack.loaded)
-      ? examples
-      : null;
+      examples.language === expectedExamplesLang &&
+      (!isOldNorseMode || oldNorsePack.loaded),
+  );
+  const visibleExamples = examplesLoadedForLang ? examples : null;
+  const hasExampleContent = Boolean(
+    visibleExamples &&
+      (visibleExamples.inscription ||
+        visibleExamples.worked ||
+        visibleExamples.easyToRhyme.length > 0),
+  );
   const hasSearched = Boolean(
     visibleAllitRes || visibleRhymeRes || visibleAllitErr || visibleRhymeErr || loading,
   );
-  const showExamples = !hasSearched;
+  const showExamples = !hasSearched && hasExampleContent;
   const dr12Line =
     visibleExamples?.inscription?.readings.find((r) => r.kind === "fornspr")?.text ??
     visibleExamples?.inscription?.transliteration ??
@@ -724,7 +730,10 @@ export function VerseView() {
           !oldNorsePack.loaded &&
           oldNorsePack.available &&
           oldNorseState.status !== "error") ||
-        (status === "ready" && showExamples && !visibleExamples && !(isOldNorseMode && oldNorseState.status === "error")) ||
+        (status === "ready" &&
+          !hasSearched &&
+          !examplesLoadedForLang &&
+          !(isOldNorseMode && (!oldNorsePack.available || oldNorseState.status === "error"))) ||
         (loading && !visibleAllitRes && !visibleRhymeRes)) &&
       status !== "error" ? (
         <VerseSkeleton
@@ -735,7 +744,7 @@ export function VerseView() {
           }
         />
       ) : (
-        (hasSearched || (!showExamples && !visibleExamples)) && (
+        (hasSearched || !showExamples) && (
         <div className="verse-grid">
           <section className="card" aria-label="Alliterates">
             <div className="verse-card-head">

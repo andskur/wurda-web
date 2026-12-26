@@ -93,6 +93,7 @@ test("refused Old Norse download reverts language dropdown and offers Try again"
   const toast = page.locator(".download-toast-error");
   await expect(toast).toBeVisible({ timeout: 15_000 });
   await expect(toast.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(toast.getByRole("button", { name: "Dismiss" })).toBeVisible();
   await expectHeaderLanguage(page, "Proto-Germanic");
 
   blockNon = false;

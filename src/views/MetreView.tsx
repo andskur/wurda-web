@@ -652,7 +652,9 @@ export function MetreView() {
     result && (result.source.kind === "inscription" || result.language === language)
       ? result
       : null;
-  const isWaitingLanguageResult = Boolean(result && !visibleResult && !error);
+  const isWaitingLanguageResult = Boolean(
+    result && !visibleResult && !error && text.trim() && status === "ready",
+  );
   const splitResults = useMemo(
     () =>
       visibleResult

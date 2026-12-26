@@ -123,15 +123,13 @@ export function DownloadToast() {
           >
             Try again
           </button>
-          {isRetryingLanguage && (
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={dismissFailedLanguage}
-            >
-              Dismiss
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={dismissFailedLanguage}
+          >
+            Dismiss
+          </button>
         </div>
       </div>
     );
