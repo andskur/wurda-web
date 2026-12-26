@@ -21,23 +21,56 @@ import {
   type DraftSeparator,
 } from "../lib/draft";
 import {
+  languageForEntryId,
+  languageForPairing,
+  pairingForLanguage,
+  PGMC_PAIRING,
+} from "../lib/pairings";
+import {
   generateId,
   readStoredData,
   subscribeStoredData,
   writeStoredData,
 } from "../lib/storage";
 
+export interface PendingDraftLanguageSwitch {
+  currentPairing: string;
+  targetLanguage: "gem-pro" | "non";
+  targetPairing: string;
+  entryId: string;
+  form: string;
+  runicText?: string | null;
+  slot: string | null;
+}
+
 interface DraftContextValue {
   drafts: DraftRecord[];
   activeDraft: DraftRecord;
+  pendingLanguageSwitch: PendingDraftLanguageSwitch | null;
+  confirmLanguageSwitch: () => void;
+  cancelLanguageSwitch: () => void;
   selectDraft: (draftId: string) => void;
-  startNewDraft: (name?: string) => DraftRecord;
+  startNewDraft: (name?: string, pairing?: string) => DraftRecord;
   renameDraft: (name: string) => void;
   setSeparator: (separator: DraftSeparator) => void;
-  addEntryItem: (input: { entryId: string; form: string; slot?: string | null }) => void;
+  setPairing: (pairing: string) => void;
+  addEntryItem: (input: {
+    entryId: string;
+    form: string;
+    runicText?: string | null;
+    slot?: string | null;
+  }) => void;
   addFreeItem: (text: string) => void;
-  updateItemForm: (itemId: string, form: string, slot: string | null) => void;
-  replaceItemWithEntry: (itemId: string, input: { entryId: string; form: string; slot?: string | null }) => void;
+  updateItemForm: (
+    itemId: string,
+    form: string,
+    slot: string | null,
+    runicText?: string | null,
+  ) => void;
+  replaceItemWithEntry: (
+    itemId: string,
+    input: { entryId: string; form: string; runicText?: string | null; slot?: string | null },
+  ) => void;
   replaceItemWithFree: (itemId: string, text: string) => void;
   removeItem: (itemId: string) => void;
   moveItem: (itemId: string, delta: -1 | 1) => void;
@@ -54,8 +87,9 @@ function loadDraftState(): { drafts: DraftRecord[]; activeDraftId: string | null
   return { drafts: data.drafts, activeDraftId: data.activeDraftId };
 }
 
-function makeScratchDraft(): DraftRecord {
-  return createDraftRecord(generateId("draft"), "");
+function makeScratchDraft(pairing?: string): DraftRecord {
+  const base = createDraftRecord(generateId("draft"), "");
+  return pairing ? { ...base, pairing } : base;
 }
 
 export function DraftProvider({ children }: { children: ReactNode }) {
@@ -71,6 +105,8 @@ export function DraftProvider({ children }: { children: ReactNode }) {
       scratch: makeScratchDraft(),
     };
   });
+  const [pendingLanguageSwitch, setPendingLanguageSwitch] =
+    useState<PendingDraftLanguageSwitch | null>(null);
 
   useEffect(() => {
     return subscribeStoredData((data) => {
@@ -123,12 +159,15 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   const selectDraft = useCallback((draftId: string) => {
     const latest = readStoredData();
     if (!latest.drafts.some((d) => d.id === draftId)) return;
+    setPendingLanguageSwitch(null);
     writeStoredData({ ...latest, activeDraftId: draftId });
   }, []);
 
-  const startNewDraft = useCallback((name = ""): DraftRecord => {
-    const fresh = createDraftRecord(generateId("draft"), name);
+  const startNewDraft = useCallback((name = "", pairing?: string): DraftRecord => {
+    const base = createDraftRecord(generateId("draft"), name);
+    const fresh = pairing ? { ...base, pairing } : base;
     const latest = readStoredData();
+    setPendingLanguageSwitch(null);
     writeStoredData({
       ...latest,
       activeDraftId: null,
@@ -171,20 +210,104 @@ export function DraftProvider({ children }: { children: ReactNode }) {
     [persistDraftUpdate],
   );
 
+  const setPairing = useCallback(
+    (pairing: string) => {
+      const latest = readStoredData();
+      if (latest.activeDraftId && latest.drafts.some((d) => d.id === latest.activeDraftId)) {
+        persistDraftUpdate((d) => ({ ...d, pairing, updatedAt: new Date().toISOString() }));
+      } else {
+        setState((prev) => ({
+          ...prev,
+          scratch: { ...prev.scratch, pairing, updatedAt: new Date().toISOString() },
+        }));
+      }
+    },
+    [persistDraftUpdate],
+  );
+
   const addEntryItem = useCallback(
-    (input: { entryId: string; form: string; slot?: string | null }) => {
+    (input: { entryId: string; form: string; runicText?: string | null; slot?: string | null }) => {
+      const entryLang = languageForEntryId(input.entryId);
+      const latest = readStoredData();
+      const existing =
+        latest.activeDraftId !== null
+          ? latest.drafts.find((d) => d.id === latest.activeDraftId) ?? null
+          : null;
+      const currentDraft = existing ?? state.scratch;
+      const currentPairing = currentDraft.pairing ?? PGMC_PAIRING;
+      const currentLang = languageForPairing(currentPairing) ?? "gem-pro";
+
+      if (entryLang && currentDraft.items.length > 0 && entryLang !== currentLang) {
+        const stored = readStoredData();
+        const targetPairing =
+          pairingForLanguage(entryLang, stored.youngerFutharkVariant ?? "long-branch") ??
+          PGMC_PAIRING;
+        setPendingLanguageSwitch({
+          currentPairing,
+          targetLanguage: entryLang,
+          targetPairing,
+          entryId: input.entryId,
+          form: input.form,
+          runicText: input.runicText ?? null,
+          slot: input.slot ?? null,
+        });
+        return;
+      }
+
       const item: DraftItem = {
         id: generateId("item"),
         kind: "entry",
         entryId: input.entryId,
         form: input.form,
+        ...(input.runicText ? { runicText: input.runicText } : {}),
         slot: input.slot ?? null,
         lineBreakAfter: false,
       };
-      persistDraftUpdate((d) => appendDraftItem(d, item));
+      if (entryLang && currentDraft.items.length === 0 && entryLang !== currentLang) {
+        const stored = readStoredData();
+        const adoptedPairing =
+          pairingForLanguage(entryLang, stored.youngerFutharkVariant ?? "long-branch") ??
+          PGMC_PAIRING;
+        persistDraftUpdate((d) => ({
+          ...appendDraftItem(d, item),
+          pairing: adoptedPairing,
+        }));
+        return;
+      }
+      persistDraftUpdate((d) => {
+        const next = appendDraftItem(d, item);
+        return d.pairing ? next : { ...next, pairing: currentPairing };
+      });
     },
-    [persistDraftUpdate],
+    [persistDraftUpdate, state.scratch],
   );
+
+  const confirmLanguageSwitch = useCallback(() => {
+    if (!pendingLanguageSwitch) return;
+    const pending = pendingLanguageSwitch;
+    setPendingLanguageSwitch(null);
+    const fresh = makeScratchDraft(pending.targetPairing);
+    const item: DraftItem = {
+      id: generateId("item"),
+      kind: "entry",
+      entryId: pending.entryId,
+      form: pending.form,
+      ...(pending.runicText ? { runicText: pending.runicText } : {}),
+      slot: pending.slot,
+      lineBreakAfter: false,
+    };
+    const created = appendDraftItem(fresh, item);
+    const latest = readStoredData();
+    writeStoredData({
+      ...latest,
+      drafts: [...latest.drafts, created],
+      activeDraftId: created.id,
+    });
+  }, [pendingLanguageSwitch]);
+
+  const cancelLanguageSwitch = useCallback(() => {
+    setPendingLanguageSwitch(null);
+  }, []);
 
   const addFreeItem = useCallback(
     (text: string) => {
@@ -202,10 +325,12 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   );
 
   const updateItemForm = useCallback(
-    (itemId: string, form: string, slot: string | null) => {
+    (itemId: string, form: string, slot: string | null, runicText?: string | null) => {
       persistDraftUpdate((d) =>
         updateDraftItem(d, itemId, (item) =>
-          item.kind === "entry" ? { ...item, form, slot } : item,
+          item.kind === "entry"
+            ? { ...item, form, slot, runicText: runicText ?? null }
+            : item,
         ),
       );
     },
@@ -213,13 +338,17 @@ export function DraftProvider({ children }: { children: ReactNode }) {
   );
 
   const replaceItemWithEntry = useCallback(
-    (itemId: string, input: { entryId: string; form: string; slot?: string | null }) => {
+    (
+      itemId: string,
+      input: { entryId: string; form: string; runicText?: string | null; slot?: string | null },
+    ) => {
       persistDraftUpdate((d) =>
         replaceDraftItem(d, itemId, {
           id: itemId,
           kind: "entry",
           entryId: input.entryId,
           form: input.form,
+          ...(input.runicText ? { runicText: input.runicText } : {}),
           slot: input.slot ?? null,
           lineBreakAfter: false,
         }),
@@ -321,10 +450,14 @@ export function DraftProvider({ children }: { children: ReactNode }) {
     () => ({
       drafts: state.drafts,
       activeDraft,
+      pendingLanguageSwitch,
+      confirmLanguageSwitch,
+      cancelLanguageSwitch,
       selectDraft,
       startNewDraft,
       renameDraft,
       setSeparator,
+      setPairing,
       addEntryItem,
       addFreeItem,
       updateItemForm,
@@ -340,10 +473,14 @@ export function DraftProvider({ children }: { children: ReactNode }) {
     [
       state.drafts,
       activeDraft,
+      pendingLanguageSwitch,
+      confirmLanguageSwitch,
+      cancelLanguageSwitch,
       selectDraft,
       startNewDraft,
       renameDraft,
       setSeparator,
+      setPairing,
       addEntryItem,
       addFreeItem,
       updateItemForm,

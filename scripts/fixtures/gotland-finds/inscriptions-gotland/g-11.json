@@ -1,0 +1,395 @@
+{
+  "format_version": 1,
+  "id": "g-11",
+  "signum": "G 11",
+  "rundata_signum": "G 11 †M",
+  "other_signa": [
+    "L 1801"
+  ],
+  "object": {
+    "type": "gravhäll, trapetsoid form",
+    "object_type_sv": "gravhäll, trapetsoid form",
+    "object_type_en": "grave slab, trapezoid",
+    "material_type": "sten",
+    "material_type_sv": "sten",
+    "material_type_en": "stone",
+    "material": null,
+    "material_sv": null,
+    "material_en": null,
+    "find_place": {
+      "place": "Hamra kyrka",
+      "parish": "Hamra sn",
+      "district": "Hoburgs ting",
+      "municipality": "Gotland",
+      "country": "SE"
+    },
+    "current_location": null,
+    "lost": true
+  },
+  "dating": {
+    "text": "M 1200-t",
+    "period": "medieval",
+    "year_from": 1200,
+    "year_to": 1299,
+    "basis": null
+  },
+  "inscription": {
+    "transliteration": "[+ nikulas : lit : giara : stain : yfir : auþualt : sin : faþur : ok : sin : broþur : ok : sina : syni : kunu... fyri : þair- : sial : lulug : ianlmi ·]",
+    "ornamental": false,
+    "sections": [
+      {
+        "label": "A",
+        "variant_group": null,
+        "period": "medieval",
+        "lines": [
+          {
+            "index": 0,
+            "text": "[+ nikulas : lit : giara : stain : yfir : auþualt : sin : faþur : ok : sin : broþur : ok : sina : syni : kunu... fyri : þair- : sial : lulug : ianlmi ·]"
+          }
+        ]
+      }
+    ],
+    "rune_variant": null,
+    "rune_types_raw": null,
+    "style": null
+  },
+  "readings": [
+    {
+      "kind": "fornspr",
+      "language_label": "Old Gutnish (Rundata)",
+      "text": "\"Nikulas let gæra stæin yfiR \"Auðvald, sinn faður, ok sinn broður ok sina syni ... fyriR þæiR[a] sial ... ...",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "FORNSPR",
+        "signum": "G 11 †M"
+      }
+    },
+    {
+      "kind": "fvn",
+      "language_label": "Old West Norse (FVN)",
+      "text": "\"Nikulás lét gera stein yfir \"Auðvald, sinn fôður, ok sinn bróður ok sína sonu ... fyrir þeir[a] sál ... ...",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "FVN",
+        "signum": "G 11 †M"
+      }
+    },
+    {
+      "kind": "english",
+      "language_label": "English translation (Rundata)",
+      "text": "Nikulás had the stone made over Auðvaldr, his father, and [over] his brother and his sons ... for their souls ...",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "ENGLISH",
+        "signum": "G 11 †M"
+      }
+    }
+  ],
+  "tokens": [
+    {
+      "index": 0,
+      "section": "A",
+      "raw": "nikulas",
+      "span": {
+        "start": 3,
+        "end": 10
+      },
+      "normalised": "nikulas",
+      "fvn": "Nikulás",
+      "is_name": true,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 1,
+      "section": "A",
+      "raw": "lit",
+      "span": {
+        "start": 13,
+        "end": 16
+      },
+      "normalised": "lit",
+      "fvn": "lét",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 2,
+      "section": "A",
+      "raw": "giara",
+      "span": {
+        "start": 19,
+        "end": 24
+      },
+      "normalised": "giara",
+      "fvn": "gera",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 3,
+      "section": "A",
+      "raw": "stain",
+      "span": {
+        "start": 27,
+        "end": 32
+      },
+      "normalised": "stain",
+      "fvn": "stein",
+      "is_name": false,
+      "links": [
+        {
+          "entry": "non/steinn-1",
+          "kind": "direct",
+          "basis": "translated_word_list",
+          "status": "accepted",
+          "matched_form": "stein",
+          "sources": [
+            {
+              "kind": "rundata",
+              "database": "Rundata 3.1",
+              "file": "FVN",
+              "signum": "G 11 †M"
+            }
+          ]
+        }
+      ],
+      "unlinked_reason": null
+    },
+    {
+      "index": 4,
+      "section": "A",
+      "raw": "yfir",
+      "span": {
+        "start": 35,
+        "end": 39
+      },
+      "normalised": "yfir",
+      "fvn": "yfir",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 5,
+      "section": "A",
+      "raw": "auþualt",
+      "span": {
+        "start": 42,
+        "end": 50
+      },
+      "normalised": "auþualt",
+      "fvn": "Auðvald",
+      "is_name": true,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 6,
+      "section": "A",
+      "raw": "sin",
+      "span": {
+        "start": 53,
+        "end": 56
+      },
+      "normalised": "sin",
+      "fvn": "sinn",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 7,
+      "section": "A",
+      "raw": "faþur",
+      "span": {
+        "start": 59,
+        "end": 65
+      },
+      "normalised": "faþur",
+      "fvn": "fôður",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 8,
+      "section": "A",
+      "raw": "ok",
+      "span": {
+        "start": 68,
+        "end": 70
+      },
+      "normalised": "ok",
+      "fvn": "ok",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 9,
+      "section": "A",
+      "raw": "sin",
+      "span": {
+        "start": 73,
+        "end": 76
+      },
+      "normalised": "sin",
+      "fvn": "sinn",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 10,
+      "section": "A",
+      "raw": "broþur",
+      "span": {
+        "start": 79,
+        "end": 86
+      },
+      "normalised": "broþur",
+      "fvn": "bróður",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 11,
+      "section": "A",
+      "raw": "ok",
+      "span": {
+        "start": 89,
+        "end": 91
+      },
+      "normalised": "ok",
+      "fvn": "ok",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 12,
+      "section": "A",
+      "raw": "sina",
+      "span": {
+        "start": 94,
+        "end": 98
+      },
+      "normalised": "sina",
+      "fvn": "sína",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 13,
+      "section": "A",
+      "raw": "syni",
+      "span": {
+        "start": 101,
+        "end": 105
+      },
+      "normalised": "syni",
+      "fvn": "sonu",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 14,
+      "section": "A",
+      "raw": "kunu...",
+      "span": {
+        "start": 108,
+        "end": 115
+      },
+      "normalised": "kunu...",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "uncertain_reading"
+    },
+    {
+      "index": 15,
+      "section": "A",
+      "raw": "fyri",
+      "span": {
+        "start": 116,
+        "end": 120
+      },
+      "normalised": "fyri",
+      "fvn": "fyrir",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 16,
+      "section": "A",
+      "raw": "þair-",
+      "span": {
+        "start": 123,
+        "end": 129
+      },
+      "normalised": "þair-",
+      "fvn": "þeir[a]",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "uncertain_reading"
+    },
+    {
+      "index": 17,
+      "section": "A",
+      "raw": "sial",
+      "span": {
+        "start": 132,
+        "end": 136
+      },
+      "normalised": "sial",
+      "fvn": "sál",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 18,
+      "section": "A",
+      "raw": "lulug",
+      "span": {
+        "start": 139,
+        "end": 144
+      },
+      "normalised": "lulug",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 19,
+      "section": "A",
+      "raw": "ianlmi",
+      "span": {
+        "start": 147,
+        "end": 153
+      },
+      "normalised": "ianlmi",
+      "fvn": null,
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    }
+  ],
+  "source": {
+    "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+    "version": "Rundata 3.1",
+    "archive": "srd2014.zip",
+    "sha256": "7ca23e9ef9355581bacb7dcffe00bf19bbfd67c1f4d4225291b1f0c1f5c3ed2b",
+    "downloaded": "2026-12-25",
+    "url": "https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas",
+    "licence": "ODbL-1.0 AND DbCL-1.0"
+  }
+}

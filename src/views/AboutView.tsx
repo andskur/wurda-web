@@ -54,10 +54,11 @@ export function AboutView() {
       <section className="card" aria-label="Privacy">
         <h2 className="section-heading">Privacy</h2>
         <p className="about-copy">
-          Searches and all dictionary tools run directly in your browser. Your saved words and
-          draft inscriptions stay in this browser and are never uploaded. There are no analytics
-          and no cookies. GitHub hosts this site and receives visitors&apos; IP addresses as for
-          any website.
+          Searches and all dictionary tools run directly in your browser for both Proto-Germanic
+          and Old Norse. The Old Norse pack downloads only when you first choose Old Norse or open
+          an Old Norse link. Your saved words and draft inscriptions stay in this browser and are
+          never uploaded. There are no analytics and no cookies. GitHub hosts this site and
+          receives visitors&apos; IP addresses as for any website.
         </p>
       </section>
 
@@ -363,6 +364,21 @@ export function AboutView() {
               </p>
             ))}
             <p className="about-muted">
+              Proto-Germanic and Old Norse dictionary entries come from English Wiktionary (CC
+              BY-SA 4.0). Supplementary Old Norse glosses come from Geir T. Zoëga,{" "}
+              <em>A Concise Dictionary of Old Icelandic</em> (1910 book, public domain), via
+              Sean Crist and the Germanic Lexicon Project, Northvegr, Tim Stridmann, and{" "}
+              <a
+                href="https://github.com/stscoundrel/old-icelandic-zoega"
+                target="_blank"
+                rel="noreferrer"
+              >
+                old-icelandic-zoega
+              </a>{" "}
+              1.2.5 (no licence stated for the digital text). Words from Gotland (Old Gutnish) come from Hugo Pipping,{" "}
+              <em>Guta lag och Guta saga jämte ordbok</em> (1905&ndash;1907, public domain), with
+              English meanings translated by Wurda from its Swedish. Staveless runes
+              are displayed using BabelStone Runic Staveless v3.002 (SIL Open Font License 1.1).
               Signatures for released data packs are checked inside this browser with WebAssembly
               before the dictionary opens. See{" "}
               <Link to="/licences">Licences and third-party notices</Link> for full code, engine,

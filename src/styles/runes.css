@@ -11,6 +11,11 @@
   align-items: start;
 }
 
+.runes-two-col > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .runes-form {
   display: flex;
   flex-direction: column;
@@ -49,17 +54,23 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .runes-select,
 .runes-number {
   height: 34px;
+  flex: 1 1 auto;
+  max-width: 100%;
+  min-width: 0;
   padding: 0 8px;
   border: 1px solid var(--wurda-color-border);
   border-radius: 6px;
   background: var(--wurda-color-bg-card);
   color: var(--wurda-color-text-primary);
   font-size: 13px;
+  text-overflow: ellipsis;
 }
 
 .runes-number {

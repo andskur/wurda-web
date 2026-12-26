@@ -4,6 +4,16 @@
 // plus binary magic header checks, saves the packs, manifests, and .minisig
 // files under non-colliding versioned names into public/packs/, and refuses to
 // write anything on failure.
+//
+// For local Old Norse development before a signed Old Norse release exists,
+// pass `--non-pack <path>` or set `WURDA_NON_PREVIEW_PACK=<path>` to attach an
+// unsigned preview `.wpk` under `optionalPacks.non` (accepted only when built
+// with `WURDA_FIXTURE_BUILD=1`). `--ogt-pack <path>` or
+// `WURDA_OGT_PREVIEW_PACK=<path>` attaches the words from Gotland (Old Gutnish)
+// beside it in the same way. `--viking-pack <path>`
+// (`WURDA_VIKING_PREVIEW_PACK`) and `--gotland-pack <path>`
+// (`WURDA_GOTLAND_PREVIEW_PACK`) attach the Viking Age inscriptions and
+// Gotland's medieval ones, which are also downloaded only with Old Norse.
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -23,8 +33,30 @@ if (!fs.existsSync(nodePkg)) {
   process.exit(1);
 }
 
-const { verifyRelease } = require(nodePkg);
+const { verifyRelease, Wurda } = require(nodePkg);
 const decoder = new TextDecoder("utf-8", { fatal: true });
+
+const PREVIEW_FLAGS = {
+  "--non-pack": "WURDA_NON_PREVIEW_PACK",
+  "--ogt-pack": "WURDA_OGT_PREVIEW_PACK",
+  "--viking-pack": "WURDA_VIKING_PREVIEW_PACK",
+  "--medieval-pack": "WURDA_MEDIEVAL_PREVIEW_PACK",
+  "--gotland-pack": "WURDA_GOTLAND_PREVIEW_PACK",
+};
+
+/** Paths of preview packs by flag, from the command line or the environment. */
+function parseCliArgs(argv) {
+  const paths = Object.fromEntries(
+    Object.entries(PREVIEW_FLAGS).map(([flag, env]) => [flag, process.env[env] || null]),
+  );
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] in paths && argv[i + 1]) {
+      paths[argv[i]] = argv[i + 1];
+      i += 1;
+    }
+  }
+  return paths;
+}
 
 async function downloadBytes(baseUrl, filename) {
   const url = `${baseUrl}/${filename}`;
@@ -104,6 +136,37 @@ function saveReleaseAssets(outDir, rel) {
   writeAtomic(path.join(outDir, rel.manifestSigFile), rel.manifestSigBytes);
 }
 
+/** Opens a pack and returns what pack-meta.json says about it. */
+function inspectOptionalPack(bytes, label, kind) {
+  const isInscriptions = kind === "inscriptions";
+  if (!hasMagic(bytes, isInscriptions ? INSCRIPTIONS_MAGIC : LEXICON_MAGIC)) {
+    throw new Error(`${label} pack has unexpected binary magic header.`);
+  }
+  const core = isInscriptions
+    ? Wurda.withInscriptionsPacks([lexicon.bytes], [bytes])
+    : new Wurda([bytes]);
+  try {
+    const infoEnv = core.info();
+    if (!infoEnv.ok) {
+      throw new Error(`${label} pack failed to open (${infoEnv.error.code}): ${infoEnv.error.message}`);
+    }
+    const pack = isInscriptions
+      ? infoEnv.result.inscriptions_packs?.[0]
+      : infoEnv.result.packs[0];
+    if (!pack) {
+      throw new Error(`${label} pack contained no metadata.`);
+    }
+    return {
+      version: pack.data_version,
+      entryCount: isInscriptions ? pack.counts.inscriptions : pack.counts.entries,
+      holds: isInscriptions ? [pack.corpus_id] : pack.languages,
+    };
+  } finally {
+    core.free();
+  }
+}
+
+const previewPaths = parseCliArgs(process.argv.slice(2));
 const lexicon = await fetchAndVerify("Lexicon", config.dataRelease, LEXICON_MAGIC);
 const inscriptionsReleases = [];
 if (config.inscriptionsRelease) {
@@ -128,6 +191,43 @@ if (config.continentalInscriptionsRelease) {
     ),
   });
 }
+const optionalLanguages = [
+  { language: "non", label: "Old Norse", release: config.oldNorseDataRelease, preview: previewPaths["--non-pack"] },
+  {
+    language: "gmq-ogt",
+    label: "Old Gutnish",
+    companionOf: "non",
+    release: config.oldGutnishDataRelease,
+    preview: previewPaths["--ogt-pack"],
+  },
+  {
+    language: "viking-age",
+    label: "Viking Age Scandinavia",
+    kind: "inscriptions",
+    release: config.vikingInscriptionsRelease,
+    preview: previewPaths["--viking-pack"],
+  },
+  {
+    language: "medieval",
+    label: "Medieval Scandinavia and North Atlantic",
+    kind: "inscriptions",
+    deferred: true,
+    release: config.medievalInscriptionsRelease,
+    preview: previewPaths["--medieval-pack"],
+  },
+  {
+    language: "gotland-medieval",
+    label: "Gotland (Middle Ages)",
+    kind: "inscriptions",
+    deferred: true,
+    release: config.gotlandInscriptionsRelease,
+    preview: previewPaths["--gotland-pack"],
+  },
+];
+for (const opt of optionalLanguages) {
+  const magic = opt.kind === "inscriptions" ? INSCRIPTIONS_MAGIC : LEXICON_MAGIC;
+  opt.signed = opt.release ? await fetchAndVerify(opt.label, opt.release, magic) : null;
+}
 
 const outDir = path.join(rootDir, "public/packs");
 fs.mkdirSync(outDir, { recursive: true });
@@ -147,6 +247,75 @@ const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) 
   size: release.bytes.byteLength,
 }));
 
+const optionalPacks = {};
+/**
+ * Adds a pack to pack-meta.json. Inscriptions are listed under Old Norse and load with it, or
+ * right after it when they are deferred.
+ */
+function addOptionalPack({ language, label, companionOf, kind, deferred }, meta, entryCount) {
+  if (kind !== "inscriptions") {
+    optionalPacks[language] = {
+      language,
+      ...(companionOf ? { companionOf } : {}),
+      ...meta,
+      entryCount,
+    };
+    return;
+  }
+  if (!optionalPacks.non) {
+    console.error(`Cannot attach the ${label} inscriptions without an Old Norse lexicon pack (--non-pack).`);
+    process.exit(1);
+  }
+  const list = deferred ? "deferredInscriptionsPacks" : "inscriptionsPacks";
+  (optionalPacks.non[list] ??= []).push({ corpus: language, label, ...meta });
+}
+
+for (const opt of optionalLanguages) {
+  const { language, label, kind, signed, preview } = opt;
+  if (signed) {
+    saveReleaseAssets(outDir, signed);
+    const inspected = inspectOptionalPack(signed.bytes, label, kind);
+    addOptionalPack(
+      opt,
+      {
+        file: signed.file,
+        packSig: signed.packSigFile,
+        manifest: signed.manifestFile,
+        manifestSig: signed.manifestSigFile,
+        version: signed.verification.data_version,
+        size: signed.bytes.byteLength,
+      },
+      inspected.entryCount,
+    );
+  } else if (preview) {
+    const absPath = path.resolve(rootDir, preview);
+    if (!fs.existsSync(absPath)) {
+      console.error(`Missing ${label} preview pack at ${absPath}.`);
+      process.exit(1);
+    }
+    const bytes = new Uint8Array(fs.readFileSync(absPath));
+    const inspected = inspectOptionalPack(bytes, `${label} preview`, kind);
+    if (!inspected.holds.includes(language)) {
+      console.error(
+        `${label} preview pack ${absPath} does not hold "${language}" (found ${inspected.holds.join(", ")}).`,
+      );
+      process.exit(1);
+    }
+    const destName = path.basename(absPath).includes("preview")
+      ? path.basename(absPath)
+      : `preview-${path.basename(absPath)}`;
+    writeAtomic(path.join(outDir, destName), bytes);
+    addOptionalPack(
+      opt,
+      { file: destName, version: inspected.version, size: bytes.byteLength },
+      inspected.entryCount,
+    );
+    console.log(
+      `Attached UNSIGNED ${label} preview pack ${destName} (${inspected.version}, ${inspected.entryCount} entries, ${bytes.byteLength} bytes). Only WURDA_FIXTURE_BUILD=1 will open it.`,
+    );
+  }
+}
+
 // pack-meta.json lists versioned filenames and byte sizes only.
 // Signature verification is always performed in the browser worker (unless
 // explicitly built with WURDA_FIXTURE_BUILD=1 for offline fixture tests).
@@ -159,6 +328,7 @@ const meta = {
   size: lexicon.bytes.byteLength,
   inscriptions: inscriptionsPacks[0] ?? null,
   inscriptionsPacks,
+  ...(Object.keys(optionalPacks).length > 0 ? { optionalPacks } : {}),
 };
 writeAtomic(path.join(outDir, "pack-meta.json"), JSON.stringify(meta, null, 2) + "\n");
 
@@ -168,5 +338,11 @@ console.log(
 for (const { label, release } of inscriptionsReleases) {
   console.log(
     `Verified and saved ${release.file} [${label}] + manifest + signatures (${release.verification.data_version}, ${release.bytes.byteLength} bytes, sha256 ${release.verification.sha256})`,
+  );
+}
+for (const { signed } of optionalLanguages) {
+  if (!signed) continue;
+  console.log(
+    `Verified and saved ${signed.file} + manifest + signatures (${signed.verification.data_version}, ${signed.bytes.byteLength} bytes, sha256 ${signed.verification.sha256})`,
   );
 }

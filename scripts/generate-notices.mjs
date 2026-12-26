@@ -318,7 +318,7 @@ function buildNoticesData(wurdaDir) {
         license: "ODbL v1.0 and DbCL v1.0",
         licenseUrl: "https://opendatacommons.org/licenses/odbl/1-0/",
         notice:
-          "The Scandinavian inscriptions pack is derived from Rundata 3.1 (srd2014.zip) and is made available under the Open Data Commons Open Database License (ODbL) v1.0, with individual contents under the Open Data Commons Database Contents License (DbCL) v1.0 (https://opendatacommons.org/licenses/dbcl/1-0/). Based on the Scandinavian Runic-text Database, Uppsala University (ODbL).",
+          "The Scandinavian inscriptions packs (early inscriptions, the Viking Age, and the Middle Ages with Gotland) are derived from Rundata 3.1 (srd2014.zip) and are made available under the Open Data Commons Open Database License (ODbL) v1.0, with individual contents under the Open Data Commons Database Contents License (DbCL) v1.0 (https://opendatacommons.org/licenses/dbcl/1-0/). Based on the Scandinavian Runic-text Database, Uppsala University (ODbL).",
       },
       {
         name: "RunesDB.de find data (RuneS)",
@@ -336,7 +336,25 @@ function buildNoticesData(wurdaDir) {
         license: "CC BY-SA 4.0",
         licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
         notice:
-          "The Wurda Proto-Germanic lexicon pack is derived from English Wiktionary via kaikki.org (wiktextract), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
+          "The Wurda Proto-Germanic and Old Norse lexicon packs are derived from English Wiktionary via kaikki.org (wiktextract), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
+      },
+      {
+        name: "A Concise Dictionary of Old Icelandic (Geir T. Zoëga, 1910) via old-icelandic-zoega 1.2.5",
+        provider: "Oxford: Clarendon Press (1910); scans by Sean Crist (Germanic Lexicon Project); digital text via Northvegr, Tim Stridmann, and old-icelandic-zoega 1.2.5",
+        url: "https://github.com/stscoundrel/old-icelandic-zoega",
+        license: "Public domain (1910 book); digital text licence not stated",
+        licenseUrl: "https://germanic-lexicon-project.org/texts/oi_zoega_about.html",
+        notice:
+          "Supplementary Old Norse glosses in the Old Norse lexicon pack are drawn from Geir T. Zoëga, A Concise Dictionary of Old Icelandic (Oxford: Clarendon Press, 1910, public domain, https://archive.org/details/concisedictionar00zoeg). Page scans by Sean Crist for the Germanic Lexicon Project (https://germanic-lexicon-project.org/texts/oi_zoega_about.html); digital text via Northvegr, Tim Stridmann (https://norroen.info/dct/zoega/), and old-icelandic-zoega 1.2.5 (https://github.com/stscoundrel/old-icelandic-zoega). No licence is stated for the typed digital text; it is published here with full credit by the maintainer's decision of 2026-12-25.",
+      },
+      {
+        name: "Guta lag och Guta saga jämte ordbok (Hugo Pipping, 1905-1907)",
+        provider: "Copenhagen (1905-1907); scan at archive.org",
+        url: "https://archive.org/details/gutalagochgutas00pippgoog",
+        license: "Public domain (text); English meanings CC BY-SA 4.0",
+        licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+        notice:
+          "The Old Gutnish lexicon pack is based on the dictionary in Hugo Pipping, Guta lag och Guta saga jämte ordbok (Copenhagen, 1905-1907, public domain). The English meanings are translated from Pipping's Swedish by Wurda contributors (CC BY-SA 4.0). The links to Old Norse words follow the sound rules in Adolf Noreen, Altschwedische Grammatik (Halle, 1904, public domain).",
       },
     ],
     fonts: {
@@ -366,6 +384,13 @@ function buildNoticesData(wurdaDir) {
           copyright: "Copyright 2022 The Noto Project Authors",
           url: "https://github.com/notofonts/gothic",
         },
+        {
+          name: "BabelStone Runic Staveless",
+          version: "v3.002",
+          copyright:
+            "Copyright (c) 2018, Andrew West (www.babelstone.co.uk), with Reserved Font Name BabelStone.",
+          url: "http://www.babelstone.co.uk/Fonts/",
+        },
       ],
       text: oflText,
     },
@@ -393,7 +418,7 @@ function renderMarkdown(data) {
   lines.push("## Bundled Fonts");
   lines.push("");
   lines.push(
-    "This application bundles the following font families locally via `@wurda/design` (sourced unmodified from their upstream releases), each licensed under the SIL Open Font License, Version 1.1:",
+    "This application bundles the following font families locally via `@wurda/design` and `public/fonts/` (sourced unmodified from their upstream releases), each licensed under the SIL Open Font License, Version 1.1:",
   );
   lines.push("");
   for (const f of data.fonts.entries) {

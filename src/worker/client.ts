@@ -1,4 +1,6 @@
+import type { InfoResult } from "../wasm/pkg/web/types";
 import type {
+  LanguageReadyPayload,
   WorkerInitErrorCode,
   WorkerMethod,
   WorkerMethodMap,
@@ -40,9 +42,17 @@ interface PendingCall {
   reject: (reason: Error) => void;
 }
 
+interface PendingLanguageLoad {
+  resolve: (payload: LanguageReadyPayload) => void;
+  reject: (err: Error) => void;
+  onProgress: ((progress: WorkerProgress) => void) | null;
+  promise: Promise<LanguageReadyPayload>;
+}
+
 export class WurdaClient {
   private readonly worker: WorkerLike;
   private readonly pending = new Map<number, PendingCall>();
+  private readonly pendingLanguages = new Map<string, PendingLanguageLoad>();
   private nextId = 1;
   private ready = false;
   private disposed = false;
@@ -50,6 +60,14 @@ export class WurdaClient {
   private initReject: ((err: Error) => void) | null = null;
   private initProgress: ((progress: WorkerProgress) => void) | null = null;
   private initPromise: Promise<WorkerReadyPayload> | null = null;
+  private deferredInscriptionsListener:
+    | ((event: {
+        language: string;
+        status: "loading" | "ready" | "error";
+        info?: InfoResult;
+        inscriptionsWarning?: string | null;
+      }) => void)
+    | null = null;
 
   private readonly onMessage = (event: MessageEvent<WorkerResponseMessage>): void => {
     const msg = event.data;
@@ -72,6 +90,33 @@ export class WurdaClient {
       this.initReject = null;
       this.initProgress = null;
       reject?.(new WurdaInitError(msg.code, msg.message, msg.devMessage));
+      return;
+    }
+    if (msg.type === "language-progress") {
+      this.pendingLanguages.get(msg.language)?.onProgress?.(msg.progress);
+      return;
+    }
+    if (msg.type === "language-ready") {
+      const pending = this.pendingLanguages.get(msg.language);
+      if (!pending) return;
+      this.pendingLanguages.delete(msg.language);
+      pending.resolve(msg.payload);
+      return;
+    }
+    if (msg.type === "language-error") {
+      const pending = this.pendingLanguages.get(msg.language);
+      if (!pending) return;
+      this.pendingLanguages.delete(msg.language);
+      pending.reject(new WurdaInitError(msg.code, msg.message, msg.devMessage));
+      return;
+    }
+    if (msg.type === "deferred-inscriptions-status") {
+      this.deferredInscriptionsListener?.({
+        language: msg.language,
+        status: msg.status,
+        info: msg.info,
+        inscriptionsWarning: msg.inscriptionsWarning,
+      });
       return;
     }
     const pending = this.pending.get(msg.id);
@@ -111,6 +156,40 @@ export class WurdaClient {
     return this.initPromise;
   }
 
+  loadLanguage(language: string, options?: WurdaInitOptions): Promise<LanguageReadyPayload> {
+    if (this.disposed) {
+      return Promise.reject(new Error("WurdaClient has been disposed."));
+    }
+    if (!this.ready) {
+      return Promise.reject(new Error("WurdaClient is not ready yet."));
+    }
+    const existing = this.pendingLanguages.get(language);
+    if (existing) {
+      if (options?.onProgress) {
+        existing.onProgress = options.onProgress;
+      }
+      return existing.promise;
+    }
+    let resolve!: (payload: LanguageReadyPayload) => void;
+    let reject!: (err: Error) => void;
+    const promise = new Promise<LanguageReadyPayload>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    this.pendingLanguages.set(language, {
+      resolve,
+      reject,
+      onProgress: options?.onProgress ?? null,
+      promise,
+    });
+    this.worker.postMessage({
+      type: "load-language",
+      language,
+      forceReload: options?.forceReload,
+    });
+    return promise;
+  }
+
   private call<M extends WorkerMethod>(
     method: M,
     arg?: WorkerMethodMap[M]["arg"],
@@ -140,7 +219,7 @@ export class WurdaClient {
   etymology = (req: WorkerMethodMap["etymology"]["arg"]) => this.call("etymology", req);
   paradigm = (req: WorkerMethodMap["paradigm"]["arg"]) => this.call("paradigm", req);
   analyse = (req: WorkerMethodMap["analyse"]["arg"]) => this.call("analyse", req);
-  attestations = (idOrLemma: string) => this.call("attestations", idOrLemma);
+  attestations = (req: WorkerMethodMap["attestations"]["arg"]) => this.call("attestations", req);
   inscription = (idOrSignum: string) => this.call("inscription", idOrSignum);
   inscriptions = () => this.call("inscriptions");
   buildName = (first: string, second: string, female?: boolean) =>
@@ -155,6 +234,19 @@ export class WurdaClient {
   metre = (req: WorkerMethodMap["metre"]["arg"]) => this.call("metre", req);
   metres = () => this.call("metres");
 
+  setDeferredInscriptionsListener(
+    listener:
+      | ((event: {
+          language: string;
+          status: "loading" | "ready" | "error";
+          info?: InfoResult;
+          inscriptionsWarning?: string | null;
+        }) => void)
+      | null,
+  ): void {
+    this.deferredInscriptionsListener = listener;
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -166,6 +258,10 @@ export class WurdaClient {
       this.initReject = null;
     }
     this.initProgress = null;
+    for (const pendingLang of this.pendingLanguages.values()) {
+      pendingLang.reject(err);
+    }
+    this.pendingLanguages.clear();
     for (const call of this.pending.values()) {
       call.reject(err);
     }

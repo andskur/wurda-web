@@ -3,6 +3,7 @@ import type {
   AlliterateResult,
   AnalyseRequest,
   AnalyseResult,
+  AttestsRequest,
   AttestsResult,
   CompareRequest,
   CompareResult,
@@ -48,6 +49,22 @@ export interface InscriptionsPackMeta {
   size?: number;
 }
 
+export interface OptionalPackMeta {
+  language: string;
+  /** Set on a dictionary that is loaded together with another optional one. */
+  companionOf?: string;
+  file: string;
+  packSig?: string;
+  manifest?: string;
+  manifestSig?: string;
+  wordIndex?: string;
+  version?: string;
+  size?: number;
+  entryCount?: number;
+  inscriptionsPacks?: InscriptionsPackMeta[];
+  deferredInscriptionsPacks?: InscriptionsPackMeta[];
+}
+
 export interface PackMeta {
   file: string;
   packSig?: string;
@@ -57,6 +74,7 @@ export interface PackMeta {
   version?: string;
   size?: number;
   inscriptions?: InscriptionsPackMeta | null;
+  optionalPacks?: Record<string, OptionalPackMeta>;
   inscriptionsPacks?: InscriptionsPackMeta[];
 }
 
@@ -92,6 +110,15 @@ export interface WorkerReadyPayload {
   profiles: ProfilesResult;
 }
 
+export interface LanguageReadyPayload {
+  language: string;
+  openMs: number;
+  verifyMs: number | null;
+  verification: VerifyReleaseResult | null;
+  inscriptionsWarning?: string | null;
+  info: InfoResult;
+}
+
 export interface WorkerMethodMap {
   info: { arg: undefined; env: Envelope<InfoResult, "info"> };
   scripts: { arg: undefined; env: Envelope<ScriptSummary[], "scripts"> };
@@ -102,7 +129,7 @@ export interface WorkerMethodMap {
   etymology: { arg: EtymologyRequest; env: Envelope<EtymologyResult, "etymology"> };
   paradigm: { arg: ParadigmRequest | string; env: Envelope<ParadigmResult, "forms"> };
   analyse: { arg: AnalyseRequest; env: Envelope<AnalyseResult, "analyse"> };
-  attestations: { arg: string; env: Envelope<AttestsResult, "attests"> };
+  attestations: { arg: AttestsRequest | string; env: Envelope<AttestsResult, "attests"> };
   inscription: { arg: string; env: Envelope<InscriptionResult, "inscription"> };
   inscriptions: { arg: undefined; env: Envelope<InscriptionsListResult, "inscriptions"> };
   buildName: { arg: { first: string; second: string; female?: boolean }; env: Envelope<NameResult, "name"> };
@@ -121,6 +148,7 @@ export type WorkerMethod = keyof WorkerMethodMap;
 
 export type WorkerRequestMessage =
   | { type: "init"; forceReload?: boolean }
+  | { type: "load-language"; language: string; forceReload?: boolean }
   | { type: "call"; id: number; method: WorkerMethod; arg?: unknown };
 
 export type WorkerResponseMessage =
@@ -131,6 +159,22 @@ export type WorkerResponseMessage =
       code: WorkerInitErrorCode;
       message: string;
       devMessage?: string;
+    }
+  | { type: "language-progress"; language: string; progress: WorkerProgress }
+  | { type: "language-ready"; language: string; payload: LanguageReadyPayload }
+  | {
+      type: "language-error";
+      language: string;
+      code: WorkerInitErrorCode;
+      message: string;
+      devMessage?: string;
+    }
+  | {
+      type: "deferred-inscriptions-status";
+      language: string;
+      status: "loading" | "ready" | "error";
+      info?: InfoResult;
+      inscriptionsWarning?: string | null;
     }
   | { type: "result"; id: number; envelope: Envelope<unknown> }
   | { type: "call-error"; id: number; message: string };

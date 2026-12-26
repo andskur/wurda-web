@@ -8,6 +8,8 @@ import { useWurda } from "../context/WurdaContext";
 import type { WorkerProgress } from "../worker/protocol";
 import { DraftBar } from "./DraftBar";
 import { ErrorBanner } from "./ErrorBanner";
+import { LanguageChoiceBar } from "./LanguageChoiceBar";
+import { OldNorseLoadBanner } from "./OldNorseLoadBanner";
 import { TabStrip } from "./TabStrip";
 
 const NAV_ITEMS = [
@@ -28,7 +30,7 @@ function formatMb(bytes: number): string {
 
 function loadingMessage(progress: WorkerProgress | null): string {
   if (!progress) {
-    return "Loading Proto-Germanic dictionary in your browser…";
+    return "Loading dictionary in your browser…";
   }
   if (progress.phase === "verifying") {
     return "Checking dictionary signatures in this browser…";
@@ -103,7 +105,7 @@ export function Layout({ children }: { children: ReactNode }) {
               ᚹᚢᚱᛞᚨ
             </span>
             <span className="brand-name">Wurda</span>
-            <span className="brand-sub">Proto-Germanic dictionary</span>
+            <span className="brand-sub">Proto-Germanic and Old Norse</span>
           </Link>
 
           <button
@@ -145,6 +147,8 @@ export function Layout({ children }: { children: ReactNode }) {
       <TabStrip />
 
       <main id="main-content" className="main-container">
+        <LanguageChoiceBar />
+        <OldNorseLoadBanner />
         {storageWarning && (
           <div className="storage-warning-banner" role="status" aria-live="polite">
             {storageWarning}
@@ -191,7 +195,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <span>{totalEntries.toLocaleString()} entries</span>
               </>
             ) : (
-              <span>Wurda Proto-Germanic dictionary</span>
+              <span>Wurda Proto-Germanic and Old Norse dictionary</span>
             )}
             <span>Runs locally in your browser</span>
             <Link to="/licences" className="footer-link">
@@ -212,7 +216,16 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 CC BY-SA 4.0
               </a>
-              ) ·{" "}
+              ) · Old Norse supplementary glosses from Zoëga (1910 book, public domain) via{" "}
+              <a
+                href="https://github.com/stscoundrel/old-icelandic-zoega"
+                target="_blank"
+                rel="noreferrer"
+              >
+                old-icelandic-zoega
+              </a>{" "}
+              1.2.5 (digital text licence not stated) · Old Gutnish from Pipping (1905&ndash;1907, public domain) · Inscriptions
+              based on{" "}
               <a
                 href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
                 target="_blank"

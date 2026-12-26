@@ -1,6 +1,8 @@
 import { useRef, type KeyboardEvent } from "react";
 
 import { useTabs } from "../context/TabsContext";
+import { entryLanguageForPath } from "../lib/pairings";
+import { LanguageBadge } from "./LanguageBadge";
 import "../styles/tabs.css";
 
 export function TabStrip() {
@@ -53,6 +55,7 @@ export function TabStrip() {
         <div className="tab-strip-scroll" role="tablist" aria-label="Open tabs">
           {tabs.map((tab, index) => {
             const isActive = tab.id === activeTabId;
+            const tabLang = entryLanguageForPath(tab.path);
             return (
               <div
                 key={tab.id}
@@ -75,6 +78,7 @@ export function TabStrip() {
                   onClick={() => selectTab(tab.id)}
                   onKeyDown={(e) => handleTabKeyDown(e, index)}
                 >
+                  {tabLang && <LanguageBadge language={tabLang} compact />}
                   <span className="tab-button-label">{tab.title}</span>
                 </button>
                 <button

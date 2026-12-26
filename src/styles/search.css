@@ -126,6 +126,56 @@
   color: var(--wurda-color-text-primary);
 }
 
+.old-norse-offer-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.old-norse-offer-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+  color: var(--wurda-color-text-secondary);
+}
+
+.old-norse-offer-text strong {
+  color: var(--wurda-color-text-primary);
+}
+
+.old-norse-offer-btn,
+.search-other-lang-btn {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.search-other-lang-banner {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: 8px;
+  background: var(--wurda-color-bg-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--wurda-color-text-primary);
+}
+
+.analyser-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .search-results-card {
   padding: 0;
   overflow: hidden;

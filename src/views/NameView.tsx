@@ -5,6 +5,7 @@ import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import { normalizeLemmaForDisplay } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
@@ -58,6 +59,7 @@ function originText(part: NameElementPartInfo, isFirst: boolean): string {
 export function NameView() {
   usePageTitle(formatPageTitle("Name builder"));
   const { status, client } = useWurda();
+  const { languageChoice } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const paramFirst = searchParams.get("first") ?? "";
@@ -193,6 +195,15 @@ export function NameView() {
           labels for attested, known, new, and rule-based forms.
         </p>
       </header>
+
+      {languageChoice === "non" && (
+        <div className="card" role="note" aria-label="Proto-Germanic only">
+          <p className="name-muted">
+            The name builder currently covers Proto-Germanic names only. Old Norse name building is
+            not included.
+          </p>
+        </div>
+      )}
 
       {unavailable && (
         <div className="card" aria-label="Name builder unavailable">

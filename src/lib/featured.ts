@@ -117,6 +117,94 @@ export const VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
   "gem-pro/harjaz-1",
 ];
 
+// Verified Old Norse entry IDs from preview pack 2026.12.24-1.
+export const NON_SEARCH_TRY_CHIPS: readonly TryChip[] = [
+  { query: "wolf", label: "wolf", hint: "meaning" },
+  { query: "konungr", label: "konungr", hint: "headword" },
+  { query: "hond", label: "hǫnd", hint: "without accent" },
+];
+
+export const NON_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+  {
+    name: "Family",
+    entryIds: [
+      "non/fadir-1",
+      "non/modir-1",
+      "non/brodir-1",
+      "non/systir-1",
+      "non/sonr-1",
+      "non/dottir-1",
+    ],
+  },
+  {
+    name: "Animals",
+    entryIds: [
+      "non/ulfr-1",
+      "non/bjorn-2",
+      "non/hrafn-1",
+      "non/orn-1",
+      "non/hundr-1",
+      "non/hestr-1",
+    ],
+  },
+  {
+    name: "Sky and weather",
+    entryIds: [
+      "non/sol-1",
+      "non/mani-1",
+      "non/stjarna-1",
+      "non/thruma-1",
+      "non/snaer-1",
+      "non/vindr-2",
+    ],
+  },
+  {
+    name: "War",
+    entryIds: [
+      "non/sverd-1",
+      "non/geirr-2",
+      "non/skjoldr-2",
+      "non/hjalmr-1",
+      "non/herr-1",
+      "non/strid-1",
+    ],
+  },
+  {
+    name: "Body",
+    entryIds: [
+      "non/hond-1",
+      "non/fotr-1",
+      "non/hjarta-1",
+      "non/auga-1",
+      "non/eyra-1",
+      "non/munnr-1",
+    ],
+  },
+  {
+    name: "Time",
+    entryIds: [
+      "non/dagr-1",
+      "non/nott-1",
+      "non/ar-4",
+      "non/manadr-1",
+      "non/sumar-1",
+      "non/vetr-2",
+    ],
+  },
+];
+
+export const NON_RUNES_WRITE_EXAMPLE_ID = "non/konungr-1";
+export const NON_VERSE_EXAMPLE_ENTRY_ID = "non/land-1";
+
+export const NON_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
+  "non/fall-1",
+  "non/land-1",
+  "non/borg-1",
+  "non/steinn-1",
+  "non/dagr-1",
+  "non/skip-1",
+];
+
 export function allFeaturedEntryIds(): string[] {
   const ids = new Set<string>();
   for (const item of CARVED_IN_RUNES) ids.add(item.entryId);

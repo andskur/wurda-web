@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
@@ -657,7 +658,107 @@ for (const cfg of [
     await waitForBrowseReady(page);
     await runAllLettersJumpCheck(page, 22);
     if (cfg.width === 1280 && cfg.reducedMotion === "no-preference") {
+      const domCount = await page.evaluate(() => document.querySelectorAll("*").length);
+      expect(domCount).toBeLessThan(5000);
       await assertInputCancelsJump(page);
     }
   });
 }
+
+test("Entry browse shows loading skeleton and progress while word index downloads", async ({
+  page,
+}) => {
+  const gate: { release: (() => void) | null } = { release: null };
+  const held = new Promise<void>((resolve) => {
+    gate.release = resolve;
+  });
+  await page.route("**/packs/word-index*.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.goto("/entry");
+  const loadingStatus = page.locator(".word-loading-status");
+  await expect(loadingStatus).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator(".word-skeleton")).toBeVisible();
+  await expect(loadingStatus).toContainText(/loading|downloading/i);
+
+  gate.release?.();
+  await waitForBrowseReady(page);
+  await expect(page.locator(".word-skeleton")).toHaveCount(0);
+});
+
+test("Entry browse filter box filters lemmas and glosses, updates URL, and clears cleanly", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/entry");
+  await waitForBrowseReady(page);
+
+  const filterBox = page.getByLabel("Filter this word list");
+  await expect(filterBox).toBeVisible();
+
+  const target = FULL_PACK ? "wulfaz" : "swerda";
+  const expectedMatch = FULL_PACK ? "wulfaz" : "swerdą";
+  await filterBox.fill(target);
+  await expect(page).toHaveURL(new RegExp(`filter=${target}`));
+  await expect(page.locator(".word-filter-bar")).toContainText(/matching/i);
+  await expect(page.locator(".word-row-lemma").first()).toContainText(expectedMatch);
+
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(filterBox).toHaveValue("");
+  await expect(page.locator(".word-filter-bar")).toHaveCount(0);
+
+  // Also test keyboard and axe on 390px and 1440px in light and dark themes
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const vp of [
+      { width: 390, height: 844 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(vp);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(overflow).toBe(false);
+      const axe = await new AxeBuilder({ page })
+        .include("main")
+        .withTags(["wcag2a", "wcag2aa"])
+        .analyze();
+      expect(axe.violations).toEqual([]);
+    }
+  }
+});
+
+test("Entry browse restores scroll position when going Back from a word far down the generated list", async ({
+  page,
+}) => {
+  const body = await buildGeneratedIndexBody(page);
+  await page.route("**/packs/word-index*.json", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body,
+    }),
+  );
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/entry");
+  await waitForBrowseReady(page);
+
+  await letterButton(page, "r").click();
+  await assertLandedOnLetter(page, "r");
+  const scrollBeforeOpen = await page.evaluate(() => window.scrollY);
+  expect(scrollBeforeOpen).toBeGreaterThan(5000);
+
+  const row = page.locator('.word-letter-section[data-letter="r"] .word-row-lemma').first();
+  await row.click();
+  await expect(page).toHaveURL(/\/entry\/.+/);
+
+  await page.goBack();
+  await waitForBrowseReady(page);
+  await expect
+    .poll(async () => page.evaluate(() => window.scrollY), { timeout: 5_000 })
+    .toBeGreaterThan(scrollBeforeOpen - 120);
+  const scrollAfterBack = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(scrollAfterBack - scrollBeforeOpen)).toBeLessThanOrEqual(120);
+});

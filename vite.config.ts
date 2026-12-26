@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import { validateDeployPacksFromDir } from "./scripts/validateDeployPacks";
+
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 const PRODUCTION_CSP = [
@@ -21,67 +23,7 @@ const PRODUCTION_CSP = [
 ].join("; ");
 
 function validateDeployPacks(fixtureBuild: boolean): void {
-  if (fixtureBuild) {
-    throw new Error("Refusing to create a deploy build with WURDA_FIXTURE_BUILD=1.");
-  }
-  const packsDir = path.join(rootDir, "public/packs");
-  const metaPath = path.join(packsDir, "pack-meta.json");
-  if (!fs.existsSync(metaPath)) {
-    throw new Error("Deploy build requires public/packs/pack-meta.json. Run npm run fetch-pack first.");
-  }
-  const config = JSON.parse(fs.readFileSync(path.join(rootDir, "wurda.config.json"), "utf8")) as {
-    inscriptionsRelease?: unknown;
-  };
-  const meta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as {
-    file?: string;
-    packSig?: string;
-    manifest?: string;
-    manifestSig?: string;
-    wordIndex?: string;
-    inscriptions?: {
-      file?: string;
-      packSig?: string;
-      manifest?: string;
-      manifestSig?: string;
-    } | null;
-  };
-  if (!meta.file || !meta.packSig || !meta.manifest || !meta.manifestSig) {
-    throw new Error(
-      "Deploy build requires signed lexicon assets (file, packSig, manifest, manifestSig) in public/packs/pack-meta.json.",
-    );
-  }
-  if (/fixture/i.test(meta.file)) {
-    throw new Error(`Deploy build refuses fixture pack "${meta.file}".`);
-  }
-  for (const name of [meta.file, meta.packSig, meta.manifest, meta.manifestSig]) {
-    if (!fs.existsSync(path.join(packsDir, name))) {
-      throw new Error(`Deploy build is missing required pack asset: public/packs/${name}`);
-    }
-  }
-  if (!meta.wordIndex || !fs.existsSync(path.join(packsDir, meta.wordIndex))) {
-    throw new Error(
-      "Deploy build requires a built wordIndex file referenced by public/packs/pack-meta.json. Run npm run build-index first.",
-    );
-  }
-  if (/fixture/i.test(meta.wordIndex)) {
-    throw new Error(`Deploy build refuses fixture word index "${meta.wordIndex}".`);
-  }
-  if (config.inscriptionsRelease || meta.inscriptions) {
-    const ins = meta.inscriptions;
-    if (!ins?.file || !ins.packSig || !ins.manifest || !ins.manifestSig) {
-      throw new Error(
-        "Deploy build requires signed inscriptions assets (file, packSig, manifest, manifestSig) in public/packs/pack-meta.json.",
-      );
-    }
-    if (/fixture/i.test(ins.file)) {
-      throw new Error(`Deploy build refuses fixture inscriptions pack "${ins.file}".`);
-    }
-    for (const name of [ins.file, ins.packSig, ins.manifest, ins.manifestSig]) {
-      if (!fs.existsSync(path.join(packsDir, name))) {
-        throw new Error(`Deploy build is missing required inscriptions asset: public/packs/${name}`);
-      }
-    }
-  }
+  validateDeployPacksFromDir(rootDir, fixtureBuild);
 }
 
 function loadSiteUrl(): string {

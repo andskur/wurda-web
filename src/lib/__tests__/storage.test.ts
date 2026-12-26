@@ -218,4 +218,73 @@ describe("storage", () => {
     expect(recent[0].id).toBe(`gem-pro/w-${MAX_RECENT_ENTRIES + 2}`);
     expect(readStoredData().recentEntries).toEqual(recent);
   });
+
+  it("loads legacy v1 payloads unchanged and preserves optional language/pairing fields", () => {
+    const legacy = validateStoredData({
+      version: STORAGE_VERSION,
+      windows: {},
+      lastActiveWindowId: null,
+      savedWords: [{ entryId: "gem-pro/wulfaz-1", savedAt: "2026-10-01T00:00:00Z" }],
+      drafts: [
+        {
+          id: "d-legacy",
+          name: "Old draft",
+          separator: "space",
+          items: [
+            {
+              id: "i1",
+              kind: "entry",
+              entryId: "gem-pro/ek-1",
+              form: "ek",
+              slot: null,
+              lineBreakAfter: false,
+            },
+          ],
+          createdAt: "2026-10-01T00:00:00Z",
+          updatedAt: "2026-10-01T00:00:00Z",
+        },
+      ],
+      activeDraftId: "d-legacy",
+    });
+    expect(legacy).not.toBeNull();
+    expect(legacy!.savedWords).toHaveLength(1);
+    expect(legacy!.drafts[0].pairing).toBeUndefined();
+    expect(legacy!.languageChoice).toBeUndefined();
+    expect(legacy!.youngerFutharkVariant).toBeUndefined();
+
+    const withLang = validateStoredData({
+      version: STORAGE_VERSION,
+      windows: {},
+      lastActiveWindowId: null,
+      savedWords: [],
+      drafts: [
+        {
+          id: "d-non",
+          name: "ON draft",
+          separator: "double-dot",
+          pairing: "non.younger-futhark.short-twig",
+          items: [],
+          createdAt: "2026-12-24T00:00:00Z",
+          updatedAt: "2026-12-24T00:00:00Z",
+        },
+      ],
+      activeDraftId: "d-non",
+      languageChoice: "both",
+      youngerFutharkVariant: "short-twig",
+    });
+    expect(withLang?.languageChoice).toBe("gem-pro");
+    expect(withLang?.youngerFutharkVariant).toBe("short-twig");
+    expect(withLang?.drafts[0].pairing).toBe("non.younger-futhark.short-twig");
+
+    const withNon = validateStoredData({
+      version: STORAGE_VERSION,
+      windows: {},
+      lastActiveWindowId: null,
+      savedWords: [],
+      drafts: [],
+      activeDraftId: null,
+      languageChoice: "non",
+    });
+    expect(withNon?.languageChoice).toBe("non");
+  });
 });
