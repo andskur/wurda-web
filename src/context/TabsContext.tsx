@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -68,8 +69,9 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     const { windowId, isNewWindow } = windowInfo;
     const restored = readWindowTabs(windowId, isNewWindow);
     if (restored) {
-      // A direct link opened in this window loads in the current (active) tab.
-      if (currentPath !== "/") {
+      // On reload or in-window navigation, the address bar is authoritative even at "/".
+      // A direct non-root link in a new window also loads in the active tab.
+      if (!isNewWindow || currentPath !== "/") {
         return updateTabPath(
           { tabs: restored.tabs, activeTabId: restored.activeTabId },
           restored.activeTabId,
@@ -97,14 +99,27 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     return subscribeStorageWarning(setStorageWarning);
   }, []);
 
-  // Persist only this window's slice into localStorage.
-  useEffect(() => {
+  // Persist only this window's slice into localStorage before paint and on pagehide.
+  useLayoutEffect(() => {
     writeWindowTabs(windowInfo.windowId, {
       tabs: state.tabs,
       activeTabId: state.activeTabId,
       updatedAt: Date.now(),
     });
   }, [state, windowInfo.windowId]);
+
+  useEffect(() => {
+    const flush = () => {
+      const latest = stateRef.current;
+      writeWindowTabs(windowInfo.windowId, {
+        tabs: latest.tabs,
+        activeTabId: latest.activeTabId,
+        updatedAt: Date.now(),
+      });
+    };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, [windowInfo.windowId]);
 
   // On initial mount, ensure the URL reflects the active tab (for reload/reopen)
   // and tag the initial history entry with its tab ID.

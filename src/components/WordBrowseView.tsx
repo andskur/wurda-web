@@ -44,9 +44,9 @@ import {
   type VisibleRange,
 } from "../lib/wordVirtualizer";
 import type { Label } from "../wasm/pkg/web/types";
+import { CompactSourceLine, dictionarySourcesToCompactItems } from "./CompactSourceLine";
 import { LabelPill } from "./LabelPill";
 import { LanguageBadge } from "./LanguageBadge";
-import { InscriptionAttribution } from "./InscriptionAttribution";
 import { WordBrowseSkeleton } from "./PageSkeleton";
 
 const ESTIMATED_HEADING_HEIGHT = 45;
@@ -939,7 +939,13 @@ export function WordBrowseView({
       : meta?.info.inscriptions_pack?.source
         ? [meta.info.inscriptions_pack.source]
         : [];
+  const compactSources = dictionarySourcesToCompactItems(
+    languageChoice,
+    inscriptionsSources,
+    hasAttested,
+  );
   const hasAnyFilter = Boolean(activeKind || trimmedFilter);
+  const mobileFilterCount = (activeKind ? 1 : 0) + (trimmedFilter ? 1 : 0);
 
   return (
     <div
@@ -959,18 +965,47 @@ export function WordBrowseView({
         >
           {mobileFiltersOpen
             ? "Hide filters"
-            : activeKind
-              ? "Filters (1)"
+            : mobileFilterCount > 0
+              ? `Filters (${mobileFilterCount})`
               : "Filters"}
         </button>
       </div>
 
-      <div className="word-lookup-collapsible">
-        <EntryLookupForm
-          lookup={lookup}
-          onLookupChange={onLookupChange}
-          onLookupSubmit={onLookupSubmit}
-        />
+      <div className="word-lookup-collapsible word-controls-row">
+        <section className="card word-lookup-card word-controls-card">
+          <form className="entry-lookup-form" onSubmit={onLookupSubmit}>
+            <input
+              className="entry-lookup-input"
+              type="text"
+              aria-label="Entry ID or lemma"
+              placeholder="Entry ID or lemma…"
+              value={lookup}
+              onChange={(e) => onLookupChange(e.target.value)}
+            />
+            <button type="submit" className="btn-primary">
+              Open
+            </button>
+          </form>
+          <div className="word-list-filter-wrap">
+            <input
+              type="search"
+              className="word-list-filter-input"
+              aria-label="Filter this word list"
+              placeholder="Filter words by spelling or meaning…"
+              value={filterInput}
+              onChange={(e) => setFilterInput(e.target.value)}
+            />
+            {filterInput && (
+              <button
+                type="button"
+                className="word-clear-btn word-list-filter-clear"
+                onClick={() => setFilterInput("")}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </section>
       </div>
 
       <div className="word-browse-layout">
@@ -1000,26 +1035,6 @@ export function WordBrowseView({
           </nav>
 
           <div ref={listCardRef} className="card word-list-card">
-            <div className="word-list-toolbar">
-              <input
-                type="search"
-                className="word-list-filter-input"
-                aria-label="Filter this word list"
-                placeholder="Filter words by spelling or meaning…"
-                value={filterInput}
-                onChange={(e) => setFilterInput(e.target.value)}
-              />
-              {filterInput && (
-                <button
-                  type="button"
-                  className="word-clear-btn word-list-filter-clear"
-                  onClick={() => setFilterInput("")}
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-
             {hasAnyFilter && (
               <div className="word-filter-bar" role="status" aria-live="polite">
                 <span>
@@ -1205,15 +1220,13 @@ export function WordBrowseView({
               )}
             </div>
 
-            {inscriptionsSources.length > 0 && hasAttested && (
-              <div className="word-list-attribution">
-                <p className="print-only-note">
-                  Printed view shows the currently visible slice of {data.count.toLocaleString()}{" "}
-                  words. Open the web page to browse all entries.
-                </p>
-                <InscriptionAttribution sources={inscriptionsSources} />
-              </div>
-            )}
+            <div className="word-list-attribution">
+              <p className="print-only-note">
+                Printed view shows the currently visible slice of {data.count.toLocaleString()}{" "}
+                words. Open the web page to browse all entries.
+              </p>
+              <CompactSourceLine items={compactSources} />
+            </div>
           </div>
         </div>
 

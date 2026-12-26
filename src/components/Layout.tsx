@@ -459,68 +459,7 @@ export function Layout({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      {isListViewportPage ? (
-        <footer className="site-footer site-footer-compact">
-          <div className="footer-inner footer-compact-inner">
-            <span className="footer-compact-text">
-              {primaryPack
-                ? `${meta?.packMeta.file} · ${primaryPack.data_version}${meta?.fixtureBuild ? " (fixture)" : ""} · ${totalEntries.toLocaleString()} entries · `
-                : ""}
-              <a href="https://en.wiktionary.org/" target="_blank" rel="noreferrer">
-                Wiktionary
-              </a>{" "}
-              (
-              <a
-                href="https://creativecommons.org/licenses/by-sa/4.0/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                CC BY-SA 4.0
-              </a>
-              ) · Zoëga (1910, public domain) via{" "}
-              <a
-                href="https://github.com/stscoundrel/old-icelandic-zoega"
-                target="_blank"
-                rel="noreferrer"
-              >
-                old-icelandic-zoega
-              </a>{" "}
-              (digital text licence not stated) · Pipping (1905&ndash;1907, public domain) ·{" "}
-              <a
-                href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Rundata 3.1
-              </a>{" "}
-              (
-              <a
-                href="https://opendatacommons.org/licenses/odbl/1-0/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                ODbL
-              </a>
-              ) ·{" "}
-              <a href="https://zenodo.org/records/17531311" target="_blank" rel="noreferrer">
-                RunesDB.de
-              </a>{" "}
-              (
-              <a
-                href="https://creativecommons.org/licenses/by-sa/4.0/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                CC BY-SA 4.0
-              </a>
-              )
-            </span>
-            <Link to="/licences" className="footer-link footer-compact-link">
-              Licences
-            </Link>
-          </div>
-        </footer>
-      ) : (
+      {!isListViewportPage && (
         <footer className="site-footer">
           <div className="footer-inner">
             <div className="footer-meta">

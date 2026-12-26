@@ -47,7 +47,9 @@ function letterButton(page: Page, letter: string) {
 }
 
 async function waitForBrowseReady(page: Page) {
-  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/);
+  await expect(page.locator(".word-list-attribution .compact-source-line")).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(page.locator(".word-browse-title")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Jump to letter" })).toBeVisible();
 }

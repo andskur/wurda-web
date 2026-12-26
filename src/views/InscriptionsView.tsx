@@ -8,8 +8,11 @@ import {
 } from "react";
 import { Link, useLocation, useNavigationType } from "react-router-dom";
 
+import {
+  CompactSourceLine,
+  inscriptionSourcesToCompactItems,
+} from "../components/CompactSourceLine";
 import { ErrorBanner } from "../components/ErrorBanner";
-import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { InscriptionListSkeleton } from "../components/InscriptionSkeleton";
 import { useInscriptions } from "../context/InscriptionsContext";
 import { useWurda } from "../context/WurdaContext";
@@ -738,7 +741,7 @@ export function InscriptionsView() {
               Printed view shows the currently visible slice of {filtered.length.toLocaleString()}{" "}
               inscriptions. Open the web page to browse all rows.
             </p>
-            <InscriptionAttribution sources={visibleSources} />
+            <CompactSourceLine items={inscriptionSourcesToCompactItems(visibleSources)} />
           </div>
         )}
       </section>

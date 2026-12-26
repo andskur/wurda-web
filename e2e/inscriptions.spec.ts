@@ -19,6 +19,12 @@ async function waitForPackReady(page: import("@playwright/test").Page) {
   await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
 }
 
+async function waitForInscriptionsListReady(page: import("@playwright/test").Page) {
+  await expect(page.locator(".inscriptions-list-attribution .compact-source-line")).toBeVisible({
+    timeout: 15_000,
+  });
+}
+
 test("shows attested badges, attested-only toggle, entry Attested in section, and inscription page", async ({
   page,
 }) => {
@@ -333,7 +339,7 @@ test("Age and Region dropdowns sync URL, Back, inscription detail, and 390px mob
   page,
 }) => {
   await page.goto("/inscriptions");
-  await waitForPackReady(page);
+  await waitForInscriptionsListReady(page);
 
   await expect(ageDropdownTrigger(page)).toBeVisible();
   await expect(regionDropdownTrigger(page)).toBeVisible();
@@ -379,7 +385,7 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
   test.skip(!FULL_PACK, "requires WURDA_FULL_PACK=1");
 
   await page.goto("/inscriptions");
-  await waitForPackReady(page);
+  await waitForInscriptionsListReady(page);
   await expectHeaderAge(page, "Early runes");
 
   // British Isles and North Atlantic have 0 records in Early runes and must be disabled.
@@ -466,7 +472,7 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
 
 test("zero-count region URL normalizes to All regions", async ({ page }) => {
   await page.goto("/inscriptions?age=early&region=north-atlantic");
-  await waitForPackReady(page);
+  await waitForInscriptionsListReady(page);
   await expectHeaderAge(page, "Early runes");
   await expectHeaderRegion(page, "All regions");
   await expect(page.getByLabel("Inscriptions list").locator("tbody tr").first()).toBeVisible();
@@ -485,7 +491,7 @@ test("failed optional download after navigating away does not hijack Dictionary 
   });
 
   await page.goto("/inscriptions");
-  await waitForPackReady(page);
+  await waitForInscriptionsListReady(page);
 
   await ageDropdownTrigger(page).click();
   await page.getByRole("listbox", { name: "Age" }).getByRole("option", { name: /^Viking Age/i }).click();
@@ -518,7 +524,7 @@ test("picking Old Norse during an in-flight inscriptions load reverts cleanly on
   });
 
   await page.goto("/inscriptions");
-  await waitForPackReady(page);
+  await waitForInscriptionsListReady(page);
 
   await ageDropdownTrigger(page).click();
   await page.getByRole("listbox", { name: "Age" }).getByRole("option", { name: /^Viking Age/i }).click();
@@ -541,7 +547,7 @@ test("All words and Inscriptions stay fixed-height, virtualize rows, scroll by k
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.goto("/inscriptions");
-    await waitForPackReady(page);
+    await waitForInscriptionsListReady(page);
     await expect(page.locator(".inscriptions-row").first()).toBeVisible();
 
     const insOverflowY = await page.evaluate(
@@ -560,7 +566,7 @@ test("All words and Inscriptions stay fixed-height, virtualize rows, scroll by k
   // On a low viewport (< 500px height), normal page scrolling resumes while the inner scroller stays active.
   await page.setViewportSize({ width: 1280, height: 420 });
   await page.goto("/inscriptions");
-  await waitForPackReady(page);
+  await waitForInscriptionsListReady(page);
   await expect(page.locator(".inscriptions-row").first()).toBeVisible();
   const lowMode = await page.evaluate(() => {
     const shell = document.querySelector(".app-shell") as HTMLElement;
@@ -579,7 +585,7 @@ test("All words and Inscriptions stay fixed-height, virtualize rows, scroll by k
   if (FULL_PACK) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/inscriptions");
-    await waitForPackReady(page);
+    await waitForInscriptionsListReady(page);
     await selectHeaderAge(page, "All ages");
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
       "Showing 6593 of 6593 inscriptions",

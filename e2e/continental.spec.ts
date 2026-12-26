@@ -9,6 +9,12 @@ async function waitForPackReady(page: import("@playwright/test").Page) {
   await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
 }
 
+async function waitForInscriptionsListReady(page: import("@playwright/test").Page) {
+  await expect(page.locator(".inscriptions-list-attribution .compact-source-line")).toBeVisible({
+    timeout: 15_000,
+  });
+}
+
 test("partial inscriptions pack failure keeps surviving pack working and names missing corpus", async ({
   page,
 }) => {
@@ -48,12 +54,12 @@ test("partial inscriptions pack failure keeps surviving pack working and names m
   );
 
   await page.goto("/inscriptions");
-  await waitForPackReady(page);
+  await waitForInscriptionsListReady(page);
   await expect(page.locator(".storage-warning-banner")).toContainText(
     /Germany and neighbours inscriptions pack could not be loaded/i,
   );
   await expect(page.getByLabel("Inscriptions list")).toContainText("DR 207");
-  await expect(page.getByLabel("Inscriptions list")).toContainText("Scandinavian Runic-text Database");
+  await expect(page.getByLabel("Inscriptions list")).toContainText("Rundata 3.1");
   await expect(page.getByLabel("Inscriptions list")).not.toContainText("RunesDB.de");
 });
 
@@ -62,26 +68,26 @@ test.describe("continental corpus (full pack)", () => {
 
   test("filters by region and strictly separates attribution", async ({ page }) => {
     await page.goto("/inscriptions");
-    await waitForPackReady(page);
+    await waitForInscriptionsListReady(page);
 
     const list = page.getByLabel("Inscriptions list");
     const count = page.locator(".inscriptions-count[role='status']");
 
     await expectHeaderAge(page, "Early runes");
     await expect(count).toContainText("Showing 429 of 429 inscriptions");
-    await expect(list).toContainText("Scandinavian Runic-text Database");
+    await expect(list).toContainText("Rundata 3.1");
     await expect(list).toContainText("RunesDB.de");
 
     await selectHeaderRegion(page, "Sweden");
     await expect(count).toContainText("Showing 75 of 75 inscriptions");
-    await expect(list).toContainText("Scandinavian Runic-text Database");
+    await expect(list).toContainText("Rundata 3.1");
     await expect(list).not.toContainText("RunesDB.de");
 
     await selectHeaderRegion(page, "Germany and neighbours");
     await expect(count).toContainText("Showing 155 of 155 inscriptions");
     await page.getByLabel("Filter", { exact: true }).fill("SG-");
     await expect(list).toContainText("RunesDB.de");
-    await expect(list).not.toContainText("Scandinavian Runic-text Database");
+    await expect(list).not.toContainText("Rundata 3.1");
     await expect(list).not.toContainText("Uppsala");
   });
 
