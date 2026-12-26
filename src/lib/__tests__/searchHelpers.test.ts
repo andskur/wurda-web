@@ -14,6 +14,7 @@ describe("searchHelpers", () => {
   it("formats every match reason", () => {
     expect(formatMatchReason({ kind: "headword" })).toBe("headword");
     expect(formatMatchReason({ kind: "headword_exact" })).toBe("headword (exact)");
+    expect(formatMatchReason({ kind: "headword_variant" })).toBe("headword (variant)");
     expect(formatMatchReason({ kind: "headword_prefix" })).toBe("headword (prefix)");
     expect(formatMatchReason({ kind: "headword_typo", edits: 1 })).toBe("headword (1 edit)");
     expect(formatMatchReason({ kind: "headword_typo", edits: 2 })).toBe("headword (2 edits)");
