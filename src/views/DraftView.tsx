@@ -13,6 +13,7 @@ import {
   isStavelessPairing,
   languageSettings,
   scriptClassForPairing,
+  scriptLangForPairing,
   signNoun,
   languageForEntryId,
   languageForPairing,
@@ -735,6 +736,7 @@ export function DraftView() {
           <div className="draft-preview-lines">
             <div
               className={`draft-preview-runes runes ${scriptClass}`.trim()}
+              lang={scriptLangForPairing(pairing)}
               aria-label={`Draft ${signNoun(pairing, 2)}`}
             >
               {renderedRuneLines.map((line, idx) => (
@@ -864,7 +866,7 @@ export function DraftView() {
                         <span className="pill pill-mixed">not in the dictionary</span>
                       )}
                       {info?.runes && (
-                        <span className={`runes ${scriptClass}`.trim()}>
+                        <span className={`runes ${scriptClass}`.trim()} lang={scriptLangForPairing(pairing)}>
                           {info.runes}
                         </span>
                       )}

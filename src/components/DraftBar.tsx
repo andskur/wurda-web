@@ -18,6 +18,7 @@ import {
   pairingDisplayLabel,
   PGMC_PAIRING,
   scriptClassForPairing,
+  scriptLangForPairing,
   signNoun,
 } from "../lib/pairings";
 import { normalizeLemmaForDisplay } from "../lib/format";
@@ -142,7 +143,10 @@ export function DraftBar() {
         {isVisible && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", width: "100%" }}>
             <div className="draft-bar-content">
-              <span className={`draft-bar-runes runes ${scriptClassForPairing(pairing)}`.trim()}>
+              <span
+                className={`draft-bar-runes runes ${scriptClassForPairing(pairing)}`.trim()}
+                lang={scriptLangForPairing(pairing)}
+              >
                 {displayRunes}
               </span>
               <span className="pill pill-reconstructed">reconstructed</span>

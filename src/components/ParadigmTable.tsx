@@ -10,6 +10,7 @@ import {
   languageForEntryId,
   pairingForLanguage,
   scriptClassForPairing,
+  scriptLangForPairing,
   signNoun,
 } from "../lib/pairings";
 import { shortVerse, summariseFormLabels, verseTitle } from "../lib/verses";
@@ -91,7 +92,10 @@ function FormCell({
         })}
       </div>
       {entries !== null && (
-        <div className={`form-runes runes ${scriptClassForPairing(pairing)}`.trim()}>
+        <div
+          className={`form-runes runes ${scriptClassForPairing(pairing)}`.trim()}
+          lang={scriptLangForPairing(pairing)}
+        >
           {entries.map((e) => e?.text ?? "…").join(", ")}
           {cellWarnings.length > 0 && (
             <span

@@ -397,12 +397,7 @@ export function AboutView() {
               glosses come from J. R. Clark Hall, <em>A Concise Anglo-Saxon Dictionary</em> (second
               edition, 1916, public domain; text from Project Gutenberg no. 31543). More Old Frisian words
               and their German meanings come from Karl von Richthofen,{" "}
-              <em>Altfriesisches Wörterbuch</em> (1840, public domain). Gothic Bible verses come from
-              W. Streitberg, <em>Die gotische Bibel</em> (2nd ed., 1919), in the digital text of{" "}
-              <a href="https://www.wulfila.be/gothic/" target="_blank" rel="noreferrer">
-                Project Wulfila
-              </a>
-              . Staveless runes
+              <em>Altfriesisches Wörterbuch</em> (1840, public domain). Staveless runes
               are displayed using BabelStone Runic Staveless v3.002 (SIL Open Font License 1.1).
               Signatures for released data packs are checked inside this browser with WebAssembly
               before the dictionary opens. See{" "}
