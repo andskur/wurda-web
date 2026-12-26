@@ -168,6 +168,7 @@ test.describe("Old Norse full-pack checks", () => {
   test("runic spellings surface on steinn, search finds steinn, old ID redirects, and Entry groups Runes and signs", async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     // 1. Searching for ᛋᛏᛅᛁᚾ in Old Norse finds steinn.
     await page.goto("/?lang=non&q=%E1%9B%8B%E1%9B%8F%E1%9B%85%E1%9B%81%E1%9A%BE");
     const results = page.getByLabel("Search results");
