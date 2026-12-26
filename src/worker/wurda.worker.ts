@@ -246,6 +246,7 @@ function inscriptionsPackLabel(meta: InscriptionsPackMeta): string {
   if (meta.corpus === "viking-age") return "Viking Age Scandinavia";
   if (meta.corpus === "medieval") return "Medieval Scandinavia and North Atlantic";
   if (meta.corpus === "scandinavia") return "Scandinavia";
+  if (meta.corpus === "old-english") return "Old English finds";
   return meta.file;
 }
 

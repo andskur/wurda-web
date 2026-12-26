@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildCrossLinkMap,
-  foldOldNorseTerm,
-  isZoegaSense,
+  foldTerm,
+  isSenseFromWork,
+  printedDictionaryOf,
   resolveDescendantTargetId,
   truncateGloss,
 } from "../entryHelpers";
@@ -30,9 +31,13 @@ describe("entryHelpers", () => {
     const zoegaByTag = makeSense("s2", ["zoega-1910"], { kind: "work", work: "zoega-1910" });
     const zoegaBySource = makeSense("s3", [], { kind: "work", work: "zoega-1910", locator: "1910" });
 
-    expect(isZoegaSense(wiki)).toBe(false);
-    expect(isZoegaSense(zoegaByTag)).toBe(true);
-    expect(isZoegaSense(zoegaBySource)).toBe(true);
+    expect(isSenseFromWork(wiki, "zoega-1910")).toBe(false);
+    expect(isSenseFromWork(zoegaByTag, "zoega-1910")).toBe(true);
+    expect(isSenseFromWork(zoegaBySource, "zoega-1910")).toBe(true);
+    expect(printedDictionaryOf(wiki)).toBeNull();
+    expect(printedDictionaryOf(zoegaByTag)?.label).toBe("Zoëga (1910)");
+    const clarkHall = makeSense("s4", [], { kind: "work", work: "clark-hall-1916" });
+    expect(printedDictionaryOf(clarkHall)?.label).toBe("Clark Hall (1916)");
   });
 
   it("truncates long Zoëga glosses at a word boundary", () => {
@@ -49,11 +54,11 @@ describe("entryHelpers", () => {
   });
 
   it("folds Old Norse terms and resolves non descendants via cross_links", () => {
-    expect(foldOldNorseTerm("úlfr")).toBe("ulfr");
-    expect(foldOldNorseTerm("þegn")).toBe("thegn");
-    expect(foldOldNorseTerm("maðr")).toBe("madr");
-    expect(foldOldNorseTerm("hǫnd")).toBe("hond");
-    expect(foldOldNorseTerm("ævi")).toBe("aevi");
+    expect(foldTerm("úlfr")).toBe("ulfr");
+    expect(foldTerm("þegn")).toBe("thegn");
+    expect(foldTerm("maðr")).toBe("madr");
+    expect(foldTerm("hǫnd")).toBe("hond");
+    expect(foldTerm("ævi")).toBe("aevi");
 
     const crossLinks: CrossLinkInfo[] = [
       {

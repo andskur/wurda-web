@@ -107,11 +107,13 @@ function primaryGloss(entry: EntryDetail): string {
 function SearchForm({
   initial,
   disabled,
+  hasCarvedWords,
   hasInscriptions,
   onSubmit,
 }: {
   initial: SearchQueryState;
   disabled: boolean;
+  hasCarvedWords: boolean;
   hasInscriptions: boolean;
   onSubmit: (next: SearchQueryState) => void;
 }) {
@@ -175,7 +177,7 @@ function SearchForm({
             <span>Allow typos</span>
           </label>
 
-          {languageSettings(initial.lang)?.hasCarvedWords && (
+          {hasCarvedWords && (
             <label className={hasInscriptions ? "typo-toggle" : "typo-toggle typo-toggle-disabled"}>
               <input
                 type="checkbox"
@@ -277,7 +279,7 @@ export function SearchView() {
     ...parsed,
     lang: effectiveLang,
     // Without carved words there is no "Attested only" box to turn the flag off again.
-    attestedOnly: parsed.attestedOnly && (languageSettings(effectiveLang)?.hasCarvedWords ?? true),
+    attestedOnly: parsed.attestedOnly && (languageSettings(effectiveLang)?.carvedIn.length !== 0),
   };
   const trimmedQuery = activeQuery.q.trim();
   usePageTitle(trimmedQuery ? formatPageTitle(`Search: ${trimmedQuery}`) : DEFAULT_PAGE_TITLE);
@@ -288,7 +290,8 @@ export function SearchView() {
         ? [meta.info.inscriptions_pack]
         : [];
   const inscriptionsSources = inscriptionsPacks.map((p) => p.source);
-  const hasInscriptions = inscriptionsPacks.length > 0;
+  const carvedIn = languageSettings(effectiveLang)?.carvedIn ?? [];
+  const hasInscriptions = inscriptionsPacks.some((p) => carvedIn.includes(p.corpus_id ?? "scandinavia"));
   const baseInscriptionsCorpora = new Set(
     (meta?.packMeta.inscriptionsPacks && meta.packMeta.inscriptionsPacks.length > 0
       ? meta.packMeta.inscriptionsPacks
@@ -608,7 +611,7 @@ export function SearchView() {
     langReady
       ? emptyData
       : null;
-  const browseLetter = trimmedQuery ? indexLetterForLemma(trimmedQuery) : "";
+  const browseLetter = trimmedQuery ? indexLetterForLemma(trimmedQuery, effectiveLang) : "";
 
   return (
     <div className="search-page">
@@ -618,14 +621,16 @@ export function SearchView() {
         key={formKey}
         initial={activeQuery}
         disabled={status !== "ready"}
+        hasCarvedWords={carvedIn.length > 0}
         hasInscriptions={hasInscriptions}
         onSubmit={(next) => {
           setSearchParams(toSearchParams(next));
         }}
       />
 
-      {!shouldSearch &&
-        offeredPacks.map((pack) => {
+      {!shouldSearch && offeredPacks.length > 0 && (
+        <div className="language-offers">
+        {offeredPacks.map((pack) => {
           const name = languageLabel(pack.language);
           const facts = [
             pack.entryCount
@@ -654,6 +659,8 @@ export function SearchView() {
             </section>
           );
         })}
+        </div>
+      )}
 
       {visibleEmptyData && (
         <div className="search-discover">

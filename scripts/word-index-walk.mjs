@@ -36,6 +36,10 @@ export const NON_EXTRA_INITIAL_PREFIXES = [
   "ᛦ",
 ];
 
+// Letters outside the usual alphabet in Old English headwords: runic spellings, scribal
+// abbreviations, and barred b, which also stands second in three words.
+export const ANG_EXTRA_INITIAL_PREFIXES = ["ł", "ƀ", "aƀ", "ꝥ", "ꝧ", "⁊", "χ", "ᚦ", "ᚷ", "ᛣ"];
+
 // Base ASCII letters, un-folded Nordic letters (ø, œ), and space.
 // Accented letters fold to base letters in the lexicon engine, so splitting on
 // them would never terminate.
@@ -100,9 +104,13 @@ export const GOT_INDEX_LETTER_ORDER = [
   "-",
 ];
 
+// Traditional dictionary order: æ after a, œ after o, þ after t.
+export const ANG_INDEX_LETTER_ORDER = [...Array.from("aæbcdefghijklmnoœpqrstþuvwxyz"), "-"];
+
 const LETTER_RANK = new Map(INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
 const NON_LETTER_RANK = new Map(NON_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
 const GOT_LETTER_RANK = new Map(GOT_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
+const ANG_LETTER_RANK = new Map(ANG_INDEX_LETTER_ORDER.map((ch, idx) => [ch, idx]));
 
 /**
  * Maps a Proto-Germanic headword lemma to its index bucket letter ("a".."z", "þ", or "-").
@@ -160,6 +168,28 @@ export function nonIndexLetterForLemma(lemma) {
   if (base === "ǫ") return "ǫ";
   if (NON_LETTER_RANK.has(base)) return base;
   return base || "-";
+}
+
+/**
+ * Maps an Old English headword to its index letter: marks are left out, ð and ƿ are þ and w.
+ */
+export function angIndexLetterForLemma(lemma) {
+  const cleaned = String(lemma).trim().replace(/^\*+/, "");
+  const first = Array.from(cleaned.normalize("NFD"))[0]?.toLowerCase() ?? "";
+  if (first === "ð") return "þ";
+  if (first === "ƿ") return "w";
+  return ANG_LETTER_RANK.has(first) ? first : "-";
+}
+
+function angSortKey(lemma) {
+  const cleaned = String(lemma).trim().replace(/^[*-]+/, "").normalize("NFD");
+  let out = "";
+  for (const ch of Array.from(cleaned.replace(/\p{M}/gu, "").toLowerCase())) {
+    const base = ch === "ð" ? "þ" : ch === "ƿ" ? "w" : ch;
+    const idx = ANG_LETTER_RANK.get(base);
+    out += idx === undefined ? `99${ch}` : String(idx).padStart(2, "0");
+  }
+  return out;
 }
 
 function sortKey(lemma) {
@@ -225,6 +255,7 @@ function gotSortKey(lemma) {
 const INDEX_ORDERS = {
   non: { bucketFn: nonIndexLetterForLemma, rankMap: NON_LETTER_RANK, keyFn: nonSortKey },
   got: { bucketFn: gotIndexLetterForLemma, rankMap: GOT_LETTER_RANK, keyFn: gotSortKey },
+  ang: { bucketFn: angIndexLetterForLemma, rankMap: ANG_LETTER_RANK, keyFn: angSortKey },
 };
 const DEFAULT_INDEX_ORDER = {
   bucketFn: indexLetterForLemma,
@@ -258,6 +289,11 @@ export function sortWordIndexEntries(entries, options = {}) {
   });
 }
 
+const EXTRA_INITIAL_PREFIXES = {
+  non: NON_EXTRA_INITIAL_PREFIXES,
+  ang: ANG_EXTRA_INITIAL_PREFIXES,
+};
+
 /**
  * Walks headword prefixes using searchHeadwords(query, limit) until every
  * saturated bucket (truncated or hits.length >= limit) is split down to base
@@ -268,10 +304,10 @@ export function walkWordIndex(searchHeadwords, expectedCount, options = {}) {
   const limit = options.limit ?? 100;
   const maxDepth = options.maxDepth ?? 24;
   const visited = new Set();
-  const defaultInitials =
-    options.language === "non"
-      ? [...INITIAL_PREFIXES, ...NON_EXTRA_INITIAL_PREFIXES]
-      : INITIAL_PREFIXES;
+  const defaultInitials = [
+    ...INITIAL_PREFIXES,
+    ...(EXTRA_INITIAL_PREFIXES[options.language] ?? []),
+  ];
   const queue = [...(options.initialPrefixes ?? defaultInitials)];
   const childChars = options.childChars ?? CHILD_CHARS;
   const entriesById = new Map();

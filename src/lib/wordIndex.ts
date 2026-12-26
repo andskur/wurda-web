@@ -119,6 +119,12 @@ export const GOT_INDEX_LETTER_ORDER = [
   "-",
 ] as const;
 
+// Traditional dictionary order: æ after a, œ after o, þ after t. Long vowels go with short ones.
+export const ANG_INDEX_LETTER_ORDER = [
+  ...Array.from("aæbcdefghijklmnoœpqrstþuvwxyz"),
+  "-",
+] as const;
+
 function rankLetters(order: readonly string[]): ReadonlyMap<string, number> {
   return new Map(order.map((ch, idx) => [ch, idx]));
 }
@@ -127,6 +133,7 @@ const LETTER_RANK = rankLetters(INDEX_LETTER_ORDER);
 const LETTER_RANKS: Readonly<Record<string, ReadonlyMap<string, number>>> = {
   non: rankLetters(NON_INDEX_LETTER_ORDER),
   got: rankLetters(GOT_INDEX_LETTER_ORDER),
+  ang: rankLetters(ANG_INDEX_LETTER_ORDER),
 };
 
 function isAsciiLetter(code: number): boolean {
@@ -139,6 +146,9 @@ function isAsciiLetter(code: number): boolean {
 export function indexLetterForLemma(lemma: string, language?: string): string {
   if (language === "non") {
     return nonIndexLetterForLemma(lemma);
+  }
+  if (language === "ang") {
+    return angIndexLetterForLemma(lemma);
   }
   const cleaned = lemma.trim().replace(/^\*+/, "");
   if (!cleaned || cleaned.startsWith("-")) {
@@ -207,6 +217,15 @@ export function nonIndexLetterForLemma(lemma: string): string {
   return base || "-";
 }
 
+/** Maps an Old English headword to its index letter: marks are left out, ð and ƿ are þ and w. */
+export function angIndexLetterForLemma(lemma: string): string {
+  const cleaned = lemma.trim().replace(/^\*+/, "");
+  const first = Array.from(cleaned.normalize("NFD"))[0]?.toLowerCase() ?? "";
+  if (first === "ð") return "þ";
+  if (first === "ƿ") return "w";
+  return LETTER_RANKS.ang.has(first) ? first : "-";
+}
+
 const FOLD_MAP: Readonly<Record<string, string>> = {
   á: "a",
   à: "a",
@@ -261,6 +280,7 @@ const FOLD_MAP: Readonly<Record<string, string>> = {
   þ: "th",
   ð: "d",
   ƕ: "hw",
+  ƿ: "w",
   ʀ: "r",
   ß: "ss",
   // Gothic letters

@@ -97,13 +97,14 @@ describe("searchHelpers", () => {
     expect(getAvailableLanguages(null)).toEqual([]);
   });
 
-  it("maps language choices to two options and falls back from both or empty", () => {
+  it("maps language choices to one dictionary and falls back from both or empty", () => {
     expect(langParamForChoice("gem-pro")).toBe("gem-pro");
     expect(langParamForChoice("non")).toBe("non");
     expect(choiceFromLangParam("non")).toBe("non");
     expect(choiceFromLangParam("gem-pro")).toBe("gem-pro");
     expect(choiceFromLangParam("got")).toBe("got");
-    expect(otherLanguages("got")).toEqual(["gem-pro", "non"]);
+    expect(otherLanguages("got")).toEqual(["gem-pro", "non", "ang"]);
+    expect(choiceFromLangParam("ang")).toBe("ang");
     expect(otherLanguages("")).toEqual([]);
     expect(choiceFromLangParam("both")).toBe("gem-pro");
     expect(choiceFromLangParam("")).toBe("gem-pro");

@@ -14,7 +14,10 @@
 // (`WURDA_VIKING_PREVIEW_PACK`) and `--gotland-pack <path>`
 // (`WURDA_GOTLAND_PREVIEW_PACK`) attach the Viking Age inscriptions and
 // Gotland's medieval ones, which are also downloaded only with Old Norse. `--got-pack
-// <path>` (`WURDA_GOT_PREVIEW_PACK`) attaches the Gothic dictionary.
+// <path>` (`WURDA_GOT_PREVIEW_PACK`) attaches the Gothic dictionary and `--ang-pack <path>`
+// (`WURDA_ANG_PREVIEW_PACK`) the Old English one. `--ang-finds-pack <path>`
+// (`WURDA_ANG_FINDS_PREVIEW_PACK`) attaches the inscriptions of the Old English finds, which
+// load with the other inscriptions.
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -44,6 +47,8 @@ const PREVIEW_FLAGS = {
   "--medieval-pack": "WURDA_MEDIEVAL_PREVIEW_PACK",
   "--gotland-pack": "WURDA_GOTLAND_PREVIEW_PACK",
   "--got-pack": "WURDA_GOT_PREVIEW_PACK",
+  "--ang-pack": "WURDA_ANG_PREVIEW_PACK",
+  "--ang-finds-pack": "WURDA_ANG_FINDS_PREVIEW_PACK",
 };
 
 /** Paths of preview packs by flag, from the command line or the environment. */
@@ -193,6 +198,17 @@ if (config.continentalInscriptionsRelease) {
     ),
   });
 }
+if (config.oldEnglishInscriptionsRelease) {
+  inscriptionsReleases.push({
+    corpus: "old-english",
+    label: "Old English finds",
+    release: await fetchAndVerify(
+      "Inscriptions (Old English finds)",
+      config.oldEnglishInscriptionsRelease,
+      INSCRIPTIONS_MAGIC,
+    ),
+  });
+}
 const optionalLanguages = [
   { language: "non", label: "Old Norse", release: config.oldNorseDataRelease, preview: previewPaths["--non-pack"] },
   {
@@ -226,6 +242,12 @@ const optionalLanguages = [
     preview: previewPaths["--gotland-pack"],
   },
   { language: "got", label: "Gothic", release: config.gothicDataRelease, preview: previewPaths["--got-pack"] },
+  {
+    language: "ang",
+    label: "Old English",
+    release: config.oldEnglishDataRelease,
+    preview: previewPaths["--ang-pack"],
+  },
 ];
 for (const opt of optionalLanguages) {
   const magic = opt.kind === "inscriptions" ? INSCRIPTIONS_MAGIC : LEXICON_MAGIC;
@@ -249,6 +271,28 @@ const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) 
   version: release.verification.data_version,
   size: release.bytes.byteLength,
 }));
+
+const findsPath = previewPaths["--ang-finds-pack"];
+if (findsPath && !config.oldEnglishInscriptionsRelease) {
+  const absPath = path.resolve(rootDir, findsPath);
+  const bytes = new Uint8Array(fs.readFileSync(absPath));
+  if (!hasMagic(bytes, INSCRIPTIONS_MAGIC)) {
+    console.error(`${absPath} is not an inscriptions pack.`);
+    process.exit(1);
+  }
+  const file = `preview-${path.basename(absPath)}`;
+  writeAtomic(path.join(outDir, file), bytes);
+  inscriptionsPacks.push({
+    corpus: "old-english",
+    label: "Old English finds",
+    file,
+    version: "preview",
+    size: bytes.byteLength,
+  });
+  console.log(
+    `Attached UNSIGNED Old English finds pack ${file} (${bytes.byteLength} bytes). Only WURDA_FIXTURE_BUILD=1 will open it.`,
+  );
+}
 
 const optionalPacks = {};
 /**

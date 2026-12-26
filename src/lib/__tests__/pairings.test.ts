@@ -42,7 +42,10 @@ describe("pairings", () => {
     expect(languageForEntryId("gem-pro/wulfaz-1")).toBe("gem-pro");
     expect(languageForEntryId("non/ulfr-1")).toBe("non");
     expect(languageForEntryId("got/wulfs-1")).toBe("got");
-    expect(languageForEntryId("ang/wulf-1")).toBeNull();
+    expect(languageForEntryId("ang/wulf-1")).toBe("ang");
+    expect(languageForEntryId("ofs/wulf-1")).toBeNull();
+    expect(languageForPairing("ang.futhorc")).toBe("ang");
+    expect(pairingForLanguage("ang")).toBe("ang.futhorc");
     expect(languageForEntryId("constructor/x")).toBeNull();
     expect(languageForPath("/entry/non%2Fulfr-1")).toBe("non");
     expect(languageForPath("/entry/gem-pro%2Fwulfaz-1")).toBe("gem-pro");

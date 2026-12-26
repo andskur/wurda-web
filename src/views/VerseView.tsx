@@ -7,13 +7,7 @@ import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
-import {
-  NON_VERSE_EASY_TO_RHYME_IDS,
-  NON_VERSE_EXAMPLE_ENTRY_ID,
-  VERSE_EASY_TO_RHYME_IDS,
-  VERSE_EXAMPLE_ENTRY_ID,
-  VERSE_EXAMPLE_SIGNUM,
-} from "../lib/featured";
+import { VERSE_EXAMPLE_SIGNUM, VERSE_EXAMPLES_BY_LANGUAGE } from "../lib/featured";
 import { entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
 import {
   formatDatingEn,
@@ -21,7 +15,13 @@ import {
   inscriptionHref,
 } from "../lib/inscriptionsFormat";
 import { NoProsodyNote } from "../components/NoProsodyNote";
-import { languageLabel, languageSettings } from "../lib/pairings";
+import {
+  isLanguageCode,
+  isOptionalLanguage,
+  languageLabel,
+  languageSettings,
+  type LanguageCode,
+} from "../lib/pairings";
 import { buildAlliterateRequest, buildEntryRequest, buildRhymeRequest } from "../lib/requests";
 import { filterDefined } from "../lib/searchEmpty";
 import { getAvailableLanguages } from "../lib/searchHelpers";
@@ -168,8 +168,8 @@ export function VerseView() {
   const [lang, setLang] = useState("");
   const noProsodyLanguage = languageSettings(languageChoice)?.hasProsody ? null : languageChoice;
   const effectiveLang = lang || (noProsodyLanguage ? "gem-pro" : languageChoice);
-  const oldNorsePack = packs.non;
-  const isOldNorseMode = effectiveLang === "non";
+  const verseLang: LanguageCode = isLanguageCode(effectiveLang) ? effectiveLang : "gem-pro";
+  const dictionaryOpen = !isOptionalLanguage(verseLang) || packs[verseLang].loaded;
   const [pos, setPos] = useState<Pos | "">("");
   const [limit, setLimit] = useState(25);
   const [prefixSkip, setPrefixSkip] = useState(true);
@@ -188,23 +188,21 @@ export function VerseView() {
 
   useEffect(() => {
     if (status !== "ready" || !client) return;
-    if (isOldNorseMode && !oldNorsePack.loaded) return;
+    const example = VERSE_EXAMPLES_BY_LANGUAGE[verseLang];
+    if (!dictionaryOpen || !example) return;
+    const { entryId: workedId, easyToRhymeIds: easyIds } = example;
     let active = true;
 
     async function loadExamples() {
       if (!client) return;
 
       const insPromise =
-        !isOldNorseMode && hasInscriptions
+        verseLang === "gem-pro" && hasInscriptions
           ? client
               .inscription(VERSE_EXAMPLE_SIGNUM)
               .then((env) => (env.ok ? env.result : null))
               .catch(() => null)
           : Promise.resolve(null);
-
-      const workedId = isOldNorseMode ? NON_VERSE_EXAMPLE_ENTRY_ID : VERSE_EXAMPLE_ENTRY_ID;
-      const easyIds = isOldNorseMode ? NON_VERSE_EASY_TO_RHYME_IDS : VERSE_EASY_TO_RHYME_IDS;
-      const exLang = isOldNorseMode ? "non" : undefined;
 
       const workedPromise = client
         .entry(buildEntryRequest({ idOrLemma: workedId }))
@@ -215,7 +213,7 @@ export function VerseView() {
             client.alliterate(
               buildAlliterateRequest({
                 word: entry.lemma,
-                language: exLang,
+                language: verseLang,
                 limit: 6,
                 prefixSkip: true,
               }),
@@ -223,7 +221,7 @@ export function VerseView() {
             client.rhyme(
               buildRhymeRequest({
                 word: entry.lemma,
-                language: exLang,
+                language: verseLang,
                 limit: 6,
                 prefixSkip: true,
               }),
@@ -244,7 +242,7 @@ export function VerseView() {
               client.alliterate(
                 buildAlliterateRequest({
                   word: entry.lemma,
-                  language: exLang,
+                  language: verseLang,
                   limit: 1,
                   prefixSkip: true,
                 }),
@@ -252,7 +250,7 @@ export function VerseView() {
               client.rhyme(
                 buildRhymeRequest({
                   word: entry.lemma,
-                  language: exLang,
+                  language: verseLang,
                   limit: 1,
                   prefixSkip: true,
                 }),
@@ -279,7 +277,7 @@ export function VerseView() {
     return () => {
       active = false;
     };
-  }, [status, client, hasInscriptions, isOldNorseMode, oldNorsePack.loaded]);
+  }, [status, client, hasInscriptions, verseLang, dictionaryOpen]);
 
   function clearResults() {
     requestSeqRef.current += 1;
@@ -302,7 +300,7 @@ export function VerseView() {
         client.alliterate(
           buildAlliterateRequest({
             word: targetWord,
-            language: lang || (languageChoice === "non" ? "non" : undefined),
+            language: verseLang,
             pos: posList,
             limit: effectiveLimit,
             prefixSkip,
@@ -314,7 +312,7 @@ export function VerseView() {
         client.rhyme(
           buildRhymeRequest({
             word: targetWord,
-            language: lang || (languageChoice === "non" ? "non" : undefined),
+            language: verseLang,
             pos: posList,
             limit: effectiveLimit,
             prefixSkip,
@@ -388,9 +386,7 @@ export function VerseView() {
             className="verse-input"
             type="text"
             aria-label="Word for alliteration and rhyme"
-            placeholder={
-              isOldNorseMode ? "Enter an Old Norse word…" : "Enter a Proto-Germanic word…"
-            }
+            placeholder={`Enter ${languageSettings(effectiveLang)?.article ?? "a"} ${languageLabel(effectiveLang)} word…`}
             value={word}
             onChange={(e) => {
               const next = e.target.value;

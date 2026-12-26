@@ -65,17 +65,21 @@ test.describe("continental corpus (full pack)", () => {
     const list = page.getByLabel("Inscriptions list");
     const count = page.locator(".inscriptions-count[role='status']");
 
-    await expect(count).toContainText("Showing 429 of 429 inscriptions");
+    // The Old English finds are there only when their preview pack is attached.
+    const finds = page.getByRole("button", { name: "Old English finds", exact: true });
+    await expect(count).toContainText("of");
+    const total = 429 + ((await finds.count()) > 0 ? 93 : 0);
+    await expect(count).toContainText(`Showing ${total} of ${total} inscriptions`);
     await expect(list).toContainText("Scandinavian Runic-text Database");
     await expect(list).toContainText("RunesDB.de");
 
     await page.getByRole("button", { name: "Scandinavia (Proto-Norse)", exact: true }).click();
-    await expect(count).toContainText("Showing 278 of 429 inscriptions");
+    await expect(count).toContainText(`Showing 278 of ${total} inscriptions`);
     await expect(list).toContainText("Scandinavian Runic-text Database");
     await expect(list).not.toContainText("RunesDB.de");
 
     await page.getByRole("button", { name: "Germany and neighbours", exact: true }).click();
-    await expect(count).toContainText("Showing 151 of 429 inscriptions");
+    await expect(count).toContainText(`Showing 151 of ${total} inscriptions`);
     await expect(list).toContainText("RunesDB.de");
     await expect(list).not.toContainText("Scandinavian Runic-text Database");
     await expect(list).not.toContainText("Uppsala");

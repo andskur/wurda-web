@@ -25,6 +25,7 @@ const CORPUS_LABELS = new Map([
   ["medieval", "Middle Ages"],
   ["gotland-medieval", "Gotland (Middle Ages)"],
   ["continental", "Germany and neighbours"],
+  ["old-english", "Old English finds"],
 ]);
 
 const PAGE_SIZE = 50;
@@ -129,6 +130,7 @@ export function InscriptionsView() {
   const hasNorthAtlantic = availableCorpora.some(([id]) => id === "medieval");
   const hasMedieval =
     hasNorthAtlantic || availableCorpora.some(([id]) => id === "gotland-medieval");
+  const hasOldEnglish = availableCorpora.some(([id]) => id === "old-english");
 
   const countries = useMemo(() => {
     const codes = new Set<string>();
@@ -233,7 +235,7 @@ export function InscriptionsView() {
         <p className="inscriptions-sub">
           Browse {hasMedieval ? "early, Viking Age, and medieval" : "early and Viking Age"} runic
           inscriptions from Scandinavia, {hasNorthAtlantic ? "the North Atlantic, " : ""}Germany, and
-          neighbouring regions.
+          neighbouring regions{hasOldEnglish ? ", and Old English finds" : ""}.
         </p>
       </header>
 

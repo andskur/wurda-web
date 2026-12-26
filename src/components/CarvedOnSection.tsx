@@ -15,7 +15,7 @@ import { isStavelessPairing } from "../lib/pairings";
 import { buildAttestsRequest } from "../lib/requests";
 import { useWurda } from "../context/WurdaContext";
 import { InscriptionAttribution } from "./InscriptionAttribution";
-import type { AttestsResult, CarvedOnSummary } from "../wasm/pkg/web/types";
+import type { AttestsResult, CarvedOnSummary, InscriptionSourceInfo } from "../wasm/pkg/web/types";
 
 const PAGE_SIZE = 10;
 
@@ -23,6 +23,8 @@ export interface CarvedOnSectionProps {
   entryId: string;
   language: string;
   summary: CarvedOnSummary;
+  /** Databases of the linked inscriptions, credited below the sample. */
+  sources: readonly (InscriptionSourceInfo | undefined)[];
 }
 
 function formatPairingLabel(pairing: string): string {
@@ -48,7 +50,7 @@ function formatPeriodLabel(period: string | null | undefined): string | null {
   return null;
 }
 
-export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionProps) {
+export function CarvedOnSection({ entryId, language, summary, sources }: CarvedOnSectionProps) {
   const { status, client, inscriptionsRevision, deferredInscriptionsLoading } = useWurda();
 
   const [expanded, setExpanded] = useState(false);
@@ -489,18 +491,7 @@ export function CarvedOnSection({ entryId, language, summary }: CarvedOnSectionP
         </div>
       )}
 
-      {!expanded && (
-        <p className="rundata-attribution">
-          Based on the Scandinavian Runic-text Database, Uppsala University (ODbL),{" "}
-          <a
-            href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
-            target="_blank"
-            rel="noreferrer"
-          >
-            https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas
-          </a>
-        </p>
-      )}
+      {!expanded && <InscriptionAttribution sources={sources} />}
     </section>
   );
 }

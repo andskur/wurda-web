@@ -49,12 +49,18 @@ function makeDeployTree(
   });
   const gothic = touchAsset(packsDir, "got-2026.12.26-1");
   fs.writeFileSync(path.join(packsDir, "word-index-got.json"), "{}", "utf8");
+  const oldEnglish = touchAsset(packsDir, "ang-2026.12.26-1");
+  fs.writeFileSync(path.join(packsDir, "word-index-ang.json"), "{}", "utf8");
+  const oldEnglishFinds = touchAsset(packsDir, "old-english-2026.12.26-1", {
+    corpus: "old-english",
+  });
   const med = touchAsset(packsDir, "medieval-2026.12.25-3", { corpus: "medieval" });
 
   const meta: DeployPackMeta = {
     ...gemPro,
     wordIndex: "word-index-gem-pro.json",
     inscriptions: ins,
+    inscriptionsPacks: [{ ...oldEnglishFinds }],
     optionalPacks: {
       non: {
         language: "non",
@@ -69,6 +75,7 @@ function makeDeployTree(
         ...ogt,
       },
       got: { language: "got", ...gothic, wordIndex: "word-index-got.json" },
+      ang: { language: "ang", ...oldEnglish, wordIndex: "word-index-ang.json" },
     },
   };
 
@@ -96,6 +103,18 @@ function makeDeployTree(
       packSig: gothic.packSig,
       manifest: gothic.manifest,
       manifestSig: gothic.manifestSig,
+    },
+    oldEnglishDataRelease: {
+      pack: oldEnglish.file,
+      packSig: oldEnglish.packSig,
+      manifest: oldEnglish.manifest,
+      manifestSig: oldEnglish.manifestSig,
+    },
+    oldEnglishInscriptionsRelease: {
+      pack: oldEnglishFinds.file,
+      packSig: oldEnglishFinds.packSig,
+      manifest: oldEnglishFinds.manifest,
+      manifestSig: oldEnglishFinds.manifestSig,
     },
     vikingInscriptionsRelease: {
       pack: va.file,
@@ -167,6 +186,20 @@ describe("validateDeployPacksFromDir", () => {
       },
     ],
     [
+      "Old English",
+      "oldEnglishDataRelease",
+      (meta: DeployPackMeta) => {
+        delete meta.optionalPacks!.ang;
+      },
+    ],
+    [
+      "Old English inscriptions",
+      "oldEnglishInscriptionsRelease",
+      (meta: DeployPackMeta) => {
+        meta.inscriptionsPacks = [];
+      },
+    ],
+    [
       "Viking Age inscriptions",
       "vikingInscriptionsRelease",
       (meta: DeployPackMeta) => {
@@ -225,6 +258,18 @@ describe("validateDeployPacksFromDir", () => {
       "Gothic",
       (meta: DeployPackMeta) => {
         delete meta.optionalPacks!.got.packSig;
+      },
+    ],
+    [
+      "Old English",
+      (meta: DeployPackMeta) => {
+        delete meta.optionalPacks!.ang.packSig;
+      },
+    ],
+    [
+      "Old English inscriptions",
+      (meta: DeployPackMeta) => {
+        delete meta.inscriptionsPacks![0].packSig;
       },
     ],
     [

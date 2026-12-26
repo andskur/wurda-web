@@ -1,7 +1,7 @@
 {
   "siteUrl": "https://app.wurda.net",
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "ad2e3361156f17fe8f1f91e0d5a8d0b43b4e69c9",
+  "wurdaSha": "75af3c5a69b672b00b042221711755725925932a",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
@@ -41,6 +41,9 @@
     "pack": "wurda-lexicon-got-2026.12.26-1.wpk",
     "packSig": "wurda-lexicon-got-2026.12.26-1.wpk.minisig"
   },
+  "oldEnglishStageNote": "OLD-ENGLISH-STAGE-DEP: pin released wurda and signed oldEnglishDataRelease before merging to main",
+  "oldEnglishDataRelease": null,
+  "oldEnglishInscriptionsRelease": null,
   "vikingInscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions",
     "tag": "viking-age-2026.12.25-4",

@@ -153,7 +153,8 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
   const rows = page.getByLabel("Inscriptions list").locator("tbody tr");
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 429 of 429 inscriptions",
+      // 93 more when the preview pack of the Old English finds is attached.
+      /Showing (429 of 429|522 of 522) inscriptions/,
     );
     await expect(rows).toHaveCount(50);
   } else {

@@ -148,7 +148,8 @@ test("the inscriptions of Old Norse can be browsed by period", async ({ page }) 
   await page.getByRole("button", { name: "Gotland (Middle Ages)" }).click({ timeout: 20_000 });
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 302 of 6593 inscriptions",
+      // 93 more when the preview pack of the Old English finds is attached.
+      /Showing 302 of (6593|6686) inscriptions/,
     );
     await expect(page.locator(".inscriptions-row")).toHaveCount(50);
   } else {
@@ -157,7 +158,7 @@ test("the inscriptions of Old Norse can be browsed by period", async ({ page }) 
   await page.getByRole("button", { name: "Viking Age", exact: true }).click();
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 3400 of 6593 inscriptions",
+      /Showing 3400 of (6593|6686) inscriptions/,
     );
     await expect(page.locator(".inscriptions-row")).toHaveCount(50);
   } else {
