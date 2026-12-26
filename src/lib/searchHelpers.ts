@@ -42,6 +42,8 @@ export function formatMatchReason(matched: SearchMatchKind): string {
       return "headword";
     case "headword_exact":
       return "headword (exact)";
+    case "headword_variant":
+      return "headword (variant)";
     case "headword_prefix":
       return "headword (prefix)";
     case "headword_typo": {
@@ -52,6 +54,8 @@ export function formatMatchReason(matched: SearchMatchKind): string {
       return matched.sense ? `gloss (${matched.sense})` : "gloss";
     case "form":
       return matched.slot ? `form (${matched.slot})` : "form";
+    default:
+      return matched.kind;
   }
 }
 
