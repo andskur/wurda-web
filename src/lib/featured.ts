@@ -316,7 +316,7 @@ export function allFeaturedSignums(): string[] {
   return Array.from(signums);
 }
 
-// Gothic entry IDs, checked in preview pack 2026.12.26-1.
+// Gothic entry IDs, checked in signed pack got-2026.12.26-1.
 export const GOT_SEARCH_TRY_CHIPS: readonly TryChip[] = [
   { query: "sword", label: "sword", hint: "meaning" },
   { query: "𐍅𐌿𐌻𐍆𐍃", label: "𐍅𐌿𐌻𐍆𐍃", hint: "Gothic letters" },
