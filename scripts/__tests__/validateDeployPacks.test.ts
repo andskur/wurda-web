@@ -320,6 +320,14 @@ describe("validateDeployPacksFromDir", () => {
     expect(() => validateDeployPacksFromDir(root, false)).toThrow(/non-release/i);
   });
 
+  it("refuses a preview Gothic pack", () => {
+    const root = makeDeployTree((meta, packsDir) => {
+      const prev = touchAsset(packsDir, "got-preview-2026.12.26-1");
+      Object.assign(meta.optionalPacks!.got, prev);
+    });
+    expect(() => validateDeployPacksFromDir(root, false)).toThrow(/non-release/i);
+  });
+
   it("refuses a preview Viking Age pack", () => {
     const root = makeDeployTree((meta, packsDir) => {
       const prev = touchAsset(packsDir, "viking-age-preview-2026.12.25-3", {

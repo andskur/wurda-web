@@ -34,21 +34,25 @@ test("Gothic downloads on demand and searches by meaning, letters, and form", as
     await expect(results).toContainText(lemma, { timeout: 15_000 });
   }
 
-  // An inflected form leads to its word, with the verse.
+  // A link that asks for carved words still searches all of them.
+  await page.goto("/?q=wulfs&lang=got&attested=1");
+  await expect(results).toContainText("wulfs", { timeout: 15_000 });
+
+  // An inflected form leads to its word.
   await page.getByRole("searchbox").fill("dagis");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   const analysis = page.getByRole("region", { name: "Form analysis" });
   await expect(analysis).toContainText("dags");
-  await expect(analysis).toContainText("Gothic Bible:");
 });
 
-test("a Gothic entry shows both scripts, and verses beside attested forms", async ({ page }) => {
+test("a Gothic entry shows both scripts, and verses when the pack has them", async ({ page }) => {
   await page.goto("/entry/got%2Fwulfs-1");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfs", { timeout: 20_000 });
 
   const panel = page.getByLabel("Gothic spelling");
   await expect(panel.locator(".entry-runes-large")).toHaveText("𐍅𐌿𐌻𐍆𐍃");
   await expect(panel.locator(".entry-runes-large")).toHaveClass(/gothic-script/);
+  await expect(panel.locator(".entry-runes-large")).toHaveAttribute("lang", "got");
   const convention = panel.getByLabel("Elder Futhark convention");
   await expect(convention).toContainText("ᚹᚢᛚᚠᛊ");
   await expect(convention).toContainText("convention of Wurda");
@@ -60,14 +64,16 @@ test("a Gothic entry shows both scripts, and verses beside attested forms", asyn
   });
   expect(gothicFontLoaded).toBe(true);
 
-  const attested = page.locator(".form-cell", { hasText: "wulfōs" }).first();
-  await expect(attested).toContainText("Matthew 7:15");
-  await expect(page.locator(".paradigm-block-meta").first()).toContainText("forms attested");
-  await expect(page.locator(".verse-legend")).toContainText("Streitberg");
-  await expect(page.getByRole("link", { name: "Project Wulfila" }).first()).toHaveAttribute(
-    "href",
-    "https://www.wulfila.be/gothic/",
-  );
+  const form = page.locator(".form-cell", { hasText: "wulfōs" }).first();
+  await expect(form).toBeVisible();
+  if (process.env.WURDA_FULL_PACK) {
+    // The published pack has no verses, and the page says nothing about them.
+    await expect(page.locator(".form-verse, .verse-legend")).toHaveCount(0);
+  } else {
+    await expect(form).toContainText("Matthew 7:15");
+    await expect(page.locator(".paradigm-block-meta").first()).toContainText("forms attested");
+    await expect(page.locator(".verse-legend")).toContainText("Streitberg");
+  }
 
   await page.getByLabel("Show letters").check();
   await expect(page.locator(".form-runes.gothic-script").first()).toContainText("𐍅𐌿𐌻𐍆");

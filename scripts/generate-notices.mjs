@@ -365,15 +365,6 @@ function buildNoticesData(wurdaDir) {
         notice:
           "Words and glosses in the Old English lexicon pack are also drawn from J. R. Clark Hall, A Concise Anglo-Saxon Dictionary, second edition (Cambridge: University Press, 1916), which is in the public domain.",
       },
-      {
-        name: "Die gotische Bibel (Wilhelm Streitberg, 2nd ed. 1919), digital text of Project Wulfila",
-        provider: "Heidelberg: Carl Winter (1919); Project Wulfila, University of Antwerp",
-        url: "https://www.wulfila.be/gothic/",
-        license: "Printed text in the public domain",
-        licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
-        notice:
-          "The Gothic lexicon pack records which spellings occur in the Gothic Bible, the first verse of each and the number of verses. It holds neither the running text nor the annotations of Project Wulfila. The pack is not released before Project Wulfila has agreed to this use.",
-      },
     ],
     fonts: {
       license: "SIL Open Font License 1.1",
