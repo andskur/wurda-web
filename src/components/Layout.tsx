@@ -511,7 +511,23 @@ export function Layout({ children }: { children: ReactNode }) {
               <a href="https://en.wiktionary.org/" target="_blank" rel="noreferrer">
                 Wiktionary
               </a>{" "}
-              (CC BY-SA 4.0) · Zoëga · Pipping ·{" "}
+              (
+              <a
+                href="https://creativecommons.org/licenses/by-sa/4.0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CC BY-SA 4.0
+              </a>
+              ) · Zoëga (1910, public domain) via{" "}
+              <a
+                href="https://github.com/stscoundrel/old-icelandic-zoega"
+                target="_blank"
+                rel="noreferrer"
+              >
+                old-icelandic-zoega
+              </a>{" "}
+              (digital text licence not stated) · Pipping (1905&ndash;1907, public domain) ·{" "}
               <a
                 href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
                 target="_blank"
@@ -519,11 +535,27 @@ export function Layout({ children }: { children: ReactNode }) {
               >
                 Rundata 3.1
               </a>{" "}
-              (ODbL) ·{" "}
+              (
+              <a
+                href="https://opendatacommons.org/licenses/odbl/1-0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                ODbL
+              </a>
+              ) ·{" "}
               <a href="https://zenodo.org/records/17531311" target="_blank" rel="noreferrer">
                 RunesDB.de
               </a>{" "}
-              (CC BY-SA 4.0)
+              (
+              <a
+                href="https://creativecommons.org/licenses/by-sa/4.0/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CC BY-SA 4.0
+              </a>
+              )
             </span>
             <Link to="/licences" className="footer-link footer-compact-link">
               Licences

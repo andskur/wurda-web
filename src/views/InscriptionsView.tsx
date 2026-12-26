@@ -113,6 +113,7 @@ export function InscriptionsView() {
   const restoringPopRef = useRef(false);
   const restoredPopKeyRef = useRef<string | null>(null);
   const pinnedToBottomRef = useRef(false);
+  const lastResetScopeKeyRef = useRef<string | null>(null);
 
   const ageAndRegionScoped = useMemo(() => {
     if (!data) return [];
@@ -236,14 +237,16 @@ export function InscriptionsView() {
     (anchorId: string | null = null, anchorTop = 0) => {
       const el = viewportRef.current;
       const scrollTop = el?.scrollTop ?? 0;
+      const theadHeight =
+        el?.querySelector("thead")?.getBoundingClientRect().height ?? 0;
       let resolvedId = anchorId;
       let resolvedTop = anchorTop;
       if (!resolvedId && el && filtered.length > 0) {
-        const idx = bit.findIndexForOffset(Math.max(0, scrollTop + 40));
+        const idx = bit.findIndexForOffset(Math.max(0, scrollTop + theadHeight));
         const row = filtered[idx];
         if (row) {
           resolvedId = row.id;
-          resolvedTop = bit.prefixSum(idx) - scrollTop;
+          resolvedTop = bit.prefixSum(idx) + theadHeight - scrollTop;
         }
       }
       const payload: SavedInscriptionsScroll = {
@@ -306,15 +309,23 @@ export function InscriptionsView() {
     return () => window.removeEventListener("resize", onResize);
   }, [updateVisibleRange]);
 
-  // Reset scroll position to top when filters, sort, age, or region change (except POP restore).
+  // Reset scroll position to top only when scopeKey (age, region, query, objectType, sort, toggle)
+  // actually changes, never on resize or data refetch.
   useEffect(() => {
+    if (lastResetScopeKeyRef.current === null) {
+      lastResetScopeKeyRef.current = scopeKey;
+      return;
+    }
+    if (lastResetScopeKeyRef.current === scopeKey) return;
+    lastResetScopeKeyRef.current = scopeKey;
+    pinnedToBottomRef.current = false;
     if (navigationType === "POP" && restoringPopRef.current) return;
     const el = viewportRef.current;
     if (el) {
       el.scrollTop = 0;
     }
-    updateVisibleRange(0);
-  }, [scopeKey, navigationType, updateVisibleRange]);
+    setVisibleRange({ startIndex: 0, endIndex: 40 });
+  }, [scopeKey, navigationType]);
 
   // Restore scroll row on browser Back navigation.
   useEffect(() => {
@@ -337,9 +348,11 @@ export function InscriptionsView() {
     if (saved.anchorId) {
       const idx = indexById.get(saved.anchorId);
       if (idx !== undefined) {
+        const theadHeight =
+          el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
         targetTop = Math.min(
-          Math.max(0, bit.total() - el.clientHeight),
-          Math.max(0, bit.prefixSum(idx) - saved.anchorTop),
+          Math.max(0, bit.total() + theadHeight - el.clientHeight),
+          Math.max(0, bit.prefixSum(idx) + theadHeight - saved.anchorTop),
         );
       }
     }
@@ -381,12 +394,18 @@ export function InscriptionsView() {
     updateVisibleRange,
   ]);
 
-  // Listen to inner scroll container.
+  // Listen to inner scroll container and clear pin-to-bottom on any user scroll away from bottom.
   useEffect(() => {
     const el = viewportRef.current;
     if (!el || filtered.length === 0) return;
     let rafId = 0;
+    const unpin = () => {
+      pinnedToBottomRef.current = false;
+    };
     const onScroll = () => {
+      if (el.scrollTop + el.clientHeight < el.scrollHeight - 4) {
+        pinnedToBottomRef.current = false;
+      }
       if (rafId !== 0) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = 0;
@@ -397,8 +416,12 @@ export function InscriptionsView() {
       });
     };
     el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("wheel", unpin, { passive: true });
+    el.addEventListener("touchstart", unpin, { passive: true });
     return () => {
       el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("wheel", unpin);
+      el.removeEventListener("touchstart", unpin);
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
     };
   }, [filtered.length, updateVisibleRange, saveScrollState]);
@@ -618,7 +641,9 @@ export function InscriptionsView() {
               } else if (e.key === "End") {
                 e.preventDefault();
                 pinnedToBottomRef.current = true;
-                const target = Math.max(0, bit.total() - el.clientHeight);
+                const theadHeight =
+                  el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+                const target = Math.max(0, bit.total() + theadHeight - el.clientHeight);
                 updateVisibleRange(target);
                 el.scrollTo({ top: target, behavior: "instant" });
               } else if (e.key === "PageDown") {
@@ -712,6 +737,10 @@ export function InscriptionsView() {
 
         {!isAgeLoading && data && (
           <div className="inscriptions-list-attribution">
+            <p className="print-only-note">
+              Printed view shows the currently visible slice of {filtered.length.toLocaleString()}{" "}
+              inscriptions. Open the web page to browse all rows.
+            </p>
             <InscriptionAttribution sources={visibleSources} />
           </div>
         )}

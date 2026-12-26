@@ -557,14 +557,23 @@ test("All words and Inscriptions stay fixed-height, virtualize rows, scroll by k
     expect(entryOverflowY, `entry fixed height at ${width}px`).toBeLessThanOrEqual(1);
   }
 
-  // On a low viewport (< 500px height), normal page scrolling resumes cleanly.
+  // On a low viewport (< 500px height), normal page scrolling resumes while the inner scroller stays active.
   await page.setViewportSize({ width: 1280, height: 420 });
   await page.goto("/inscriptions");
   await waitForPackReady(page);
-  const lowOverflowMode = await page.evaluate(
-    () => getComputedStyle(document.querySelector(".app-shell")!).overflow,
-  );
-  expect(lowOverflowMode).toBe("visible");
+  await expect(page.locator(".inscriptions-row").first()).toBeVisible();
+  const lowMode = await page.evaluate(() => {
+    const shell = document.querySelector(".app-shell") as HTMLElement;
+    const vpEl = document.querySelector(".inscriptions-scroll-viewport") as HTMLElement;
+    return {
+      shellOverflow: getComputedStyle(shell).overflow,
+      vpOverflowY: getComputedStyle(vpEl).overflowY,
+      vpMinHeight: parseFloat(getComputedStyle(vpEl).minHeight),
+    };
+  });
+  expect(lowMode.shellOverflow).toBe("visible");
+  expect(lowMode.vpOverflowY).toBe("auto");
+  expect(lowMode.vpMinHeight).toBeGreaterThanOrEqual(200);
 
   // Full-pack: scroll to the last of 6,593 inscriptions inside the viewport while header stays visible.
   if (FULL_PACK) {
@@ -589,6 +598,20 @@ test("All words and Inscriptions stay fixed-height, virtualize rows, scroll by k
     const headerTop = await page.locator(".site-header").evaluate((el) => el.getBoundingClientRect().top);
     expect(headerTop).toBeGreaterThanOrEqual(0);
     expect(headerTop).toBeLessThanOrEqual(2);
+
+    // Scrolling up after End must stay up (never snap back to bottom).
+    await vp.evaluate((el) => el.scrollTo({ top: 1200, behavior: "instant" }));
+    await page.waitForTimeout(200);
+    const afterScrollUp = await vp.evaluate((el) => el.scrollTop);
+    expect(afterScrollUp).toBeLessThan(2000);
+
+    // Changing filter after End resets scrollTop to 0 and keeps it there.
+    await page.keyboard.press("End");
+    await page.getByLabel("Filter", { exact: true }).fill("DR ");
+    await expect
+      .poll(async () => vp.evaluate((el) => el.scrollTop))
+      .toBe(0);
+    await page.getByLabel("Filter", { exact: true }).fill("");
 
     // Back from an inscription restores the same visible row in the virtualized list.
     await vp.evaluate((el) => el.scrollTo({ top: 4000, behavior: "instant" }));

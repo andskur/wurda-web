@@ -263,11 +263,19 @@
 
 @media (max-height: 499px) {
   .inscriptions-page,
-  .inscriptions-list-card,
-  .inscriptions-scroll-viewport {
+  .inscriptions-list-card {
     height: auto;
     max-height: none;
     overflow: visible;
+  }
+
+  /* Keep the inner scroller active so virtualization, Home/End, and Back restore still work. */
+  .inscriptions-scroll-viewport {
+    flex: none;
+    min-height: 240px;
+    max-height: 75dvh;
+    overflow: auto;
+    overscroll-behavior: auto;
   }
 }
 

@@ -1551,12 +1551,20 @@
   .word-browse-layout,
   .word-browse-content,
   .word-list-card,
-  .word-virtual-list,
-  .word-alpha-nav,
   .word-browse-aside {
     height: auto;
     max-height: none;
     overflow: visible;
+  }
+
+  /* Keep inner scrollers active so virtualization, alphabet jumps, and Back restore still work. */
+  .word-virtual-list,
+  .word-alpha-nav {
+    flex: none;
+    min-height: 240px;
+    max-height: 75dvh;
+    overflow-y: auto;
+    overscroll-behavior: auto;
   }
 }
 

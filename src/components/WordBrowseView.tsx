@@ -1334,6 +1334,10 @@ export function WordBrowseView({
 
             {inscriptionsSources.length > 0 && hasAttested && (
               <div className="word-list-attribution">
+                <p className="print-only-note">
+                  Printed view shows the currently visible slice of {data.count.toLocaleString()}{" "}
+                  words. Open the web page to browse all entries.
+                </p>
                 <InscriptionAttribution sources={inscriptionsSources} />
               </div>
             )}
