@@ -5,6 +5,7 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { SearchDiscoverSkeleton, SearchResultsSkeleton } from "../components/PageSkeleton";
 import { SpecialCharBar } from "../components/SpecialCharBar";
 import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
@@ -252,7 +253,8 @@ function RunicEvidencePanel({ evidence }: { evidence: CarvedEvidence }) {
 
 export function SearchView() {
   const { status, client, meta, loadedLanguages } = useWurda();
-  const { languageChoice, setLanguageChoice, oldNorsePack, loadOldNorse } = useLanguage();
+  const { languageChoice, setLanguageChoice, oldNorsePack, oldNorseState, loadOldNorse } =
+    useLanguage();
   const { openInNewTab } = useTabs();
   const [searchParams, setSearchParams] = useSearchParams();
   const parsed = parseSearchParams(searchParams);
@@ -614,6 +616,19 @@ export function SearchView() {
         }}
       />
 
+      {!shouldSearch &&
+        !visibleEmptyData &&
+        status !== "error" &&
+        !(needsNon && !nonReady && oldNorseState.status === "error") && (
+          <SearchDiscoverSkeleton
+            label={
+              needsNon && !nonReady
+                ? "Loading Old Norse dictionary…"
+                : `Loading ${languageLabel(effectiveLang)} overview…`
+            }
+          />
+        )}
+
       {visibleEmptyData && (
         <div className="search-discover">
           {visibleEmptyData.wordOfTheDay && (
@@ -777,9 +792,13 @@ export function SearchView() {
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
       {searching && (
-        <p className="search-summary" role="status">
-          Searching…
-        </p>
+        <SearchResultsSkeleton
+          label={
+            needsNon && !nonReady
+              ? "Loading Old Norse dictionary…"
+              : "Searching dictionary…"
+          }
+        />
       )}
 
       {current?.result && (

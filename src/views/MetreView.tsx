@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { MetreSkeleton } from "../components/PageSkeleton";
 import { useDraft } from "../context/DraftContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
@@ -216,7 +217,7 @@ function MetreCard({
 export function MetreView() {
   usePageTitle(formatPageTitle("Metre"));
   const { status, client, meta } = useWurda();
-  const { languageChoice, setLanguageChoice } = useLanguage();
+  const { languageChoice, setLanguageChoice, oldNorsePack, oldNorseState } = useLanguage();
   const { setActiveTabTitle } = useTabs();
   const { activeDraft } = useDraft();
   const location = useLocation();
@@ -562,10 +563,12 @@ export function MetreView() {
             field: env.error.details?.field,
             candidates: env.error.details?.candidates,
           });
+          setLoading(false);
           return;
         }
         setError(null);
         applyResult(env.result);
+        setLoading(false);
       })
       .catch((err: unknown) => {
         if (!active || reqId !== requestSeqRef.current) return;
@@ -574,6 +577,7 @@ export function MetreView() {
           code: "worker_error",
           message: err instanceof Error ? err.message : String(err),
         });
+        setLoading(false);
       });
     return () => {
       active = false;
@@ -644,15 +648,23 @@ export function MetreView() {
       error.candidates.length > 0,
   );
 
+  const visibleResult =
+    result && (result.source.kind === "inscription" || result.language === language)
+      ? result
+      : null;
+  const isWaitingLanguageResult = Boolean(result && !visibleResult && !error);
   const splitResults = useMemo(
-    () => (result ? splitMetreResults(result.language, result.metres) : { primary: [], modern: [] }),
-    [result],
+    () =>
+      visibleResult
+        ? splitMetreResults(visibleResult.language, visibleResult.metres)
+        : { primary: [], modern: [] },
+    [visibleResult],
   );
   const displayedExample = useMemo(
     () => matchActiveExample(activeExample, text),
     [activeExample, text],
   );
-  const collapsible = Boolean(result && result.metres.length > 1);
+  const collapsible = Boolean(visibleResult && visibleResult.metres.length > 1);
 
   const inscriptionsSources =
     meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
@@ -660,7 +672,20 @@ export function MetreView() {
       : meta?.info.inscriptions_pack?.source
         ? [meta.info.inscriptions_pack.source]
         : [];
-  const showEmptyExamples = !text.trim() && !insParam && !draftWords && !result && !error && !loading;
+  const waitingOldNorse =
+    language === "non" &&
+    !oldNorsePack.loaded &&
+    oldNorsePack.available &&
+    oldNorseState.status !== "error";
+  const showEmptyExamples =
+    !text.trim() &&
+    !insParam &&
+    !draftWords &&
+    !visibleResult &&
+    !error &&
+    !loading &&
+    status !== "loading" &&
+    !waitingOldNorse;
 
   const draftEntryCount = draftWords ? draftWords.filter((w) => Boolean(w.entry_id)).length : 0;
   const draftFreeCount = draftWords ? draftWords.length - draftEntryCount : 0;
@@ -818,11 +843,15 @@ export function MetreView() {
         </section>
       )}
 
+      {(loading || status === "loading" || waitingOldNorse || isWaitingLanguageResult) && (
+        <MetreSkeleton />
+      )}
+
       {error && !showSectionPicker && <ErrorBanner code={error.code} message={error.message} />}
 
-      {result && (
+      {visibleResult && !loading && (
         <div className="metre-results-stack" aria-label="Metre results">
-          {result.source.kind === "composition" ? (
+          {visibleResult.source.kind === "composition" ? (
             displayedExample ? (
               <div className="metre-banner" aria-label="Example source">
                 <div className="metre-banner-row">
@@ -846,16 +875,16 @@ export function MetreView() {
             <div className="metre-banner" aria-label="Inscription source">
               <div className="metre-banner-row">
                 <span className="pill pill-mixed">Inscription reading</span>
-                {result.source.inscription && (
+                {visibleResult.source.inscription && (
                   <span>
-                    <Link to={inscriptionHref(result.source.inscription.id)}>
-                      {result.source.inscription.signum}
+                    <Link to={inscriptionHref(visibleResult.source.inscription.id)}>
+                      {visibleResult.source.inscription.signum}
                     </Link>
-                    {result.source.inscription.section
-                      ? ` ${result.source.inscription.section}`
+                    {visibleResult.source.inscription.section
+                      ? ` ${visibleResult.source.inscription.section}`
                       : ""}{" "}
-                    ({result.source.inscription.rundata_signum},{" "}
-                    {result.source.inscription.reading_kind} reading)
+                    ({visibleResult.source.inscription.rundata_signum},{" "}
+                    {visibleResult.source.inscription.reading_kind} reading)
                   </span>
                 )}
               </div>
@@ -866,9 +895,9 @@ export function MetreView() {
             </div>
           )}
 
-          {result.not_found_words.length > 0 && (
+          {visibleResult.not_found_words.length > 0 && (
             <p className="metre-not-found">
-              Not found in lexicon: {result.not_found_words.join(", ")}
+              Not found in lexicon: {visibleResult.not_found_words.join(", ")}
             </p>
           )}
 
@@ -989,11 +1018,11 @@ export function MetreView() {
             </section>
           )}
 
-          {result.suggestions.length > 0 && (
+          {visibleResult.suggestions.length > 0 && (
             <section className="card" aria-label="Suggestions">
               <h2 className="section-heading">Suggestions</h2>
               <ul className="metre-suggestions">
-                {result.suggestions.map((s, idx) => (
+                {visibleResult.suggestions.map((s, idx) => (
                   <li key={`${s.line_index}-${s.missing_kind}-${idx}`}>{s.reason}</li>
                 ))}
               </ul>

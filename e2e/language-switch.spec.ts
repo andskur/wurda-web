@@ -103,7 +103,8 @@ test("no gem-pro card is visible while Old Norse downloads", async ({ page }) =>
   });
 
   await selectHeaderLanguage(page, "Old Norse");
-  await expect(page.locator(".status-bar")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".download-toast")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".page-skeleton")).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".search-discover")).toHaveCount(0);
   await expect(page.locator('.search-discover a[href^="/entry/gem-pro%2F"]')).toHaveCount(0);
 

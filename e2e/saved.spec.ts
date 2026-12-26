@@ -83,7 +83,7 @@ test("saves words, survives browser restart, handles missing IDs, exports and im
     }),
   );
   await page2.getByLabel("Import saved JSON file").setInputFiles(mergePath);
-  await expect(page2.getByRole("status")).toContainText("Added 2 words (1 skipped as duplicate)");
+  await expect(page2.locator(".saved-status")).toContainText("Added 2 words (1 skipped as duplicate)");
   await expect(page2.getByLabel("Saved words")).toContainText("dagaz");
   await expect(page2.getByLabel("Saved words")).toContainText("gem-pro/not-in-pack-99");
   await expect(page2.getByLabel("Saved words")).toContainText("Missing from current pack");

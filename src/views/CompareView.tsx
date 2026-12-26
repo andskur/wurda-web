@@ -5,6 +5,7 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { CompareSkeleton } from "../components/PageSkeleton";
 import { useDraft } from "../context/DraftContext";
 import { compareSlotRank } from "../lib/draft";
 import { useLanguage } from "../context/LanguageContext";
@@ -528,10 +529,8 @@ export function CompareView() {
         </section>
       )}
 
-      {isLoadingCompare && (
-        <section className="card">
-          <p className="compare-guidance">Comparing words...</p>
-        </section>
+      {(isLoadingCompare || (status === "loading" && words.length >= MIN_COMPARE_WORDS)) && (
+        <CompareSkeleton columns={words.length} />
       )}
 
       {activeState?.kind === "error" && (
