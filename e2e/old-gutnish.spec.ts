@@ -161,7 +161,7 @@ test("the inscriptions of Old Norse can be browsed by period", async ({ page }) 
     );
     await expect(page.locator(".inscriptions-row")).toHaveCount(50);
   } else {
-    await expect(page.locator(".inscriptions-row")).toHaveCount(3);
+    await expect(page.locator(".inscriptions-row")).toHaveCount(5);
   }
 });
 

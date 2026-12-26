@@ -10,9 +10,10 @@ import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import {
-  CARVED_IN_RUNES,
+  CARVED_IN_RUNES_BY_LANGUAGE,
   MEANING_GROUPS_BY_LANGUAGE,
   SEARCH_TRY_CHIPS_BY_LANGUAGE,
+  WORD_OF_THE_DAY_BY_LANGUAGE,
 } from "../lib/featured";
 import {
   entryHref,
@@ -88,6 +89,7 @@ interface MeaningGroupData {
 }
 
 interface EmptyScreenData {
+  language: LanguageChoice;
   wordOfTheDay: WordOfTheDayData | null;
   carved: CarvedCardData[];
   meaningGroups: MeaningGroupData[];
@@ -287,6 +289,22 @@ export function SearchView() {
         : [];
   const inscriptionsSources = inscriptionsPacks.map((p) => p.source);
   const hasInscriptions = inscriptionsPacks.length > 0;
+  const baseInscriptionsCorpora = new Set(
+    (meta?.packMeta.inscriptionsPacks && meta.packMeta.inscriptionsPacks.length > 0
+      ? meta.packMeta.inscriptionsPacks
+      : meta?.packMeta.inscriptions
+        ? [meta.packMeta.inscriptions]
+        : []
+    ).map((p) => p.corpus ?? "scandinavia"),
+  );
+  const hasPgmcInscriptions = inscriptionsPacks.some((p) =>
+    baseInscriptionsCorpora.has(p.corpus_id ?? "scandinavia"),
+  );
+  const hasVikingAgeInscriptions = inscriptionsPacks.some(
+    (p) => p.corpus_id === "viking-age",
+  );
+  const hasCardInscriptions =
+    effectiveLang === "non" ? hasVikingAgeInscriptions : hasPgmcInscriptions;
   const shouldSearch = Boolean(trimmedQuery) || activeQuery.attestedOnly;
   // Downloads the dictionary when the page or its URL asks for another language.
   const waitingPack = useRequiredLanguages([effectiveLang]);
@@ -304,42 +322,74 @@ export function SearchView() {
 
   useEffect(() => {
     if (shouldSearch || status !== "ready" || !client) return;
-    const hasCarvedWords = effectiveLang === "gem-pro" && hasInscriptions;
+    const targetLang = effectiveLang;
     if (!langReady) return;
     let active = true;
 
     async function loadEmptyScreen() {
       if (!client) return;
 
-      const wotdPromise =
-        hasCarvedWords
-          ? client
-              .search(buildSearchRequest({ query: "", attestedOnly: true, limit: 100 }))
-              .then(async (env): Promise<WordOfTheDayData | null> => {
-                if (!env.ok) return null;
-                const pool = filterWordOfTheDayPool(env.result.hits);
-                const picked = pickWordOfTheDay(pool);
+      const fixedWotd = WORD_OF_THE_DAY_BY_LANGUAGE[targetLang];
+      const wotdPromise = !hasCardInscriptions
+        ? Promise.resolve(null)
+        : fixedWotd && fixedWotd.length > 0
+          ? (async (): Promise<WordOfTheDayData | null> => {
+              try {
+                const picked = pickWordOfTheDay(fixedWotd);
                 if (!picked) return null;
-                const entryEnv = await client.entry(buildEntryRequest({ idOrLemma: picked.entry_id }));
-                if (!entryEnv.ok || !("found" in entryEnv.result)) return null;
+                const [entryEnv, insEnv] = await Promise.all([
+                  client.entry(buildEntryRequest({ idOrLemma: picked.entryId })),
+                  client.inscription(picked.signum),
+                ]);
+                if (!entryEnv.ok || !("found" in entryEnv.result) || !insEnv.ok) return null;
                 const detail = entryEnv.result.found;
-                const firstAtt = detail.attestations?.[0];
-                if (!firstAtt) return null;
-                const insEnv = await client.inscription(firstAtt.inscription_id);
-                if (!insEnv.ok) return null;
                 return {
                   entry: detail,
                   evidence: extractCarvedEvidence(detail, insEnv.result),
                   descendants: pickLivingDescendants(detail.etymology.descendants, 5),
                 };
-              })
-              .catch(() => null)
-          : Promise.resolve(null);
+              } catch {
+                return null;
+              }
+            })()
+          : targetLang === "gem-pro"
+            ? client
+                .search(
+                  buildSearchRequest({
+                    query: "",
+                    language: "gem-pro",
+                    attestedOnly: true,
+                    limit: 100,
+                  }),
+                )
+                .then(async (env): Promise<WordOfTheDayData | null> => {
+                  if (!env.ok) return null;
+                  const pool = filterWordOfTheDayPool(env.result.hits);
+                  const picked = pickWordOfTheDay(pool);
+                  if (!picked) return null;
+                  const entryEnv = await client.entry(
+                    buildEntryRequest({ idOrLemma: picked.entry_id }),
+                  );
+                  if (!entryEnv.ok || !("found" in entryEnv.result)) return null;
+                  const detail = entryEnv.result.found;
+                  const firstAtt = detail.attestations?.[0];
+                  if (!firstAtt) return null;
+                  const insEnv = await client.inscription(firstAtt.inscription_id);
+                  if (!insEnv.ok) return null;
+                  return {
+                    entry: detail,
+                    evidence: extractCarvedEvidence(detail, insEnv.result),
+                    descendants: pickLivingDescendants(detail.etymology.descendants, 5),
+                  };
+                })
+                .catch(() => null)
+            : Promise.resolve(null);
 
+      const carvedItems = CARVED_IN_RUNES_BY_LANGUAGE[targetLang] ?? [];
       const carvedPromise =
-        hasCarvedWords
+        hasCardInscriptions && carvedItems.length > 0
           ? Promise.all(
-              CARVED_IN_RUNES.map(async (item): Promise<CarvedCardData | null> => {
+              carvedItems.map(async (item): Promise<CarvedCardData | null> => {
                 try {
                   const [entryEnv, insEnv] = await Promise.all([
                     client.entry(buildEntryRequest({ idOrLemma: item.entryId })),
@@ -382,14 +432,14 @@ export function SearchView() {
         groupsPromise,
       ]);
       if (!active) return;
-      setEmptyData({ wordOfTheDay, carved, meaningGroups });
+      setEmptyData({ language: targetLang, wordOfTheDay, carved, meaningGroups });
     }
 
     void loadEmptyScreen();
     return () => {
       active = false;
     };
-  }, [shouldSearch, status, client, hasInscriptions, effectiveLang, langReady]);
+  }, [shouldSearch, status, client, hasCardInscriptions, effectiveLang, langReady]);
 
   useEffect(() => {
     if (!shouldSearch || status !== "ready" || !client) return;
@@ -550,6 +600,14 @@ export function SearchView() {
   const showInscriptionsCredit = Boolean(
     hasInscriptions && (activeQuery.attestedOnly || hasAttestedHit || hasAttestedCloseHit),
   );
+  const visibleEmptyData =
+    !shouldSearch &&
+    status === "ready" &&
+    emptyData &&
+    emptyData.language === effectiveLang &&
+    langReady
+      ? emptyData
+      : null;
   const browseLetter = trimmedQuery ? indexLetterForLemma(trimmedQuery) : "";
 
   return (
@@ -597,37 +655,37 @@ export function SearchView() {
           );
         })}
 
-      {!shouldSearch && emptyData && (
+      {visibleEmptyData && (
         <div className="search-discover">
-          {emptyData.wordOfTheDay && (
+          {visibleEmptyData.wordOfTheDay && (
             <section className="card search-wotd-card" aria-label="Word of the day">
               <div className="search-wotd-head">
                 <div className="search-wotd-title-wrap">
                   <h2 className="section-heading">Word of the day</h2>
                   <div className="search-wotd-lemma-row">
                     <Link
-                      to={entryHref(emptyData.wordOfTheDay.entry.id)}
+                      to={entryHref(visibleEmptyData.wordOfTheDay.entry.id)}
                       className="search-wotd-lemma"
                       draggable={false}
                     >
                       {renderLemma(
-                        emptyData.wordOfTheDay.entry.lemma,
-                        emptyData.wordOfTheDay.entry.label,
+                        visibleEmptyData.wordOfTheDay.entry.lemma,
+                        visibleEmptyData.wordOfTheDay.entry.label,
                       )}
                     </Link>
-                    <LabelPill label={emptyData.wordOfTheDay.entry.label} showInscriptions={false} />
+                    <LabelPill label={visibleEmptyData.wordOfTheDay.entry.label} showInscriptions={false} />
                   </div>
-                  <p className="search-wotd-gloss">{primaryGloss(emptyData.wordOfTheDay.entry)}</p>
+                  <p className="search-wotd-gloss">{primaryGloss(visibleEmptyData.wordOfTheDay.entry)}</p>
                   <p className="search-hit-meta">
                     {formatPosLine(
-                      emptyData.wordOfTheDay.entry.pos,
-                      emptyData.wordOfTheDay.entry.gender,
-                      emptyData.wordOfTheDay.entry.class,
+                      visibleEmptyData.wordOfTheDay.entry.pos,
+                      visibleEmptyData.wordOfTheDay.entry.gender,
+                      visibleEmptyData.wordOfTheDay.entry.class,
                     )}
                   </p>
                 </div>
                 <Link
-                  to={entryHref(emptyData.wordOfTheDay.entry.id)}
+                  to={entryHref(visibleEmptyData.wordOfTheDay.entry.id)}
                   className="search-open-entry-link"
                 >
                   Open entry →
@@ -635,36 +693,36 @@ export function SearchView() {
               </div>
 
               <div className="search-wotd-inscription">
-                <RunicEvidencePanel evidence={emptyData.wordOfTheDay.evidence} />
+                <RunicEvidencePanel evidence={visibleEmptyData.wordOfTheDay.evidence} />
                 <div className="search-wotd-ins-meta">
                   <Link
-                    to={inscriptionHref(emptyData.wordOfTheDay.evidence.inscriptionId)}
+                    to={inscriptionHref(visibleEmptyData.wordOfTheDay.evidence.inscriptionId)}
                     className="search-carved-signum"
                   >
-                    {emptyData.wordOfTheDay.evidence.signum}
+                    {visibleEmptyData.wordOfTheDay.evidence.signum}
                   </Link>
                   <span>
                     {[
-                      emptyData.wordOfTheDay.evidence.objectType,
-                      emptyData.wordOfTheDay.evidence.place,
-                      formatDatingEn(emptyData.wordOfTheDay.evidence.dating),
+                      visibleEmptyData.wordOfTheDay.evidence.objectType,
+                      visibleEmptyData.wordOfTheDay.evidence.place,
+                      formatDatingEn(visibleEmptyData.wordOfTheDay.evidence.dating),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
                 </div>
-                {emptyData.wordOfTheDay.evidence.translation && (
+                {visibleEmptyData.wordOfTheDay.evidence.translation && (
                   <p className="search-wotd-translation">
-                    {emptyData.wordOfTheDay.evidence.translation}
+                    {visibleEmptyData.wordOfTheDay.evidence.translation}
                   </p>
                 )}
               </div>
 
-              {emptyData.wordOfTheDay.descendants.length > 0 && (
+              {visibleEmptyData.wordOfTheDay.descendants.length > 0 && (
                 <div className="search-wotd-desc">
                   <span className="search-wotd-desc-label">Living descendants:</span>
                   <ul className="search-desc-chips">
-                    {emptyData.wordOfTheDay.descendants.map((d) => (
+                    {visibleEmptyData.wordOfTheDay.descendants.map((d) => (
                       <li key={`${d.lang}-${d.term}`} className="search-desc-chip">
                         <span className="search-desc-lang">{d.lang}</span>{" "}
                         <span className={scriptFontClass(d.lang)}>
@@ -676,15 +734,15 @@ export function SearchView() {
                 </div>
               )}
 
-              <InscriptionAttribution source={emptyData.wordOfTheDay.evidence.source} />
+              <InscriptionAttribution source={visibleEmptyData.wordOfTheDay.evidence.source} />
             </section>
           )}
 
-          {emptyData.carved.length > 0 && (
+          {visibleEmptyData.carved.length > 0 && (
             <section className="card" aria-label="Carved in runes">
               <h2 className="section-heading">Carved in runes</h2>
               <div className="search-carved-grid">
-                {emptyData.carved.map((item) => (
+                {visibleEmptyData.carved.map((item) => (
                   <article key={item.entry.id} className="search-carved-item">
                     <div className="search-carved-runes" lang="und-Runr">
                       {item.evidence.runes ?? item.evidence.transliteration}
@@ -716,16 +774,16 @@ export function SearchView() {
                 ))}
               </div>
               <InscriptionAttribution
-                sources={emptyData.carved.map((item) => item.evidence.source)}
+                sources={visibleEmptyData.carved.map((item) => item.evidence.source)}
               />
             </section>
           )}
 
-          {emptyData.meaningGroups.length > 0 && (
+          {visibleEmptyData.meaningGroups.length > 0 && (
             <section className="card" aria-label="By meaning">
               <h2 className="section-heading">By meaning</h2>
               <div className="search-meaning-grid">
-                {emptyData.meaningGroups.map((group) => (
+                {visibleEmptyData.meaningGroups.map((group) => (
                   <div key={group.name} className="search-meaning-group">
                     <h3 className="search-meaning-title">{group.name}</h3>
                     <ul className="search-meaning-list">
