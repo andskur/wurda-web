@@ -188,7 +188,7 @@ test("switching between all three languages works across Dictionary and Runes, r
 
 test("the Runes page writes and reads Gothic, and a draft uses its letters", async ({ page }) => {
   await page.goto("/runes?write=got%2Fwulfs-1&pairing=got.gothic");
-  const write = page.getByRole("region", { name: "Write runes" });
+  const write = page.getByRole("region", { name: "Write Gothic" });
   await expect(write.locator(".runes-big")).toHaveText("𐍅𐌿𐌻𐍆𐍃", { timeout: 20_000 });
   await expect(write.locator(".runes-big")).toHaveClass(/gothic-script/);
 
@@ -196,8 +196,10 @@ test("the Runes page writes and reads Gothic, and a draft uses its letters", asy
     .getByRole("navigation", { name: "Runes pages" })
     .getByRole("link", { name: "Read", exact: true })
     .click();
-  const read = page.getByRole("region", { name: "Read runes" });
-  await read.getByLabel("Runes to read").fill("𐍅𐌿𐌻𐍆𐍃");
+  const read = page.getByRole("region", { name: "Read Gothic" });
+  const readInput = read.getByLabel("Gothic letters to read");
+  await expect(readInput).toHaveAttribute("placeholder", "Type or click letters below…");
+  await readInput.fill("𐍅𐌿𐌻𐍆𐍃");
   await read.getByRole("button", { name: "Read", exact: true }).click();
   await expect(read).toContainText("wulfs");
 
@@ -205,12 +207,16 @@ test("the Runes page writes and reads Gothic, and a draft uses its letters", asy
     .getByRole("navigation", { name: "Runes pages" })
     .getByRole("link", { name: "Alphabets", exact: true })
     .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gothic alphabet");
+  await expect(page.getByRole("region", { name: "Gothic alphabet table" })).toContainText("27 letters");
   await page.getByLabel("Gothic script").selectOption("got.elder-futhark");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Runic alphabets");
   await expect(page.getByLabel("Selected script notes")).toContainText("convention of Wurda");
   await page
     .getByRole("navigation", { name: "Runes pages" })
     .getByRole("link", { name: "Write", exact: true })
     .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Write runes");
   await expect(page.getByRole("note", { name: "Gothic Elder Futhark note" })).toContainText(
     "convention of Wurda",
   );
@@ -218,6 +224,7 @@ test("the Runes page writes and reads Gothic, and a draft uses its letters", asy
     .getByRole("navigation", { name: "Runes pages" })
     .getByRole("link", { name: "Read", exact: true })
     .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Read runes");
   await expect(page.getByRole("note", { name: "Gothic Elder Futhark note" })).toContainText(
     "convention of Wurda",
   );

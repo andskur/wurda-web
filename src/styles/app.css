@@ -321,6 +321,24 @@ a:hover {
   border: 1px solid var(--wurda-color-border);
   border-radius: var(--wurda-radius-card);
   padding: 20px 24px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.page-title {
+  margin: 0;
+  font-family: var(--wurda-font-family-lemma);
+  font-size: var(--wurda-font-size-title);
+  font-weight: var(--wurda-font-weight-semibold);
+  line-height: 1.2;
+  color: var(--wurda-color-text-primary);
+}
+
+.language-switch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
 }
 
 .section-heading {
@@ -508,11 +526,16 @@ a:hover {
 }
 
 .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  line-height: 1.25;
   background: var(--wurda-color-accent);
   color: var(--wurda-color-on-accent);
   border: 1px solid var(--wurda-color-accent);
   border-radius: 8px;
-  padding: 0 20px;
+  padding: 8px 20px;
   font-family: var(--wurda-font-family-ui);
   font-size: 15px;
   font-weight: 500;
@@ -722,14 +745,30 @@ a:hover {
 
   .subnav-controls {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: max-content minmax(0, 1fr);
     gap: 8px;
     flex: 1 1 auto;
     min-width: 0;
   }
 
+  .subnav-controls:has(> .subnav-dropdown-slot:nth-child(2)) {
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  }
+
   .subnav-controls:has(> :only-child) {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-title {
+    font-size: 24px;
+  }
+
+  .btn-primary,
+  .copy-btn,
+  .not-found-link,
+  .depth-control select {
+    min-height: 44px;
+    height: auto;
   }
 
   .subnav-dropdown-slot,
@@ -817,6 +856,21 @@ a:hover {
   flex-shrink: 0;
 }
 
+@media (max-width: 600px) {
+  .error-retry-btn {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .special-char-btn {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
 .draft-switch-banner {
   display: flex;
   align-items: center;
@@ -895,10 +949,34 @@ a:hover {
   }
 }
 
+@media (max-width: 360px) {
+  :root {
+    --wurda-layout-gutter: 10px;
+  }
+
+  .header-row-2-inner {
+    gap: 6px;
+  }
+
+  .subnav-controls {
+    gap: 6px;
+  }
+
+  .mobile-area-seg {
+    font-size: 13px;
+    padding: 0 4px;
+  }
+}
+
 @media (max-height: 499px) {
   .app-shell-fixed {
     height: auto;
     max-height: none;
+    overflow: visible;
+  }
+
+  .app-shell-fixed .main-container {
+    flex: 1 0 auto;
     overflow: visible;
   }
 }

@@ -928,7 +928,7 @@
 .word-browse-title {
   margin: 0;
   font-family: var(--wurda-font-family-lemma);
-  font-size: 24px;
+  font-size: var(--wurda-font-size-title);
   font-weight: var(--wurda-font-weight-semibold);
   line-height: 1.2;
   color: var(--wurda-color-text-primary);
@@ -1398,7 +1398,7 @@
 
 @media (max-width: 600px) {
   .word-browse-title {
-    font-size: 22px;
+    font-size: 24px;
     line-height: 1.2;
   }
 
@@ -1412,6 +1412,16 @@
     align-items: center;
     min-height: 44px;
     padding: 0 12px;
+  }
+
+  .entry-variant-btn,
+  .word-lookup-card .entry-lookup-input,
+  .word-lookup-card .btn-primary,
+  .word-list-filter-input,
+  .word-kind-btn,
+  .word-clear-btn {
+    min-height: 44px;
+    height: auto;
   }
 
   .word-browse-page:not(.word-filters-open) .word-lookup-collapsible,
@@ -1481,11 +1491,29 @@
   .word-browse-page,
   .word-browse-layout,
   .word-browse-content,
-  .word-list-card,
   .word-browse-aside {
+    flex: none;
     height: auto;
     max-height: none;
+    min-height: 0;
     overflow: visible;
+  }
+
+  .word-browse-layout {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wurda-space-4);
+  }
+
+  .word-browse-content {
+    align-items: start;
+  }
+
+  .word-list-card {
+    flex: none;
+    height: auto;
+    max-height: none;
+    overflow: hidden;
   }
 
   /* Keep inner scrollers active so virtualization, alphabet jumps, and Back restore still work. */
@@ -1493,7 +1521,7 @@
   .word-alpha-nav {
     flex: none;
     min-height: 240px;
-    max-height: 75dvh;
+    max-height: 70dvh;
     overflow-y: auto;
     overscroll-behavior: auto;
   }

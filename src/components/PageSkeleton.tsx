@@ -148,7 +148,7 @@ export function WordBrowseSkeleton({
 }) {
   return (
     <div className="entry-page word-browse-page page-skeleton" aria-busy="true">
-      <h1 className="word-browse-title">{title}</h1>
+      <h1 className="page-title word-browse-title">{title}</h1>
       {lookupSlot}
       <p className="sr-only" role="status">
         {label}

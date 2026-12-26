@@ -15,7 +15,13 @@ import {
   VERSE_EXAMPLE_ENTRY_ID,
   VERSE_EXAMPLE_SIGNUM,
 } from "../lib/featured";
-import { entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
+import {
+  entryHref,
+  formatPosFilterLabel,
+  formatPosLine,
+  normalizeLemmaForDisplay,
+  renderLemma,
+} from "../lib/format";
 import {
   formatDatingEn,
   formatSummaryFindPlace,
@@ -106,8 +112,12 @@ function HitList({ hits, showLanguage = false }: { hits: ProsodyHit[]; showLangu
             </Link>
             {showLanguage && <LanguageBadge language={hit.language} compact />}{" "}
             <span className="verse-meta">
-              {hit.gloss_preview ? `${hit.gloss_preview} · ` : ""}
-              {formatPosLine(hit.pos, hit.gender, hit.class)}
+              {[
+                hit.gloss_preview,
+                formatPosLine(hit.pos, hit.gender, hit.class, hit.lemma),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           </div>
           <LabelPill label={hit.label} showInscriptions={false} />
@@ -486,7 +496,7 @@ export function VerseView() {
   if (noProsodyLanguage) {
     return (
       <div className="verse-page">
-        <h1 className="section-heading">Verse: Alliteration &amp; Rhyme</h1>
+        <h1 className="page-title">Verse</h1>
         <NoProsodyNote language={noProsodyLanguage} what="Alliteration and rhyme are" />
       </div>
     );
@@ -494,7 +504,7 @@ export function VerseView() {
 
   return (
     <div className="verse-page">
-      <h1 className="section-heading">Verse: Alliteration &amp; Rhyme</h1>
+      <h1 className="page-title">Verse</h1>
 
       <form className="verse-form" onSubmit={handleSubmit}>
         <div className="verse-bar">
@@ -536,7 +546,7 @@ export function VerseView() {
             <option value="">All parts of speech</option>
             {POS_OPTIONS.map((p) => (
               <option key={p} value={p}>
-                {p}
+                {formatPosFilterLabel(p)}
               </option>
             ))}
           </select>

@@ -185,6 +185,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [languageChoice, setLanguageChoiceState] = useState<LanguageChoice>(() => {
     const explicit = explicitLanguageFromUrl(window.location.pathname, window.location.search);
     if (explicit) return explicit.lang;
+    const navEntry = performance.getEntriesByType?.("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    if (navEntry?.type === "back_forward") {
+      const histLang = readHistoryLang();
+      if (histLang) return histLang;
+    }
     const stored = readStoredData();
     return stored.languageChoice ?? "gem-pro";
   });
@@ -526,6 +533,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   );
 
   const availableLanguages = useMemo<readonly AvailableLanguageOption[]>(() => {
+    const metaLoaded = meta !== null;
     const loadedPacks = meta?.info.packs ?? [];
     const countFor = (code: LanguageCode): number | null => {
       const matching = loadedPacks.filter((p) => p.languages.includes(code));
@@ -549,7 +557,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         continue;
       }
       const pack = packs[settings.code];
-      if (!pack.available) continue;
+      if (metaLoaded && !pack.available) continue;
       options.push({
         code: settings.code,
         label: settings.label,

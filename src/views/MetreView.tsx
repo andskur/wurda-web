@@ -700,7 +700,7 @@ export function MetreView() {
     return (
       <div className="metre-page">
         <header className="metre-header">
-          <h1 className="metre-title">Metre</h1>
+          <h1 className="page-title">Metre</h1>
         </header>
         <NoProsodyNote language={noProsodyLanguage} what="Metre is" />
       </div>
@@ -710,7 +710,7 @@ export function MetreView() {
   return (
     <div className="metre-page">
       <header className="metre-header">
-        <h1 className="metre-title">Metre</h1>
+        <h1 className="page-title">Metre</h1>
         <p className="metre-sub">
           Check Proto-Germanic or Old Norse verse lines against alliterative and skaldic metres.
         </p>

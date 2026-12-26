@@ -364,6 +364,16 @@
   background: var(--wurda-color-bg-hover);
 }
 
+@media (max-width: 600px) {
+  .metre-toggle-btn,
+  .metre-select,
+  .metre-submit,
+  .metre-btn-secondary {
+    min-height: 44px;
+    height: auto;
+  }
+}
+
 .metre-result-title-wrap {
   display: flex;
   flex-direction: column;

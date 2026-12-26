@@ -105,7 +105,7 @@ export function SavedView() {
     <div className="saved-page">
       <div className="saved-header">
         <div>
-          <h1 className="saved-title">Saved</h1>
+          <h1 className="page-title">Saved</h1>
           <p className="saved-sub">
             Kept in this browser only. Export to a JSON file to back up or move your list.
           </p>
@@ -149,7 +149,7 @@ export function SavedView() {
         <h2 className="section-heading">Drafts ({drafts.length})</h2>
         {drafts.length === 0 ? (
           <p className="saved-empty">
-            No saved drafts yet. Open the Draft tab to start composing an inscription.
+            No saved drafts yet. Go to <Link to="/draft">Drafts</Link> to start composing an inscription.
           </p>
         ) : (
           <ul className="saved-list">
@@ -223,8 +223,12 @@ export function SavedView() {
                         <LabelPill label={detail.label} showInscriptions={false} />
                       </div>
                       <span className="saved-row-meta">
-                        {formatPosLine(detail.pos, detail.gender, detail.class)}
-                        {firstGloss ? ` · ${firstGloss}` : ""}
+                        {[
+                          formatPosLine(detail.pos, detail.gender, detail.class, detail.lemma),
+                          firstGloss,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     </div>
                     <div className="saved-row-actions">

@@ -675,3 +675,69 @@ test("long forms table scrolls inside its card while short table does not", asyn
     expect(scrollInfo.every((b) => b.overscrollY === "auto")).toBe(true);
   }
 });
+
+test("Inscriptions stays on Early runes and preserves scroll position while optional collections arrive", async ({
+  page,
+}) => {
+  test.skip(!FULL_PACK, "requires WURDA_FULL_PACK=1");
+
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "wurda.web.v1",
+      JSON.stringify({
+        version: 1,
+        windows: {},
+        lastActiveWindowId: null,
+        savedWords: [],
+        drafts: [],
+        activeDraftId: null,
+        recentEntries: [],
+        languageChoice: "non",
+      }),
+    );
+  });
+
+  let releaseOptional: () => void = () => {};
+  const holdOptional = new Promise<void>((resolve) => {
+    releaseOptional = resolve;
+  });
+  await page.route(/\/packs\/.*(non|ogt|viking-age|medieval).*\.wpk$/, async (route) => {
+    await holdOptional;
+    await route.continue();
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/inscriptions");
+  await waitForInscriptionsListReady(page);
+  await expectHeaderAge(page, "Early runes");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+    "Showing 429 of 429 inscriptions",
+  );
+
+  const vp = page.locator(".inscriptions-scroll-viewport");
+  await vp.evaluate((el) => {
+    el.scrollTop = 600;
+  });
+  await expect.poll(() => vp.evaluate((el) => el.scrollTop)).toBeGreaterThan(500);
+  const beforeScroll = await vp.evaluate((el) => el.scrollTop);
+
+  releaseOptional();
+
+  // Wait until optional collections finish arriving and populate dropdown counts.
+  await expect
+    .poll(async () => {
+      await ageDropdownTrigger(page).click();
+      const text = (await page.getByRole("listbox", { name: "Age" }).innerText()).replace(/\s+/g, " ");
+      await page.keyboard.press("Escape");
+      return text;
+    }, { timeout: 30_000 })
+    .toContain("6,593");
+
+  // Choice, row count, and scroll position must all remain unchanged.
+  await expectHeaderAge(page, "Early runes");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+    "Showing 429 of 429 inscriptions",
+  );
+  const afterScroll = await vp.evaluate((el) => el.scrollTop);
+  expect(Math.abs(afterScroll - beforeScroll)).toBeLessThanOrEqual(2);
+});

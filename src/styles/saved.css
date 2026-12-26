@@ -204,3 +204,11 @@
     gap: var(--wurda-space-2);
   }
 }
+
+@media (max-width: 600px) {
+  .saved-btn,
+  .entry-save-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+}

@@ -568,7 +568,7 @@ export function DraftView() {
       <div className="draft-header">
         <div className="draft-header-top">
           <div>
-            <h1 className="draft-title">Draft inscription</h1>
+            <h1 className="page-title">Draft inscription</h1>
             <p className="draft-sub">
               Compose a draft in {pairingDisplayLabel(pairing, meta)}. Every draft is labeled
               reconstructed and stays in this browser.

@@ -14,8 +14,10 @@ import {
   GOTHIC_PAIRING,
   GOTHIC_RUNES_NOTE,
   GOTHIC_RUNES_PAIRING,
+  GOTHIC_SCRIPT,
   YOUNGER_FUTHARK_VARIANTS,
   basisNoun,
+  signNoun,
   isOptionalLanguage,
   isStavelessScript,
   languageForEntryId,
@@ -131,7 +133,6 @@ const SECTION_TITLES: Record<RunesSection, string> = {
 };
 
 export function RunesView({ section = "write" }: { section?: RunesSection }) {
-  usePageTitle(formatPageTitle(SECTION_TITLES[section]));
   const { status, client, meta } = useWurda();
   const { languageChoice, yfVariant, setYfVariant, packs } = useLanguage();
   const oldNorsePack = packs.non;
@@ -150,6 +151,20 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
     activeLang === "got"
       ? gothicPairing
       : (pairingForLanguage(activeLang, yfVariant) ?? PGMC_PAIRING);
+  const isGothicAlphabet = activePairing === GOTHIC_PAIRING;
+  const pageTitle =
+    section === "write"
+      ? isGothicAlphabet
+        ? "Write Gothic"
+        : SECTION_TITLES.write
+      : section === "read"
+        ? isGothicAlphabet
+          ? "Read Gothic"
+          : SECTION_TITLES.read
+        : isGothicAlphabet
+          ? "Gothic alphabet"
+          : SECTION_TITLES.alphabets;
+  usePageTitle(formatPageTitle(pageTitle));
   const activeScriptId =
     scriptForPairing(activePairing, meta) ??
     scripts.find((s) => s.id === PGMC_SCRIPT)?.id ??
@@ -196,6 +211,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
   );
 
   const effectiveTranslitScript = translitScript || activeScriptId;
+  const isTranslitGothic = effectiveTranslitScript === GOTHIC_SCRIPT;
   const translitOutputIsRunes = translitReverse;
   const translitStaveless = translitOutputIsRunes && isStavelessScript(effectiveTranslitScript);
 
@@ -567,19 +583,22 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
 
   return (
     <div className="runes-page">
-      <h1 className="section-heading">{SECTION_TITLES[section]}</h1>
+      <h1 className="page-title">{pageTitle}</h1>
 
       {section === "write" && (
         <>
-          <section className="card" aria-label="Write runes">
-            <h2 className="section-heading">Write</h2>
+          <section className="card" aria-label={isGothicAlphabet ? "Write Gothic" : "Write runes"}>
             <form className="runes-form" onSubmit={(e) => void handleWrite(e)}>
               <div className="runes-input-row">
                 <input
                   ref={writeInputRef}
                   className="runes-text-input"
                   type="text"
-                  aria-label="Text or entry ID to write in runes"
+                  aria-label={
+                    isGothicAlphabet
+                      ? "Text or entry ID to write in the Gothic alphabet"
+                      : "Text or entry ID to write in runes"
+                  }
                   placeholder={
                     activeLang === "non"
                       ? "Old Norse word or entry ID…"
@@ -691,7 +710,9 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                 label={
                   waitingPack
                     ? `Loading ${languageLabel(waitingPack.language)} dictionary…`
-                    : "Loading runes…"
+                    : isGothicAlphabet
+                      ? "Loading Gothic alphabet…"
+                      : "Loading runes…"
                 }
               />
             )}
@@ -721,7 +742,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                     </div>
                     <CopyButton
                       label="Copy"
-                      ariaLabel="Copy example runes"
+                      ariaLabel={isGothicAlphabet ? "Copy example Gothic letters" : "Copy example runes"}
                       variant="dark"
                       text={currentWriteExample.written.text}
                     />
@@ -762,7 +783,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                     </div>
                     <CopyButton
                       label="Copy"
-                      ariaLabel="Copy runes"
+                      ariaLabel={isGothicAlphabet ? "Copy Gothic letters" : "Copy runes"}
                       variant="dark"
                       text={currentWriteRes.text}
                     />
@@ -875,7 +896,13 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                   lang={translitReverse ? undefined : scriptLangForScript(effectiveTranslitScript)}
                   type="text"
                   aria-label="Text to transliterate"
-                  placeholder={translitReverse ? "Latin transliteration…" : "Runic text…"}
+                  placeholder={
+                    translitReverse
+                      ? "Latin transliteration…"
+                      : isTranslitGothic
+                        ? "Gothic text…"
+                        : "Runic text…"
+                  }
                   value={translitInput}
                   onChange={(e) => setTranslitInput(e.target.value)}
                 />
@@ -904,7 +931,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                     checked={translitReverse}
                     onChange={(e) => setTranslitReverse(e.target.checked)}
                   />
-                  <span>Latin → Runes (reverse)</span>
+                  <span>{isTranslitGothic ? "Latin → Gothic (reverse)" : "Latin → Runes (reverse)"}</span>
                 </label>
               </div>
             </form>
@@ -939,16 +966,19 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
       )}
 
       {section === "read" && (
-        <section className="card" aria-label="Read runes">
-          <h2 className="section-heading">Read</h2>
+        <section className="card" aria-label={isGothicAlphabet ? "Read Gothic" : "Read runes"}>
           <form className="runes-form" onSubmit={(e) => void handleRead(e)}>
             <div className="runes-input-row">
               <input
                 className={`runes-text-input runes ${activeScriptClass}`.trim()}
                 lang={activeScriptLang}
                 type="text"
-                aria-label="Runes to read"
-                placeholder="Type or click runes below…"
+                aria-label={isGothicAlphabet ? "Gothic letters to read" : "Runes to read"}
+                placeholder={
+                  isGothicAlphabet
+                    ? "Type or click letters below…"
+                    : "Type or click runes below…"
+                }
                 value={readInput}
                 onChange={(e) => {
                   const next = e.target.value;
@@ -1020,7 +1050,13 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
             <>
               <div
                 className="palette-grid"
-                aria-label={activeScript ? `${activeScript.name} palette` : "Runes palette"}
+                aria-label={
+                  activeScript
+                    ? `${activeScript.name} palette`
+                    : isGothicAlphabet
+                      ? "Gothic alphabet palette"
+                      : "Runes palette"
+                }
               >
                 {paletteLetters.map((letter) => {
                   const glyph = letter.char ?? "";
@@ -1086,7 +1122,9 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
               label={
                 waitingPack
                   ? `Loading ${languageLabel(waitingPack.language)} dictionary…`
-                  : "Loading runes…"
+                  : isGothicAlphabet
+                    ? "Loading Gothic alphabet…"
+                    : "Loading runes…"
               }
             />
           )}
@@ -1208,7 +1246,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
           </section>
 
           {paletteLetters.length > 0 && (
-            <section className="card" aria-label="Rune table">
+            <section className="card" aria-label={isGothicAlphabet ? "Gothic alphabet table" : "Rune table"}>
               {isElderPalette ? (
                 <div className="futhark-ref" aria-label="Elder Futhark (G 88 Kylver order)">
                   <div className="futhark-ref-head">
@@ -1250,7 +1288,9 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                     <span className="runes-example-kicker">
                       {activeScript?.name ?? activeScriptId}
                     </span>
-                    <span className="runes-muted">{paletteLetters.length} runes</span>
+                    <span className="runes-muted">
+                      {paletteLetters.length} {signNoun(activePairing, paletteLetters.length)}
+                    </span>
                   </div>
                   <div className="futhark-grid">
                     {paletteLetters.map((letter) => {

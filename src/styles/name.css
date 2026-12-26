@@ -371,3 +371,16 @@
     max-width: none;
   }
 }
+
+@media (max-width: 600px) {
+  .name-submit-btn {
+    min-height: 44px;
+  }
+
+  .name-chip {
+    min-height: 32px;
+    min-width: 24px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
