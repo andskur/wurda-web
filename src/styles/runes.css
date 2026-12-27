@@ -414,3 +414,17 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+@media (max-width: 600px) {
+  .runes-select,
+  .runes-number,
+  .btn-secondary {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .palette-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

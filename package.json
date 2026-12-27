@@ -8,6 +8,7 @@
     "check-prereqs": "node scripts/check-prereqs.mjs",
     "wasm": "node scripts/build-wasm.mjs",
     "fetch-pack": "node scripts/fetch-pack.mjs",
+    "fetch-photos": "node scripts/fetch-photos.mjs",
     "fixture-pack": "node scripts/build-fixture-pack.mjs && node scripts/build-index.mjs",
     "build-index": "node scripts/build-index.mjs",
     "generate-notices": "node scripts/generate-notices.mjs",

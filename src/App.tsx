@@ -2,7 +2,9 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { Layout } from "./components/Layout";
+import { LicencesSkeleton } from "./components/PageSkeleton";
 import { DraftProvider } from "./context/DraftContext";
+import { InscriptionsProvider } from "./context/InscriptionsContext";
 import { LanguageProvider } from "./context/LanguageContext";
 import { SavedProvider } from "./context/SavedContext";
 import { TabsProvider } from "./context/TabsContext";
@@ -30,10 +32,11 @@ export function App() {
     <BrowserRouter>
       <WurdaProvider>
         <LanguageProvider>
-          <SavedProvider>
-            <DraftProvider>
-              <TabsProvider>
-                <Layout>
+          <InscriptionsProvider>
+            <SavedProvider>
+              <DraftProvider>
+                <TabsProvider>
+                  <Layout>
                   <Routes>
                     <Route path="/" element={<SearchView />} />
                     <Route path="/entry" element={<EntryView />} />
@@ -44,30 +47,27 @@ export function App() {
                     <Route path="/compare" element={<CompareView />} />
                     <Route path="/draft" element={<DraftView />} />
                     <Route path="/name" element={<NameView />} />
-                    <Route path="/runes" element={<RunesView />} />
+                    <Route path="/runes" element={<RunesView section="write" />} />
+                    <Route path="/runes/read" element={<RunesView section="read" />} />
+                    <Route path="/runes/alphabets" element={<RunesView section="alphabets" />} />
                     <Route path="/verse" element={<VerseView />} />
                     <Route path="/metre" element={<MetreView />} />
                     <Route path="/about" element={<AboutView />} />
                     <Route
                       path="/licences"
                       element={
-                        <Suspense
-                          fallback={
-                            <section className="card">
-                              <p className="about-muted">Loading licences…</p>
-                            </section>
-                          }
-                        >
+                        <Suspense fallback={<LicencesSkeleton />}>
                           <LicencesView />
                         </Suspense>
                       }
                     />
                     <Route path="*" element={<NotFoundView />} />
                   </Routes>
-                </Layout>
-              </TabsProvider>
-            </DraftProvider>
-          </SavedProvider>
+                  </Layout>
+                </TabsProvider>
+              </DraftProvider>
+            </SavedProvider>
+          </InscriptionsProvider>
         </LanguageProvider>
       </WurdaProvider>
     </BrowserRouter>

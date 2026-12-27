@@ -139,7 +139,7 @@ describe("format helpers", () => {
   });
 
   it("formats pos lines, slot chips, hrefs, and script font classes", () => {
-    expect(formatPosLine("noun", "m", "a-stem")).toBe("noun, m · a-stem");
+    expect(formatPosLine("noun", "m", "a-stem")).toBe("noun, masculine · a-stem");
     expect(formatPosLine("verb", null, null)).toBe("verb");
     expect(formatSlotChips("nom.pl")).toEqual(["nom", "pl"]);
     expect(formatSlotChips("Case=Nom|Number=Sing")).toEqual(["nom", "sing"]);

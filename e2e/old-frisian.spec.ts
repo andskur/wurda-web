@@ -3,6 +3,12 @@ import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import {
+  expectHeaderLanguage,
+  languageDropdownTrigger,
+  selectHeaderLanguage,
+} from "./helpers/header";
+
 // The fixture pack holds 17 entries. These words are also in the full pack.
 
 function loadOfsPackFile(): string {
@@ -11,10 +17,6 @@ function loadOfsPackFile(): string {
     optionalPacks?: { ofs?: { file?: string } };
   };
   return meta.optionalPacks?.ofs?.file ?? "fixture-ofs.wpk";
-}
-
-function dictionaryBar(page: Page) {
-  return page.getByRole("region", { name: "Search in" });
 }
 
 async function openReady(page: Page, url: string) {
@@ -32,17 +34,16 @@ test("a first visit downloads neither the Old Frisian pack nor its word index", 
   await expect(page.getByRole("region", { name: "Search results" })).toBeVisible({
     timeout: 15_000,
   });
-  await expect(dictionaryBar(page)).toContainText("Old Frisian");
+  await languageDropdownTrigger(page).click();
+  await expect(page.getByRole("listbox", { name: "Language" })).toContainText("Old Frisian");
+  await page.keyboard.press("Escape");
   expect(requests).toEqual([]);
 });
 
 test("search finds Old Frisian words by English and by German meaning", async ({ page }) => {
   await openReady(page, "/");
-  await page.getByRole("button", { name: "Switch to Old Frisian" }).click();
-  await expect(dictionaryBar(page).getByRole("radio", { name: "Old Frisian" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  await selectHeaderLanguage(page, "Old Frisian");
+  await expectHeaderLanguage(page, "Old Frisian");
   const input = page.getByRole("searchbox");
   const results = page.getByRole("region", { name: "Search results" });
 
@@ -104,7 +105,7 @@ test("Runes writes Old Frisian in the Anglo-Saxon futhorc", async ({ page }) => 
   await expect(page).toHaveURL(/\/runes\?/);
   await expect(page.locator("main")).toContainText("ᚳᛖᚾᛁᛝ", { timeout: 15_000 });
   await expect(page.locator("main")).toContainText("basis: convention");
-  await expect(page.getByLabel("Pairing").first()).toHaveValue("ofs.anglo-frisian-futhorc");
+  await expect(page.locator("main")).toContainText("ofs.anglo-frisian-futhorc");
 });
 
 test("Compare works, and Verse and Draft say that verse rules are missing", async ({ page }) => {
@@ -122,8 +123,8 @@ test("Compare works, and Verse and Draft say that verse rules are missing", asyn
   );
   await expect(page.getByRole("link", { name: /Check metre/ })).toHaveCount(0);
 
-  await dictionaryBar(page).getByRole("radio", { name: "Old Frisian" }).click();
   await page.goto("/verse");
+  await selectHeaderLanguage(page, "Old Frisian");
   await expect(page.getByRole("note", { name: "Not available for Old Frisian" })).toBeVisible({
     timeout: 15_000,
   });
@@ -137,7 +138,8 @@ test("a failed Old Frisian download offers Try again", async ({ page }) => {
     (route) => (block ? route.abort("failed") : route.continue()),
   );
   await openReady(page, "/");
-  await page.getByRole("button", { name: "Switch to Old Frisian" }).click();
+  await languageDropdownTrigger(page).click();
+  await page.getByRole("listbox", { name: "Language" }).getByRole("option", { name: /^Old Frisian/i }).click();
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("Old Frisian unavailable", { timeout: 15_000 });
   block = false;
@@ -149,7 +151,6 @@ test("five dictionary choices fit on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openReady(page, "/entry/ofs%2Fkening-1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("kening", { timeout: 15_000 });
-  await expect(dictionaryBar(page).getByRole("radio")).toHaveCount(5);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,
   );

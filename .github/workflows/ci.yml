@@ -3,6 +3,14 @@ name: CI
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      full:
+        description: Ignore green tree markers and run all build and test steps
+        required: false
+        type: boolean
+        default: false
+  schedule:
+    - cron: "0 5 * * *"
   push:
     branches: [main]
 
@@ -12,10 +20,67 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  schedule-gate:
+    name: Nightly Change Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.gate.outputs.skip }}
+    steps:
+      - name: Skip nightly run when main has not moved since last scheduled success
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GH_API_URL: ${{ github.api_url }}
+          GH_SERVER_URL: ${{ github.server_url }}
+          GH_REPOSITORY: ${{ github.repository }}
+          GH_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${EVENT_NAME}" != "schedule" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json, os, urllib.request
+          api_url = os.environ["GH_API_URL"].rstrip("/")
+          server_url = os.environ["GH_SERVER_URL"].rstrip("/")
+          repo = os.environ["GH_REPOSITORY"]
+          sha = os.environ["GH_SHA"]
+          token = os.environ["GH_TOKEN"]
+          out_path = os.environ["GITHUB_OUTPUT"]
+          sum_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          url = f"{api_url}/repos/{repo}/actions/workflows/ci.yml/runs?event=schedule&status=success&branch=main&per_page=1"
+          req = urllib.request.Request(url, headers={
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "Authorization": f"Bearer {token}",
+              "User-Agent": "wurda-nightly-gate",
+          })
+          skip = False
+          try:
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  runs = json.loads(resp.read().decode("utf-8")).get("workflow_runs") or []
+              if runs and runs[0].get("head_sha") == sha:
+                  skip = True
+                  run_id = runs[0].get("id")
+                  if sum_path:
+                      with open(sum_path, "a", encoding="utf-8") as fh:
+                          fh.write(f"Skipped nightly run: main has no commit since last scheduled success ([run {run_id}]({server_url}/{repo}/actions/runs/{run_id})).\n")
+          except Exception as exc:
+              print(f"schedule-gate: lookup failed, proceeding: {exc}")
+              skip = False
+          with open(out_path, "a", encoding="utf-8") as fh:
+              fh.write(f"skip={'true' if skip else 'false'}\n")
+          PY
+
   lint-test-build:
     name: Lint, Typecheck, and Tests
+    needs: schedule-gate
+    if: "!cancelled() && needs.schedule-gate.outputs.skip != 'true'"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -24,24 +89,36 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check if identical tree already passed
+        id: green
+        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        with:
+          mode: check
+          job-key: lint-test-build-ubuntu-latest
+          bypass: ${{ inputs.full || github.event_name == 'schedule' }}
+
       - name: Setup Node.js 22
+        if: steps.green.outputs.hit != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
 
       - name: Install Rust 1.100.1
+        if: steps.green.outputs.hit != 'true'
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.100.1
           targets: wasm32-unknown-unknown
 
       - name: Install wasm-bindgen
+        if: steps.green.outputs.hit != 'true'
         uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: wasm-bindgen@0.2.130
 
       - name: Install binaryen (wasm-opt)
+        if: steps.green.outputs.hit != 'true'
         env:
           BINARYEN_VERSION: version_134.a
           BINARYEN_SHA256: 1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd
@@ -55,23 +132,36 @@ jobs:
           wasm-opt --version
 
       - name: Install dependencies
+        if: steps.green.outputs.hit != 'true'
         run: npm ci
 
       - name: Build wurda-wasm bindings
+        if: steps.green.outputs.hit != 'true'
         run: npm run wasm
 
       - name: Check generated notices
+        if: steps.green.outputs.hit != 'true'
         run: npm run check-notices
 
       - name: Lint, typecheck, test, and build
+        if: steps.green.outputs.hit != 'true'
         run: |
           npm run lint
           npm run typecheck
           npm test
           npm run build
 
+      - name: Record green marker
+        if: success() && steps.green.outputs.hit != 'true'
+        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        with:
+          mode: record
+          job-key: lint-test-build-ubuntu-latest
+
   e2e:
     name: E2E (Fixture Pack)
+    needs: schedule-gate
+    if: "!cancelled() && needs.schedule-gate.outputs.skip != 'true'"
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -80,24 +170,96 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check if identical tree already passed
+        id: green
+        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        with:
+          mode: check
+          job-key: e2e-fixture-ubuntu-latest
+          bypass: ${{ inputs.full || github.event_name == 'schedule' }}
+
+      - name: Read wurda CLI cache key inputs
+        id: wurda-cfg
+        if: steps.green.outputs.hit != 'true' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        run: |
+          python3 - <<'PY'
+          import json, os
+          with open("wurda.config.json", encoding="utf-8") as fh:
+              cfg = json.load(fh)
+          rust_version = cfg["rustVersion"]
+          wurda_sha = cfg["wurdaSha"]
+          wurda_repo = cfg["wurdaRepo"]
+          assert rust_version and wurda_sha and wurda_repo
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"rust_version={rust_version}\n")
+              out.write(f"wurda_sha={wurda_sha}\n")
+              out.write(f"wurda_repo={wurda_repo}\n")
+          PY
+
+      - name: Check wurda CLI cache on main
+        id: main-cli-cache
+        if: steps.green.outputs.hit == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/wurda/target/release/wurda
+          key: wurda-cli-${{ runner.os }}-rust-${{ steps.wurda-cfg.outputs.rust_version }}-${{ steps.wurda-cfg.outputs.wurda_sha }}
+          lookup-only: true
+
+      - name: Install Rust for wurda CLI cache warm
+        if: steps.green.outputs.hit == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.main-cli-cache.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ steps.wurda-cfg.outputs.rust_version }}
+
+      - name: Build wurda CLI for main cache
+        if: steps.green.outputs.hit == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.main-cli-cache.outputs.cache-hit != 'true'
+        env:
+          WURDA_REPO: ${{ steps.wurda-cfg.outputs.wurda_repo }}
+          WURDA_SHA: ${{ steps.wurda-cfg.outputs.wurda_sha }}
+        run: |
+          mkdir -p .cache
+          git clone --no-checkout "${WURDA_REPO}" .cache/wurda
+          if ! git -C .cache/wurda cat-file -e "${WURDA_SHA}^{commit}" 2>/dev/null; then
+            git -C .cache/wurda fetch origin "${WURDA_SHA}"
+          fi
+          git -C .cache/wurda checkout --detach "${WURDA_SHA}"
+          cargo build \
+            --manifest-path .cache/wurda/Cargo.toml \
+            --target-dir .cache/wurda/target \
+            --locked \
+            --release \
+            --features authoring \
+            --bin wurda
+
+      - name: Save wurda CLI cache on main
+        if: steps.green.outputs.hit == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.main-cli-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/wurda/target/release/wurda
+          key: wurda-cli-${{ runner.os }}-rust-${{ steps.wurda-cfg.outputs.rust_version }}-${{ steps.wurda-cfg.outputs.wurda_sha }}
+
       - name: Setup Node.js 22
+        if: steps.green.outputs.hit != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
 
-      - name: Install Rust 1.100.1
+      - name: Install Rust
+        if: steps.green.outputs.hit != 'true'
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: 1.100.1
+          toolchain: ${{ steps.wurda-cfg.outputs.rust_version }}
           targets: wasm32-unknown-unknown
 
       - name: Install wasm-bindgen
+        if: steps.green.outputs.hit != 'true'
         uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: wasm-bindgen@0.2.130
 
       - name: Install binaryen (wasm-opt)
+        if: steps.green.outputs.hit != 'true'
         env:
           BINARYEN_VERSION: version_134.a
           BINARYEN_SHA256: 1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd
@@ -111,50 +273,93 @@ jobs:
           wasm-opt --version
 
       - name: Install dependencies
+        if: steps.green.outputs.hit != 'true'
         run: npm ci
 
       - name: Install Chromium for Playwright
+        if: steps.green.outputs.hit != 'true'
         run: npx playwright install --with-deps chromium
 
-      - name: Build wurda-wasm and fixture pack
-        run: |
-          npm run wasm
-          npm run fixture-pack
+      - name: Build wurda-wasm bindings
+        if: steps.green.outputs.hit != 'true'
+        run: npm run wasm
+
+      - name: Cache wurda CLI binary
+        if: steps.green.outputs.hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/wurda/target/release/wurda
+          key: wurda-cli-${{ runner.os }}-rust-${{ steps.wurda-cfg.outputs.rust_version }}-${{ steps.wurda-cfg.outputs.wurda_sha }}
+
+      - name: Build fixture pack
+        if: steps.green.outputs.hit != 'true'
+        run: npm run fixture-pack
 
       - name: Build app and run E2E suite
+        if: steps.green.outputs.hit != 'true'
         run: |
           WURDA_FIXTURE_BUILD=1 npm run build
           npm run e2e
 
-  e2e-full:
-    name: E2E (Full Released Packs)
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+      - name: Record green marker
+        if: success() && steps.green.outputs.hit != 'true'
+        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        with:
+          mode: record
+          job-key: e2e-fixture-ubuntu-latest
+
+  e2e-full-shard:
+    name: E2E (Full Released Packs, Shard ${{ matrix.shard }}/3)
+    needs: schedule-gate
+    if: >-
+      !cancelled()
+      && needs.schedule-gate.outputs.skip != 'true'
+      && ((github.event_name == 'pull_request' && github.base_ref == 'main')
+          || github.event_name == 'schedule'
+          || (github.event_name == 'workflow_dispatch' && inputs.full))
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - name: Check if identical tree already passed
+        id: green
+        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        with:
+          mode: check
+          job-key: e2e-full-ubuntu-latest
+          allowed-workflows: .github/workflows/ci.yml,.github/workflows/deploy.yml
+          bypass: ${{ inputs.full || github.event_name == 'schedule' }}
+
       - name: Setup Node.js 22
+        if: steps.green.outputs.hit != 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
 
       - name: Install Rust 1.100.1
+        if: steps.green.outputs.hit != 'true'
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.100.1
           targets: wasm32-unknown-unknown
 
       - name: Install wasm-bindgen
+        if: steps.green.outputs.hit != 'true'
         uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: wasm-bindgen@0.2.130
 
       - name: Install binaryen (wasm-opt)
+        if: steps.green.outputs.hit != 'true'
         env:
           BINARYEN_VERSION: version_134.a
           BINARYEN_SHA256: 1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd
@@ -168,22 +373,104 @@ jobs:
           wasm-opt --version
 
       - name: Install dependencies
+        if: steps.green.outputs.hit != 'true'
         run: npm ci
 
       - name: Install Chromium for Playwright
+        if: steps.green.outputs.hit != 'true'
         run: npx playwright install --with-deps chromium
 
       - name: Build wurda-wasm bindings
+        if: steps.green.outputs.hit != 'true'
         run: npm run wasm
 
       - name: Fetch and verify released packs
+        if: steps.green.outputs.hit != 'true'
         run: npm run fetch-pack
 
+      - name: Fetch and check released inscription photos
+        if: steps.green.outputs.hit != 'true'
+        run: npm run fetch-photos
+
       - name: Build word index
+        if: steps.green.outputs.hit != 'true'
         run: npm run build-index
 
       - name: Build deploy site
+        if: steps.green.outputs.hit != 'true'
         run: WURDA_DEPLOY_BUILD=1 npm run build
 
-      - name: Run full-pack E2E suite against deploy build
-        run: WURDA_FULL_PACK=1 npx playwright test
+      - name: Run full-pack E2E suite shard ${{ matrix.shard }}/3 against deploy build
+        if: steps.green.outputs.hit != 'true'
+        run: WURDA_FULL_PACK=1 npx playwright test --shard=${{ matrix.shard }}/3
+
+  e2e-full:
+    name: E2E (Full Released Packs)
+    needs: [schedule-gate, e2e-full-shard]
+    if: >-
+      always()
+      && needs.schedule-gate.outputs.skip != 'true'
+      && ((github.event_name == 'pull_request' && github.base_ref == 'main')
+          || github.event_name == 'schedule'
+          || (github.event_name == 'workflow_dispatch' && inputs.full))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify all full-pack E2E shards passed
+        env:
+          SHARD_RESULT: ${{ needs.e2e-full-shard.result }}
+        run: |
+          if [ "${SHARD_RESULT}" != "success" ]; then
+            echo "::error::Full-pack E2E shards did not all pass (result: ${SHARD_RESULT})."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check if identical tree already passed
+        id: green
+        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        with:
+          mode: check
+          job-key: e2e-full-ubuntu-latest
+          allowed-workflows: .github/workflows/ci.yml,.github/workflows/deploy.yml
+          bypass: ${{ inputs.full || github.event_name == 'schedule' }}
+
+      - name: Record green marker
+        if: success() && steps.green.outputs.hit != 'true'
+        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        with:
+          mode: record
+          job-key: e2e-full-ubuntu-latest
+
+  report-nightly-failure:
+    name: Report Nightly CI Failure
+    needs: [schedule-gate, lint-test-build, e2e, e2e-full]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="Nightly CI failed"
+          BODY=$(cat <<EOF
+          Scheduled nightly CI run failed on \`main\` (\`${{ github.sha }}\`).
+
+          - Run: ${RUN_URL}
+          - Event: \`${{ github.event_name }}\`
+          EOF
+          )
+          EXISTING=$(gh issue list -R "${{ github.repository }}" --state open --search '"Nightly CI failed" in:title' --json number,title --jq '[.[] | select(.title == "Nightly CI failed")][0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment -R "${{ github.repository }}" "$EXISTING" --body "$BODY"
+          else
+            gh issue create -R "${{ github.repository }}" --title "$TITLE" --body "$BODY"
+          fi

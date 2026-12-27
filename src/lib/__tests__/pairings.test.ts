@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  COMPANIONS,
+  LANGUAGES,
+  LANGUAGE_SETTINGS,
+  OPTIONAL_LANGUAGES,
   PGMC_PAIRING,
   buildPairingOptions,
   formatBytesMb,
   formatDictionarySource,
+  isLanguageCode,
+  isOptionalLanguage,
   isStavelessPairing,
   languageForEntryId,
   languageForPairing,
@@ -17,6 +23,7 @@ import {
   scriptLangForPairing,
   scriptFontNote,
   scriptForPairing,
+  settingsForWordsIn,
   signNoun,
   yfVariantFromPairing,
 } from "../pairings";
@@ -41,6 +48,7 @@ describe("pairings", () => {
   it("maps entry IDs, paths, and pairings without defaulting across languages", () => {
     expect(languageForEntryId("gem-pro/wulfaz-1")).toBe("gem-pro");
     expect(languageForEntryId("non/ulfr-1")).toBe("non");
+    expect(languageForEntryId("gmq-ogt/dagr-1")).toBe("non");
     expect(languageForEntryId("got/wulfs-1")).toBe("got");
     expect(languageForEntryId("ang/wulf-1")).toBe("ang");
     expect(languageForEntryId("ofs/kening-1")).toBe("ofs");
@@ -53,8 +61,27 @@ describe("pairings", () => {
     expect(pairingForLanguage("ang")).toBe("ang.futhorc");
     expect(languageForEntryId("constructor/x")).toBeNull();
     expect(languageForPath("/entry/non%2Fulfr-1")).toBe("non");
+    expect(languageForPath("/entry/gmq-ogt%2Fdagr-1")).toBe("non");
     expect(languageForPath("/entry/gem-pro%2Fwulfaz-1")).toBe("gem-pro");
+    expect(languageForPath("/entry/got%2Fwulfs-1")).toBe("got");
     expect(languageForPath("/runes")).toBeNull();
+
+    expect(LANGUAGES.map((l) => l.code)).toEqual(["gem-pro", "non", "got", "ang", "ofs"]);
+    expect(OPTIONAL_LANGUAGES).toEqual(["non", "got", "ang", "ofs"]);
+    expect(LANGUAGE_SETTINGS["gem-pro"].scriptLabel).toBe("Elder Futhark");
+    expect(LANGUAGE_SETTINGS.non.scriptLabel).toBe("Younger Futhark and medieval runes");
+    expect(LANGUAGE_SETTINGS.got.scriptLabel).toBe("Gothic alphabet and Elder Futhark");
+    expect(LANGUAGE_SETTINGS.ang.scriptLabel).toBe("Anglo-Saxon runes");
+    expect(LANGUAGE_SETTINGS.ofs.scriptLabel).toBe("Anglo-Frisian runes (convention)");
+    expect(LANGUAGE_SETTINGS.non.carvedIn).toEqual(["viking-age", "medieval", "gotland-medieval"]);
+    expect(COMPANIONS["gmq-ogt"]).toEqual({ language: "non", label: "Old Gutnish" });
+    expect(isLanguageCode("gem-pro")).toBe(true);
+    expect(isLanguageCode("non")).toBe(true);
+    expect(isLanguageCode("gmq-ogt")).toBe(false);
+    expect(isOptionalLanguage("non")).toBe(true);
+    expect(isOptionalLanguage("gem-pro")).toBe(false);
+    expect(languageSettings("gmq-ogt")).toBeNull();
+    expect(settingsForWordsIn("gmq-ogt")?.code).toBe("non");
 
     expect(pairingForLanguage("gem-pro", "staveless")).toBe(PGMC_PAIRING);
     expect(pairingForLanguage("non", "long-branch")).toBe("non.younger-futhark.long-branch");

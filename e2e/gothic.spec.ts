@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { expectHeaderLanguage, selectHeaderLanguage } from "./helpers/header";
+
 test("Gothic downloads on demand and searches by meaning, letters, and form", async ({ page }) => {
   const packRequests: string[] = [];
   page.on("request", (req) => {
@@ -8,15 +10,11 @@ test("Gothic downloads on demand and searches by meaning, letters, and form", as
   });
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
-  await expect(page.getByRole("region", { name: "Gothic dictionary available" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Gothic dictionary available" })).toHaveCount(0);
   expect(packRequests).toEqual([]);
 
-  await page.getByRole("button", { name: "Switch to Gothic" }).click();
-  const langBar = page.getByRole("region", { name: "Search in" });
-  await expect(langBar.getByRole("radio", { name: "Gothic" })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
+  await selectHeaderLanguage(page, "Gothic");
+  await expectHeaderLanguage(page, "Gothic");
   await expect(page.getByRole("group", { name: "Insert Gothic letter into search" })).toBeVisible();
   // No inscription is linked to a Gothic word, so the filter has nothing to offer.
   await expect(page.getByText("Attested only")).toHaveCount(0);
@@ -90,31 +88,146 @@ test("a Gothic entry shows both scripts, and verses when the pack has them", asy
 
 test("names, verse, and metre say that they do not cover Gothic", async ({ page }) => {
   await page.goto("/verse");
-  await page
-    .getByRole("region", { name: "Search in" })
-    .getByRole("radio", { name: "Gothic" })
-    .click();
-  await expect(page.getByRole("note", { name: "Not available for Gothic" })).toBeVisible();
-  await expect(page.getByLabel("Language").locator("option[value='got']")).toHaveCount(0);
+  await selectHeaderLanguage(page, "Gothic");
+  const verseNote = page.getByRole("note", { name: "Not available for Gothic" });
+  await expect(verseNote).toBeVisible();
+  await expect(verseNote).not.toContainText("Proto-Germanic instead");
+  await expect(page.getByLabel("Word for alliteration and rhyme")).toHaveCount(0);
+  await expect(verseNote.getByRole("button", { name: "Switch to Proto-Germanic" })).toBeVisible();
+  await expect(verseNote.getByRole("button", { name: "Switch to Old Norse" })).toBeVisible();
+  await verseNote.getByRole("button", { name: "Switch to Proto-Germanic" }).click();
+  await expectHeaderLanguage(page, "Proto-Germanic");
+  await expect(page.getByLabel("Word for alliteration and rhyme")).toBeVisible();
+
   await page.goto("/metre");
-  await expect(page.getByRole("note", { name: "Not available for Gothic" })).toBeVisible();
+  await selectHeaderLanguage(page, "Gothic");
+  const metreNote = page.getByRole("note", { name: "Not available for Gothic" });
+  await expect(metreNote).toBeVisible();
+  await expect(metreNote).not.toContainText("Proto-Germanic instead");
+  await expect(page.getByLabel("Metre checker input")).toHaveCount(0);
+  await expect(metreNote.getByRole("button", { name: "Switch to Proto-Germanic" })).toBeVisible();
+  await expect(metreNote.getByRole("button", { name: "Switch to Old Norse" })).toBeVisible();
+  await metreNote.getByRole("button", { name: "Switch to Old Norse" }).click();
+  await expectHeaderLanguage(page, "Old Norse");
+  await expect(page.getByLabel("Metre checker input")).toBeVisible();
+
   await page.goto("/name");
-  await expect(page.getByText("Gothic name building is not included.")).toBeVisible();
+  await selectHeaderLanguage(page, "Gothic");
+  const nameNote = page.getByRole("note", { name: "Proto-Germanic only" });
+  await expect(nameNote).toBeVisible();
+  await expect(nameNote).toContainText("Gothic name building is not included.");
+  await expect(page.getByLabel("Name builder form")).toHaveCount(0);
+  await expect(nameNote.getByRole("button", { name: "Switch to Proto-Germanic" })).toBeVisible();
+});
+
+test("switching between all three languages works across Dictionary and Runes, reload, Back, scroll to last Gothic word, and 390px header", async ({
+  page,
+}) => {
+  const optionalPackRequests: string[] = [];
+  page.on("request", (req) => {
+    if (/(non|got).*(\.wpk)$/i.test(req.url())) optionalPackRequests.push(req.url());
+  });
+
+  await page.goto("/");
+  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
+  await expectHeaderLanguage(page, "Proto-Germanic");
+  expect(optionalPackRequests).toEqual([]);
+
+  // Opening a Gothic URL sets the dropdown to Gothic, and Back restores Proto-Germanic.
+  await page.goto("/?lang=got");
+  await expectHeaderLanguage(page, "Gothic");
+  await page.goBack();
+  await expectHeaderLanguage(page, "Proto-Germanic");
+
+  await page.goto("/entry/got%2Fwulfs-1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfs", { timeout: 20_000 });
+  await expectHeaderLanguage(page, "Gothic");
+
+  // Switch across all three languages on Dictionary and Runes pages.
+  for (const path of ["/", "/entry", "/name", "/verse", "/metre", "/runes", "/runes/read", "/runes/alphabets"]) {
+    await page.goto(path);
+    for (const lang of ["Proto-Germanic", "Old Norse", "Gothic"] as const) {
+      await selectHeaderLanguage(page, lang);
+      await expectHeaderLanguage(page, lang);
+    }
+  }
+
+  // Reload keeps Gothic selected.
+  await page.reload();
+  await expectHeaderLanguage(page, "Gothic");
+
+  // All words with Gothic fills the viewport and scrolls to the last word.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/entry");
+  await selectHeaderLanguage(page, "Gothic");
+  const list = page.locator(".word-virtual-list");
+  await expect(list).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".word-browse-title")).toContainText(/^All \d[\d,]* words$/, {
+    timeout: 20_000,
+  });
+  const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+  expect(pageHeight).toBe(900);
+  await list.focus();
+  await list.press("End");
+  await expect(list.locator(".word-row").last()).toBeVisible();
+  await expect
+    .poll(() => list.evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 4))
+    .toBe(true);
+
+  // Header fits at 390px with no sideways scroll across all three languages.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  for (const lang of ["Proto-Germanic", "Old Norse", "Gothic"] as const) {
+    await selectHeaderLanguage(page, lang);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflow).toBe(false);
+  }
 });
 
 test("the Runes page writes and reads Gothic, and a draft uses its letters", async ({ page }) => {
   await page.goto("/runes?write=got%2Fwulfs-1&pairing=got.gothic");
-  const write = page.getByRole("region", { name: "Write runes" });
+  const write = page.getByRole("region", { name: "Write Gothic" });
   await expect(write.locator(".runes-big")).toHaveText("𐍅𐌿𐌻𐍆𐍃", { timeout: 20_000 });
   await expect(write.locator(".runes-big")).toHaveClass(/gothic-script/);
 
-  const read = page.getByRole("region", { name: "Read runes" });
-  await read.getByLabel("Runes to read").fill("𐍅𐌿𐌻𐍆𐍃");
+  await page
+    .getByRole("navigation", { name: "Runes pages" })
+    .getByRole("link", { name: "Read", exact: true })
+    .click();
+  const read = page.getByRole("region", { name: "Read Gothic" });
+  const readInput = read.getByLabel("Gothic letters to read");
+  await expect(readInput).toHaveAttribute("placeholder", "Type or click letters below…");
+  await readInput.fill("𐍅𐌿𐌻𐍆𐍃");
   await read.getByRole("button", { name: "Read", exact: true }).click();
   await expect(read).toContainText("wulfs");
 
-  await write.getByLabel("Pairing").selectOption("got.elder-futhark");
+  await page
+    .getByRole("navigation", { name: "Runes pages" })
+    .getByRole("link", { name: "Alphabets", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Gothic alphabet");
+  await expect(page.getByRole("region", { name: "Gothic alphabet table" })).toContainText("27 letters");
+  await page.getByLabel("Gothic script").selectOption("got.elder-futhark");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Runic alphabets");
   await expect(page.getByLabel("Selected script notes")).toContainText("convention of Wurda");
+  await page
+    .getByRole("navigation", { name: "Runes pages" })
+    .getByRole("link", { name: "Write", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Write runes");
+  await expect(page.getByRole("note", { name: "Gothic Elder Futhark note" })).toContainText(
+    "convention of Wurda",
+  );
+  await page
+    .getByRole("navigation", { name: "Runes pages" })
+    .getByRole("link", { name: "Read", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Read runes");
+  await expect(page.getByRole("note", { name: "Gothic Elder Futhark note" })).toContainText(
+    "convention of Wurda",
+  );
 
   await page.goto("/entry/got%2Fdags-1");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("dags", { timeout: 20_000 });
@@ -136,16 +249,16 @@ for (const width of [390, 1440]) {
     for (const target of ["entry", "list"]) {
       if (target === "list") {
         await page.goto("/entry");
-        await page
-          .getByRole("region", { name: "Search in" })
-          .getByRole("radio", { name: "Gothic" })
-          .click();
+        await selectHeaderLanguage(page, "Gothic");
         // The full list draws only the rows near the screen, so go to the letter first.
         await page
           .getByRole("navigation", { name: "Jump to letter" })
           .getByRole("button", { name: /^(letter )?ƕ/i })
           .click({ timeout: 20_000 });
         await expect(page.locator("#word-letter-hwair")).toBeVisible();
+        if (width <= 600) {
+          await page.getByRole("button", { name: /^Filters/ }).click();
+        }
         const filter = page.getByRole("searchbox", { name: "Filter this word list" });
         await filter.fill("𐍅𐌿𐌻𐍆𐍃");
         await expect(page.locator(".word-list-card")).toContainText("wulfs");

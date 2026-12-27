@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { expectHeaderLanguage, selectHeaderAge, selectHeaderLanguage } from "./helpers/header";
+
 const FULL_PACK = Boolean(process.env.WURDA_FULL_PACK);
 
 test("search offers Old English, downloads only that pack, and finds words by meaning and spelling", async ({
@@ -13,10 +15,8 @@ test("search offers Old English, downloads only that pack, and finds words by me
   });
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
-  await page.getByRole("button", { name: "Switch to Old English" }).click();
-  await expect(
-    page.getByRole("region", { name: "Search in" }).getByRole("radio", { name: "Old English" }),
-  ).toHaveAttribute("aria-checked", "true");
+  await selectHeaderLanguage(page, "Old English");
+  await expectHeaderLanguage(page, "Old English");
   await expect(
     page.getByRole("group", { name: "Insert Old English letter into search" }),
   ).toBeVisible();
@@ -80,7 +80,7 @@ test("Runes writes the futhorc and lists its signs", async ({ page }) => {
 
 test("Browse, Compare, Draft, and Metre accept Old English", async ({ page }) => {
   await page.goto("/entry");
-  await page.getByRole("radio", { name: "Old English" }).click();
+  await selectHeaderLanguage(page, "Old English");
   await expect(page.locator(".word-alpha-nav")).toContainText("þ", { timeout: 20_000 });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
@@ -123,15 +123,37 @@ test("full pack: Old English words of Wiktionary and of Clark Hall alone", async
 
 test("the Old English finds are a corpus of their own, linked to the dictionary", async ({ page }) => {
   test.skip(!FULL_PACK, "requires WURDA_FULL_PACK=1");
+  const nonRequests: string[] = [];
+  await page.route(/\/packs\/.*(non|viking-age|medieval|gotland).*\.wpk$/i, (route) => {
+    nonRequests.push(route.request().url());
+    return route.abort("failed");
+  });
+
   await page.goto("/inscriptions");
-  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing", { timeout: 30_000 });
-  const finds = page.getByRole("button", { name: "Old English finds", exact: true });
-  test.skip((await finds.count()) === 0, "requires the pack of the Old English finds");
-  await finds.click();
-  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing 93 of 522");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing 433 inscriptions (Early runes)", { timeout: 30_000 });
+  await expect(page.locator(".inscriptions-sub")).not.toContainText(/Anglo-Saxon|Old English/i);
+
+  // Anglo-Saxon runes opens directly from the startup pack without Old Norse.
+  await selectHeaderAge(page, "Anglo-Saxon runes");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing 93 inscriptions (Anglo-Saxon runes)", {
+    timeout: 30_000,
+  });
+  await expect(page.locator(".inscriptions-sub")).toContainText("Anglo-Saxon runic finds");
   const list = page.getByLabel("Inscriptions list");
   await expect(list).toContainText("RunesDB.de");
   await expect(list).not.toContainText("Uppsala");
+  expect(nonRequests).toEqual([]);
+
+  // Check the age menu fits at 390 x 664 with no sideways scroll.
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.locator("#header-age-dropdown").click();
+  const ageMenu = page.getByRole("listbox", { name: "Age" });
+  await expect(ageMenu.getByRole("option", { name: /^Anglo-Saxon runes/i })).toContainText("93");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
+  ).toBe(false);
+  await page.getByRole("button", { name: "Close Age menu" }).click();
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.goto("/inscription/oe-gb-52");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("OE-GB-52", { timeout: 30_000 });

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import config from "../../wurda.config.json";
+import { AboutSkeleton } from "../components/PageSkeleton";
 import { useWurda } from "../context/WurdaContext";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/about.css";
@@ -53,13 +54,13 @@ export function AboutView() {
 
   return (
     <div className="about-page">
-      <h1 className="section-heading">About</h1>
+      <h1 className="page-title">About</h1>
 
       <section className="card" aria-label="Privacy">
         <h2 className="section-heading">Privacy</h2>
         <p className="about-copy">
           Searches and all dictionary tools run directly in your browser for Proto-Germanic, Old
-          Norse, Gothic and Old English. The packs of the last four download only when you first
+          Norse, Gothic, Old English and Old Frisian. The packs of the last four download only when you first
           choose the language or open one of its links. Your saved words and draft inscriptions
           stay in this browser and are never uploaded. There are no analytics and no cookies.
           GitHub hosts this site and receives visitors&apos; IP addresses as for any website.
@@ -134,12 +135,7 @@ export function AboutView() {
       </section>
 
       {status === "loading" || !meta || !info || !packMeta ? (
-        <section className="card">
-          <p className="about-muted">
-            Engine versions, pack verification details, and entry counts will appear once the
-            dictionary finishes loading.
-          </p>
-        </section>
+        <AboutSkeleton />
       ) : (
         <>
           <div className="about-grid">

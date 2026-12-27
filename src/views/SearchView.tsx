@@ -5,6 +5,7 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { SearchDiscoverSkeleton, SearchResultsSkeleton } from "../components/PageSkeleton";
 import { SpecialCharBar } from "../components/SpecialCharBar";
 import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
@@ -26,9 +27,9 @@ import {
 import { primaryGloss } from "../lib/glosses";
 import { formatDatingEn, inscriptionHref, splitBySpan } from "../lib/inscriptionsFormat";
 import {
+  entryLanguageCode,
   formatBytesMb,
   isLanguageCode,
-  entryLanguageCode,
   languageLabel,
   languageSettings,
   type LanguageChoice,
@@ -106,12 +107,14 @@ function SearchForm({
   disabled,
   hasCarvedWords,
   hasInscriptions,
+  inscriptionsMissing,
   onSubmit,
 }: {
   initial: SearchQueryState;
   disabled: boolean;
   hasCarvedWords: boolean;
   hasInscriptions: boolean;
+  inscriptionsMissing: boolean;
   onSubmit: (next: SearchQueryState) => void;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -175,11 +178,11 @@ function SearchForm({
           </label>
 
           {hasCarvedWords && (
-            <label className={hasInscriptions ? "typo-toggle" : "typo-toggle typo-toggle-disabled"}>
+            <label className={inscriptionsMissing ? "typo-toggle typo-toggle-disabled" : "typo-toggle"}>
               <input
                 type="checkbox"
                 checked={attestedOnly && hasInscriptions}
-                disabled={!hasInscriptions}
+                disabled={disabled || !hasInscriptions}
                 onChange={(e) => {
                   const next = e.target.checked;
                   setAttestedOnly(next);
@@ -188,7 +191,7 @@ function SearchForm({
               />
               <span>
                 Attested only
-                {!hasInscriptions ? " (no inscriptions pack)" : ""}
+                {inscriptionsMissing ? " (no inscriptions pack)" : ""}
               </span>
             </label>
           )}
@@ -257,21 +260,8 @@ export function SearchView() {
   const { openInNewTab } = useTabs();
   const [searchParams, setSearchParams] = useSearchParams();
   const parsed = parseSearchParams(searchParams);
-  const hasExplicitLang = searchParams.has("lang");
   const explicitLang: LanguageChoice | null = isLanguageCode(parsed.lang) ? parsed.lang : null;
   const effectiveLang: LanguageChoice = explicitLang ?? languageChoice;
-  const prevChoiceRef = useRef(languageChoice);
-
-  // When the visitor switches the Dictionary bar after mount, sync any
-  // explicit ?lang= URL param so the active search immediately follows their choice.
-  useEffect(() => {
-    if (prevChoiceRef.current === languageChoice) return;
-    prevChoiceRef.current = languageChoice;
-    if (!hasExplicitLang) return;
-    if (parsed.lang !== languageChoice) {
-      setSearchParams(toSearchParams({ ...parsed, lang: languageChoice }), { replace: true });
-    }
-  }, [languageChoice, hasExplicitLang, parsed, setSearchParams]);
   const activeQuery: SearchQueryState = {
     ...parsed,
     lang: effectiveLang,
@@ -508,7 +498,16 @@ export function SearchView() {
   ]);
 
   const current = shouldSearch && outcome?.key === queryKey ? outcome : null;
-  const searching = shouldSearch && status === "ready" && (!current || waitingPack?.available);
+  const waitingFailedOrMissing = Boolean(
+    waitingPack &&
+      (waitingPack.state.status === "error" ||
+        (status === "ready" && !waitingPack.available)),
+  );
+  const searching =
+    shouldSearch &&
+    status !== "error" &&
+    !waitingFailedOrMissing &&
+    (status === "loading" || !current || Boolean(waitingPack));
   const noResultsWithQuery = Boolean(
     current?.result && current.result.hits.length === 0 && trimmedQuery,
   );
@@ -612,7 +611,7 @@ export function SearchView() {
 
   return (
     <div className="search-page">
-      <h1 className="section-heading">Search dictionary</h1>
+      <h1 className="page-title">Search dictionary</h1>
 
       <SearchForm
         key={formKey}
@@ -620,44 +619,24 @@ export function SearchView() {
         disabled={status !== "ready"}
         hasCarvedWords={carvedIn.length > 0}
         hasInscriptions={hasInscriptions}
+        inscriptionsMissing={status === "ready" && !hasInscriptions}
         onSubmit={(next) => {
           setSearchParams(toSearchParams(next));
         }}
       />
 
-      {!shouldSearch && offeredPacks.length > 0 && (
-        <div className="language-offers">
-        {offeredPacks.map((pack) => {
-          const name = languageLabel(pack.language);
-          const facts = [
-            pack.entryCount
-              ? `${pack.entryCount.toLocaleString()} words`
-              : `Full ${name} dictionary`,
-            pack.sizeBytes ? `${formatBytesMb(pack.sizeBytes)} download` : null,
-            languageSettings(pack.language)?.offerNote,
-          ].filter(Boolean);
-          return (
-            <section
-              key={pack.language}
-              className="card language-offer-card"
-              aria-label={`${name} dictionary available`}
-            >
-              <div className="language-offer-text">
-                <strong>{name} is also available</strong>
-                <span>{facts.join(" · ")}</span>
-              </div>
-              <button
-                type="button"
-                className="btn-primary language-offer-btn"
-                onClick={() => setLanguageChoice(pack.language)}
-              >
-                Switch to {name}
-              </button>
-            </section>
-          );
-        })}
-        </div>
-      )}
+      {!shouldSearch &&
+        !visibleEmptyData &&
+        status !== "error" &&
+        !waitingFailedOrMissing && (
+          <SearchDiscoverSkeleton
+            label={
+              waitingPack
+                ? `Loading ${languageLabel(waitingPack.language)} dictionary…`
+                : `Loading ${languageLabel(effectiveLang)} overview…`
+            }
+          />
+        )}
 
       {visibleEmptyData && (
         <div className="search-discover">
@@ -680,13 +659,15 @@ export function SearchView() {
                     <LabelPill label={visibleEmptyData.wordOfTheDay.entry.label} showInscriptions={false} />
                   </div>
                   <p className="search-wotd-gloss">{primaryGloss(visibleEmptyData.wordOfTheDay.entry)}</p>
-                  <p className="search-hit-meta">
-                    {formatPosLine(
+                  {(() => {
+                    const posLine = formatPosLine(
                       visibleEmptyData.wordOfTheDay.entry.pos,
                       visibleEmptyData.wordOfTheDay.entry.gender,
                       visibleEmptyData.wordOfTheDay.entry.class,
-                    )}
-                  </p>
+                      visibleEmptyData.wordOfTheDay.entry.lemma,
+                    );
+                    return posLine ? <p className="search-hit-meta">{posLine}</p> : null;
+                  })()}
                 </div>
                 <Link
                   to={entryHref(visibleEmptyData.wordOfTheDay.entry.id)}
@@ -822,9 +803,13 @@ export function SearchView() {
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
       {searching && (
-        <p className="search-summary" role="status">
-          Searching…
-        </p>
+        <SearchResultsSkeleton
+          label={
+            waitingPack
+              ? `Loading ${languageLabel(waitingPack.language)} dictionary…`
+              : "Searching dictionary…"
+          }
+        />
       )}
 
       {current?.result && (
@@ -922,9 +907,15 @@ export function SearchView() {
                           {hit.gloss_preview && (
                             <span className="search-hit-gloss">{hit.gloss_preview}</span>
                           )}
-                          <span className="search-hit-meta">
-                            {formatPosLine(hit.pos, hit.gender, hit.class)}
-                          </span>
+                          {(() => {
+                            const posLine = formatPosLine(
+                              hit.pos,
+                              hit.gender,
+                              hit.class,
+                              hit.lemma,
+                            );
+                            return posLine ? <span className="search-hit-meta">{posLine}</span> : null;
+                          })()}
                         </div>
                         <div className="search-hit-right">
                           <LanguageBadge language={hit.language} compact />
@@ -974,7 +965,13 @@ export function SearchView() {
             </section>
           ) : (
             <section className="card search-results-card" aria-label="Search results">
-              <ul className="search-hit-list">
+              <div
+                className="search-results-scroll scroll-card-body wurda-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Matching entries"
+              >
+                <ul className="search-hit-list">
                 {current.result.hits.map((hit) => (
                   <li key={`${hit.entry_id}-${hit.matched.kind}`} className="search-hit-row">
                     <div className="search-hit-main">
@@ -986,10 +983,16 @@ export function SearchView() {
                         {renderLemma(hit.lemma, hit.label)}
                       </Link>
                       {hit.gloss_preview && <span className="search-hit-gloss">{hit.gloss_preview}</span>}
-                      <span className="search-hit-meta">
-                        {formatPosLine(hit.pos, hit.gender, hit.class)}
-                        {trimmedQuery ? ` · matched on ${formatMatchReason(hit.matched)}` : ""}
-                      </span>
+                      {(() => {
+                        const posLine = formatPosLine(hit.pos, hit.gender, hit.class, hit.lemma);
+                        const meta = [
+                          posLine,
+                          trimmedQuery ? `matched on ${formatMatchReason(hit.matched)}` : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+                        return meta ? <span className="search-hit-meta">{meta}</span> : null;
+                      })()}
                     </div>
                     <div className="search-hit-right">
                       <LanguageBadge language={hit.language} compact />
@@ -1005,7 +1008,8 @@ export function SearchView() {
                     </div>
                   </li>
                 ))}
-              </ul>
+                </ul>
+              </div>
               {showInscriptionsCredit && (
                 <div className="search-results-attribution">
                   <InscriptionAttribution sources={inscriptionsSources} />

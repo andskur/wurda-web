@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { selectHeaderLanguage } from "./helpers/header";
+
 test("Runes supports Younger Futhark variants, staveless font, yf.r note, and reading note", async ({
   page,
 }) => {
@@ -9,8 +11,6 @@ test("Runes supports Younger Futhark variants, staveless font, yf.r note, and re
   await expect(page.locator(".entry-copy-note").first()).toContainText(
     "Copied text uses standard short-twig Unicode characters.",
   );
-  await expect(page.getByLabel("Selected script notes")).toContainText("Rundata");
-  await expect(page.getByLabel("Younger Futhark reading note")).toContainText("16 runes");
 
   // Confirm bundled BabelStone Runic Staveless font loaded successfully.
   const fontLoaded = await page.evaluate(async () => {
@@ -22,12 +22,20 @@ test("Runes supports Younger Futhark variants, staveless font, yf.r note, and re
   expect(fontLoaded).toBe(true);
 
   // Switch to long-branch and test plain-text final r note + dictionary offer.
-  const pairingSelect = page.getByLabel("Write runes").getByLabel("Pairing");
-  await pairingSelect.selectOption("non.younger-futhark.long-branch");
+  const variantSelect = page.getByLabel("Write runes").getByLabel("Variant");
+  await variantSelect.selectOption("long-branch");
   await page.getByLabel("Text or entry ID to write in runes").fill("dagr");
   await page.getByRole("button", { name: "Write", exact: true }).click();
   await expect(page.getByLabel("Spelling note")).toContainText("final r");
   await expect(page.getByLabel("Spelling note")).toContainText("non/dagr-1");
+
+  // Read page has the Younger Futhark reading note.
+  await page.getByRole("navigation", { name: "Runes pages" }).getByRole("link", { name: "Read", exact: true }).click();
+  await expect(page.getByLabel("Younger Futhark reading note")).toContainText("16 runes");
+
+  // Alphabets page has the Rundata script note.
+  await page.getByRole("navigation", { name: "Runes pages" }).getByRole("link", { name: "Alphabets", exact: true }).click();
+  await expect(page.getByLabel("Selected script notes")).toContainText("Rundata");
 });
 
 test("Draft keeps one script and prompts before switching languages", async ({ page }) => {
@@ -57,11 +65,11 @@ test("Draft keeps one script and prompts before switching languages", async ({ p
   await expect(page.getByLabel("Draft words")).toContainText("dagr");
 });
 
-test("Browse shows Old Norse letters, Name builder shows PGmc notice, Compare supports both", async ({
+test("Browse shows Old Norse letters, Names shows PGmc notice with switch button, Compare supports both", async ({
   page,
 }) => {
   await page.goto("/entry");
-  await page.getByRole("radio", { name: /Old Norse/i }).click();
+  await selectHeaderLanguage(page, "Old Norse");
   await expect(page.locator(".word-alpha-nav")).toContainText("þ", { timeout: 20_000 });
   await expect(page.locator(".word-alpha-nav")).toContainText("ǫ");
   await expect(page.locator(".word-alpha-nav")).toContainText("ø");
@@ -74,9 +82,10 @@ test("Browse shows Old Norse letters, Name builder shows PGmc notice, Compare su
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.goto("/name");
-  await expect(page.getByRole("note", { name: "Proto-Germanic only" })).toContainText(
-    "Proto-Germanic names only",
-  );
+  const notice = page.getByRole("note", { name: "Proto-Germanic only" });
+  await expect(notice).toContainText("Proto-Germanic only");
+  await notice.getByRole("button", { name: "Switch to Proto-Germanic" }).click();
+  await expect(page.getByLabel("Name builder form")).toBeVisible();
 
   await page.goto("/compare?words=gem-pro%2Fswerda-1,non%2Fsverd-1");
   await expect(page.locator(".compare-table, .compare-grid").first()).toBeVisible({

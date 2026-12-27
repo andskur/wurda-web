@@ -47,6 +47,7 @@ export interface InscriptionsPackMeta {
   manifestSig?: string;
   version?: string;
   size?: number;
+  inscriptionCount?: number;
 }
 
 export interface OptionalPackMeta {
@@ -76,6 +77,7 @@ export interface PackMeta {
   inscriptions?: InscriptionsPackMeta | null;
   optionalPacks?: Record<string, OptionalPackMeta>;
   inscriptionsPacks?: InscriptionsPackMeta[];
+  totalInscriptions?: number;
 }
 
 export type WorkerProgressPhase = "downloading" | "verifying" | "opening";

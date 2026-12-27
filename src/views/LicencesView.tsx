@@ -1,3 +1,4 @@
+import { PhotoSources } from "../components/PhotoSources";
 import notices from "../generated/notices.json";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/licences.css";
@@ -24,7 +25,7 @@ export function LicencesView() {
   return (
     <div className="licences-page">
       <header className="licences-header">
-        <h1 className="licences-title">Licences and third-party notices</h1>
+        <h1 className="page-title licences-title">Licences and third-party notices</h1>
         <p className="licences-sub">
           Full licence texts for the Wurda web app, its WebAssembly engines, compiled Rust crates,
           bundled npm packages, data sources, and fonts.
@@ -49,6 +50,8 @@ export function LicencesView() {
           ))}
         </ul>
       </section>
+
+      <PhotoSources />
 
       <section className="card" aria-label="Bundled fonts">
         <h2 className="section-heading">Bundled fonts ({notices.fonts.license})</h2>

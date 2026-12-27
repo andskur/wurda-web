@@ -11,6 +11,7 @@ import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { EntrySkeleton } from "../components/PageSkeleton";
 import { WordBrowseView } from "../components/WordBrowseView";
 import { useDraft } from "../context/DraftContext";
 import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
@@ -25,7 +26,14 @@ import {
   printedDictionaryOf,
   truncateGloss,
 } from "../lib/entryHelpers";
-import { displayLemma, entryHref, formatPosLine, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
+import {
+  displayLemma,
+  entryHref,
+  formatPosLabel,
+  formatPosLine,
+  normalizeLemmaForDisplay,
+  renderLemma,
+} from "../lib/format";
 import { primaryGloss } from "../lib/glosses";
 import {
   formatCompactAttestationPlace,
@@ -399,10 +407,8 @@ export function EntryView() {
         ← Back to Search
       </Link>
 
-      {waitingPack?.state.status === "loading" && (
-        <p className="entry-muted" role="status">
-          Loading {languageLabel(waitingPack.language)} dictionary for this entry…
-        </p>
+      {waitingPack && waitingPack.available && waitingPack.state.status !== "error" && (
+        <EntrySkeleton label={`Loading ${languageLabel(waitingPack.language)} dictionary for this entry…`} />
       )}
 
       {waitingPack?.state.status === "error" && (
@@ -430,15 +436,14 @@ export function EntryView() {
 
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
-      {!current && !waiting && status === "ready" && (
-        <p className="entry-muted" role="status">
-          Loading entry…
-        </p>
-      )}
+      {!(waitingPack && waitingPack.available && waitingPack.state.status !== "error") &&
+        ((!current && !waiting && status === "ready") || status === "loading") && (
+          <EntrySkeleton label="Loading entry…" />
+        )}
 
       {current?.ambiguous && (
         <section className="card">
-          <h1 className="section-heading">Multiple entries matched “{targetId}”</h1>
+          <h1 className="page-title">Multiple entries matched “{targetId}”</h1>
           <ul className="ambiguous-list">
             {current.ambiguous.map((item) => (
               <li key={item.id}>
@@ -447,7 +452,12 @@ export function EntryView() {
                 </Link>{" "}
                 <LanguageBadge language={item.language} compact />{" "}
                 <span className="entry-muted">
-                  {formatPosLine(item.pos, item.gender, item.class)} · {item.gloss_preview}
+                  {[
+                    formatPosLine(item.pos, item.gender, item.class, item.lemma),
+                    item.gloss_preview,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>{" "}
                 <LabelPill label={item.label} showInscriptions={false} />
               </li>
@@ -508,9 +518,15 @@ export function EntryView() {
                   <LanguageBadge language={current.found.language} compact />
                 )}
               </div>
-              <div className="entry-class-line">
-                {formatPosLine(current.found.pos, current.found.gender, current.found.class)}
-              </div>
+              {(() => {
+                const posLine = formatPosLine(
+                  current.found.pos,
+                  current.found.gender,
+                  current.found.class,
+                  current.found.lemma,
+                );
+                return posLine ? <div className="entry-class-line">{posLine}</div> : null;
+              })()}
               {current.found.other_spellings && current.found.other_spellings.length > 0 && (
                 <div className="entry-other-spellings">
                   Also spelled{" "}
@@ -678,7 +694,12 @@ export function EntryView() {
             current.found.attestations.length > 0 && (
               <section className="card attested-in-card" aria-label="Attested in">
               <h2 className="section-heading">Attested in</h2>
-              <div className="attestation-list">
+              <div
+                className="attestation-list scroll-card-body wurda-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Attestation cards"
+              >
                 {current.found.attestations.map((att, idx) => {
                   const place = formatCompactAttestationPlace(att.signum, att.find_place);
                   const metaParts = [att.object_type_en, place, formatDatingEn(att.dating)].filter(
@@ -877,8 +898,9 @@ export function EntryView() {
                           <span className="entry-muted">{link.relation}</span>
                         )}
                         <span className="entry-muted">
-                          {link.pos}
-                          {link.gloss_preview ? ` · ${link.gloss_preview}` : ""}
+                          {[formatPosLabel(link.pos, link.lemma), link.gloss_preview]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </span>
                       </li>
                     ))}

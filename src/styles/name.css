@@ -6,10 +6,6 @@
 
 .name-header h1 {
   margin: 0 0 6px;
-  font-family: var(--wurda-font-family-lemma);
-  font-size: 32px;
-  font-weight: 600;
-  color: var(--wurda-color-text-primary);
 }
 
 .name-header p {
@@ -369,5 +365,18 @@
   .name-rune-panel {
     width: 100%;
     max-width: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .name-submit-btn {
+    min-height: 44px;
+  }
+
+  .name-chip {
+    min-height: 32px;
+    min-width: 24px;
+    display: inline-flex;
+    align-items: center;
   }
 }
