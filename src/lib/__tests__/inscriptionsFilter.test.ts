@@ -55,22 +55,30 @@ describe("inscriptionsFilter", () => {
   it("maps known collections to ages and leaves unknown collections unmapped", () => {
     expect(ageForCollection("scandinavia")).toBe("early");
     expect(ageForCollection("continental")).toBe("early");
+    expect(ageForCollection("old-english")).toBe("anglo-saxon");
     expect(ageForCollection("viking-age")).toBe("viking");
     expect(ageForCollection("medieval")).toBe("medieval");
     expect(ageForCollection("gotland-medieval")).toBe("medieval");
-    expect(ageForCollection("old-english")).toBeNull();
     expect(ageForCollection("unknown-future-pack")).toBeNull();
   });
 
-  it("includes unknown collections under All ages only", () => {
-    const unknown = makeIns({ id: "oe-1", corpus: "old-english" });
+  it("maps old-english to Anglo-Saxon runes and includes unknown collections under All ages only", () => {
+    const oe = makeIns({ id: "oe-1", corpus: "old-english" });
+    expect(matchesAge(oe, "all")).toBe(true);
+    expect(matchesAge(oe, "anglo-saxon")).toBe(true);
+    expect(matchesAge(oe, "early")).toBe(false);
+    expect(matchesAge(oe, "viking")).toBe(false);
+    expect(matchesAge(oe, "medieval")).toBe(false);
+
+    const unknown = makeIns({ id: "x-1", corpus: "unknown-future-pack" });
     expect(matchesAge(unknown, "all")).toBe(true);
+    expect(matchesAge(unknown, "anglo-saxon")).toBe(false);
     expect(matchesAge(unknown, "early")).toBe(false);
     expect(matchesAge(unknown, "viking")).toBe(false);
     expect(matchesAge(unknown, "medieval")).toBe(false);
 
-    const counts = countByAge([unknown, makeIns({ id: "sc-1", corpus: "scandinavia" })]);
-    expect(counts).toEqual({ all: 2, early: 1, viking: 0, medieval: 0 });
+    const counts = countByAge([oe, unknown, makeIns({ id: "sc-1", corpus: "scandinavia" })]);
+    expect(counts).toEqual({ all: 3, early: 1, "anglo-saxon": 1, viking: 0, medieval: 0 });
   });
 
   it("maps countries and continental records to regions", () => {
@@ -132,6 +140,7 @@ describe("inscriptionsFilter", () => {
     expect(buildInscriptionsUrl("early", "all")).toBe("/inscriptions?age=early");
 
     expect(ageRequiresOptionalPack("early")).toBe(false);
+    expect(ageRequiresOptionalPack("anglo-saxon")).toBe(false);
     expect(ageRequiresOptionalPack("viking")).toBe(true);
     expect(ageRequiresOptionalPack("medieval")).toBe(true);
     expect(ageRequiresOptionalPack("all")).toBe(true);

@@ -42,6 +42,8 @@ const VERB_ROWS: readonly (readonly [string, string, string])[] = [
   ["1st sg", "1", "Sing"], ["2nd sg", "2", "Sing"], ["3rd sg", "3", "Sing"],
   ["1st du", "1", "Dual"], ["2nd du", "2", "Dual"],
   ["1st pl", "1", "Plur"], ["2nd pl", "2", "Plur"], ["3rd pl", "3", "Plur"],
+  // Old English has one form for all persons of the plural and of the subjunctive.
+  ["Singular", "", "Sing"], ["Plural", "", "Plur"],
 ];
 const VERB_BLOCKS = [
   { id: "present-active", title: "Present active", tense: "Pres", voice: "Act", moods: ["Ind", "Sub", "Imp"], columns: ["Indicative", "Subjunctive", "Imperative"] },
@@ -161,7 +163,7 @@ function buildSummary(entries: [string, ParadigmForm[]][]): ParadigmSummaryItem[
 
 function buildVerbView(rows: ParadigmRow[], parsed: (Map<string, string> | null)[]): ParadigmViewData {
   const used = new Array<boolean>(rows.length).fill(false);
-  const inf: ParadigmForm[] = [], presPart: ParadigmForm[] = [], pastPart: ParadigmForm[] = [];
+  const inf: ParadigmForm[] = [], datInf: ParadigmForm[] = [], presPart: ParadigmForm[] = [], pastPart: ParadigmForm[] = [];
   const midInf: ParadigmForm[] = [], midPresPart: ParadigmForm[] = [], midPastPart: ParadigmForm[] = [];
   const grids = VERB_BLOCKS.map((b) => emptyGrid(VERB_ROWS.length, b.moods.length));
   const midGrids = VERB_MID_BLOCKS.map((b) => emptyGrid(VERB_ROWS.length, b.moods.length));
@@ -173,6 +175,7 @@ function buildVerbView(rows: ParadigmRow[], parsed: (Map<string, string> | null)
     const vf = m.get("VerbForm");
     const voice = m.get("Voice");
     if (m.size === 1 && vf === "Inf") { inf.push(...forms); used[i] = true; continue; }
+    if (m.size === 2 && vf === "Inf" && m.get("Case") === "Dat") { datInf.push(...forms); used[i] = true; continue; }
     if (m.size === 2 && vf === "Inf" && voice === "Mid") { midInf.push(...forms); used[i] = true; continue; }
     if (m.size === 2 && vf === "Part") {
       if (m.get("Tense") === "Pres") { presPart.push(...forms); used[i] = true; continue; }
@@ -182,8 +185,9 @@ function buildVerbView(rows: ParadigmRow[], parsed: (Map<string, string> | null)
       if (m.get("Tense") === "Pres") { midPresPart.push(...forms); used[i] = true; continue; }
       if (m.get("Tense") === "Past") { midPastPart.push(...forms); used[i] = true; continue; }
     }
-    if (m.size !== 6 || vf !== "Fin") continue;
-    const rIdx = VERB_ROWS.findIndex(([, p, n]) => p === m.get("Person") && n === m.get("Number"));
+    const person = m.get("Person") ?? "";
+    if (m.size !== (person ? 6 : 5) || vf !== "Fin") continue;
+    const rIdx = VERB_ROWS.findIndex(([, p, n]) => p === person && n === m.get("Number"));
     if (rIdx < 0) continue;
     const bIdx = VERB_BLOCKS.findIndex((b) => b.tense === m.get("Tense") && b.voice === voice);
     if (bIdx >= 0) {
@@ -214,7 +218,7 @@ function buildVerbView(rows: ParadigmRow[], parsed: (Map<string, string> | null)
   });
   const result: ParadigmViewData = {
     kind: "verb",
-    summary: buildSummary([["Infinitive", inf], ["Present participle", presPart], ["Past participle", pastPart]]),
+    summary: buildSummary([["Infinitive", inf], ["Inflected infinitive", datInf], ["Present participle", presPart], ["Past participle", pastPart]]),
     tables,
     leftover: collectLeftover(rows, used),
   };

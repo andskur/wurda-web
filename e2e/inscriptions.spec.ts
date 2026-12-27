@@ -168,7 +168,8 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
   const rows = page.getByLabel("Inscriptions list").locator("tbody tr.inscriptions-row");
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 429 of 429 inscriptions",
+      // 93 more when the signed pack of the Old English finds is attached.
+      /Showing (429 of 429|522 of 522) inscriptions/,
     );
     await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "430");
     const domCount = await rows.count();
@@ -398,15 +399,16 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
   // Trigger optional pack download by selecting All ages.
   await selectHeaderAge(page, "All ages");
   await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-    "Showing 6593 of 6593 inscriptions",
+    "Showing 6686 of 6686 inscriptions",
     { timeout: 30_000 },
   );
 
   // Check every Age option count.
   await ageDropdownTrigger(page).click();
   const ageBox = page.getByRole("listbox", { name: "Age" });
-  await expect(ageBox.getByRole("option", { name: /^All ages/i })).toContainText("6,593");
+  await expect(ageBox.getByRole("option", { name: /^All ages/i })).toContainText("6,686");
   await expect(ageBox.getByRole("option", { name: /^Early runes/i })).toContainText("429");
+  await expect(ageBox.getByRole("option", { name: /^Anglo-Saxon runes/i })).toContainText("93");
   await expect(ageBox.getByRole("option", { name: /^Viking Age/i })).toContainText("3,400");
   await expect(ageBox.getByRole("option", { name: /^Middle Ages/i })).toContainText("2,764");
   await page.keyboard.press("Escape");
@@ -581,17 +583,17 @@ test("All words and Inscriptions stay fixed-height, virtualize rows, scroll by k
   expect(lowMode.vpOverflowY).toBe("auto");
   expect(lowMode.vpMinHeight).toBeGreaterThanOrEqual(200);
 
-  // Full-pack: scroll to the last of 6,593 inscriptions inside the viewport while header stays visible.
+  // Full-pack: scroll to the last of 6,686 inscriptions inside the viewport while header stays visible.
   if (FULL_PACK) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/inscriptions");
     await waitForInscriptionsListReady(page);
     await selectHeaderAge(page, "All ages");
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 6593 of 6593 inscriptions",
+      "Showing 6686 of 6686 inscriptions",
       { timeout: 30_000 },
     );
-    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "6594");
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "6687");
     const initialDomRows = await page.locator("tr.inscriptions-row").count();
     expect(initialDomRows).toBeLessThan(80);
 
@@ -731,7 +733,7 @@ test("Inscriptions stays on Early runes and preserves scroll position while opti
       await page.keyboard.press("Escape");
       return text;
     }, { timeout: 30_000 })
-    .toContain("6,593");
+    .toContain("6,686");
 
   // Choice, row count, and scroll position must all remain unchanged.
   await expectHeaderAge(page, "Early runes");

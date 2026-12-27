@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Builds versioned word-index JSON files in public/packs/:
 // - Primary Proto-Germanic index saved as `packMeta.wordIndex`
-// - Optional language indexes (e.g. Old Norse) saved separately as
+// - Optional language indexes (Old Norse, Old English) saved separately as
 //   `packMeta.optionalPacks.<lang>.wordIndex` so Proto-Germanic-only visitors
-//   never download the Old Norse word list.
+//   never download those word lists.
 
 import fs from "node:fs";
 import { createRequire } from "node:module";

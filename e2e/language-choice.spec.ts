@@ -17,7 +17,7 @@ function loadNonPackFile(): string {
   return meta.optionalPacks?.non?.file ?? "fixture-non.wpk";
 }
 
-test("language dropdown has three released options, no duplicate bar or offer card, and switches cleanly to Old Norse", async ({
+test("language dropdown has four released options, no duplicate bar or offer card, and switches cleanly to Old Norse", async ({
   page,
 }) => {
   await page.goto("/");
@@ -31,7 +31,7 @@ test("language dropdown has three released options, no duplicate bar or offer ca
   await expectHeaderLanguage(page, "Proto-Germanic");
   await trigger.click();
   const listbox = page.getByRole("listbox", { name: "Language" });
-  await expect(listbox.getByRole("option")).toHaveCount(3);
+  await expect(listbox.getByRole("option")).toHaveCount(4);
   await expect(listbox.getByRole("option", { name: /Proto-Germanic/i })).toContainText(
     "Elder Futhark",
   );
@@ -40,6 +40,9 @@ test("language dropdown has three released options, no duplicate bar or offer ca
   );
   await expect(listbox.getByRole("option", { name: /Gothic/i })).toContainText(
     "Gothic alphabet and Elder Futhark",
+  );
+  await expect(listbox.getByRole("option", { name: /Old English/i })).toContainText(
+    "Anglo-Saxon runes",
   );
   await listbox.getByRole("option", { name: /Old Norse/i }).click();
   await expectHeaderLanguage(page, "Old Norse");
@@ -68,15 +71,15 @@ test("language dropdown has three released options, no duplicate bar or offer ca
   await expect(results).toContainText("PGmc");
 });
 
-test("stored both language choice migrates to Proto-Germanic without errors or Old Norse download", async ({
+test("stored both language choice migrates to Proto-Germanic without errors or extra downloads", async ({
   page,
 }) => {
-  const nonRequests: string[] = [];
+  const optionalRequests: string[] = [];
   const errors: string[] = [];
   page.on("request", (req) => {
     const url = req.url();
-    if (/fixture-non\.wpk|preview-.*non.*\.wpk|word-index-non/i.test(url)) {
-      nonRequests.push(url);
+    if (/fixture-(non|ang)\.wpk|preview-.*(non|ang).*\.wpk|word-index-(non|ang)/i.test(url)) {
+      optionalRequests.push(url);
     }
   });
   page.on("pageerror", (err) => errors.push(err.message));
@@ -104,7 +107,7 @@ test("stored both language choice migrates to Proto-Germanic without errors or O
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
 
   await expectHeaderLanguage(page, "Proto-Germanic");
-  expect(nonRequests).toEqual([]);
+  expect(optionalRequests).toEqual([]);
   expect(errors).toEqual([]);
 });
 

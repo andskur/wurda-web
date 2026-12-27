@@ -207,6 +207,91 @@ export const NON_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
   "non/skip-1",
 ];
 
+// Checked against the Old English preview pack 2026.12.25-1.
+export const ANG_SEARCH_TRY_CHIPS: readonly TryChip[] = [
+  { query: "wolf", label: "wolf", hint: "meaning" },
+  { query: "cyning", label: "cyning", hint: "headword" },
+  { query: "modor", label: "mōdor", hint: "without macron" },
+];
+
+export const ANG_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+  {
+    name: "Family",
+    entryIds: [
+      "ang/faeder-1",
+      "ang/modor-1",
+      "ang/brothor-1",
+      "ang/sweostor-1",
+      "ang/sunu-1",
+      "ang/dohtor-1",
+    ],
+  },
+  {
+    name: "Animals",
+    entryIds: [
+      "ang/wulf-1",
+      "ang/bera-2",
+      "ang/hraefn-2",
+      "ang/earn-1",
+      "ang/hund-1",
+      "ang/hors-1",
+    ],
+  },
+  {
+    name: "Sky and weather",
+    entryIds: [
+      "ang/sunne-1",
+      "ang/mona-1",
+      "ang/steorra-1",
+      "ang/thunor-2",
+      "ang/snaw-1",
+      "ang/wind-1",
+    ],
+  },
+  {
+    name: "War",
+    entryIds: [
+      "ang/sweord-1",
+      "ang/gar-1",
+      "ang/scield-1",
+      "ang/helm-1",
+      "ang/here-1",
+      "ang/guth-1",
+    ],
+  },
+  {
+    name: "Body",
+    entryIds: [
+      "ang/hand-1",
+      "ang/fot-1",
+      "ang/heorte-1",
+      "ang/eage-1",
+      "ang/eare-1",
+      "ang/muth-1",
+    ],
+  },
+  {
+    name: "Time",
+    entryIds: [
+      "ang/daeg-1",
+      "ang/niht-1",
+      "ang/gear-1",
+      "ang/monath-1",
+      "ang/sumor-1",
+      "ang/winter-2",
+    ],
+  },
+];
+
+export const ANG_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
+  "ang/hring-1",
+  "ang/land-1",
+  "ang/stan-1",
+  "ang/hand-1",
+  "ang/wind-1",
+  "ang/rand-1",
+];
+
 export const NON_CARVED_IN_RUNES: readonly CarvedInRunesItem[] = [
   { entryId: "non/konungr-1", signum: "N 600" },
   { entryId: "non/bru-1", signum: "U 316" },
@@ -398,16 +483,28 @@ export const SEARCH_TRY_CHIPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonl
   "gem-pro": SEARCH_TRY_CHIPS,
   non: NON_SEARCH_TRY_CHIPS,
   got: GOT_SEARCH_TRY_CHIPS,
+  ang: ANG_SEARCH_TRY_CHIPS,
 };
 
 export const MEANING_GROUPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonly MeaningGroup[]>> = {
   "gem-pro": BY_MEANING_GROUPS,
   non: NON_BY_MEANING_GROUPS,
   got: GOT_BY_MEANING_GROUPS,
+  ang: ANG_BY_MEANING_GROUPS,
 };
 
 export const RUNES_WRITE_EXAMPLE_BY_LANGUAGE: Readonly<Record<LanguageCode, string>> = {
   "gem-pro": RUNES_WRITE_EXAMPLE_ID,
   non: NON_RUNES_WRITE_EXAMPLE_ID,
   got: GOT_RUNES_WRITE_EXAMPLE_ID,
+  ang: "ang/cyning-1",
+};
+
+/** Examples of the Verse page, for each language that has verse rules. */
+export const VERSE_EXAMPLES_BY_LANGUAGE: Readonly<
+  Partial<Record<LanguageCode, { entryId: string; easyToRhymeIds: readonly string[] }>>
+> = {
+  "gem-pro": { entryId: VERSE_EXAMPLE_ENTRY_ID, easyToRhymeIds: VERSE_EASY_TO_RHYME_IDS },
+  non: { entryId: NON_VERSE_EXAMPLE_ENTRY_ID, easyToRhymeIds: NON_VERSE_EASY_TO_RHYME_IDS },
+  ang: { entryId: "ang/land-1", easyToRhymeIds: ANG_VERSE_EASY_TO_RHYME_IDS },
 };
