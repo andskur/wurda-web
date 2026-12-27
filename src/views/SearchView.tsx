@@ -499,13 +499,15 @@ export function SearchView() {
 
   const current = shouldSearch && outcome?.key === queryKey ? outcome : null;
   const waitingFailedOrMissing = Boolean(
-    waitingPack && (!waitingPack.available || waitingPack.state.status === "error"),
+    waitingPack &&
+      (waitingPack.state.status === "error" ||
+        (status === "ready" && !waitingPack.available)),
   );
   const searching =
     shouldSearch &&
     status !== "error" &&
     !waitingFailedOrMissing &&
-    (status === "loading" || !current || Boolean(waitingPack?.available));
+    (status === "loading" || !current || Boolean(waitingPack));
   const noResultsWithQuery = Boolean(
     current?.result && current.result.hits.length === 0 && trimmedQuery,
   );
@@ -625,10 +627,7 @@ export function SearchView() {
       {!shouldSearch &&
         !visibleEmptyData &&
         status !== "error" &&
-        !(
-          waitingPack &&
-          (!waitingPack.available || waitingPack.state.status === "error")
-        ) && (
+        !waitingFailedOrMissing && (
           <SearchDiscoverSkeleton
             label={
               waitingPack

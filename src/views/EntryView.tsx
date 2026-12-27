@@ -423,9 +423,10 @@ export function EntryView() {
 
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
-      {((!current && !waiting && status === "ready") || status === "loading") && (
-        <EntrySkeleton label="Loading entry…" />
-      )}
+      {!(waitingPack && waitingPack.available && waitingPack.state.status !== "error") &&
+        ((!current && !waiting && status === "ready") || status === "loading") && (
+          <EntrySkeleton label="Loading entry…" />
+        )}
 
       {current?.ambiguous && (
         <section className="card">

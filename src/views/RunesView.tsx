@@ -815,7 +815,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                             {idx > 0 ? ", " : ""}
                             <button
                               type="button"
-                              className="link-btn"
+                              className="link-btn gloss-toggle-btn"
                               style={{ marginTop: 0, display: "inline" }}
                               onClick={() => {
                                 setWriteInput(hit.entry_id);

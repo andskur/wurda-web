@@ -6,10 +6,6 @@
 
 .name-header h1 {
   margin: 0 0 6px;
-  font-family: var(--wurda-font-family-lemma);
-  font-size: 32px;
-  font-weight: 600;
-  color: var(--wurda-color-text-primary);
 }
 
 .name-header p {
