@@ -1,13 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { InscriptionListSkeleton, InscriptionSkeleton } from "../InscriptionSkeleton";
 import {
   AboutSkeleton,
   CarvedOnSkeleton,
   CompareSkeleton,
   DraftSkeleton,
   EntrySkeleton,
+  InscriptionListSkeleton,
+  InscriptionSkeleton,
   LicencesSkeleton,
   MetreSkeleton,
   NameSkeleton,

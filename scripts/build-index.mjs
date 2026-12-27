@@ -171,7 +171,51 @@ console.log(
   `Primary releases: lexicon=${primary.lexiconRelease ?? "none"}, inscriptions=${primary.inscriptionsRelease ?? "none"}`,
 );
 
+function countInscriptionsInPack(fileName) {
+  const packPath = path.join(packsDir, fileName);
+  if (!fs.existsSync(packPath)) {
+    throw new Error(`Missing inscriptions pack at ${packPath}.`);
+  }
+  const core = Wurda.withInscriptionsPacks([lexBytes], [new Uint8Array(fs.readFileSync(packPath))]);
+  try {
+    const infoEnv = core.info();
+    if (!infoEnv.ok) {
+      throw new Error(`info failed for ${fileName} (${infoEnv.error.code}): ${infoEnv.error.message}`);
+    }
+    const pack = infoEnv.result.inscriptions_packs?.[0] ?? infoEnv.result.inscriptions_pack;
+    if (!pack) {
+      throw new Error(`Inscriptions pack ${fileName} contained no metadata.`);
+    }
+    return pack.counts.inscriptions;
+  } finally {
+    core.free();
+  }
+}
+
+function attachInscriptionCount(entry) {
+  if (!entry?.file) return entry;
+  return {
+    ...entry,
+    inscriptionCount: countInscriptionsInPack(entry.file),
+  };
+}
+
 const updatedMeta = { ...packMeta, wordIndex: primary.outName };
+let totalInscriptions = 0;
+if (Array.isArray(updatedMeta.inscriptionsPacks) && updatedMeta.inscriptionsPacks.length > 0) {
+  updatedMeta.inscriptionsPacks = updatedMeta.inscriptionsPacks.map(attachInscriptionCount);
+  if (updatedMeta.inscriptions?.file === updatedMeta.inscriptionsPacks[0]?.file) {
+    updatedMeta.inscriptions = updatedMeta.inscriptionsPacks[0];
+  }
+  totalInscriptions += updatedMeta.inscriptionsPacks.reduce(
+    (sum, p) => sum + (p.inscriptionCount ?? 0),
+    0,
+  );
+} else if (updatedMeta.inscriptions?.file) {
+  updatedMeta.inscriptions = attachInscriptionCount(updatedMeta.inscriptions);
+  totalInscriptions += updatedMeta.inscriptions.inscriptionCount ?? 0;
+}
+
 if (packMeta.optionalPacks && typeof packMeta.optionalPacks === "object") {
   updatedMeta.optionalPacks = { ...packMeta.optionalPacks };
   for (const [lang, optMeta] of Object.entries(packMeta.optionalPacks)) {
@@ -196,14 +240,27 @@ if (packMeta.optionalPacks && typeof packMeta.optionalPacks === "object") {
       optional: true,
     });
     keepFiles.add(built.outName);
+    const optIns = Array.isArray(optMeta.inscriptionsPacks)
+      ? optMeta.inscriptionsPacks.map(attachInscriptionCount)
+      : undefined;
+    const optDeferred = Array.isArray(optMeta.deferredInscriptionsPacks)
+      ? optMeta.deferredInscriptionsPacks.map(attachInscriptionCount)
+      : undefined;
+    totalInscriptions += (optIns ?? []).reduce((sum, p) => sum + (p.inscriptionCount ?? 0), 0);
+    totalInscriptions += (optDeferred ?? []).reduce((sum, p) => sum + (p.inscriptionCount ?? 0), 0);
     updatedMeta.optionalPacks[lang] = {
       ...optMeta,
+      ...(optIns ? { inscriptionsPacks: optIns } : {}),
+      ...(optDeferred ? { deferredInscriptionsPacks: optDeferred } : {}),
       wordIndex: built.outName,
       entryCount: built.count,
       version: optMeta.version ?? built.lexiconRelease ?? undefined,
     };
   }
 }
+
+updatedMeta.totalInscriptions = totalInscriptions;
+console.log(`Counted ${totalInscriptions} total inscriptions across all pinned packs.`);
 
 for (const name of fs.readdirSync(packsDir)) {
   if (/^word-index.*\.json$/i.test(name) && !keepFiles.has(name)) {

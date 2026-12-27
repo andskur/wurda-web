@@ -175,7 +175,7 @@ function buildFindsFixture({ folder, corpus, inscriptionsDir, label }, nonWpk, d
     console.log(
       `Built fixture ${label} inscriptions pack: ${destWpk} (inscriptions=${buildOut.result.inscriptions}, format=${buildOut.result.format})`,
     );
-    return { version: "2026.12.25-1" };
+    return { version: "2026.12.25-1", inscriptionCount: buildOut.result.inscriptions };
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -253,6 +253,7 @@ fs.writeFileSync(
               file: "fixture-viking-age.wpk",
               version: vikingInfo.version,
               size: vikingSize,
+              inscriptionCount: vikingInfo.inscriptionCount,
             },
           ],
           deferredInscriptionsPacks: [
@@ -262,6 +263,7 @@ fs.writeFileSync(
               file: "fixture-gotland-medieval.wpk",
               version: gotlandInfo.version,
               size: fs.statSync(outGotlandWpk).size,
+              inscriptionCount: gotlandInfo.inscriptionCount,
             },
           ],
         },

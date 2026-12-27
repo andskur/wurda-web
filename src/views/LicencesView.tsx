@@ -1,3 +1,4 @@
+import { PhotoSources } from "../components/PhotoSources";
 import notices from "../generated/notices.json";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/licences.css";
@@ -49,6 +50,8 @@ export function LicencesView() {
           ))}
         </ul>
       </section>
+
+      <PhotoSources />
 
       <section className="card" aria-label="Bundled fonts">
         <h2 className="section-heading">Bundled fonts ({notices.fonts.license})</h2>

@@ -13,14 +13,14 @@ import {
   inscriptionSourcesToCompactItems,
 } from "../components/CompactSourceLine";
 import { ErrorBanner } from "../components/ErrorBanner";
-import { InscriptionListSkeleton } from "../components/InscriptionSkeleton";
+import { InscriptionListSkeleton } from "../components/PageSkeleton";
 import { useInscriptions } from "../context/InscriptionsContext";
 import { useWurda } from "../context/WurdaContext";
 import {
   ageDefinition,
+  formatInscriptionsCount,
   matchesAge,
   matchesRegion,
-  regionDefinition,
 } from "../lib/inscriptionsFilter";
 import {
   formatDatingEn,
@@ -102,7 +102,8 @@ export function InscriptionsView() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const { status, meta, retry } = useWurda();
-  const { data, loading, isAgeLoading, error, hasPack, age, region } = useInscriptions();
+  const { data, loading, isAgeLoading, error, hasPack, age, region, totalInscriptionsCount, selectAge } =
+    useInscriptions();
 
   const [query, setQuery] = useState("");
   const [objectType, setObjectType] = useState("");
@@ -463,13 +464,28 @@ export function InscriptionsView() {
     return data.sources ?? (data.source ? [data.source] : []);
   }, [data, filtered]);
 
-  const hasNorthAtlantic = Boolean(data?.inscriptions.some((ins) => ins.corpus === "medieval"));
+  const deferredOptionalPacks =
+    meta?.packMeta.optionalPacks?.non?.deferredInscriptionsPacks ?? [];
+  const hasNorthAtlantic =
+    Boolean(data?.inscriptions.some((ins) => ins.corpus === "medieval")) ||
+    deferredOptionalPacks.some((pack) => pack.corpus === "medieval");
   const hasOldEnglish = Boolean(data?.inscriptions.some((ins) => ins.corpus === "old-english"));
   const hasMedieval =
     hasNorthAtlantic ||
-    Boolean(data?.inscriptions.some((ins) => ins.corpus === "gotland-medieval"));
+    Boolean(data?.inscriptions.some((ins) => ins.corpus === "gotland-medieval")) ||
+    deferredOptionalPacks.some(
+      (pack) => pack.corpus === "medieval" || pack.corpus === "gotland-medieval",
+    );
   const ageLabel = ageDefinition(age).label;
-  const regionLabel = regionDefinition(region).label;
+  const hasActiveFilter = Boolean(query.trim() || effectiveObjectType || onlyAttesting);
+  const countDisplay = formatInscriptionsCount({
+    filteredCount: filtered.length,
+    scopedCount: ageAndRegionScoped.length,
+    totalCount: totalInscriptionsCount,
+    age,
+    region,
+    hasActiveFilter,
+  });
 
   const activeMobileFilterCount =
     (query.trim() ? 1 : 0) +
@@ -602,10 +618,19 @@ export function InscriptionsView() {
           </label>
           {data && !isAgeLoading && (
             <span className="inscriptions-count" role="status">
-              Showing {filtered.length} of {ageAndRegionScoped.length} inscriptions
-              {age !== "all" || region !== "all"
-                ? ` (${ageLabel}${region !== "all" ? `, ${regionLabel}` : ""})`
-                : ""}
+              {countDisplay.summary}
+              {countDisplay.showAllCount !== null && (
+                <>
+                  {". "}
+                  <button
+                    type="button"
+                    className="inscriptions-show-all-btn"
+                    onClick={() => selectAge("all")}
+                  >
+                    Show all {countDisplay.showAllCount.toLocaleString("en-US")}
+                  </button>
+                </>
+              )}
             </span>
           )}
         </div>
@@ -613,10 +638,19 @@ export function InscriptionsView() {
 
       {data && !isAgeLoading && (
         <div className="inscriptions-mobile-count">
-          Showing {filtered.length} of {ageAndRegionScoped.length} inscriptions
-          {age !== "all" || region !== "all"
-            ? ` (${ageLabel}${region !== "all" ? `, ${regionLabel}` : ""})`
-            : ""}
+          <span>
+            {countDisplay.summary}
+            {countDisplay.showAllCount !== null ? "." : ""}
+          </span>
+          {countDisplay.showAllCount !== null && (
+            <button
+              type="button"
+              className="inscriptions-show-all-btn"
+              onClick={() => selectAge("all")}
+            >
+              Show all {countDisplay.showAllCount.toLocaleString("en-US")}
+            </button>
+          )}
         </div>
       )}
 

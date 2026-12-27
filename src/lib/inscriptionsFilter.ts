@@ -200,3 +200,37 @@ export function ageDefinition(age: AgeId): AgeDefinition {
 export function regionDefinition(region: RegionId): RegionDefinition {
   return REGION_DEFINITIONS.find((d) => d.id === region) ?? REGION_DEFINITIONS[0];
 }
+
+export interface InscriptionsCountDisplay {
+  summary: string;
+  showAllCount: number | null;
+}
+
+export function formatInscriptionsCount({
+  filteredCount,
+  scopedCount,
+  totalCount,
+  age,
+  region,
+  hasActiveFilter,
+}: {
+  filteredCount: number;
+  scopedCount: number;
+  totalCount: number | null;
+  age: AgeId;
+  region: RegionId;
+  hasActiveFilter: boolean;
+}): InscriptionsCountDisplay {
+  const ageLabel = ageDefinition(age).label;
+  const regionLabel = regionDefinition(region).label;
+  const scopeSuffix =
+    age !== "all" || region !== "all"
+      ? ` (${ageLabel}${region !== "all" ? `, ${regionLabel}` : ""})`
+      : "";
+  const summary = hasActiveFilter
+    ? `Showing ${filteredCount.toLocaleString("en-US")} of ${scopedCount.toLocaleString("en-US")} inscriptions${scopeSuffix}`
+    : `Showing ${filteredCount.toLocaleString("en-US")} ${filteredCount === 1 ? "inscription" : "inscriptions"}${scopeSuffix}`;
+  const showAllCount =
+    age !== "all" && totalCount !== null && totalCount > scopedCount ? totalCount : null;
+  return { summary, showAllCount };
+}

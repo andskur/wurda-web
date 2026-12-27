@@ -261,16 +261,20 @@ for (const entry of inscriptionsReleases) {
   saveReleaseAssets(outDir, entry.release);
 }
 
-const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) => ({
-  corpus,
-  label,
-  file: release.file,
-  packSig: release.packSigFile,
-  manifest: release.manifestFile,
-  manifestSig: release.manifestSigFile,
-  version: release.verification.data_version,
-  size: release.bytes.byteLength,
-}));
+const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) => {
+  const inspected = inspectOptionalPack(release.bytes, label, "inscriptions");
+  return {
+    corpus,
+    label,
+    file: release.file,
+    packSig: release.packSigFile,
+    manifest: release.manifestFile,
+    manifestSig: release.manifestSigFile,
+    version: release.verification.data_version,
+    size: release.bytes.byteLength,
+    inscriptionCount: inspected.entryCount,
+  };
+});
 
 const findsPath = previewPaths["--ang-finds-pack"];
 if (findsPath && !config.oldEnglishInscriptionsRelease) {
@@ -280,6 +284,7 @@ if (findsPath && !config.oldEnglishInscriptionsRelease) {
     console.error(`${absPath} is not an inscriptions pack.`);
     process.exit(1);
   }
+  const inspectedFinds = inspectOptionalPack(bytes, "Old English finds preview", "inscriptions");
   const file = `preview-${path.basename(absPath)}`;
   writeAtomic(path.join(outDir, file), bytes);
   inscriptionsPacks.push({
@@ -288,6 +293,7 @@ if (findsPath && !config.oldEnglishInscriptionsRelease) {
     file,
     version: "preview",
     size: bytes.byteLength,
+    inscriptionCount: inspectedFinds.entryCount,
   });
   console.log(
     `Attached UNSIGNED Old English finds pack ${file} (${bytes.byteLength} bytes). Only WURDA_FIXTURE_BUILD=1 will open it.`,
@@ -314,7 +320,12 @@ function addOptionalPack({ language, label, companionOf, kind, deferred }, meta,
     process.exit(1);
   }
   const list = deferred ? "deferredInscriptionsPacks" : "inscriptionsPacks";
-  (optionalPacks.non[list] ??= []).push({ corpus: language, label, ...meta });
+  (optionalPacks.non[list] ??= []).push({
+    corpus: language,
+    label,
+    ...meta,
+    inscriptionCount: entryCount,
+  });
 }
 
 for (const opt of optionalLanguages) {
@@ -363,6 +374,18 @@ for (const opt of optionalLanguages) {
   }
 }
 
+const allInscriptionsPacks = [
+  ...inscriptionsPacks,
+  ...Object.values(optionalPacks).flatMap((opt) => [
+    ...(opt.inscriptionsPacks ?? []),
+    ...(opt.deferredInscriptionsPacks ?? []),
+  ]),
+];
+const totalInscriptions = allInscriptionsPacks.reduce(
+  (sum, pack) => sum + (pack.inscriptionCount ?? 0),
+  0,
+);
+
 // pack-meta.json lists versioned filenames and byte sizes only.
 // Signature verification is always performed in the browser worker (unless
 // explicitly built with WURDA_FIXTURE_BUILD=1 for offline fixture tests).
@@ -375,6 +398,7 @@ const meta = {
   size: lexicon.bytes.byteLength,
   inscriptions: inscriptionsPacks[0] ?? null,
   inscriptionsPacks,
+  totalInscriptions,
   ...(Object.keys(optionalPacks).length > 0 ? { optionalPacks } : {}),
 };
 writeAtomic(path.join(outDir, "pack-meta.json"), JSON.stringify(meta, null, 2) + "\n");

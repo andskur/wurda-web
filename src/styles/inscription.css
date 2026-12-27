@@ -21,14 +21,64 @@
   color: var(--wurda-color-text-secondary);
 }
 
-.inscription-hero {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
+/* With a photo: two columns that flow on their own, so neither leaves a hole. */
+.inscription-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
 }
 
-.inscription-hero-left {
+.inscription-column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* Without a photo: name and runes over the full width, then the two cards. */
+.inscription-layout-text .inscription-column {
+  display: contents;
+}
+
+.inscription-layout-text .inscription-hero,
+.inscription-layout-text .inscription-rune-panel,
+.inscription-layout-text .inscription-photo-card,
+.inscription-layout-text.inscription-layout-long .inscription-object {
+  grid-column: 1 / -1;
+}
+
+.inscription-layout-text .inscription-hero {
+  order: 1;
+}
+
+.inscription-layout-text .inscription-rune-panel {
+  order: 2;
+}
+
+.inscription-layout-text .inscription-object {
+  order: 3;
+}
+
+.inscription-layout-text .inscription-readings {
+  order: 4;
+}
+
+.inscription-layout-text .inscription-photo-card {
+  order: 5;
+}
+
+.inscription-page > .inscription-readings .inscription-readings-list {
+  display: block;
+  columns: 2;
+  column-gap: 40px;
+}
+
+.inscription-page > .inscription-readings .inscription-reading-item {
+  margin-bottom: 16px;
+}
+
+.inscription-hero {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -84,8 +134,7 @@
 }
 
 .inscription-rune-panel {
-  min-width: 260px;
-  max-width: 440px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -135,13 +184,6 @@
   background: var(--wurda-color-rune-panel-fg);
   color: var(--wurda-color-rune-panel-bg);
   text-decoration: underline;
-}
-
-.inscription-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  align-items: start;
 }
 
 .inscription-dl {
@@ -238,21 +280,26 @@
 }
 
 @media (max-width: 820px) {
-  .inscription-hero {
+  .inscription-layout {
+    display: flex;
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .inscription-column {
+    display: contents;
+  }
+
+  .inscription-object {
+    order: 3;
+  }
+
+  .inscription-page > .inscription-readings .inscription-readings-list {
+    columns: 1;
   }
 
   .inscription-signum {
     font-size: 36px;
-  }
-
-  .inscription-rune-panel {
-    width: 100%;
-    max-width: none;
-  }
-
-  .inscription-grid {
-    grid-template-columns: 1fr;
   }
 }
 

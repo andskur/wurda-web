@@ -208,8 +208,8 @@ export function InscriptionSkeleton({ label = "Loading inscription…" }: { labe
             <Bars widths={[42, 30]} />
           </div>
           <div className="card inscription-skeleton-lines">
-            <span className="skeleton-bar skeleton-bar-heading" />
-            <Bars widths={[88, 76, 62, 70]} />
+            <span className="skeleton-bar inscription-skeleton-photo" />
+            <Bars widths={[70]} />
           </div>
         </div>
         <div className="inscription-column">

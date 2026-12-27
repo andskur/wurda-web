@@ -2,6 +2,7 @@ node_modules/
 dist/
 src/wasm/pkg/
 public/packs/
+public/photos/
 .cache/
 playwright-report/
 test-results/

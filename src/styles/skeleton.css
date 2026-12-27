@@ -271,6 +271,12 @@
   height: 44px;
 }
 
+.inscription-skeleton-photo {
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 8px;
+}
+
 /* Table skeleton (Compare, Metre) */
 .skeleton-table {
   display: flex;

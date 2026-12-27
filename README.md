@@ -38,6 +38,7 @@ Open the localhost URL printed by Vite.
 - `npm run fixture-pack`: build the offline test fixture lexicon pack (`fixture.wpk`), inscriptions pack (`fixture-inscriptions.wpk`), and matching `word-index.json` into `public/packs/`
 - `npm run generate-notices`: regenerate `THIRD_PARTY_NOTICES.md` and `src/generated/notices.json` from the Cargo and npm lockfiles
 - `npm run check-notices`: fail if `THIRD_PARTY_NOTICES.md` or `src/generated/notices.json` is out of date
+- `npm run fetch-photos`: download the inscription photo collection pinned as `photosRelease` in `wurda.config.json`, check it, and install it into gitignored `public/photos/`. Without that setting the app is built without photos. `npm run fetch-photos -- --from FOLDER` installs a collection built with `scripts/build_photos.py` in `wurda-inscriptions`
 - `npm run setup`: run `check-prereqs`, `wasm`, `fetch-pack`, and `build-index`
 - `npm run dev`: start the local Vite dev server
 - `npm run lint`: run ESLint
@@ -53,7 +54,7 @@ Merges to `main` build the wasm module, check generated notices, fetch and verif
 
 Fixed pages (`/entry`, `/inscriptions`, `/runes`, `/compare`, `/draft`, `/about`, `/licences`, and so on) receive their own `index.html` copy and answer with HTTP 200. Dynamic deep links such as `/entry/gem-pro%2Fwulfaz-1` and `/inscription/dr-207` are served from `404.html`: GitHub Pages responds with HTTP status 404 while the browser renders the full page normally. Unknown addresses also show the Page not found view with a link to search.
 
-The production build injects a strict own-origin Content Security Policy `<meta>` tag (allowing `'wasm-unsafe-eval'` for WebAssembly) and never loads scripts, styles, fonts, or images from another host.
+The production build injects a strict own-origin Content Security Policy `<meta>` tag (allowing `'wasm-unsafe-eval'` for WebAssembly) and never loads scripts, styles or fonts from another host. The only pictures from another host are a few small inscription photos from Wikimedia Commons (`https://thumb.wikimedia.org` and `https://upload.wikimedia.org`), which the page loads only when an inscription shows one.
 
 ## Discovery and Browse Views
 

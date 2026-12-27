@@ -7,6 +7,7 @@ import {
   buildInscriptionsUrl,
   countByAge,
   countByRegion,
+  formatInscriptionsCount,
   matchesAge,
   matchesRegion,
   parseAgeParam,
@@ -144,5 +145,77 @@ describe("inscriptionsFilter", () => {
     expect(ageRequiresOptionalPack("viking")).toBe(true);
     expect(ageRequiresOptionalPack("medieval")).toBe(true);
     expect(ageRequiresOptionalPack("all")).toBe(true);
+  });
+
+  it("formats inscription count lines with Show all total when scoped to one age", () => {
+    expect(
+      formatInscriptionsCount({
+        filteredCount: 429,
+        scopedCount: 429,
+        totalCount: 6686,
+        age: "early",
+        region: "all",
+        hasActiveFilter: false,
+      }),
+    ).toEqual({
+      summary: "Showing 429 inscriptions (Early runes)",
+      showAllCount: 6686,
+    });
+
+    expect(
+      formatInscriptionsCount({
+        filteredCount: 7,
+        scopedCount: 429,
+        totalCount: 6686,
+        age: "early",
+        region: "all",
+        hasActiveFilter: true,
+      }),
+    ).toEqual({
+      summary: "Showing 7 of 429 inscriptions (Early runes)",
+      showAllCount: 6686,
+    });
+
+    expect(
+      formatInscriptionsCount({
+        filteredCount: 126,
+        scopedCount: 126,
+        totalCount: 6686,
+        age: "early",
+        region: "denmark",
+        hasActiveFilter: false,
+      }),
+    ).toEqual({
+      summary: "Showing 126 inscriptions (Early runes, Denmark)",
+      showAllCount: 6686,
+    });
+
+    expect(
+      formatInscriptionsCount({
+        filteredCount: 6686,
+        scopedCount: 6686,
+        totalCount: 6686,
+        age: "all",
+        region: "all",
+        hasActiveFilter: false,
+      }),
+    ).toEqual({
+      summary: "Showing 6,686 inscriptions",
+      showAllCount: null,
+    });
+
+    expect(
+      formatInscriptionsCount({
+        filteredCount: 1,
+        scopedCount: 1,
+        totalCount: 1,
+        age: "early",
+        region: "all",
+        hasActiveFilter: false,
+      }),
+    ).toEqual({
+      summary: "Showing 1 inscription (Early runes)",
+      showAllCount: null,
+    });
   });
 });
