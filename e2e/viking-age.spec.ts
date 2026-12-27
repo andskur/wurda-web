@@ -31,7 +31,7 @@ test("Viking Age stones load only when chosen, keep chosen language, render Carv
   await expect(page).toHaveURL(/\/inscriptions\?age=viking/);
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 3400 of 3400 inscriptions",
+      "Showing 3,400 inscriptions (Viking Age)",
       { timeout: 25_000 },
     );
   } else {
@@ -51,7 +51,7 @@ test("Viking Age stones load only when chosen, keep chosen language, render Carv
   if (FULL_PACK) {
     await selectHeaderAge(page, "Middle Ages");
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 2764 of 2764 inscriptions",
+      "Showing 2,764 inscriptions (Middle Ages)",
       { timeout: 25_000 },
     );
   }

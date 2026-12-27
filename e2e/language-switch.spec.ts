@@ -156,7 +156,7 @@ test("Entry lists all Proto-Germanic words after switching to Old Norse and back
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Inscriptions", exact: true }).click();
   await selectHeaderAge(page, "Middle Ages");
   await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-    FULL_PACK ? "Showing 2764 of 2764 inscriptions" : "Middle Ages",
+    FULL_PACK ? "Showing 2,764 inscriptions (Middle Ages)" : "Middle Ages",
     { timeout: 30_000 },
   );
 
@@ -190,7 +190,7 @@ test("Entry lists all Proto-Germanic words after reloading with Old Norse stored
   await page.goto("/inscriptions");
   await selectHeaderAge(page, "Middle Ages");
   await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-    FULL_PACK ? "Showing 2764 of 2764 inscriptions" : "Middle Ages",
+    FULL_PACK ? "Showing 2,764 inscriptions (Middle Ages)" : "Middle Ages",
     { timeout: 30_000 },
   );
 

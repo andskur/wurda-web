@@ -150,7 +150,7 @@ test("the inscriptions of Old Norse can be browsed by age", async ({ page }) => 
   await selectHeaderAge(page, "Middle Ages");
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 2764 of 2764 inscriptions",
+      "Showing 2,764 inscriptions (Middle Ages)",
       { timeout: 30_000 },
     );
     await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "2765");
@@ -161,7 +161,7 @@ test("the inscriptions of Old Norse can be browsed by age", async ({ page }) => 
   await selectHeaderAge(page, "Viking Age");
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 3400 of 3400 inscriptions",
+      "Showing 3,400 inscriptions (Viking Age)",
       { timeout: 30_000 },
     );
     await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "3401");

@@ -38,6 +38,7 @@ export interface InscriptionsContextValue {
   region: RegionId;
   ageCounts: Record<AgeId, number>;
   regionCounts: Record<RegionId, number>;
+  totalInscriptionsCount: number | null;
   selectAge: (nextAge: AgeId) => void;
   selectRegion: (nextRegion: RegionId) => void;
 }
@@ -74,6 +75,7 @@ const InscriptionsContext = createContext<InscriptionsContextValue>({
   region: "all",
   ageCounts: EMPTY_AGE_COUNTS,
   regionCounts: EMPTY_REGION_COUNTS,
+  totalInscriptionsCount: null,
   selectAge: () => {},
   selectRegion: () => {},
 });
@@ -220,6 +222,36 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
     [data, age],
   );
 
+  const totalInscriptionsCount = useMemo<number | null>(() => {
+    const pm = meta?.packMeta;
+    let configured: number | null = null;
+    if (pm) {
+      if (typeof pm.totalInscriptions === "number" && pm.totalInscriptions > 0) {
+        configured = pm.totalInscriptions;
+      } else {
+        const primary =
+          pm.inscriptionsPacks && pm.inscriptionsPacks.length > 0
+            ? pm.inscriptionsPacks
+            : pm.inscriptions
+              ? [pm.inscriptions]
+              : [];
+        const optional = Object.values(pm.optionalPacks ?? {}).flatMap((opt) => [
+          ...(opt.inscriptionsPacks ?? []),
+          ...(opt.deferredInscriptionsPacks ?? []),
+        ]);
+        const allPacks = [...primary, ...optional];
+        if (allPacks.length > 0 && allPacks.every((p) => typeof p.inscriptionCount === "number")) {
+          configured = allPacks.reduce((sum, p) => sum + (p.inscriptionCount ?? 0), 0);
+        }
+      }
+    }
+    const loaded = data?.inscriptions.length ?? null;
+    if (configured !== null && loaded !== null) {
+      return Math.max(configured, loaded);
+    }
+    return configured ?? loaded;
+  }, [meta?.packMeta, data]);
+
   const loading = onAnyInscriptionsRoute && status === "ready" && hasPack && !data && !error;
 
   const isAgeLoading = useMemo(() => {
@@ -322,6 +354,7 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       region,
       ageCounts,
       regionCounts,
+      totalInscriptionsCount,
       selectAge,
       selectRegion,
     }),
@@ -338,6 +371,7 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       region,
       ageCounts,
       regionCounts,
+      totalInscriptionsCount,
       selectAge,
       selectRegion,
     ],

@@ -168,8 +168,7 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
   const rows = page.getByLabel("Inscriptions list").locator("tbody tr.inscriptions-row");
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      // 93 more when the signed pack of the Old English finds is attached.
-      /Showing (429 of 429|522 of 522) inscriptions/,
+      "Showing 429 inscriptions (Early runes). Show all 6,686",
     );
     await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "430");
     const domCount = await rows.count();
@@ -399,7 +398,7 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
   // Trigger optional pack download by selecting All ages.
   await selectHeaderAge(page, "All ages");
   await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-    "Showing 6686 of 6686 inscriptions",
+    "Showing 6,686 inscriptions",
     { timeout: 30_000 },
   );
 
@@ -590,7 +589,7 @@ test("All words and Inscriptions stay fixed-height, virtualize rows, scroll by k
     await waitForInscriptionsListReady(page);
     await selectHeaderAge(page, "All ages");
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 6686 of 6686 inscriptions",
+      "Showing 6,686 inscriptions",
       { timeout: 30_000 },
     );
     await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "6687");
@@ -713,7 +712,7 @@ test("Inscriptions stays on Early runes and preserves scroll position while opti
   await waitForInscriptionsListReady(page);
   await expectHeaderAge(page, "Early runes");
   await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-    "Showing 429 of 429 inscriptions",
+    "Showing 429 inscriptions (Early runes)",
   );
 
   const vp = page.locator(".inscriptions-scroll-viewport");
@@ -738,8 +737,76 @@ test("Inscriptions stays on Early runes and preserves scroll position while opti
   // Choice, row count, and scroll position must all remain unchanged.
   await expectHeaderAge(page, "Early runes");
   await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-    "Showing 429 of 429 inscriptions",
+    "Showing 429 inscriptions (Early runes)",
   );
   const afterScroll = await vp.evaluate((el) => el.scrollTop);
   expect(Math.abs(afterScroll - beforeScroll)).toBeLessThanOrEqual(2);
+});
+
+test("inscriptions count names the full total before optional packs load and Show all switches to All ages", async ({
+  page,
+}) => {
+  const optionalRequests: string[] = [];
+  await page.route(/\/packs\/.*(non|ogt|viking-age|medieval|gotland).*\.wpk$/i, (route) => {
+    optionalRequests.push(route.request().url());
+    return route.continue();
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/inscriptions");
+  await waitForInscriptionsListReady(page);
+
+  const packMeta = await page.evaluate(async () => {
+    const res = await fetch("/packs/pack-meta.json");
+    return (await res.json()) as { totalInscriptions?: number };
+  });
+  expect(typeof packMeta.totalInscriptions).toBe("number");
+  const totalFormatted = packMeta.totalInscriptions!.toLocaleString("en-US");
+
+  const statusLine = page.locator(".inscriptions-count[role='status']");
+  if (FULL_PACK) {
+    expect(packMeta.totalInscriptions).toBe(6686);
+    await expect(statusLine).toContainText("Showing 429 inscriptions (Early runes). Show all 6,686");
+  } else {
+    await expect(statusLine).toContainText(`Show all ${totalFormatted}`);
+  }
+  const showAllBtn = statusLine.getByRole("button", { name: `Show all ${totalFormatted}` });
+  await expect(showAllBtn).toBeVisible();
+
+  // Nothing extra is downloaded before pressing Show all.
+  expect(optionalRequests).toEqual([]);
+
+  // With a filter active, the line keeps showing how many of the chosen ones match.
+  await page.getByLabel("Filter", { exact: true }).fill("Vimose");
+  await expect(statusLine).toContainText(
+    FULL_PACK
+      ? "Showing 7 of 429 inscriptions (Early runes). Show all 6,686"
+      : `Show all ${totalFormatted}`,
+  );
+  await expect(statusLine).toContainText(/Showing \d+ of \d+ inscriptions \(Early runes\)/);
+  await page.getByLabel("Filter", { exact: true }).fill("");
+  expect(optionalRequests).toEqual([]);
+
+  // Mobile viewport shows the same count and Show all button with >= 44px touch target.
+  await page.setViewportSize({ width: 390, height: 664 });
+  const mobileLine = page.locator(".inscriptions-mobile-count");
+  await expect(mobileLine).toBeVisible();
+  await expect(mobileLine).toContainText(`Show all ${totalFormatted}`);
+  const mobileBtn = mobileLine.getByRole("button", { name: `Show all ${totalFormatted}` });
+  const mobileBox = await mobileBtn.boundingBox();
+  expect(mobileBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(optionalRequests).toEqual([]);
+
+  // Pressing Show all switches to All ages, downloads the optional packs, and names medieval inscriptions from the start.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await showAllBtn.click();
+  await expect(page).toHaveURL(/\/inscriptions\?age=all/);
+  await expect(page.locator(".inscriptions-sub")).toContainText(
+    "Browse early, Viking Age, and medieval runic inscriptions",
+  );
+  await expect(statusLine).toContainText(`Showing ${totalFormatted} inscriptions`, {
+    timeout: 30_000,
+  });
+  await expect(statusLine.getByRole("button")).toHaveCount(0);
+  expect(optionalRequests.length).toBeGreaterThan(0);
 });

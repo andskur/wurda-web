@@ -388,6 +388,10 @@ jobs:
         if: steps.green.outputs.hit != 'true'
         run: npm run fetch-pack
 
+      - name: Fetch and check released inscription photos
+        if: steps.green.outputs.hit != 'true'
+        run: npm run fetch-photos
+
       - name: Build word index
         if: steps.green.outputs.hit != 'true'
         run: npm run build-index

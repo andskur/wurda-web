@@ -119,6 +119,22 @@
   color: var(--wurda-color-text-muted);
 }
 
+.inscriptions-show-all-btn {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--wurda-color-accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.inscriptions-show-all-btn:hover {
+  color: var(--wurda-color-text-primary);
+}
+
 .inscriptions-list-card {
   padding: 0;
   flex: 1 1 0;
@@ -261,10 +277,20 @@
   }
 
   .inscriptions-mobile-count {
-    display: block;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 4px;
     font-size: 12px;
     color: var(--wurda-color-text-muted);
     flex-shrink: 0;
+  }
+
+  .inscriptions-mobile-count .inscriptions-show-all-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 2px;
   }
 
   .inscriptions-controls .inscriptions-count {
