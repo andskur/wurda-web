@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      full:
+        description: Ignore green tree markers and run the full-pack browser tests before deploying
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: pages
@@ -11,6 +17,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -22,6 +29,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Check if full-pack E2E already passed for this tree
+        id: green
+        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        with:
+          mode: check
+          job-key: e2e-full-ubuntu-latest
+          allowed-workflows: .github/workflows/ci.yml,.github/workflows/deploy.yml
+          bypass: ${{ inputs.full || false }}
 
       - name: Setup Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -57,6 +73,7 @@ jobs:
         run: npm ci
 
       - name: Install Chromium for Playwright
+        if: steps.green.outputs.hit != 'true'
         run: npx playwright install --with-deps chromium
 
       - name: Build wurda-wasm bindings
@@ -75,7 +92,15 @@ jobs:
         run: WURDA_DEPLOY_BUILD=1 npm run build
 
       - name: Run full-pack E2E suite against deploy build
+        if: steps.green.outputs.hit != 'true'
         run: WURDA_FULL_PACK=1 npx playwright test
+
+      - name: Record green marker
+        if: success() && steps.green.outputs.hit != 'true'
+        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        with:
+          mode: record
+          job-key: e2e-full-ubuntu-latest
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
