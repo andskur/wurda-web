@@ -29,9 +29,10 @@ import type {
 } from "../../wasm/pkg/web/types";
 
 describe("metre helpers", () => {
-  it("defines the four cleared example texts without em dashes", () => {
+  it("defines the five cleared example texts without em dashes", () => {
     expect(METRE_EXAMPLES.map((e) => e.id)).toEqual([
       "gallehus",
+      "beowulf-199",
       "voluspa-3",
       "havamal-77",
       "karlevi",

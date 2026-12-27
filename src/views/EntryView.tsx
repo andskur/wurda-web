@@ -18,7 +18,14 @@ import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
-import { ZOEGA_TRUNCATE_LIMIT, isZoegaSense, truncateGloss } from "../lib/entryHelpers";
+import {
+  LONG_GLOSS_LIMIT,
+  PRINTED_DICTIONARIES,
+  carvedOnSources,
+  isSenseFromWork,
+  printedDictionaryOf,
+  truncateGloss,
+} from "../lib/entryHelpers";
 import {
   displayLemma,
   entryHref,
@@ -45,6 +52,7 @@ import {
   languageLabel,
   pairingForLanguage,
   scriptClassForPairing,
+  languageSettings,
   scriptLangForPairing,
 } from "../lib/pairings";
 import { formatPlaces } from "../lib/verses";
@@ -90,9 +98,9 @@ function SourceRef({ source }: { source: SourceInfo }) {
   return <span>{label}</span>;
 }
 
-function ZoegaGlossText({ text }: { text: string }) {
+function LongGlossText({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
-  const needsToggle = text.length > ZOEGA_TRUNCATE_LIMIT;
+  const needsToggle = text.length > LONG_GLOSS_LIMIT;
   const shown = !needsToggle || expanded ? text : truncateGloss(text);
   return (
     <span className="gloss-text">
@@ -135,7 +143,7 @@ export function EntryView() {
   const params = useParams();
   const navigate = useNavigate();
   const { yfVariant, setYfVariant, loadLanguage } = useLanguage();
-  const { status, client, inscriptionsRevision } = useWurda();
+  const { status, client, meta, inscriptionsRevision } = useWurda();
   const { setActiveTabTitle } = useTabs();
   const { isSaved, toggleSavedWord } = useSaved();
   const { addEntryItem } = useDraft();
@@ -382,11 +390,12 @@ export function EntryView() {
         : "/runes";
 
   const wiktionarySenses = current?.found
-    ? current.found.senses.filter((s) => !isZoegaSense(s))
+    ? current.found.senses.filter((s) => printedDictionaryOf(s) === null)
     : [];
-  const zoegaSenses = current?.found
-    ? current.found.senses.filter((s) => isZoegaSense(s))
-    : [];
+  const printedSections = PRINTED_DICTIONARIES.map((dictionary) => ({
+    dictionary,
+    senses: (current?.found?.senses ?? []).filter((s) => isSenseFromWork(s, dictionary.work)),
+  })).filter((section) => section.senses.length > 0);
 
   return (
     <div className="entry-page">
@@ -514,6 +523,14 @@ export function EntryView() {
                 );
                 return posLine ? <div className="entry-class-line">{posLine}</div> : null;
               })()}
+              {current.found.other_spellings && current.found.other_spellings.length > 0 && (
+                <div className="entry-other-spellings">
+                  Also spelled{" "}
+                  <span className="lemma">
+                    {current.found.other_spellings.map(normalizeLemmaForDisplay).join(", ")}
+                  </span>
+                </div>
+              )}
               <div className="entry-id">{current.found.id}</div>
               {current.found.in_text && (
                 <p className="entry-in-text">
@@ -617,7 +634,9 @@ export function EntryView() {
                     <p className="entry-rune-note">
                       {textEvidence
                         ? "The word stands in the texts in Latin letters. The runes follow the Old Norse rules."
-                        : foundLang === "non"
+                        : foundLang === "ang"
+                          ? "Dictionary headword spelling in Anglo-Saxon runes."
+                          : foundLang === "non"
                           ? yfVariant === "medieval"
                             ? "Dictionary headword spelling in medieval (dotted) runes (c. 1100 to 1500)."
                             : "Dictionary headword spelling in Younger Futhark."
@@ -652,11 +671,17 @@ export function EntryView() {
             )}
           </header>
 
-          {current.found.carved_on && current.found.carved_on.count > 0 ? (
+          {current.found.carved_on &&
+          current.found.carved_on.count > 0 &&
+          !languageSettings(current.found.language)?.listsFinds ? (
             <CarvedOnSection
               entryId={current.found.id}
               language={current.found.language}
               summary={current.found.carved_on}
+              sources={carvedOnSources(
+                current.found,
+                meta?.info.inscriptions_packs ?? [],
+              )}
             />
           ) : (
             current.found.attestations &&
@@ -802,23 +827,25 @@ export function EntryView() {
                       </p>
                     )}
 
-                    {zoegaSenses.length > 0 && (
-                      <div className="zoega-section" aria-label="Zoëga (1910)">
-                        <h3 className="zoega-heading">Zoëga (1910)</h3>
-                        <p className="zoega-source-note">
-                          A Concise Dictionary of Old Icelandic (public domain)
-                        </p>
+                    {printedSections.map(({ dictionary, senses }) => (
+                      <div
+                        key={dictionary.work}
+                        className="printed-dictionary"
+                        aria-label={dictionary.label}
+                      >
+                        <h3 className="printed-dictionary-heading">{dictionary.label}</h3>
+                        <p className="printed-dictionary-note">{dictionary.note}</p>
                         <ol className="sense-list">
-                          {zoegaSenses.map((sense) => (
+                          {senses.map((sense) => (
                             <li key={sense.id}>
-                              {(sense.tags.filter((t) => t !== "zoega-1910").length > 0 ||
+                              {(sense.tags.filter((t) => t !== dictionary.work).length > 0 ||
                                 sense.label) && (
                                 <div className="sense-tags">
                                   {sense.label && (
                                     <LabelPill label={sense.label} showInscriptions={false} />
                                   )}
                                   {sense.tags
-                                    .filter((t) => t !== "zoega-1910")
+                                    .filter((t) => t !== dictionary.work)
                                     .map((tag) => (
                                       <span key={tag} className="sense-tag">
                                         {tag}
@@ -828,7 +855,7 @@ export function EntryView() {
                               )}
                               {sense.glosses.map((g, gidx) => (
                                 <div key={`${sense.id}-${gidx}`} className="gloss-row">
-                                  <ZoegaGlossText text={g.text} />
+                                  <LongGlossText text={g.text} />
                                   <span className="gloss-source">
                                     <SourceRef source={g.source} />
                                   </span>
@@ -838,7 +865,7 @@ export function EntryView() {
                           ))}
                         </ol>
                       </div>
-                    )}
+                    ))}
                   </>
                 )}
               </section>

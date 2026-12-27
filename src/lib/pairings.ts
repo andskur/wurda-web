@@ -4,7 +4,7 @@
 
 import type { PairingSummary, ProfileSummary, ScriptSummary } from "../wasm/pkg/web/types";
 
-export type LanguageCode = "gem-pro" | "non" | "got";
+export type LanguageCode = "gem-pro" | "non" | "got" | "ang";
 export type LanguageChoice = LanguageCode;
 /** Languages whose dictionary downloads only when somebody asks for it. */
 export type OptionalLanguage = Exclude<LanguageCode, "gem-pro">;
@@ -19,6 +19,8 @@ export const PGMC_SCRIPT = "elder-futhark";
 export const GOTHIC_PAIRING = "got.gothic";
 export const GOTHIC_RUNES_PAIRING = "got.elder-futhark";
 export const GOTHIC_SCRIPT = "gothic";
+export const OLD_ENGLISH_PAIRING = "ang.futhorc";
+export const OLD_ENGLISH_SCRIPT = "anglo-frisian-futhorc";
 
 export interface LanguageSettings {
   code: LanguageCode;
@@ -83,6 +85,20 @@ export const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>>
     specialChars: ["þ", "ƕ", "ē", "ō", "ū"],
     offerNote: "Gothic alphabet, and Elder Futhark as a convention",
   },
+  ang: {
+    code: "ang",
+    label: "Old English",
+    shortLabel: "Old English",
+    scriptLabel: "Anglo-Saxon runes",
+    article: "an",
+    badgeClass: "lang-badge-ang",
+    hasProsody: true,
+    hasCarvedWords: true,
+    carvedIn: ["old-english"],
+    listsFinds: true,
+    specialChars: ["þ", "ð", "æ", "ǣ", "ā", "ē", "ī", "ō", "ū", "ȳ", "ċ", "ġ"],
+    offerNote: "Anglo-Saxon runes, with Clark Hall's dictionary",
+  },
 };
 
 /** Languages without a dictionary choice of their own: their words open with another language. */
@@ -91,7 +107,7 @@ export const COMPANIONS: Readonly<Record<string, { language: LanguageCode; label
 };
 
 export const LANGUAGES: readonly LanguageSettings[] = Object.values(LANGUAGE_SETTINGS);
-export const OPTIONAL_LANGUAGES: readonly OptionalLanguage[] = ["non", "got"];
+export const OPTIONAL_LANGUAGES: readonly OptionalLanguage[] = ["non", "got", "ang"];
 
 export function isLanguageCode(code: string | null | undefined): code is LanguageCode {
   return typeof code === "string" && Object.hasOwn(LANGUAGE_SETTINGS, code);
@@ -195,6 +211,12 @@ export const ALL_PAIRINGS: readonly {
     language: "got",
     label: "Elder Futhark (Gothic)",
   },
+  {
+    id: OLD_ENGLISH_PAIRING,
+    scriptId: OLD_ENGLISH_SCRIPT,
+    language: "ang",
+    label: "Anglo-Saxon futhorc (Old English)",
+  },
 ];
 
 export const SCRIPT_DESCRIPTIONS: Readonly<
@@ -224,6 +246,11 @@ export const SCRIPT_DESCRIPTIONS: Readonly<
     summary:
       "The alphabet that bishop Wulfila made in the 4th century for his Bible translation. The surviving manuscripts are mostly from the 6th century. The spelling leaves out vowel length.",
     source: "W. Braune, Gotische Grammatik (1883); Unicode Gothic block",
+  },
+  "anglo-frisian-futhorc": {
+    summary:
+      "The runes of Anglo-Saxon England: the Elder Futhark with changed and added signs for the sounds of Old English. It has 31 signs known from inscriptions, in the order of Codex Vindobonensis 795, with ᛣ, ᛤ and ᚸ added at the end.",
+    source: "Codex Vindobonensis 795; R. I. Page (1984); Unicode Runic block",
   },
   "medieval-runes": {
     summary:
@@ -294,6 +321,7 @@ export function pairingForLanguage(
 ): string | undefined {
   if (language === "gem-pro") return PGMC_PAIRING;
   if (language === "got") return GOTHIC_PAIRING;
+  if (language === "ang") return OLD_ENGLISH_PAIRING;
   if (language === "non") {
     const found = YOUNGER_FUTHARK_VARIANTS.find((v) => v.id === yfVariant);
     return found ? found.pairingId : YOUNGER_FUTHARK_VARIANTS[0].pairingId;
@@ -441,6 +469,7 @@ export function formatBytesMb(bytes: number): string {
 
 export function formatDictionarySource(source: string): string {
   if (source === "Zoega (1910)" || source === "zoega-1910") return "Zoëga (1910)";
+  if (source === "clark-hall-1916") return "Clark Hall (1916)";
   if (source === "pipping-1905") return "Pipping (1905–1907)";
   return source;
 }

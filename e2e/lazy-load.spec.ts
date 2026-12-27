@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-test("initial Proto-Germanic visit does not download the Old Norse pack, Viking Age stones, or word index", async ({
+test("initial Proto-Germanic visit does not download another language's packs or word index", async ({
   page,
 }) => {
-  const nonRequests: string[] = [];
+  const optionalRequests: string[] = [];
   page.on("request", (req) => {
     const url = req.url();
-    if (/fixture-non\.wpk|fixture-viking|preview-.*(non|viking).*\.wpk|word-index-non/i.test(url)) {
-      nonRequests.push(url);
+    if (/fixture-(non|got|ang)\.wpk|fixture-viking|preview-.*(non|viking|got|wurda-lexicon-ang).*\.wpk|word-index-(non|got|ang)/i.test(url)) {
+      optionalRequests.push(url);
     }
   });
 
@@ -19,7 +19,7 @@ test("initial Proto-Germanic visit does not download the Old Norse pack, Viking 
   });
 
   expect(
-    nonRequests,
-    "Old Norse pack, Viking Age inscriptions pack, or Old Norse index must not download on PGmc-only visit",
+    optionalRequests,
+    "Packs and indexes of other languages must not download on PGmc-only visit",
   ).toEqual([]);
 });

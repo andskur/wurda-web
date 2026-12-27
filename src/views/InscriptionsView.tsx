@@ -464,6 +464,7 @@ export function InscriptionsView() {
   }, [data, filtered]);
 
   const hasNorthAtlantic = Boolean(data?.inscriptions.some((ins) => ins.corpus === "medieval"));
+  const hasOldEnglish = Boolean(data?.inscriptions.some((ins) => ins.corpus === "old-english"));
   const hasMedieval =
     hasNorthAtlantic ||
     Boolean(data?.inscriptions.some((ins) => ins.corpus === "gotland-medieval"));
@@ -532,9 +533,15 @@ export function InscriptionsView() {
           </button>
         </div>
         <p className="inscriptions-sub">
-          Browse {hasMedieval ? "early, Viking Age, and medieval" : "early and Viking Age"} runic
-          inscriptions from Scandinavia, {hasNorthAtlantic ? "the North Atlantic, " : ""}Germany, and
-          neighbouring regions.
+          {age === "anglo-saxon"
+            ? "Browse Anglo-Saxon runic finds from Old English inscriptions."
+            : age === "early"
+              ? "Browse early runic inscriptions from Scandinavia, Germany, and neighbouring regions."
+              : age === "viking"
+                ? `Browse Viking Age runic inscriptions from Scandinavia${hasNorthAtlantic ? ", the North Atlantic," : ""} and neighbouring regions.`
+                : age === "medieval"
+                  ? `Browse medieval runic inscriptions from Scandinavia${hasNorthAtlantic ? ", the North Atlantic," : ""} and neighbouring regions.`
+                  : `Browse ${hasMedieval ? "early, Viking Age, and medieval" : "early and Viking Age"} runic inscriptions from Scandinavia, ${hasNorthAtlantic ? "the North Atlantic, " : ""}Germany, and neighbouring regions${hasOldEnglish ? ", and Anglo-Saxon runes" : ""}.`}
         </p>
       </header>
 

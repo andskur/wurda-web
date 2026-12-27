@@ -45,6 +45,7 @@ export interface InscriptionsContextValue {
 const EMPTY_AGE_COUNTS: Record<AgeId, number> = {
   all: 0,
   early: 0,
+  "anglo-saxon": 0,
   viking: 0,
   medieval: 0,
 };

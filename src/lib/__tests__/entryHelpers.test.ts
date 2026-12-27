@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildCrossLinkMap,
-  foldOldNorseTerm,
-  isZoegaSense,
+  carvedOnSources,
+  foldTerm,
+  isSenseFromWork,
+  printedDictionaryOf,
   resolveDescendantTargetId,
   truncateGloss,
 } from "../entryHelpers";
@@ -30,9 +32,13 @@ describe("entryHelpers", () => {
     const zoegaByTag = makeSense("s2", ["zoega-1910"], { kind: "work", work: "zoega-1910" });
     const zoegaBySource = makeSense("s3", [], { kind: "work", work: "zoega-1910", locator: "1910" });
 
-    expect(isZoegaSense(wiki)).toBe(false);
-    expect(isZoegaSense(zoegaByTag)).toBe(true);
-    expect(isZoegaSense(zoegaBySource)).toBe(true);
+    expect(isSenseFromWork(wiki, "zoega-1910")).toBe(false);
+    expect(isSenseFromWork(zoegaByTag, "zoega-1910")).toBe(true);
+    expect(isSenseFromWork(zoegaBySource, "zoega-1910")).toBe(true);
+    expect(printedDictionaryOf(wiki)).toBeNull();
+    expect(printedDictionaryOf(zoegaByTag)?.label).toBe("Zoëga (1910)");
+    const clarkHall = makeSense("s4", [], { kind: "work", work: "clark-hall-1916" });
+    expect(printedDictionaryOf(clarkHall)?.label).toBe("Clark Hall (1916)");
   });
 
   it("truncates long Zoëga glosses at a word boundary", () => {
@@ -49,11 +55,11 @@ describe("entryHelpers", () => {
   });
 
   it("folds Old Norse terms and resolves non descendants via cross_links", () => {
-    expect(foldOldNorseTerm("úlfr")).toBe("ulfr");
-    expect(foldOldNorseTerm("þegn")).toBe("thegn");
-    expect(foldOldNorseTerm("maðr")).toBe("madr");
-    expect(foldOldNorseTerm("hǫnd")).toBe("hond");
-    expect(foldOldNorseTerm("ævi")).toBe("aevi");
+    expect(foldTerm("úlfr")).toBe("ulfr");
+    expect(foldTerm("þegn")).toBe("thegn");
+    expect(foldTerm("maðr")).toBe("madr");
+    expect(foldTerm("hǫnd")).toBe("hond");
+    expect(foldTerm("ævi")).toBe("aevi");
 
     const crossLinks: CrossLinkInfo[] = [
       {
@@ -100,5 +106,34 @@ describe("entryHelpers", () => {
       resolveDescendantTargetId({ lang: "non", term: "wulfs", target_id: null }, withGothic),
     ).toBeNull();
     expect(resolveDescendantTargetId({ lang: "non", term: "wulfaz", target_id: null }, map)).toBeNull();
+  });
+});
+
+describe("carvedOnSources", () => {
+  const source = (database: string) => ({
+    database,
+    version: "1",
+    archive: "test",
+    sha256: "test",
+    downloaded: "2026-12-26",
+    licence: "test",
+    attribution: database,
+    url: "https://example.org",
+  });
+  const packs = [
+    { source: source("elder") },
+    { corpus_id: "viking-age", source: source("viking") },
+    { corpus_id: "old-english", source: source("english") },
+  ];
+
+  it("credits the databases of the listed inscriptions", () => {
+    const entry = { language: "non", attestations: [{ source: source("listed") }] };
+    expect(carvedOnSources(entry, packs).map((s) => s.database)).toEqual(["listed"]);
+  });
+
+  it("falls back to the open packs of the language when only counts are known", () => {
+    expect(carvedOnSources({ language: "non", attestations: [] }, packs).map((s) => s.database)).toEqual(["viking"]);
+    expect(carvedOnSources({ language: "gem-pro" }, packs).map((s) => s.database)).toEqual(["elder"]);
+    expect(carvedOnSources({ language: "got" }, packs)).toEqual([]);
   });
 });

@@ -108,12 +108,14 @@ function primaryGloss(entry: EntryDetail): string {
 function SearchForm({
   initial,
   disabled,
+  hasCarvedWords,
   hasInscriptions,
   inscriptionsMissing,
   onSubmit,
 }: {
   initial: SearchQueryState;
   disabled: boolean;
+  hasCarvedWords: boolean;
   hasInscriptions: boolean;
   inscriptionsMissing: boolean;
   onSubmit: (next: SearchQueryState) => void;
@@ -178,7 +180,7 @@ function SearchForm({
             <span>Allow typos</span>
           </label>
 
-          {languageSettings(initial.lang)?.hasCarvedWords && (
+          {hasCarvedWords && (
             <label className={inscriptionsMissing ? "typo-toggle typo-toggle-disabled" : "typo-toggle"}>
               <input
                 type="checkbox"
@@ -267,7 +269,7 @@ export function SearchView() {
     ...parsed,
     lang: effectiveLang,
     // Without carved words there is no "Attested only" box to turn the flag off again.
-    attestedOnly: parsed.attestedOnly && (languageSettings(effectiveLang)?.hasCarvedWords ?? true),
+    attestedOnly: parsed.attestedOnly && (languageSettings(effectiveLang)?.carvedIn.length !== 0),
   };
   const trimmedQuery = activeQuery.q.trim();
   usePageTitle(trimmedQuery ? formatPageTitle(`Search: ${trimmedQuery}`) : DEFAULT_PAGE_TITLE);
@@ -278,7 +280,8 @@ export function SearchView() {
         ? [meta.info.inscriptions_pack]
         : [];
   const inscriptionsSources = inscriptionsPacks.map((p) => p.source);
-  const hasInscriptions = inscriptionsPacks.length > 0;
+  const carvedIn = languageSettings(effectiveLang)?.carvedIn ?? [];
+  const hasInscriptions = inscriptionsPacks.some((p) => carvedIn.includes(p.corpus_id ?? "scandinavia"));
   const baseInscriptionsCorpora = new Set(
     (meta?.packMeta.inscriptionsPacks && meta.packMeta.inscriptionsPacks.length > 0
       ? meta.packMeta.inscriptionsPacks
@@ -607,7 +610,7 @@ export function SearchView() {
     langReady
       ? emptyData
       : null;
-  const browseLetter = trimmedQuery ? indexLetterForLemma(trimmedQuery) : "";
+  const browseLetter = trimmedQuery ? indexLetterForLemma(trimmedQuery, effectiveLang) : "";
 
   return (
     <div className="search-page">
@@ -617,6 +620,7 @@ export function SearchView() {
         key={formKey}
         initial={activeQuery}
         disabled={status !== "ready"}
+        hasCarvedWords={carvedIn.length > 0}
         hasInscriptions={hasInscriptions}
         inscriptionsMissing={status === "ready" && !hasInscriptions}
         onSubmit={(next) => {
