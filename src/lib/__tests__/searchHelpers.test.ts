@@ -104,7 +104,7 @@ describe("searchHelpers", () => {
     expect(choiceFromLangParam("non")).toBe("non");
     expect(choiceFromLangParam("gem-pro")).toBe("gem-pro");
     expect(choiceFromLangParam("got")).toBe("got");
-    expect(otherLanguages("got")).toEqual(["gem-pro", "non", "ang"]);
+    expect(otherLanguages("got")).toEqual(["gem-pro", "non", "ang", "ofs"]);
     expect(choiceFromLangParam("ang")).toBe("ang");
     expect(otherLanguages("")).toEqual([]);
     expect(choiceFromLangParam("both")).toBe("gem-pro");

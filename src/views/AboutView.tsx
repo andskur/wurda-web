@@ -60,7 +60,7 @@ export function AboutView() {
         <h2 className="section-heading">Privacy</h2>
         <p className="about-copy">
           Searches and all dictionary tools run directly in your browser for Proto-Germanic, Old
-          Norse, Gothic and Old English. The packs of the last three download only when you first
+          Norse, Gothic, Old English and Old Frisian. The packs of the last four download only when you first
           choose the language or open one of its links. Your saved words and draft inscriptions
           stay in this browser and are never uploaded. There are no analytics and no cookies.
           GitHub hosts this site and receives visitors&apos; IP addresses as for any website.
@@ -376,7 +376,7 @@ export function AboutView() {
               </p>
             ))}
             <p className="about-muted">
-              Proto-Germanic, Old Norse, Gothic and Old English dictionary entries come from English Wiktionary (CC
+              Proto-Germanic, Old Norse, Gothic, Old English and Old Frisian dictionary entries come from English Wiktionary (CC
               BY-SA 4.0). Supplementary Old Norse glosses come from Geir T. Zoëga,{" "}
               <em>A Concise Dictionary of Old Icelandic</em> (1910 book, public domain), via
               Sean Crist and the Germanic Lexicon Project, Northvegr, Tim Stridmann, and{" "}
@@ -391,7 +391,9 @@ export function AboutView() {
               <em>Guta lag och Guta saga jämte ordbok</em> (1905&ndash;1907, public domain), with
               English meanings translated by Wurda from its Swedish. More Old English words and
               glosses come from J. R. Clark Hall, <em>A Concise Anglo-Saxon Dictionary</em> (second
-              edition, 1916, public domain; text from Project Gutenberg no. 31543). Staveless runes
+              edition, 1916, public domain; text from Project Gutenberg no. 31543). More Old Frisian words
+              and their German meanings come from Karl von Richthofen,{" "}
+              <em>Altfriesisches Wörterbuch</em> (1840, public domain). Staveless runes
               are displayed using BabelStone Runic Staveless v3.002 (SIL Open Font License 1.1).
               Signatures for released data packs are checked inside this browser with WebAssembly
               before the dictionary opens. See{" "}

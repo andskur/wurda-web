@@ -17,7 +17,8 @@
 // <path>` (`WURDA_GOT_PREVIEW_PACK`) attaches the Gothic dictionary and `--ang-pack <path>`
 // (`WURDA_ANG_PREVIEW_PACK`) the Old English one. `--ang-finds-pack <path>`
 // (`WURDA_ANG_FINDS_PREVIEW_PACK`) attaches the inscriptions of the Old English finds, which
-// load with the other inscriptions.
+// load with the other inscriptions. `--ofs-pack <path>` (`WURDA_OFS_PREVIEW_PACK`) attaches the
+// Old Frisian dictionary.
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -49,6 +50,7 @@ const PREVIEW_FLAGS = {
   "--got-pack": "WURDA_GOT_PREVIEW_PACK",
   "--ang-pack": "WURDA_ANG_PREVIEW_PACK",
   "--ang-finds-pack": "WURDA_ANG_FINDS_PREVIEW_PACK",
+  "--ofs-pack": "WURDA_OFS_PREVIEW_PACK",
 };
 
 /** Paths of preview packs by flag, from the command line or the environment. */
@@ -247,6 +249,12 @@ const optionalLanguages = [
     label: "Old English",
     release: config.oldEnglishDataRelease,
     preview: previewPaths["--ang-pack"],
+  },
+  {
+    language: "ofs",
+    label: "Old Frisian",
+    release: config.oldFrisianDataRelease,
+    preview: previewPaths["--ofs-pack"],
   },
 ];
 for (const opt of optionalLanguages) {

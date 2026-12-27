@@ -336,7 +336,7 @@ function buildNoticesData(wurdaDir) {
         license: "CC BY-SA 4.0",
         licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
         notice:
-          "The Wurda Proto-Germanic, Old Norse, Gothic and Old English lexicon packs are derived from English Wiktionary via kaikki.org (wiktextract), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
+          "The Wurda Proto-Germanic, Old Norse, Gothic, Old English and Old Frisian lexicon packs are derived from English Wiktionary via kaikki.org (wiktextract), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).",
       },
       {
         name: "A Concise Dictionary of Old Icelandic (Geir T. Zoëga, 1910) via old-icelandic-zoega 1.2.5",
@@ -364,6 +364,15 @@ function buildNoticesData(wurdaDir) {
         licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
         notice:
           "Words and glosses in the Old English lexicon pack are also drawn from J. R. Clark Hall, A Concise Anglo-Saxon Dictionary, second edition (Cambridge: University Press, 1916), which is in the public domain.",
+      },
+      {
+        name: "Altfriesisches Wörterbuch (Karl von Richthofen, 1840)",
+        provider: "Göttingen: Dieterichsche Buchhandlung (1840)",
+        url: "https://archive.org/details/b22007787",
+        license: "Public domain",
+        licenseUrl: "https://creativecommons.org/publicdomain/mark/1.0/",
+        notice:
+          "Old Frisian words and German meanings in the Old Frisian lexicon pack are drawn from Karl von Richthofen, Altfriesisches Wörterbuch (Göttingen, 1840), which is in the public domain.",
       },
     ],
     fonts: {

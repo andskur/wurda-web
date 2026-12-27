@@ -10,11 +10,14 @@ import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import { RUNES_WRITE_EXAMPLE_BY_LANGUAGE } from "../lib/featured";
 import { entryHref, renderLemma } from "../lib/format";
+import { primaryGloss } from "../lib/glosses";
 import {
   GOTHIC_PAIRING,
   GOTHIC_RUNES_NOTE,
   GOTHIC_RUNES_PAIRING,
   GOTHIC_SCRIPT,
+  OLD_FRISIAN_PAIRING,
+  OLD_FRISIAN_RUNES_NOTE,
   YOUNGER_FUTHARK_VARIANTS,
   basisNoun,
   signNoun,
@@ -72,10 +75,6 @@ interface WriteExampleData {
 
 const SEPARATORS: Separator[] = ["none", "space", "single-dot", "double-dot", "cross"];
 const DIRECTIONS: Direction[] = ["ltr", "rtl", "boustrophedon"];
-
-function primaryGloss(entry: EntryDetail): string {
-  return entry.senses[0]?.glosses[0]?.text ?? "";
-}
 
 function VariantSelect({
   value,
@@ -604,7 +603,9 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                       ? "Old Norse word or entry ID…"
                       : activeLang === "got"
                         ? "Gothic word or entry ID…"
-                        : "Latin lemma or entry ID…"
+                        : activeLang === "ofs"
+                          ? "Old Frisian word or entry ID…"
+                          : "Latin lemma or entry ID…"
                   }
                   value={writeInput}
                   onChange={(e) => {
@@ -699,6 +700,11 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
             {activePairing === GOTHIC_RUNES_PAIRING && (
               <div className="rule-note-box" role="note" aria-label="Gothic Elder Futhark note">
                 <p>{GOTHIC_RUNES_NOTE}</p>
+              </div>
+            )}
+            {activePairing === OLD_FRISIAN_PAIRING && (
+              <div className="rule-note-box" role="note" aria-label="Old Frisian runes note">
+                <p>{OLD_FRISIAN_RUNES_NOTE}</p>
               </div>
             )}
 
@@ -1235,6 +1241,11 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                 {activeLang === "non" && (
                   <p className="runes-muted" style={{ margin: "6px 0 0" }}>
                     {RUNDATA_VARIANT_NOTE}
+                  </p>
+                )}
+                {activePairing === OLD_FRISIAN_PAIRING && (
+                  <p className="runes-muted" style={{ margin: "6px 0 0" }}>
+                    {OLD_FRISIAN_RUNES_NOTE}
                   </p>
                 )}
               </>

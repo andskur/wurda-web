@@ -17,7 +17,7 @@ function loadNonPackFile(): string {
   return meta.optionalPacks?.non?.file ?? "fixture-non.wpk";
 }
 
-test("language dropdown has four released options, no duplicate bar or offer card, and switches cleanly to Old Norse", async ({
+test("language dropdown has five released options, no duplicate bar or offer card, and switches cleanly to Old Norse", async ({
   page,
 }) => {
   await page.goto("/");
@@ -31,7 +31,7 @@ test("language dropdown has four released options, no duplicate bar or offer car
   await expectHeaderLanguage(page, "Proto-Germanic");
   await trigger.click();
   const listbox = page.getByRole("listbox", { name: "Language" });
-  await expect(listbox.getByRole("option")).toHaveCount(4);
+  await expect(listbox.getByRole("option")).toHaveCount(5);
   await expect(listbox.getByRole("option", { name: /Proto-Germanic/i })).toContainText(
     "Elder Futhark",
   );
@@ -43,6 +43,9 @@ test("language dropdown has four released options, no duplicate bar or offer car
   );
   await expect(listbox.getByRole("option", { name: /Old English/i })).toContainText(
     "Anglo-Saxon runes",
+  );
+  await expect(listbox.getByRole("option", { name: /Old Frisian/i })).toContainText(
+    "Anglo-Frisian runes (convention)",
   );
   await listbox.getByRole("option", { name: /Old Norse/i }).click();
   await expectHeaderLanguage(page, "Old Norse");
@@ -78,7 +81,7 @@ test("stored both language choice migrates to Proto-Germanic without errors or e
   const errors: string[] = [];
   page.on("request", (req) => {
     const url = req.url();
-    if (/fixture-(non|ang)\.wpk|preview-.*(non|ang).*\.wpk|word-index-(non|ang)/i.test(url)) {
+    if (/fixture-(non|ang|ofs)\.wpk|preview-.*(non|ang|ofs).*\.wpk|word-index-(non|ang|ofs)/i.test(url)) {
       optionalRequests.push(url);
     }
   });

@@ -1,0 +1,14 @@
+{"lemma": "asega", "pos": "noun", "join": ["asega", "noun", ""], "spellings": ["asiga", "asga"], "meanings": [{"lang": "de", "text": "asega"}], "locator": "p. 609"}
+{"lemma": "dei", "pos": "noun", "join": ["dei", "noun", ""], "meanings": [{"lang": "de", "text": "tag (vgl. di)"}], "locator": "p. 681"}
+{"lemma": "feder", "pos": "noun", "join": ["feder", "noun", ""], "gender": "m", "spellings": ["fader", "feider"], "meanings": [{"lang": "de", "text": "vater"}], "locator": "p. 729"}
+{"lemma": "hond", "pos": "noun", "number": "", "meanings": [{"lang": "de", "text": "hund (vgl. hund)"}], "locator": "p. 823"}
+{"lemma": "hond", "pos": "noun", "join": ["hond", "noun", ""], "spellings": ["hand"], "meanings": [{"lang": "de", "text": "hand"}], "locator": "p. 823"}
+{"lemma": "hund", "pos": "noun", "join": ["hund", "noun", ""], "spellings": ["hond"], "meanings": [{"lang": "de", "text": "hund"}], "locator": "p. 830"}
+{"lemma": "hus", "pos": "noun", "join": ["hus", "noun", ""], "meanings": [{"lang": "de", "text": "haus"}], "locator": "p. 831"}
+{"lemma": "ku", "pos": "noun", "number": "", "gender": "f", "meanings": [{"lang": "de", "text": "kuh"}], "locator": "p. 880"}
+{"lemma": "lond", "pos": "noun", "join": ["lond", "noun", ""], "gender": "n", "spellings": ["land"], "meanings": [{"lang": "de", "text": "land"}], "locator": "p. 909"}
+{"lemma": "moder", "pos": "noun", "number": "", "gender": "f", "meanings": [{"lang": "de", "text": "mutter"}], "locator": "p. 931"}
+{"lemma": "skeld", "pos": "noun", "join": ["skeld", "noun", "1"], "gender": "m", "spellings": ["schield", "schild"], "meanings": [{"lang": "de", "text": "schild"}], "locator": "p. 1022"}
+{"lemma": "sunne", "pos": "noun", "join": ["sunne", "noun", ""], "gender": "f", "spellings": ["sonna"], "meanings": [{"lang": "de", "text": "sonne"}], "locator": "p. 1056"}
+{"lemma": "swerd", "pos": "noun", "number": "", "gender": "n", "spellings": ["swird"], "meanings": [{"lang": "de", "text": "schwert"}], "locator": "p. 1059"}
+{"lemma": "wolf", "pos": "noun", "number": "", "meanings": [{"lang": "de", "text": "wolf"}], "locator": "p. 1158"}

@@ -35,6 +35,7 @@ import {
   type DraftRecord,
 } from "../lib/draft";
 import { entryHref, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
+import { primaryGloss } from "../lib/glosses";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
 import { draftToMetreWords } from "../lib/metre";
 import {
@@ -940,7 +941,7 @@ export function DraftView() {
                   <div className="draft-word-meta">
                     {item.kind === "entry" && entry && (
                       <>
-                        <span>{entry.detail.senses[0]?.glosses[0]?.text ?? ""}</span>
+                        <span>{primaryGloss(entry.detail)}</span>
                         <Link to={entryHref(item.entryId)}>
                           {renderLemma(entry.detail.lemma, entry.detail.label)}
                         </Link>
@@ -1048,7 +1049,9 @@ export function DraftView() {
         <h2 className="section-heading">Sound</h2>
         {staveGroups.length === 0 ? (
           <p className="draft-muted">
-            No two words in this draft share an alliterative stave yet.
+            {languageSettings(draftLanguage)?.hasProsody
+              ? "No two words in this draft share an alliterative stave yet."
+              : `Wurda has no verse rules for ${languageLabel(draftLanguage)} yet, so it can't compare the sound of these words.`}
           </p>
         ) : (
           <ul className="draft-list">

@@ -130,7 +130,7 @@ test("the Old English finds are a corpus of their own, linked to the dictionary"
   });
 
   await page.goto("/inscriptions");
-  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing 429 inscriptions (Early runes)", { timeout: 30_000 });
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing 433 inscriptions (Early runes)", { timeout: 30_000 });
   await expect(page.locator(".inscriptions-sub")).not.toContainText(/Anglo-Saxon|Old English/i);
 
   // Anglo-Saxon runes opens directly from the startup pack without Old Norse.

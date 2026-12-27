@@ -26,6 +26,11 @@ export const PRINTED_DICTIONARIES: readonly PrintedDictionary[] = [
     label: "Clark Hall (1916)",
     note: "A Concise Anglo-Saxon Dictionary, second edition (public domain)",
   },
+  {
+    work: "richthofen-1840",
+    label: "Richthofen (1840)",
+    note: "Altfriesisches Wörterbuch (public domain), with meanings in German",
+  },
 ];
 
 export function isSenseFromWork(sense: SenseItem, work: string): boolean {

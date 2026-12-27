@@ -41,6 +41,7 @@ export interface DeployConfig {
   oldGutnishDataRelease?: DeployReleaseEntry | null;
   gothicDataRelease?: DeployReleaseEntry | null;
   oldEnglishDataRelease?: DeployReleaseEntry | null;
+  oldFrisianDataRelease?: DeployReleaseEntry | null;
   oldEnglishInscriptionsRelease?: DeployReleaseEntry | null;
   vikingInscriptionsRelease?: DeployReleaseEntry | null;
   medievalInscriptionsRelease?: DeployReleaseEntry | null;
@@ -162,6 +163,7 @@ export function validateDeployPacksFromDir(rootDir: string, fixtureBuild: boolea
   const nonMeta = assertSignedDictionary("Old Norse", config.oldNorseDataRelease, meta, "non", packsDir);
   assertSignedDictionary("Gothic", config.gothicDataRelease, meta, "got", packsDir);
   assertSignedDictionary("Old English", config.oldEnglishDataRelease, meta, "ang", packsDir);
+  assertSignedDictionary("Old Frisian", config.oldFrisianDataRelease, meta, "ofs", packsDir);
   assertSignedReleaseEntry("Old English inscriptions", config.oldEnglishInscriptionsRelease);
   if (!meta.inscriptionsPacks?.some((ins) => ins.corpus === "old-english")) {
     throw new Error(

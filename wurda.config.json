@@ -1,7 +1,7 @@
 {
   "siteUrl": "https://app.wurda.net",
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "083ea38c0629a94210c6690bfc8b5321c9c4319f",
+  "wurdaSha": "f92a7f4465dec3d5d7150b96b3ce3ab1fe3a1733",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
@@ -50,6 +50,15 @@
     "pack": "wurda-lexicon-ang-2026.12.26-1.wpk",
     "packSig": "wurda-lexicon-ang-2026.12.26-1.wpk.minisig"
   },
+  "oldFrisianDataRelease": {
+    "repo": "andskur/wurda-lexicon-data",
+    "tag": "ofs-2026.12.26-1",
+    "baseUrl": "https://github.com/andskur/wurda-lexicon-data/releases/download/ofs-2026.12.26-1",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-lexicon-ofs-2026.12.26-1.wpk",
+    "packSig": "wurda-lexicon-ofs-2026.12.26-1.wpk.minisig"
+  },
   "oldEnglishInscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions-continental",
     "tag": "2026.12.26-1",
@@ -97,12 +106,12 @@
   },
   "continentalInscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions-continental",
-    "tag": "2026.12.25-1",
-    "baseUrl": "https://github.com/andskur/wurda-inscriptions-continental/releases/download/2026.12.25-1",
+    "tag": "2026.12.27-1",
+    "baseUrl": "https://github.com/andskur/wurda-inscriptions-continental/releases/download/2026.12.27-1",
     "manifest": "manifest.json",
     "manifestSig": "manifest.json.minisig",
-    "pack": "wurda-inscriptions-continental-2026.12.25-1.wpk",
-    "packSig": "wurda-inscriptions-continental-2026.12.25-1.wpk.minisig"
+    "pack": "wurda-inscriptions-continental-2026.12.27-1.wpk",
+    "packSig": "wurda-inscriptions-continental-2026.12.27-1.wpk.minisig"
   },
   "photosRelease": {
     "repo": "andskur/wurda-inscriptions",

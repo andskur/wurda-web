@@ -501,7 +501,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 >
                   old-icelandic-zoega
                 </a>{" "}
-                1.2.5 (digital text licence not stated) · Old Gutnish from Pipping (1905&ndash;1907, public domain) · More Old English words from Clark Hall (1916, public domain) · Inscriptions
+                1.2.5 (digital text licence not stated) · Old Gutnish from Pipping (1905&ndash;1907, public domain) · More Old English words from Clark Hall (1916, public domain) · More Old Frisian words from Richthofen (1840, public domain) · Inscriptions
                 based on{" "}
                 <a
                   href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"

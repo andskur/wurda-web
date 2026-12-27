@@ -24,6 +24,7 @@ import {
   renderLemma,
   scriptFontClass,
 } from "../lib/format";
+import { primaryGloss } from "../lib/glosses";
 import { formatDatingEn, inscriptionHref, splitBySpan } from "../lib/inscriptionsFormat";
 import {
   entryLanguageCode,
@@ -99,10 +100,6 @@ interface EmptyScreenData {
 interface CloseHitsState {
   key: string;
   result: ShorterPrefixResult | null;
-}
-
-function primaryGloss(entry: EntryDetail): string {
-  return entry.senses[0]?.glosses[0]?.text ?? "";
 }
 
 function SearchForm({

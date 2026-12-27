@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds deterministic fixture lexicon (Proto-Germanic, Old Norse, Gothic, and Old English) and
+// Builds deterministic fixture lexicon (Proto-Germanic, Old Norse, Gothic, Old English, and Old Frisian) and
 // inscriptions packs from WURDA_DIR (or .cache/wurda) into gitignored
 // public/packs/ for CI and local fixture E2E runs.
 
@@ -83,6 +83,10 @@ function buildLanguageFixture(lang, label, version, extraArgs = () => []) {
     const repoDir = path.join(tmpDir, "repo");
     fs.mkdirSync(path.join(repoDir, "config"), { recursive: true });
     fs.mkdirSync(path.join(repoDir, "ids"), { recursive: true });
+    for (const dir of ["data", "sources"]) {
+      const from = path.join(fixDir, dir);
+      if (fs.existsSync(from)) fs.cpSync(from, path.join(repoDir, dir), { recursive: true });
+    }
 
     const zstPath = path.join(repoDir, `${lang}-subset.jsonl.zst`);
     const exOut = JSON.parse(
@@ -203,6 +207,10 @@ const angInfo = buildLanguageFixture("ang", "Old English", "2026.12.25-1", (dir)
     .update(fs.readFileSync(path.join(dir, "clark-hall-subset.txt")))
     .digest("hex"),
 ]);
+const ofsInfo = buildLanguageFixture("ofs", "Old Frisian", "2026.12.25-1", () => [
+  "--cross-pack",
+  outWpk,
+]);
 const vikingInfo = buildFindsFixture(
   {
     folder: "viking-age",
@@ -278,10 +286,11 @@ fs.writeFileSync(
         // build-index.mjs fills in the version and the number of entries.
         got: { language: "got", file: "fixture-got.wpk", size: fs.statSync(outGotWpk).size },
         ang: angInfo,
+        ofs: ofsInfo,
       },
     },
     null,
     2,
   ) + "\n",
 );
-console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions, Old Norse, Old Gutnish, their inscriptions, Gothic, and Old English).");
+console.log("Wrote public/packs/pack-meta.json (fixture packs with inscriptions, Old Norse, Old Gutnish, their inscriptions, Gothic, Old English, and Old Frisian).");

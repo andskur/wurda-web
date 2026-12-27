@@ -168,9 +168,9 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
   const rows = page.getByLabel("Inscriptions list").locator("tbody tr.inscriptions-row");
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 429 inscriptions (Early runes). Show all 6,686",
+      "Showing 433 inscriptions (Early runes). Show all 6,690",
     );
-    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "430");
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "434");
     const domCount = await rows.count();
     expect(domCount).toBeGreaterThan(0);
     expect(domCount).toBeLessThan(80);
@@ -398,15 +398,15 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
   // Trigger optional pack download by selecting All ages.
   await selectHeaderAge(page, "All ages");
   await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-    "Showing 6,686 inscriptions",
+    "Showing 6,690 inscriptions",
     { timeout: 30_000 },
   );
 
   // Check every Age option count.
   await ageDropdownTrigger(page).click();
   const ageBox = page.getByRole("listbox", { name: "Age" });
-  await expect(ageBox.getByRole("option", { name: /^All ages/i })).toContainText("6,686");
-  await expect(ageBox.getByRole("option", { name: /^Early runes/i })).toContainText("429");
+  await expect(ageBox.getByRole("option", { name: /^All ages/i })).toContainText("6,690");
+  await expect(ageBox.getByRole("option", { name: /^Early runes/i })).toContainText("433");
   await expect(ageBox.getByRole("option", { name: /^Anglo-Saxon runes/i })).toContainText("93");
   await expect(ageBox.getByRole("option", { name: /^Viking Age/i })).toContainText("3,400");
   await expect(ageBox.getByRole("option", { name: /^Middle Ages/i })).toContainText("2,764");
@@ -424,7 +424,7 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
         ["Norway", "66", false],
         ["British Isles", "0", true],
         ["North Atlantic", "0", true],
-        ["Germany and neighbours", "155", false],
+        ["Germany and neighbours", "159", false],
         ["Elsewhere or not known", "7", false],
       ],
     },
@@ -589,10 +589,10 @@ test("All words and Inscriptions stay fixed-height, virtualize rows, scroll by k
     await waitForInscriptionsListReady(page);
     await selectHeaderAge(page, "All ages");
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      "Showing 6,686 inscriptions",
+      "Showing 6,690 inscriptions",
       { timeout: 30_000 },
     );
-    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "6687");
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "6691");
     const initialDomRows = await page.locator("tr.inscriptions-row").count();
     expect(initialDomRows).toBeLessThan(80);
 
@@ -712,7 +712,7 @@ test("Inscriptions stays on Early runes and preserves scroll position while opti
   await waitForInscriptionsListReady(page);
   await expectHeaderAge(page, "Early runes");
   await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-    "Showing 429 inscriptions (Early runes)",
+    "Showing 433 inscriptions (Early runes)",
   );
 
   const vp = page.locator(".inscriptions-scroll-viewport");
@@ -732,12 +732,12 @@ test("Inscriptions stays on Early runes and preserves scroll position while opti
       await page.keyboard.press("Escape");
       return text;
     }, { timeout: 30_000 })
-    .toContain("6,686");
+    .toContain("6,690");
 
   // Choice, row count, and scroll position must all remain unchanged.
   await expectHeaderAge(page, "Early runes");
   await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-    "Showing 429 inscriptions (Early runes)",
+    "Showing 433 inscriptions (Early runes)",
   );
   const afterScroll = await vp.evaluate((el) => el.scrollTop);
   expect(Math.abs(afterScroll - beforeScroll)).toBeLessThanOrEqual(2);
@@ -765,8 +765,8 @@ test("inscriptions count names the full total before optional packs load and Sho
 
   const statusLine = page.locator(".inscriptions-count[role='status']");
   if (FULL_PACK) {
-    expect(packMeta.totalInscriptions).toBe(6686);
-    await expect(statusLine).toContainText("Showing 429 inscriptions (Early runes). Show all 6,686");
+    expect(packMeta.totalInscriptions).toBe(6690);
+    await expect(statusLine).toContainText("Showing 433 inscriptions (Early runes). Show all 6,690");
   } else {
     await expect(statusLine).toContainText(`Show all ${totalFormatted}`);
   }
@@ -780,7 +780,7 @@ test("inscriptions count names the full total before optional packs load and Sho
   await page.getByLabel("Filter", { exact: true }).fill("Vimose");
   await expect(statusLine).toContainText(
     FULL_PACK
-      ? "Showing 7 of 429 inscriptions (Early runes). Show all 6,686"
+      ? "Showing 7 of 433 inscriptions (Early runes). Show all 6,690"
       : `Show all ${totalFormatted}`,
   );
   await expect(statusLine).toContainText(/Showing \d+ of \d+ inscriptions \(Early runes\)/);

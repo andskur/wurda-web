@@ -34,6 +34,7 @@ import {
   normalizeLemmaForDisplay,
   renderLemma,
 } from "../lib/format";
+import { primaryGloss } from "../lib/glosses";
 import {
   formatCompactAttestationPlace,
   formatDatingEn,
@@ -43,6 +44,7 @@ import {
 } from "../lib/inscriptionsFormat";
 import {
   GOTHIC_RUNES_NOTE,
+  OLD_FRISIAN_RUNES_NOTE,
   GOTHIC_RUNES_PAIRING,
   YOUNGER_FUTHARK_VARIANTS,
   formatDictionarySource,
@@ -86,7 +88,8 @@ function writeLastEntry(id: string): void {
 
 function SourceRef({ source }: { source: SourceInfo }) {
   const rawLabel = source.page ?? source.work ?? source.citation ?? source.inscription ?? source.kind;
-  const locator = source.work === "pipping-1905" && source.locator ? `, ${source.locator}` : "";
+  const hasPages = source.work === "pipping-1905" || source.work === "richthofen-1840";
+  const locator = hasPages && source.locator ? `, ${source.locator}` : "";
   const label = `${formatDictionarySource(rawLabel)}${locator}`;
   if (source.url) {
     return (
@@ -98,12 +101,12 @@ function SourceRef({ source }: { source: SourceInfo }) {
   return <span>{label}</span>;
 }
 
-function LongGlossText({ text }: { text: string }) {
+function LongGlossText({ text, lang }: { text: string; lang?: string }) {
   const [expanded, setExpanded] = useState(false);
   const needsToggle = text.length > LONG_GLOSS_LIMIT;
   const shown = !needsToggle || expanded ? text : truncateGloss(text);
   return (
-    <span className="gloss-text">
+    <span className="gloss-text" lang={lang}>
       {shown}
       {needsToggle && (
         <>
@@ -111,6 +114,7 @@ function LongGlossText({ text }: { text: string }) {
           <button
             type="button"
             className="link-btn gloss-toggle-btn"
+            lang="en"
             onClick={() => setExpanded((prev) => !prev)}
           >
             {expanded ? "Show less" : "Show all"}
@@ -202,7 +206,7 @@ export function EntryView() {
         recordRecentEntry({
           id: detail.id,
           lemma: detail.lemma,
-          gloss: detail.senses[0]?.glosses[0]?.text ?? "",
+          gloss: primaryGloss(detail),
           attested: detail.label.kind === "attested",
         });
         setActiveTabTitle(renderLemma(detail.lemma, detail.label));
@@ -636,6 +640,8 @@ export function EntryView() {
                         ? "The word stands in the texts in Latin letters. The runes follow the Old Norse rules."
                         : foundLang === "ang"
                           ? "Dictionary headword spelling in Anglo-Saxon runes."
+                          : foundLang === "ofs"
+                          ? OLD_FRISIAN_RUNES_NOTE
                           : foundLang === "non"
                           ? yfVariant === "medieval"
                             ? "Dictionary headword spelling in medieval (dotted) runes (c. 1100 to 1500)."
@@ -855,7 +861,7 @@ export function EntryView() {
                               )}
                               {sense.glosses.map((g, gidx) => (
                                 <div key={`${sense.id}-${gidx}`} className="gloss-row">
-                                  <LongGlossText text={g.text} />
+                                  <LongGlossText text={g.text} lang={g.lang} />
                                   <span className="gloss-source">
                                     <SourceRef source={g.source} />
                                   </span>

@@ -16,6 +16,7 @@ import {
   normalizeLemmaForDisplay,
   renderLemma,
 } from "../lib/format";
+import { primaryGloss } from "../lib/glosses";
 import {
   formatDatingEn,
   formatSummaryFindPlace,
@@ -136,10 +137,6 @@ function formatRhymeHeader(res: RhymeResult): string {
         : "(no coda)"
       : `-${res.rime.nucleus}${res.rime.coda}-`;
   return `${label} ${rime} · ${res.total} word${res.total === 1 ? "" : "s"}`;
-}
-
-function primaryGloss(entry: EntryDetail): string {
-  return entry.senses[0]?.glosses[0]?.text ?? "";
 }
 
 function StaveMarkedText({ text, staveChars }: { text: string; staveChars: readonly string[] }) {

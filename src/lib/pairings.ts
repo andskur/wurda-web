@@ -4,7 +4,7 @@
 
 import type { PairingSummary, ProfileSummary, ScriptSummary } from "../wasm/pkg/web/types";
 
-export type LanguageCode = "gem-pro" | "non" | "got" | "ang";
+export type LanguageCode = "gem-pro" | "non" | "got" | "ang" | "ofs";
 export type LanguageChoice = LanguageCode;
 /** Languages whose dictionary downloads only when somebody asks for it. */
 export type OptionalLanguage = Exclude<LanguageCode, "gem-pro">;
@@ -21,6 +21,7 @@ export const GOTHIC_RUNES_PAIRING = "got.elder-futhark";
 export const GOTHIC_SCRIPT = "gothic";
 export const OLD_ENGLISH_PAIRING = "ang.futhorc";
 export const OLD_ENGLISH_SCRIPT = "anglo-frisian-futhorc";
+export const OLD_FRISIAN_PAIRING = "ofs.anglo-frisian-futhorc";
 
 export interface LanguageSettings {
   code: LanguageCode;
@@ -99,6 +100,19 @@ export const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>>
     specialChars: ["þ", "ð", "æ", "ǣ", "ā", "ē", "ī", "ō", "ū", "ȳ", "ċ", "ġ"],
     offerNote: "Anglo-Saxon runes, with Clark Hall's dictionary",
   },
+  ofs: {
+    code: "ofs",
+    label: "Old Frisian",
+    shortLabel: "Old Frisian",
+    scriptLabel: "Anglo-Frisian runes (convention)",
+    article: "an",
+    badgeClass: "lang-badge-ofs",
+    hasProsody: false,
+    hasCarvedWords: false,
+    carvedIn: [],
+    specialChars: ["ā", "ē", "ī", "ō", "ū", "þ"],
+    offerNote: "Anglo-Frisian runes by convention, with Richthofen's dictionary",
+  },
 };
 
 /** Languages without a dictionary choice of their own: their words open with another language. */
@@ -107,7 +121,7 @@ export const COMPANIONS: Readonly<Record<string, { language: LanguageCode; label
 };
 
 export const LANGUAGES: readonly LanguageSettings[] = Object.values(LANGUAGE_SETTINGS);
-export const OPTIONAL_LANGUAGES: readonly OptionalLanguage[] = ["non", "got", "ang"];
+export const OPTIONAL_LANGUAGES: readonly OptionalLanguage[] = ["non", "got", "ang", "ofs"];
 
 export function isLanguageCode(code: string | null | undefined): code is LanguageCode {
   return typeof code === "string" && Object.hasOwn(LANGUAGE_SETTINGS, code);
@@ -217,6 +231,12 @@ export const ALL_PAIRINGS: readonly {
     language: "ang",
     label: "Anglo-Saxon futhorc (Old English)",
   },
+  {
+    id: OLD_FRISIAN_PAIRING,
+    scriptId: OLD_ENGLISH_SCRIPT,
+    language: "ofs",
+    label: "Anglo-Saxon futhorc (Old Frisian)",
+  },
 ];
 
 export const SCRIPT_DESCRIPTIONS: Readonly<
@@ -249,7 +269,7 @@ export const SCRIPT_DESCRIPTIONS: Readonly<
   },
   "anglo-frisian-futhorc": {
     summary:
-      "The runes of Anglo-Saxon England: the Elder Futhark with changed and added signs for the sounds of Old English. It has 31 signs known from inscriptions, in the order of Codex Vindobonensis 795, with ᛣ, ᛤ and ᚸ added at the end.",
+      "The runes of Anglo-Saxon England and Frisia: the Elder Futhark with changed and added signs for the sounds of Old English and early Frisian. It has 31 signs known from inscriptions, in the order of Codex Vindobonensis 795, with ᛣ, ᛤ and ᚸ added at the end.",
     source: "Codex Vindobonensis 795; R. I. Page (1984); Unicode Runic block",
   },
   "medieval-runes": {
@@ -261,6 +281,9 @@ export const SCRIPT_DESCRIPTIONS: Readonly<
 
 export const GOTHIC_RUNES_NOTE =
   "The Elder Futhark spelling is a convention of Wurda. Only three runic finds are widely accepted as Gothic or East Germanic.";
+
+export const OLD_FRISIAN_RUNES_NOTE =
+  "Old Frisian is known from manuscripts in Latin letters. This spelling in runes is a convention of Wurda.";
 
 export const RUNDATA_VARIANT_NOTE =
   "Rundata records a specific Younger Futhark variant label for only a small number of inscriptions, so this app does not claim how common one variant was compared with another.";
@@ -322,6 +345,7 @@ export function pairingForLanguage(
   if (language === "gem-pro") return PGMC_PAIRING;
   if (language === "got") return GOTHIC_PAIRING;
   if (language === "ang") return OLD_ENGLISH_PAIRING;
+  if (language === "ofs") return OLD_FRISIAN_PAIRING;
   if (language === "non") {
     const found = YOUNGER_FUTHARK_VARIANTS.find((v) => v.id === yfVariant);
     return found ? found.pairingId : YOUNGER_FUTHARK_VARIANTS[0].pairingId;
@@ -470,6 +494,7 @@ export function formatBytesMb(bytes: number): string {
 export function formatDictionarySource(source: string): string {
   if (source === "Zoega (1910)" || source === "zoega-1910") return "Zoëga (1910)";
   if (source === "clark-hall-1916") return "Clark Hall (1916)";
+  if (source === "richthofen-1840") return "Richthofen (1840)";
   if (source === "pipping-1905") return "Pipping (1905–1907)";
   return source;
 }

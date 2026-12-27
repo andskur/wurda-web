@@ -1,0 +1,9 @@
+# Works that the fixture word lists cite.
+works:
+  richthofen-1840:
+    author: Karl von Richthofen
+    title: Altfriesisches Wörterbuch
+    year: 1840
+    publisher: Dieterichsche Buchhandlung, Göttingen (scan of the Wellcome Library copy at the Internet Archive)
+    kind: dictionary
+    url: https://archive.org/details/b22007787

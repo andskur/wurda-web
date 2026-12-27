@@ -479,11 +479,83 @@ export const GOT_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
 
 export const GOT_RUNES_WRITE_EXAMPLE_ID = "got/wulfs-1";
 
+// Old Frisian entry IDs from preview pack 2026.12.26-1.
+export const OFS_SEARCH_TRY_CHIPS: readonly TryChip[] = [
+  { query: "king", label: "king", hint: "meaning" },
+  { query: "asega", label: "āsega", hint: "without accent" },
+  { query: "schwert", label: "schwert", hint: "German meaning" },
+];
+
+export const OFS_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+  {
+    name: "Family",
+    entryIds: [
+      "ofs/feder-1",
+      "ofs/moder-1",
+      "ofs/brother-1",
+      "ofs/swester-1",
+      "ofs/sunu-1",
+      "ofs/dochter-1",
+    ],
+  },
+  {
+    name: "Animals",
+    entryIds: ["ofs/hund-1", "ofs/hors-1", "ofs/ku-1", "ofs/skep-1", "ofs/fugel-1", "ofs/wolf-1"],
+  },
+  {
+    name: "Law and land",
+    entryIds: [
+      "ofs/asega-1",
+      "ofs/kening-1",
+      "ofs/lond-1",
+      "ofs/hus-1",
+      "ofs/swerd-1",
+      "ofs/skeld-1",
+    ],
+  },
+  {
+    name: "Sky and weather",
+    entryIds: [
+      "ofs/sunne-1",
+      "ofs/mona-1",
+      "ofs/stera-4",
+      "ofs/thuner-1",
+      "ofs/sne-1",
+      "ofs/wind-1",
+    ],
+  },
+  {
+    name: "Body",
+    entryIds: [
+      "ofs/haved-1",
+      "ofs/hond-1",
+      "ofs/fot-1",
+      "ofs/herte-1",
+      "ofs/age-1",
+      "ofs/muth-1",
+    ],
+  },
+  {
+    name: "Time",
+    entryIds: [
+      "ofs/dei-1",
+      "ofs/nacht-1",
+      "ofs/jer-1",
+      "ofs/monath-1",
+      "ofs/sumur-1",
+      "ofs/winter-1",
+    ],
+  },
+];
+
+export const OFS_RUNES_WRITE_EXAMPLE_ID = "ofs/kening-1";
+
 export const SEARCH_TRY_CHIPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonly TryChip[]>> = {
   "gem-pro": SEARCH_TRY_CHIPS,
   non: NON_SEARCH_TRY_CHIPS,
   got: GOT_SEARCH_TRY_CHIPS,
   ang: ANG_SEARCH_TRY_CHIPS,
+  ofs: OFS_SEARCH_TRY_CHIPS,
 };
 
 export const MEANING_GROUPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonly MeaningGroup[]>> = {
@@ -491,6 +563,7 @@ export const MEANING_GROUPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonly 
   non: NON_BY_MEANING_GROUPS,
   got: GOT_BY_MEANING_GROUPS,
   ang: ANG_BY_MEANING_GROUPS,
+  ofs: OFS_BY_MEANING_GROUPS,
 };
 
 export const RUNES_WRITE_EXAMPLE_BY_LANGUAGE: Readonly<Record<LanguageCode, string>> = {
@@ -498,6 +571,7 @@ export const RUNES_WRITE_EXAMPLE_BY_LANGUAGE: Readonly<Record<LanguageCode, stri
   non: NON_RUNES_WRITE_EXAMPLE_ID,
   got: GOT_RUNES_WRITE_EXAMPLE_ID,
   ang: "ang/cyning-1",
+  ofs: OFS_RUNES_WRITE_EXAMPLE_ID,
 };
 
 /** Examples of the Verse page, for each language that has verse rules. */

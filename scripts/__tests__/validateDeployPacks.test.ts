@@ -51,6 +51,8 @@ function makeDeployTree(
   fs.writeFileSync(path.join(packsDir, "word-index-got.json"), "{}", "utf8");
   const oldEnglish = touchAsset(packsDir, "ang-2026.12.26-1");
   fs.writeFileSync(path.join(packsDir, "word-index-ang.json"), "{}", "utf8");
+  const oldFrisian = touchAsset(packsDir, "ofs-2026.12.26-1");
+  fs.writeFileSync(path.join(packsDir, "word-index-ofs.json"), "{}", "utf8");
   const oldEnglishFinds = touchAsset(packsDir, "old-english-2026.12.26-1", {
     corpus: "old-english",
   });
@@ -76,6 +78,7 @@ function makeDeployTree(
       },
       got: { language: "got", ...gothic, wordIndex: "word-index-got.json" },
       ang: { language: "ang", ...oldEnglish, wordIndex: "word-index-ang.json" },
+      ofs: { language: "ofs", ...oldFrisian, wordIndex: "word-index-ofs.json" },
     },
   };
 
@@ -109,6 +112,12 @@ function makeDeployTree(
       packSig: oldEnglish.packSig,
       manifest: oldEnglish.manifest,
       manifestSig: oldEnglish.manifestSig,
+    },
+    oldFrisianDataRelease: {
+      pack: oldFrisian.file,
+      packSig: oldFrisian.packSig,
+      manifest: oldFrisian.manifest,
+      manifestSig: oldFrisian.manifestSig,
     },
     oldEnglishInscriptionsRelease: {
       pack: oldEnglishFinds.file,
@@ -190,6 +199,13 @@ describe("validateDeployPacksFromDir", () => {
       "oldEnglishDataRelease",
       (meta: DeployPackMeta) => {
         delete meta.optionalPacks!.ang;
+      },
+    ],
+    [
+      "Old Frisian",
+      "oldFrisianDataRelease",
+      (meta: DeployPackMeta) => {
+        delete meta.optionalPacks!.ofs;
       },
     ],
     [

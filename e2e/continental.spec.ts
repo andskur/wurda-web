@@ -74,7 +74,7 @@ test.describe("continental corpus (full pack)", () => {
     const count = page.locator(".inscriptions-count[role='status']");
 
     await expectHeaderAge(page, "Early runes");
-    await expect(count).toContainText("Showing 429 inscriptions (Early runes)");
+    await expect(count).toContainText("Showing 433 inscriptions (Early runes)");
     await expect(list).toContainText("Rundata 3.1");
     await expect(list).toContainText("RunesDB.de");
 
@@ -84,7 +84,7 @@ test.describe("continental corpus (full pack)", () => {
     await expect(list).not.toContainText("RunesDB.de");
 
     await selectHeaderRegion(page, "Germany and neighbours");
-    await expect(count).toContainText("Showing 155 inscriptions (Early runes, Germany and neighbours)");
+    await expect(count).toContainText("Showing 159 inscriptions (Early runes, Germany and neighbours)");
     await page.getByLabel("Filter", { exact: true }).fill("SG-");
     await expect(list).toContainText("RunesDB.de");
     await expect(list).not.toContainText("Rundata 3.1");

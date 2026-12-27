@@ -51,7 +51,12 @@ describe("pairings", () => {
     expect(languageForEntryId("gmq-ogt/dagr-1")).toBe("non");
     expect(languageForEntryId("got/wulfs-1")).toBe("got");
     expect(languageForEntryId("ang/wulf-1")).toBe("ang");
-    expect(languageForEntryId("ofs/wulf-1")).toBeNull();
+    expect(languageForEntryId("ofs/kening-1")).toBe("ofs");
+    expect(languageForPairing("ofs.anglo-frisian-futhorc")).toBe("ofs");
+    expect(pairingForLanguage("ofs")).toBe("ofs.anglo-frisian-futhorc");
+    expect(scriptForPairing("ofs.anglo-frisian-futhorc")).toBe("anglo-frisian-futhorc");
+    expect(languageSettings("ofs")?.hasProsody).toBe(false);
+    expect(languageForEntryId("osx/wulf-1")).toBeNull();
     expect(languageForPairing("ang.futhorc")).toBe("ang");
     expect(pairingForLanguage("ang")).toBe("ang.futhorc");
     expect(languageForEntryId("constructor/x")).toBeNull();
@@ -61,12 +66,13 @@ describe("pairings", () => {
     expect(languageForPath("/entry/got%2Fwulfs-1")).toBe("got");
     expect(languageForPath("/runes")).toBeNull();
 
-    expect(LANGUAGES.map((l) => l.code)).toEqual(["gem-pro", "non", "got", "ang"]);
-    expect(OPTIONAL_LANGUAGES).toEqual(["non", "got", "ang"]);
+    expect(LANGUAGES.map((l) => l.code)).toEqual(["gem-pro", "non", "got", "ang", "ofs"]);
+    expect(OPTIONAL_LANGUAGES).toEqual(["non", "got", "ang", "ofs"]);
     expect(LANGUAGE_SETTINGS["gem-pro"].scriptLabel).toBe("Elder Futhark");
     expect(LANGUAGE_SETTINGS.non.scriptLabel).toBe("Younger Futhark and medieval runes");
     expect(LANGUAGE_SETTINGS.got.scriptLabel).toBe("Gothic alphabet and Elder Futhark");
     expect(LANGUAGE_SETTINGS.ang.scriptLabel).toBe("Anglo-Saxon runes");
+    expect(LANGUAGE_SETTINGS.ofs.scriptLabel).toBe("Anglo-Frisian runes (convention)");
     expect(LANGUAGE_SETTINGS.non.carvedIn).toEqual(["viking-age", "medieval", "gotland-medieval"]);
     expect(COMPANIONS["gmq-ogt"]).toEqual({ language: "non", label: "Old Gutnish" });
     expect(isLanguageCode("gem-pro")).toBe(true);
