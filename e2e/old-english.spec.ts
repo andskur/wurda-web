@@ -123,17 +123,37 @@ test("full pack: Old English words of Wiktionary and of Clark Hall alone", async
 
 test("the Old English finds are a corpus of their own, linked to the dictionary", async ({ page }) => {
   test.skip(!FULL_PACK, "requires WURDA_FULL_PACK=1");
+  const nonRequests: string[] = [];
+  await page.route(/\/packs\/.*(non|viking-age|medieval|gotland).*\.wpk$/i, (route) => {
+    nonRequests.push(route.request().url());
+    return route.abort("failed");
+  });
+
   await page.goto("/inscriptions");
-  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing", { timeout: 30_000 });
-  // Old English finds have no age assigned, so they appear under All ages.
-  await selectHeaderAge(page, "All ages");
-  await page.getByLabel("Filter", { exact: true }).fill("OE-");
-  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing 93 of", {
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing 429 of 429", { timeout: 30_000 });
+  await expect(page.locator(".inscriptions-sub")).not.toContainText(/Anglo-Saxon|Old English/i);
+
+  // Anglo-Saxon runes opens directly from the startup pack without Old Norse.
+  await selectHeaderAge(page, "Anglo-Saxon runes");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing 93 of 93", {
     timeout: 30_000,
   });
+  await expect(page.locator(".inscriptions-sub")).toContainText("Anglo-Saxon runic finds");
   const list = page.getByLabel("Inscriptions list");
   await expect(list).toContainText("RunesDB.de");
   await expect(list).not.toContainText("Uppsala");
+  expect(nonRequests).toEqual([]);
+
+  // Check the age menu fits at 390 x 664 with no sideways scroll.
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.locator("#header-age-dropdown").click();
+  const ageMenu = page.getByRole("listbox", { name: "Age" });
+  await expect(ageMenu.getByRole("option", { name: /^Anglo-Saxon runes/i })).toContainText("93");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
+  ).toBe(false);
+  await page.getByRole("button", { name: "Close Age menu" }).click();
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.goto("/inscription/oe-gb-52");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("OE-GB-52", { timeout: 30_000 });

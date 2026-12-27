@@ -1,6 +1,6 @@
 import type { InscriptionSummary } from "../wasm/pkg/web/types";
 
-export type AgeId = "all" | "early" | "viking" | "medieval";
+export type AgeId = "all" | "early" | "anglo-saxon" | "viking" | "medieval";
 
 export type RegionId =
   | "all"
@@ -42,6 +42,11 @@ export const AGE_DEFINITIONS: readonly AgeDefinition[] = [
     label: "Early runes",
     description: "Proto-Norse and continental finds",
     collections: ["scandinavia", "continental"],
+  },
+  {
+    id: "anglo-saxon",
+    label: "Anglo-Saxon runes",
+    collections: ["old-english"],
   },
   {
     id: "viking",
@@ -128,6 +133,7 @@ export function countByAge(inscriptions: readonly InscriptionSummary[]): Record<
   const counts: Record<AgeId, number> = {
     all: inscriptions.length,
     early: 0,
+    "anglo-saxon": 0,
     viking: 0,
     medieval: 0,
   };
@@ -184,7 +190,7 @@ export function buildInscriptionsUrl(age: AgeId, region: RegionId): string {
 }
 
 export function ageRequiresOptionalPack(age: AgeId): boolean {
-  return age !== "early";
+  return age !== "early" && age !== "anglo-saxon";
 }
 
 export function ageDefinition(age: AgeId): AgeDefinition {

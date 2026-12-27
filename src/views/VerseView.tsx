@@ -23,10 +23,10 @@ import {
 } from "../lib/inscriptionsFormat";
 import { NoProsodyNote } from "../components/NoProsodyNote";
 import {
-  isLanguageCode,
   isOptionalLanguage,
   languageLabel,
   languageSettings,
+  settingsForWordsIn,
   type LanguageCode,
 } from "../lib/pairings";
 import { buildAlliterateRequest, buildEntryRequest, buildRhymeRequest } from "../lib/requests";
@@ -162,7 +162,7 @@ function StaveMarkedText({ text, staveChars }: { text: string; staveChars: reado
 export function VerseView() {
   usePageTitle(formatPageTitle("Verse"));
   const { status, client, meta } = useWurda();
-  const { languageChoice, oldNorsePack, oldNorseState, packs } = useLanguage();
+  const { languageChoice, packs } = useLanguage();
   const inscriptionsPacks =
     meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
       ? meta.info.inscriptions_packs
@@ -181,8 +181,19 @@ export function VerseView() {
   const prosodyLanguage = noProsodyLanguage ? "gem-pro" : languageChoice;
   const isOldNorseMode = prosodyLanguage === "non";
   const effectiveLang = isOldNorseMode && useOldGutnish && hasOldGutnish ? "gmq-ogt" : prosodyLanguage;
-  const verseLang: LanguageCode = isLanguageCode(effectiveLang) ? effectiveLang : "gem-pro";
-  const dictionaryOpen = !isOptionalLanguage(verseLang) || packs[verseLang].loaded;
+  const verseLang: LanguageCode = settingsForWordsIn(effectiveLang)?.code ?? "gem-pro";
+  const activeOptionalPack = isOptionalLanguage(verseLang) ? packs[verseLang] : null;
+  const dictionaryOpen = !activeOptionalPack || activeOptionalPack.loaded;
+  const waitingOptionalPack = Boolean(
+    activeOptionalPack &&
+      !activeOptionalPack.loaded &&
+      activeOptionalPack.available &&
+      activeOptionalPack.state.status !== "error",
+  );
+  const optionalPackUnavailable = Boolean(
+    activeOptionalPack &&
+      (!activeOptionalPack.available || activeOptionalPack.state.status === "error"),
+  );
   const [pos, setPos] = useState<Pos | "">("");
   const [limit, setLimit] = useState(25);
   const [prefixSkip, setPrefixSkip] = useState(true);
@@ -199,7 +210,7 @@ export function VerseView() {
   const [rhymeErr, setRhymeErr] = useState<SimpleError | null>(null);
   const [loading, setLoading] = useState(false);
   const [examples, setExamples] = useState<VerseExamplesData | null>(null);
-  const prevLangRef = useRef<string>(effectiveLang);
+  const prevQueryKeyRef = useRef<string>(`${effectiveLang}|${dictionaryOpen ? 1 : 0}`);
 
   const visibleAllitRes = resultLang === effectiveLang ? allitRes : null;
   const visibleAllitErr = resultLang === effectiveLang ? allitErr : null;
@@ -371,14 +382,14 @@ export function VerseView() {
     }
   }
 
-  // Re-run a typed query asynchronously when the header language or Old Gutnish toggle changes.
+  // Re-run a typed query asynchronously when the language, Old Gutnish toggle, or pack readiness changes.
   // Results are keyed by resultLang, so stale output hides immediately without setState in the effect body.
   useEffect(() => {
-    if (prevLangRef.current === effectiveLang) return;
-    prevLangRef.current = effectiveLang;
+    const queryKey = `${effectiveLang}|${dictionaryOpen ? 1 : 0}`;
+    if (prevQueryKeyRef.current === queryKey) return;
+    prevQueryKeyRef.current = queryKey;
     const targetWord = word.trim();
-    if (!targetWord || status !== "ready" || !client) return;
-    if (effectiveLang !== "gem-pro" && !oldNorsePack.loaded) return;
+    if (!targetWord || status !== "ready" || !client || !dictionaryOpen || noProsodyLanguage) return;
     let active = true;
     const reqId = ++requestSeqRef.current;
     const posList: Pos[] = pos ? [pos] : [];
@@ -435,9 +446,10 @@ export function VerseView() {
     };
   }, [
     effectiveLang,
+    dictionaryOpen,
+    noProsodyLanguage,
     status,
     client,
-    oldNorsePack.loaded,
     word,
     pos,
     limit,
@@ -509,7 +521,7 @@ export function VerseView() {
             className="verse-input"
             type="text"
             aria-label="Word for alliteration and rhyme"
-            placeholder={`Enter ${languageSettings(effectiveLang)?.article ?? "a"} ${languageLabel(effectiveLang)} word…`}
+            placeholder={`Enter ${settingsForWordsIn(effectiveLang)?.article ?? "a"} ${languageLabel(effectiveLang)} word…`}
             value={word}
             onChange={(e) => {
               const next = e.target.value;
@@ -743,20 +755,17 @@ export function VerseView() {
       )}
 
       {(status === "loading" ||
-        (isOldNorseMode &&
-          !oldNorsePack.loaded &&
-          oldNorsePack.available &&
-          oldNorseState.status !== "error") ||
+        waitingOptionalPack ||
         (status === "ready" &&
           !hasSearched &&
           !examplesLoadedForLang &&
-          !(isOldNorseMode && (!oldNorsePack.available || oldNorseState.status === "error"))) ||
+          !optionalPackUnavailable) ||
         (loading && !visibleAllitRes && !visibleRhymeRes)) &&
       status !== "error" ? (
         <VerseSkeleton
           label={
-            isOldNorseMode && !oldNorsePack.loaded
-              ? "Loading Old Norse dictionary…"
+            waitingOptionalPack
+              ? `Loading ${languageLabel(verseLang)} dictionary…`
               : "Finding verse matches…"
           }
         />

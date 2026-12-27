@@ -408,6 +408,7 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
   const ageBox = page.getByRole("listbox", { name: "Age" });
   await expect(ageBox.getByRole("option", { name: /^All ages/i })).toContainText("6,686");
   await expect(ageBox.getByRole("option", { name: /^Early runes/i })).toContainText("429");
+  await expect(ageBox.getByRole("option", { name: /^Anglo-Saxon runes/i })).toContainText("93");
   await expect(ageBox.getByRole("option", { name: /^Viking Age/i })).toContainText("3,400");
   await expect(ageBox.getByRole("option", { name: /^Middle Ages/i })).toContainText("2,764");
   await page.keyboard.press("Escape");

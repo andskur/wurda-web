@@ -33,7 +33,7 @@ export function regionDropdownTrigger(page: Page) {
 
 export async function selectHeaderAge(
   page: Page,
-  ageName: "All ages" | "Early runes" | "Viking Age" | "Middle Ages",
+  ageName: "All ages" | "Early runes" | "Anglo-Saxon runes" | "Viking Age" | "Middle Ages",
 ) {
   const trigger = ageDropdownTrigger(page);
   await trigger.click();
