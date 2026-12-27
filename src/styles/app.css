@@ -947,6 +947,12 @@ a:hover {
     max-height: none;
     overflow: visible;
   }
+
+  .app-shell-fixed:has(.word-filters-open) .main-container,
+  .app-shell-fixed:has(.inscriptions-filters-open) .main-container {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
 }
 
 @media (max-width: 360px) {

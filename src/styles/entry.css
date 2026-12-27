@@ -1381,7 +1381,20 @@
 
   .word-browse-aside {
     order: -1;
-    max-height: 220px;
+    overflow: visible;
+    gap: 10px;
+  }
+
+  .word-browse-aside .card {
+    padding: 12px 14px;
+  }
+
+  .word-kind-header {
+    margin-bottom: 8px;
+  }
+
+  .word-recent-card .section-heading {
+    margin-bottom: 8px;
   }
 
   .word-kind-list {
@@ -1393,6 +1406,31 @@
   .word-kind-btn {
     width: auto;
     border-radius: var(--wurda-radius-pill);
+  }
+
+  .word-recent-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .word-recent-item {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--wurda-color-border);
+    border-radius: var(--wurda-radius-pill);
+    background: var(--wurda-color-bg-card);
+  }
+
+  .word-recent-item:last-child {
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--wurda-color-border);
+  }
+
+  .word-recent-gloss {
+    display: none;
   }
 }
 
@@ -1422,6 +1460,14 @@
   .word-clear-btn {
     min-height: 44px;
     height: auto;
+  }
+
+  .link-btn:not(.gloss-toggle-btn) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 4px;
+    margin-top: 2px;
   }
 
   .word-browse-page:not(.word-filters-open) .word-lookup-collapsible,

@@ -1231,34 +1231,6 @@ export function WordBrowseView({
         </div>
 
         <aside className="word-browse-aside">
-          {recentEntries.length > 0 && (
-            <section className="card word-recent-card" aria-label="Recently opened">
-              <h2 className="section-heading">Recently opened</h2>
-              <ul className="word-recent-list">
-                {recentEntries.map((item) => {
-                  const label = labelForFlag(item.attested);
-                  return (
-                    <li key={item.id} className="word-recent-item">
-                      <div className="word-recent-head">
-                        <Link
-                          to={entryHref(item.id)}
-                          className="word-recent-lemma"
-                          draggable={false}
-                        >
-                          {renderLemma(item.lemma, label)}
-                        </Link>
-                        {item.attested && (
-                          <LabelPill label={ATTESTED_LABEL} showInscriptions={false} />
-                        )}
-                      </div>
-                      {item.gloss && <span className="word-recent-gloss">{item.gloss}</span>}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-
           {visibleKinds.length > 0 && (
             <section className="card word-kind-card" aria-label="By kind of word">
               <div className="word-kind-header">
@@ -1286,6 +1258,34 @@ export function WordBrowseView({
                   );
                 })}
               </div>
+            </section>
+          )}
+
+          {recentEntries.length > 0 && (
+            <section className="card word-recent-card" aria-label="Recently opened">
+              <h2 className="section-heading">Recently opened</h2>
+              <ul className="word-recent-list">
+                {recentEntries.map((item) => {
+                  const label = labelForFlag(item.attested);
+                  return (
+                    <li key={item.id} className="word-recent-item">
+                      <div className="word-recent-head">
+                        <Link
+                          to={entryHref(item.id)}
+                          className="word-recent-lemma"
+                          draggable={false}
+                        >
+                          {renderLemma(item.lemma, label)}
+                        </Link>
+                        {item.attested && (
+                          <LabelPill label={ATTESTED_LABEL} showInscriptions={false} />
+                        )}
+                      </div>
+                      {item.gloss && <span className="word-recent-gloss">{item.gloss}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
           )}
         </aside>

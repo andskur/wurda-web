@@ -171,8 +171,8 @@ test.describe("multi-viewport and multi-language audit", () => {
                 if (style.display === "none" || style.visibility === "hidden") continue;
                 const rect = el.getBoundingClientRect();
                 if (rect.width === 0 || rect.height === 0) continue;
-                // Skip inline text links styled as buttons (e.g. Zoëga "Show all").
-                if (el.classList.contains("link-btn")) continue;
+                // Skip inline text links styled as buttons (e.g. Zoëga "Show all", "and N more").
+                if (el.classList.contains("gloss-toggle-btn")) continue;
                 const isChip = el.matches(chipSelectors);
                 if (isChip) {
                   if (rect.width < 23.5 || rect.height < 23.5) {
@@ -204,4 +204,48 @@ test.describe("multi-viewport and multi-language audit", () => {
       expect(consoleErrors, `[${lang}] console errors`).toEqual([]);
     });
   }
+
+  test("Names title matches Search title size on desktop and phone", async ({ page }) => {
+    for (const vp of [
+      { width: 1280, height: 800 },
+      { width: 390, height: 664 },
+    ] as const) {
+      await page.setViewportSize(vp);
+      await page.goto("/");
+      await waitForPageSettled(page, "/");
+      const searchSize = await page
+        .locator(".page-title")
+        .first()
+        .evaluate((el) => getComputedStyle(el).fontSize);
+
+      await page.goto("/name");
+      await waitForPageSettled(page, "/name");
+      const nameSize = await page
+        .locator(".page-title")
+        .first()
+        .evaluate((el) => getComputedStyle(el).fontSize);
+
+      expect(nameSize, `Names vs Search title at ${vp.width}x${vp.height}`).toBe(searchSize);
+    }
+  });
+
+  test("word page expand buttons have >= 44px touch height on phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+
+    await page.goto("/entry/gem-pro%2Fwulfaz-1");
+    await expect(page.locator(".entry-headword")).toBeVisible({ timeout: 25_000 });
+    const fullTreeBtn = page.getByRole("button", { name: "Show full tree" });
+    await expect(fullTreeBtn).toBeVisible();
+    const treeBox = await fullTreeBtn.boundingBox();
+    expect(treeBox).not.toBeNull();
+    expect(treeBox!.height, "Show full tree height on phone").toBeGreaterThanOrEqual(44);
+
+    await page.goto("/entry/non%2Fvera-1");
+    await expect(page.locator(".entry-headword")).toBeVisible({ timeout: 25_000 });
+    const showAllFormsBtn = page.getByRole("button", { name: /^Show all \d+ forms$/ }).first();
+    await expect(showAllFormsBtn).toBeVisible({ timeout: 25_000 });
+    const formsBox = await showAllFormsBtn.boundingBox();
+    expect(formsBox).not.toBeNull();
+    expect(formsBox!.height, "Show all forms height on phone").toBeGreaterThanOrEqual(44);
+  });
 });
