@@ -288,7 +288,12 @@ export function ParadigmTable({
           text={formatTableAsTsv(block)}
         />
       </div>
-      <div className="paradigm-scroll">
+      <div
+        className="paradigm-scroll scroll-table-wrap wurda-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={block.title ? `${block.title} table` : "Forms table"}
+      >
         <table
           className={
             block.id === "nominal-definite"
@@ -439,7 +444,12 @@ export function ParadigmTable({
               text={formatLeftoverAsTsv(view.leftover)}
             />
           </div>
-          <div className="paradigm-scroll">
+          <div
+            className="paradigm-scroll scroll-table-wrap wurda-scroll"
+            tabIndex={0}
+            role="region"
+            aria-label="Other forms table"
+          >
             <table className="paradigm-table">
               <thead>
                 <tr>

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { expectHeaderLanguage, selectHeaderAge, selectHeaderLanguage } from "./helpers/header";
+
 const FULL_PACK = Boolean(process.env.WURDA_FULL_PACK);
 
 test("search offers Old English, downloads only that pack, and finds words by meaning and spelling", async ({
@@ -13,10 +15,8 @@ test("search offers Old English, downloads only that pack, and finds words by me
   });
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
-  await page.getByRole("button", { name: "Switch to Old English" }).click();
-  await expect(
-    page.getByRole("region", { name: "Search in" }).getByRole("radio", { name: "Old English" }),
-  ).toHaveAttribute("aria-checked", "true");
+  await selectHeaderLanguage(page, "Old English");
+  await expectHeaderLanguage(page, "Old English");
   await expect(
     page.getByRole("group", { name: "Insert Old English letter into search" }),
   ).toBeVisible();
@@ -80,7 +80,7 @@ test("Runes writes the futhorc and lists its signs", async ({ page }) => {
 
 test("Browse, Compare, Draft, and Metre accept Old English", async ({ page }) => {
   await page.goto("/entry");
-  await page.getByRole("radio", { name: "Old English" }).click();
+  await selectHeaderLanguage(page, "Old English");
   await expect(page.locator(".word-alpha-nav")).toContainText("þ", { timeout: 20_000 });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
@@ -125,10 +125,12 @@ test("the Old English finds are a corpus of their own, linked to the dictionary"
   test.skip(!FULL_PACK, "requires WURDA_FULL_PACK=1");
   await page.goto("/inscriptions");
   await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing", { timeout: 30_000 });
-  const finds = page.getByRole("button", { name: "Old English finds", exact: true });
-  test.skip((await finds.count()) === 0, "requires the pack of the Old English finds");
-  await finds.click();
-  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing 93 of 522");
+  // Old English finds have no age assigned, so they appear under All ages.
+  await selectHeaderAge(page, "All ages");
+  await page.getByLabel("Filter", { exact: true }).fill("OE-");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText("Showing 93 of", {
+    timeout: 30_000,
+  });
   const list = page.getByLabel("Inscriptions list");
   await expect(list).toContainText("RunesDB.de");
   await expect(list).not.toContainText("Uppsala");

@@ -5,6 +5,7 @@ import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { NameSkeleton } from "../components/PageSkeleton";
 import { useLanguage } from "../context/LanguageContext";
 import { languageLabel } from "../lib/pairings";
 import { useWurda } from "../context/WurdaContext";
@@ -58,9 +59,9 @@ function originText(part: NameElementPartInfo, isFirst: boolean): string {
 }
 
 export function NameView() {
-  usePageTitle(formatPageTitle("Name builder"));
+  usePageTitle(formatPageTitle("Names"));
   const { status, client } = useWurda();
-  const { languageChoice } = useLanguage();
+  const { languageChoice, selectLanguage } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const paramFirst = searchParams.get("first") ?? "";
@@ -190,21 +191,31 @@ export function NameView() {
   return (
     <div className="name-page">
       <header className="name-header">
-        <h1>Name builder</h1>
+        <h1 className="page-title">Names</h1>
         <p>
           Build a two-element Proto-Germanic personal name from attested elements, with clear
           labels for attested, known, new, and rule-based forms.
         </p>
       </header>
 
-      {languageChoice !== "gem-pro" && (
-        <div className="card" role="note" aria-label="Proto-Germanic only">
+      {languageChoice !== "gem-pro" ? (
+        <section className="card" role="note" aria-label="Proto-Germanic only">
           <p className="name-muted">
-            The name builder currently covers Proto-Germanic names only.{" "}
+            Names is available for Proto-Germanic only.{" "}
             {languageLabel(languageChoice)} name building is not included.
           </p>
-        </div>
-      )}
+          <div className="language-switch-actions">
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => selectLanguage("gem-pro")}
+            >
+              Switch to Proto-Germanic
+            </button>
+          </div>
+        </section>
+      ) : (
+        <>
 
       {unavailable && (
         <div className="card" aria-label="Name builder unavailable">
@@ -471,7 +482,9 @@ export function NameView() {
         </section>
       )}
 
-      {elements && !result && (
+      {(busy || status === "loading") && !result && <NameSkeleton />}
+
+      {elements && !result && !busy && (
         <section className="card" aria-label="Attested name elements">
           <h2 className="name-section-title">
             Attested elements ({elements.first_elements.length} first,{" "}
@@ -519,6 +532,8 @@ export function NameView() {
             <InscriptionAttribution attributionText={elements.inscriptions_attribution} />
           )}
         </section>
+      )}
+        </>
       )}
     </div>
   );

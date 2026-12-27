@@ -173,7 +173,7 @@ export function RegionalCard({ regional }: { regional: RegionalEvidence }) {
               {renderLemma(word.entry.lemma, word.entry.label)}
             </Link>
             <span className="entry-muted">
-              {formatPosLine(word.entry.pos, word.entry.gender, word.entry.class)}
+              {formatPosLine(word.entry.pos, word.entry.gender, word.entry.class, word.entry.lemma)}
             </span>
           </div>
           {word.senses.map((sense) => {

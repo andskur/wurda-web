@@ -26,11 +26,15 @@ export interface LanguageSettings {
   code: LanguageCode;
   label: string;
   shortLabel: string;
+  /** Short script description shown in the header language dropdown. */
+  scriptLabel: string;
   /** "a" or "an", for sentences such as "Enter an Old Norse word". */
   article: "a" | "an";
   badgeClass: string;
   /** Names, alliteration, rhyme and metre. */
   hasProsody: boolean;
+  /** Inscriptions are linked to words of this language, so "Attested only" can filter. */
+  hasCarvedWords: boolean;
   /** Inscription corpora with links to words of this language, for "Attested only". */
   carvedIn: readonly string[];
   /** Few enough finds to show each one in full on the word page, instead of counts and a sample. */
@@ -41,14 +45,16 @@ export interface LanguageSettings {
   offerNote: string | null;
 }
 
-const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
+export const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
   "gem-pro": {
     code: "gem-pro",
     label: "Proto-Germanic",
     shortLabel: "PGmc",
+    scriptLabel: "Elder Futhark",
     article: "a",
     badgeClass: "lang-badge-pgmc",
     hasProsody: true,
+    hasCarvedWords: true,
     carvedIn: ["scandinavia", "continental"],
     specialChars: [],
     offerNote: null,
@@ -57,9 +63,11 @@ const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
     code: "non",
     label: "Old Norse",
     shortLabel: "Old Norse",
+    scriptLabel: "Younger Futhark and medieval runes",
     article: "an",
     badgeClass: "lang-badge-non",
     hasProsody: true,
+    hasCarvedWords: true,
     carvedIn: ["viking-age", "medieval", "gotland-medieval"],
     specialChars: ["þ", "ð", "æ", "ø", "œ", "ǫ", "á", "é", "í", "ó", "ú", "ý"],
     offerNote: "Younger Futhark in three variants, and medieval runes",
@@ -68,9 +76,11 @@ const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
     code: "got",
     label: "Gothic",
     shortLabel: "Gothic",
+    scriptLabel: "Gothic alphabet and Elder Futhark",
     article: "a",
     badgeClass: "lang-badge-got",
     hasProsody: false,
+    hasCarvedWords: false,
     carvedIn: [],
     specialChars: ["þ", "ƕ", "ē", "ō", "ū"],
     offerNote: "Gothic alphabet, and Elder Futhark as a convention",
@@ -79,9 +89,11 @@ const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
     code: "ang",
     label: "Old English",
     shortLabel: "Old English",
+    scriptLabel: "Anglo-Saxon runes",
     article: "an",
     badgeClass: "lang-badge-ang",
     hasProsody: true,
+    hasCarvedWords: true,
     carvedIn: ["old-english"],
     listsFinds: true,
     specialChars: ["þ", "ð", "æ", "ǣ", "ā", "ē", "ī", "ō", "ū", "ȳ", "ċ", "ġ"],
@@ -90,7 +102,7 @@ const LANGUAGE_SETTINGS: Readonly<Record<LanguageCode, LanguageSettings>> = {
 };
 
 /** Languages without a dictionary choice of their own: their words open with another language. */
-const COMPANIONS: Readonly<Record<string, { language: LanguageCode; label: string }>> = {
+export const COMPANIONS: Readonly<Record<string, { language: LanguageCode; label: string }>> = {
   "gmq-ogt": { language: "non", label: "Old Gutnish" },
 };
 
@@ -101,17 +113,17 @@ export function isLanguageCode(code: string | null | undefined): code is Languag
   return typeof code === "string" && Object.hasOwn(LANGUAGE_SETTINGS, code);
 }
 
-/** Settings of the language itself, or of the one its words open with (Old Norse for Old Gutnish). */
-export function settingsForWordsIn(code: string | null | undefined): LanguageSettings | null {
-  return languageSettings(code) ?? languageSettings(COMPANIONS[code ?? ""]?.language);
-}
-
 export function isOptionalLanguage(code: string | null | undefined): code is OptionalLanguage {
   return isLanguageCode(code) && code !== "gem-pro";
 }
 
 export function languageSettings(code: string | null | undefined): LanguageSettings | null {
   return isLanguageCode(code) ? LANGUAGE_SETTINGS[code] : null;
+}
+
+/** Settings of the language itself, or of the one its words open with (Old Norse for Old Gutnish). */
+export function settingsForWordsIn(code: string | null | undefined): LanguageSettings | null {
+  return languageSettings(code) ?? languageSettings(COMPANIONS[code ?? ""]?.language);
 }
 
 export interface PairingMetadataSource {

@@ -902,43 +902,108 @@
   }
 }
 
+.word-browse-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.word-browse-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.word-mobile-filters-btn {
+  display: none;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.word-lookup-collapsible {
+  flex-shrink: 0;
+}
+
 .word-browse-title {
   margin: 0;
   font-family: var(--wurda-font-family-lemma);
   font-size: var(--wurda-font-size-title);
   font-weight: var(--wurda-font-weight-semibold);
-  line-height: var(--wurda-line-height-title);
+  line-height: 1.2;
   color: var(--wurda-color-text-primary);
+}
+
+.word-lookup-card {
+  padding: 8px 12px;
+}
+
+.word-controls-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
 }
 
 .word-lookup-card .entry-lookup-form {
   margin-top: 0;
+  gap: 8px;
+}
+
+.word-lookup-card .entry-lookup-input {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.word-lookup-card .btn-primary {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.word-list-filter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .word-browse-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 260px;
   gap: var(--wurda-space-5);
-  align-items: start;
+  align-items: stretch;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .word-browse-content {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);
   gap: var(--wurda-space-4);
-  align-items: start;
+  align-items: stretch;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .word-alpha-nav {
-  position: sticky;
-  top: calc(var(--word-browse-sticky-top, 48px) + var(--wurda-space-3));
-  z-index: 5;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: calc(100vh - var(--word-browse-sticky-top, 48px) - var(--wurda-space-6));
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   padding: var(--wurda-space-1);
   border: 1px solid var(--wurda-color-border);
@@ -996,6 +1061,10 @@
 .word-list-card {
   padding: 0;
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .word-list-toolbar {
@@ -1007,6 +1076,7 @@
   background: var(--wurda-color-bg-surface);
   border-top-left-radius: var(--wurda-radius-card);
   border-top-right-radius: var(--wurda-radius-card);
+  flex-shrink: 0;
 }
 
 .word-list-filter-input {
@@ -1032,121 +1102,13 @@
   flex-shrink: 0;
 }
 
-.word-loading-status {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wurda-space-2);
-  padding: var(--wurda-space-3) var(--wurda-space-4);
-  border: 1px solid var(--wurda-color-border);
-  border-radius: var(--wurda-radius-card);
-  background: var(--wurda-color-bg-surface);
-  font-size: var(--wurda-font-size-small);
-  color: var(--wurda-color-text-secondary);
-}
-
-.word-loading-text {
-  font-weight: var(--wurda-font-weight-medium);
-  color: var(--wurda-color-text-primary);
-}
-
-.word-loading-progress {
-  width: 100%;
-  max-width: 360px;
-}
-
-@keyframes wurda-skeleton-pulse {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 0.95;
-  }
-}
-
-.word-skeleton-bar {
-  display: block;
-  border-radius: var(--wurda-radius-nav-pill);
-  background: var(--wurda-color-border);
-  animation: wurda-skeleton-pulse 1.4s ease-in-out infinite;
-}
-
-.word-skeleton-alpha {
-  gap: 6px;
-  padding: var(--wurda-space-2);
-}
-
-.word-skeleton-alpha-pill {
-  height: 20px;
-  width: 100%;
-}
-
-.word-skeleton-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--wurda-space-3) var(--wurda-space-5);
-  border-bottom: 1px solid var(--wurda-color-border);
-  background: var(--wurda-color-bg-surface);
-  border-top-left-radius: var(--wurda-radius-card);
-  border-top-right-radius: var(--wurda-radius-card);
-}
-
-.word-skeleton-heading-char {
-  width: 28px;
-  height: 20px;
-}
-
-.word-skeleton-heading-count {
-  width: 64px;
-  height: 14px;
-}
-
-.word-skeleton-rows {
-  display: flex;
-  flex-direction: column;
-}
-
-.word-skeleton-row {
-  display: grid;
-  grid-template-columns: minmax(140px, 180px) minmax(0, 1fr);
-  gap: var(--wurda-space-3);
-  align-items: center;
-  padding: 13px var(--wurda-space-5);
-  border-bottom: 1px solid var(--wurda-color-border);
-}
-
-.word-skeleton-row:last-child {
-  border-bottom: 0;
-}
-
-.word-skeleton-lemma {
-  height: 16px;
-}
-
-.word-skeleton-gloss {
-  height: 14px;
-}
-
-.word-skeleton-aside {
-  display: flex;
-  flex-direction: column;
-  gap: var(--wurda-space-2);
-}
-
-.word-skeleton-aside-title {
-  width: 120px;
-  height: 18px;
-  margin-bottom: var(--wurda-space-1);
-}
-
-.word-skeleton-kind-pill {
-  height: 30px;
-  width: 100%;
-}
-
 .word-virtual-list {
   min-width: 0;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  position: relative;
 }
 
 .word-virtual-spacer {
@@ -1195,12 +1157,12 @@
 }
 
 .word-letter-section {
-  scroll-margin-top: var(--word-browse-sticky-top, 48px);
+  scroll-margin-top: 0;
 }
 
 .word-letter-heading {
   position: sticky;
-  top: var(--word-browse-sticky-top, 48px);
+  top: 0;
   z-index: 2;
   margin: 0;
   padding: var(--wurda-space-2) var(--wurda-space-5);
@@ -1216,7 +1178,7 @@
   font-weight: var(--wurda-font-weight-semibold);
   line-height: var(--wurda-line-height-heading);
   color: var(--wurda-color-text-primary);
-  scroll-margin-top: var(--word-browse-sticky-top, 48px);
+  scroll-margin-top: 0;
 }
 
 .word-letter-section:first-child .word-letter-heading {
@@ -1291,7 +1253,10 @@
 }
 
 .word-list-attribution {
-  padding: 0 var(--wurda-space-5) var(--wurda-space-4);
+  padding: 5px var(--wurda-space-4);
+  border-top: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-surface);
+  flex-shrink: 0;
 }
 
 .word-browse-aside {
@@ -1299,8 +1264,9 @@
   flex-direction: column;
   gap: var(--wurda-space-4);
   min-width: 0;
-  position: sticky;
-  top: calc(var(--word-browse-sticky-top, 48px) + var(--wurda-space-3));
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .word-browse-aside .card {
@@ -1416,11 +1382,25 @@
 @media (max-width: 900px) {
   .word-browse-layout {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .word-browse-aside {
     order: -1;
-    position: static;
+    overflow: visible;
+    gap: 10px;
+  }
+
+  .word-browse-aside .card {
+    padding: 12px 14px;
+  }
+
+  .word-kind-header {
+    margin-bottom: 8px;
+  }
+
+  .word-recent-card .section-heading {
+    margin-bottom: 8px;
   }
 
   .word-kind-list {
@@ -1433,9 +1413,94 @@
     width: auto;
     border-radius: var(--wurda-radius-pill);
   }
+
+  .word-recent-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .word-recent-item {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid var(--wurda-color-border);
+    border-radius: var(--wurda-radius-pill);
+    background: var(--wurda-color-bg-card);
+  }
+
+  .word-recent-item:last-child {
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--wurda-color-border);
+  }
+
+  .word-recent-gloss {
+    display: none;
+  }
 }
 
 @media (max-width: 600px) {
+  .word-browse-title {
+    font-size: 24px;
+    line-height: 1.2;
+  }
+
+  .word-controls-card {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .word-mobile-filters-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+  }
+
+  .entry-variant-btn,
+  .word-lookup-card .entry-lookup-input,
+  .word-lookup-card .btn-primary,
+  .word-list-filter-input,
+  .word-kind-btn,
+  .word-clear-btn {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .link-btn:not(.gloss-toggle-btn) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 4px;
+    margin-top: 2px;
+  }
+
+  .word-browse-page:not(.word-filters-open) .word-lookup-collapsible,
+  .word-browse-page:not(.word-filters-open) .word-browse-aside {
+    display: none;
+  }
+
+  .word-browse-page:not(.word-filters-open) .word-browse-layout {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .word-browse-page.word-filters-open,
+  .word-browse-page.word-filters-open .word-browse-layout,
+  .word-browse-page.word-filters-open .word-browse-content,
+  .word-browse-page.word-filters-open .word-list-card {
+    overflow: visible;
+    min-height: auto;
+  }
+
+  .word-browse-page.word-filters-open .word-virtual-list,
+  .word-browse-page.word-filters-open .word-alpha-nav {
+    min-height: 240px;
+    max-height: 60dvh;
+    flex: none;
+    overflow-y: auto;
+  }
+
   .word-browse-content {
     grid-template-columns: 34px minmax(0, 1fr);
     gap: var(--wurda-space-2);
@@ -1461,16 +1526,9 @@
   .word-filter-bar,
   .word-letter-heading,
   .word-row,
-  .word-list-attribution,
-  .word-skeleton-heading,
-  .word-skeleton-row {
+  .word-list-attribution {
     padding-left: var(--wurda-space-3);
     padding-right: var(--wurda-space-3);
-  }
-
-  .word-skeleton-row {
-    grid-template-columns: 1fr;
-    gap: 8px;
   }
 
   .word-row {
@@ -1481,14 +1539,50 @@
   }
 }
 
+@media (max-height: 499px) {
+  .word-browse-page,
+  .word-browse-layout,
+  .word-browse-content,
+  .word-browse-aside {
+    flex: none;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .word-browse-layout {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wurda-space-4);
+  }
+
+  .word-browse-content {
+    align-items: start;
+  }
+
+  .word-list-card {
+    flex: none;
+    height: auto;
+    max-height: none;
+    overflow: hidden;
+  }
+
+  /* Keep inner scrollers active so virtualization, alphabet jumps, and Back restore still work. */
+  .word-virtual-list,
+  .word-alpha-nav {
+    flex: none;
+    min-height: 240px;
+    max-height: 70dvh;
+    overflow-y: auto;
+    overscroll-behavior: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .word-browse-page,
   .word-browse-page * {
     scroll-behavior: auto;
-  }
-
-  .word-skeleton-bar {
-    animation: none;
   }
 }
 

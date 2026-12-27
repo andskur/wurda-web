@@ -1,34 +1,55 @@
 .inscriptions-page {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 8px;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .inscriptions-header {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.inscriptions-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inscriptions-mobile-filters-btn,
+.inscriptions-mobile-count {
+  display: none;
 }
 
 .inscriptions-title {
   margin: 0;
   font-family: var(--wurda-font-family-lemma);
-  font-size: 38px;
-  font-weight: 600;
-  line-height: 1.1;
+  font-size: var(--wurda-font-size-title);
+  font-weight: var(--wurda-font-weight-semibold);
+  line-height: 1.2;
   color: var(--wurda-color-text-primary);
 }
 
 .inscriptions-sub {
   margin: 0;
-  font-size: 15px;
+  font-size: 13px;
   color: var(--wurda-color-text-secondary);
 }
 
 .inscriptions-controls {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+  padding: 10px 14px;
+  flex-shrink: 0;
 }
 
 .inscriptions-filter-row {
@@ -60,9 +81,9 @@
 
 .inscriptions-input,
 .inscriptions-select {
-  height: 40px;
-  min-height: 40px;
-  padding: 0 12px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 10px;
   border: 1px solid var(--wurda-color-border);
   border-radius: 8px;
   background: var(--wurda-color-bg-card);
@@ -98,6 +119,41 @@
   color: var(--wurda-color-text-muted);
 }
 
+.inscriptions-list-card {
+  padding: 0;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.inscriptions-list-status {
+  padding: 16px 20px;
+}
+
+.inscriptions-scroll-viewport {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  position: relative;
+}
+
+.inscriptions-list-attribution {
+  padding: 5px 14px;
+  border-top: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-surface);
+  flex-shrink: 0;
+}
+
+.inscriptions-list-attribution .rundata-attribution {
+  margin: 0;
+  padding-top: 0;
+  border-top: 0;
+  font-size: 11px;
+}
+
 .inscriptions-table {
   width: 100%;
   border-collapse: collapse;
@@ -108,16 +164,26 @@
 .inscriptions-table td {
   text-align: left;
   vertical-align: top;
-  padding: 10px 12px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--wurda-color-border);
 }
 
 .inscriptions-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--wurda-color-bg-card);
+  box-shadow: inset 0 -1px 0 var(--wurda-color-border);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--wurda-color-text-muted);
   white-space: nowrap;
+}
+
+.inscriptions-spacer-row td {
+  padding: 0;
+  border: 0;
 }
 
 .inscriptions-table tbody tr:last-child td {
@@ -163,7 +229,7 @@
 
 @media (max-width: 720px) {
   .inscriptions-title {
-    font-size: 30px;
+    font-size: 24px;
   }
 
   .inscriptions-field {
@@ -172,46 +238,93 @@
   }
 }
 
-.inscriptions-corpus-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
+@media (max-width: 600px) {
+  .inscriptions-header {
+    display: block;
+  }
+
+  .inscriptions-title {
+    font-size: 24px;
+  }
+
+  .inscriptions-sub {
+    display: none;
+  }
+
+  .inscriptions-mobile-filters-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .inscriptions-mobile-count {
+    display: block;
+    font-size: 12px;
+    color: var(--wurda-color-text-muted);
+    flex-shrink: 0;
+  }
+
+  .inscriptions-controls .inscriptions-count {
+    display: none;
+  }
+
+  .inscriptions-input,
+  .inscriptions-select {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .inscriptions-page:not(.inscriptions-filters-open) .inscriptions-controls {
+    display: none;
+  }
+
+  .inscriptions-page.inscriptions-filters-open,
+  .inscriptions-page.inscriptions-filters-open .inscriptions-list-card {
+    overflow: visible;
+    min-height: auto;
+  }
+
+  .inscriptions-page.inscriptions-filters-open .inscriptions-scroll-viewport {
+    min-height: 240px;
+    max-height: 60dvh;
+    flex: none;
+    overflow: auto;
+  }
 }
 
-.inscriptions-corpus-btn {
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--wurda-color-border);
-  background: var(--wurda-color-bg-surface);
-  color: var(--wurda-color-text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
+@media (max-height: 499px) {
+  .inscriptions-page {
+    flex: none;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
+  }
 
-.inscriptions-corpus-btn.active {
-  background: var(--wurda-color-text-primary);
-  color: var(--wurda-color-bg-surface);
-  border-color: var(--wurda-color-text-primary);
+  .inscriptions-list-card {
+    flex: none;
+    height: auto;
+    max-height: none;
+    overflow: hidden;
+  }
+
+  /* Keep the inner scroller active so virtualization, Home/End, and Back restore still work. */
+  .inscriptions-scroll-viewport {
+    flex: none;
+    min-height: 240px;
+    max-height: 70dvh;
+    overflow: auto;
+    overscroll-behavior: auto;
+  }
 }
 
 .inscription-row-title {
   margin-top: 2px;
   font-size: 12px;
   color: var(--wurda-color-text-muted);
-}
-
-.inscriptions-viking-prompt {
-  padding: 14px 18px;
-}
-
-.inscriptions-viking-prompt-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
 }
 
 .carved-on-header {

@@ -15,9 +15,8 @@ import { isStavelessPairing } from "../lib/pairings";
 import { buildAttestsRequest } from "../lib/requests";
 import { useWurda } from "../context/WurdaContext";
 import { InscriptionAttribution } from "./InscriptionAttribution";
+import { CarvedOnSkeleton } from "./PageSkeleton";
 import type { AttestsResult, CarvedOnSummary, InscriptionSourceInfo } from "../wasm/pkg/web/types";
-
-const PAGE_SIZE = 10;
 
 export interface CarvedOnSectionProps {
   entryId: string;
@@ -51,14 +50,13 @@ function formatPeriodLabel(period: string | null | undefined): string | null {
 }
 
 export function CarvedOnSection({ entryId, language, summary, sources }: CarvedOnSectionProps) {
-  const { status, client, inscriptionsRevision, deferredInscriptionsLoading } = useWurda();
+  const { status, client, inscriptionsRevision } = useWurda();
 
   const [expanded, setExpanded] = useState(false);
   const [country, setCountry] = useState("");
   const [region, setRegion] = useState("");
   const [appliedRegion, setAppliedRegion] = useState("");
   const [period, setPeriod] = useState("");
-  const [offset, setOffset] = useState(0);
   const [fetchState, setFetchState] = useState<{
     key: string;
     data: AttestsResult | null;
@@ -232,9 +230,6 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
   const computedIsStaveless = computed ? isStavelessPairing(computed.pairing) : false;
 
   const totalMatching = activeData ? filteredAttestations.length : totalCount;
-  const pageAttestations = filteredAttestations.slice(offset, offset + PAGE_SIZE);
-  const hasMore = offset + PAGE_SIZE < filteredAttestations.length;
-  const nextOffset = offset + PAGE_SIZE;
 
   return (
     <section className="card attested-in-card carved-on-card" aria-label="Carved on">
@@ -244,12 +239,7 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
             Carved on: {countLabel}
             {periodSummaryText ? ` (${periodSummaryText})` : ""}
           </h2>
-          <p className="carved-on-note">
-            {summary.count_note}
-            {deferredInscriptionsLoading && language === "non"
-              ? " Loading medieval inscriptions..."
-              : ""}
-          </p>
+          <p className="carved-on-note">{summary.count_note}</p>
         </div>
         <button
           type="button"
@@ -257,7 +247,6 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
           aria-expanded={expanded}
           onClick={() => {
             setExpanded((prev) => !prev);
-            setOffset(0);
           }}
         >
           {expanded ? "Hide full list" : "Browse and filter"}
@@ -332,7 +321,6 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
             onSubmit={(e) => {
               e.preventDefault();
               setAppliedRegion(region.trim());
-              setOffset(0);
             }}
           >
             <label className="inscriptions-field">
@@ -342,7 +330,6 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
                 value={period}
                 onChange={(e) => {
                   setPeriod(e.target.value);
-                  setOffset(0);
                 }}
               >
                 <option value="">All periods</option>
@@ -358,7 +345,6 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
                 value={country}
                 onChange={(e) => {
                   setCountry(e.target.value);
-                  setOffset(0);
                 }}
               >
                 <option value="">All countries</option>
@@ -386,26 +372,26 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
             </button>
           </form>
 
-          {loading && (
-            <p className="entry-muted" role="status">
-              Loading inscriptions...
-            </p>
-          )}
+          {loading && <CarvedOnSkeleton label="Loading inscriptions…" />}
           {activeError && <p className="entry-muted">{activeError}</p>}
 
           {activeData && !loading && (
             <>
               <p className="entry-muted" role="status">
-                Showing {pageAttestations.length === 0 ? 0 : offset + 1} to{" "}
-                {offset + pageAttestations.length} of {totalMatching} inscriptions
+                Showing {totalMatching} {totalMatching === 1 ? "inscription" : "inscriptions"}
                 {filteredPeriodText ? ` (${filteredPeriodText})` : ""}
               </p>
 
-              {pageAttestations.length === 0 ? (
+              {filteredAttestations.length === 0 ? (
                 <p className="entry-muted">No linked inscriptions match these filters.</p>
               ) : (
-                <div className="attestation-list">
-                  {pageAttestations.map((att, idx) => {
+                <div
+                  className="attestation-list scroll-card-body wurda-scroll"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Matching inscription cards"
+                >
+                  {filteredAttestations.map((att, idx) => {
                     const place = formatCompactAttestationPlace(att.signum, att.find_place);
                     const periodLabel = formatPeriodLabel(att.period);
                     const metaParts = [
@@ -456,27 +442,6 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
                       </article>
                     );
                   })}
-                </div>
-              )}
-
-              {(offset > 0 || hasMore) && (
-                <div className="carved-pagination">
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={offset === 0}
-                    onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_SIZE))}
-                  >
-                    Previous
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={!hasMore}
-                    onClick={() => setOffset(nextOffset)}
-                  >
-                    Next
-                  </button>
                 </div>
               )}
             </>

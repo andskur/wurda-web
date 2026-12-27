@@ -83,7 +83,11 @@ test("production build enforces strict own-origin CSP with zero external request
 
   for (const route of ["/?q=wolf", "/entry", "/inscriptions", "/runes", "/verse", "/metre", "/about", "/licences"]) {
     await page.goto(route);
-    await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
+    if (route === "/entry" || route === "/inscriptions") {
+      await expect(page.locator(".compact-source-line")).toBeVisible({ timeout: 15_000 });
+    } else {
+      await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
+    }
     const routeViolations = await page.evaluate(
       () => (window as unknown as { __cspViolations?: string[] }).__cspViolations ?? [],
     );

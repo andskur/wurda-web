@@ -1,7 +1,7 @@
 {
   "siteUrl": "https://app.wurda.net",
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "d7e91733810c3528ecf4afccb5bc997b7c7a3dfd",
+  "wurdaSha": "083ea38c0629a94210c6690bfc8b5321c9c4319f",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,
@@ -41,9 +41,24 @@
     "pack": "wurda-lexicon-got-2026.12.26-1.wpk",
     "packSig": "wurda-lexicon-got-2026.12.26-1.wpk.minisig"
   },
-  "oldEnglishStageNote": "OLD-ENGLISH-STAGE-DEP: pin released wurda and signed oldEnglishDataRelease before merging to main",
-  "oldEnglishDataRelease": null,
-  "oldEnglishInscriptionsRelease": null,
+  "oldEnglishDataRelease": {
+    "repo": "andskur/wurda-lexicon-data",
+    "tag": "ang-2026.12.26-1",
+    "baseUrl": "https://github.com/andskur/wurda-lexicon-data/releases/download/ang-2026.12.26-1",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-lexicon-ang-2026.12.26-1.wpk",
+    "packSig": "wurda-lexicon-ang-2026.12.26-1.wpk.minisig"
+  },
+  "oldEnglishInscriptionsRelease": {
+    "repo": "andskur/wurda-inscriptions-continental",
+    "tag": "2026.12.26-1",
+    "baseUrl": "https://github.com/andskur/wurda-inscriptions-continental/releases/download/2026.12.26-1",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-inscriptions-old-english-2026.12.26-1.wpk",
+    "packSig": "wurda-inscriptions-old-english-2026.12.26-1.wpk.minisig"
+  },
   "vikingInscriptionsRelease": {
     "repo": "andskur/wurda-inscriptions",
     "tag": "viking-age-2026.12.25-4",

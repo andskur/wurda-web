@@ -68,6 +68,28 @@ test("Runes empty screen shows Write example and 24 Kylver-ordered runes with pa
   await expect(writeExample).toBeVisible();
   await expect(writeExample).toContainText("wulfaz");
 
+  // Running Write hides the Write example; clearing restores it.
+  await page.getByLabel("Text or entry ID to write in runes").fill("hundaz");
+  await page.getByRole("button", { name: "Write", exact: true }).click();
+  await expect(page.locator(".runes-big")).toContainText("ᚺᚢᛞᚨᛉ");
+  await expect(page.getByLabel("Write example")).toHaveCount(0);
+
+  await page.getByLabel("Text or entry ID to write in runes").fill("");
+  await expect(page.getByLabel("Write example")).toBeVisible();
+
+  // Read page palette appends clicked runes to the Read box.
+  await page.goto("/runes/read");
+  await waitForPackReady(page);
+  const palette = page.getByLabel("Elder Futhark palette");
+  await expect(palette).toBeVisible();
+  await palette.getByRole("button", { name: /ᚨ/ }).click();
+  await palette.getByRole("button", { name: /ᛚ/ }).click();
+  await palette.getByRole("button", { name: /ᚢ/ }).click();
+  await expect(page.getByLabel("Runes to read")).toHaveValue("ᚨᛚᚢ");
+
+  // Alphabets page shows 24 Kylver-ordered runes with pack-only names.
+  await page.goto("/runes/alphabets");
+  await waitForPackReady(page);
   const futhark = page.getByLabel("Elder Futhark (G 88 Kylver order)");
   await expect(futhark).toBeVisible();
   const tiles = futhark.locator(".futhark-tile");
@@ -92,21 +114,6 @@ test("Runes empty screen shows Write example and 24 Kylver-ordered runes with pa
     await expect(futhark.locator('.futhark-tile[data-rune="ᚺ"]')).toContainText("haglą");
   }
 
-  // Clicking a rune tile appends it to the Read box.
-  await futhark.locator('.futhark-tile[data-rune="ᚨ"]').click();
-  await futhark.locator('.futhark-tile[data-rune="ᛚ"]').click();
-  await futhark.locator('.futhark-tile[data-rune="ᚢ"]').click();
-  await expect(page.getByLabel("Runes to read")).toHaveValue("ᚨᛚᚢ");
-
-  // Running Write hides the Write example; clearing restores it.
-  await page.getByLabel("Text or entry ID to write in runes").fill("hundaz");
-  await page.getByRole("button", { name: "Write", exact: true }).click();
-  await expect(page.locator(".runes-big")).toContainText("ᚺᚢᛞᚨᛉ");
-  await expect(page.getByLabel("Write example")).toHaveCount(0);
-
-  await page.getByLabel("Text or entry ID to write in runes").fill("");
-  await expect(page.getByLabel("Write example")).toBeVisible();
-
   // Phone layout: zero sideways scroll.
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(
@@ -128,10 +135,11 @@ for (const scheme of ["light", "dark"] as const) {
     const verseAxe = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
     expect(verseAxe.violations, JSON.stringify(verseAxe.violations, null, 2)).toHaveLength(0);
 
-    await page.goto("/runes");
-    await waitForPackReady(page);
-    await expect(page.getByLabel("Elder Futhark (G 88 Kylver order)")).toBeVisible();
-    const runesAxe = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
-    expect(runesAxe.violations, JSON.stringify(runesAxe.violations, null, 2)).toHaveLength(0);
+    for (const path of ["/runes", "/runes/read", "/runes/alphabets"]) {
+      await page.goto(path);
+      await waitForPackReady(page);
+      const runesAxe = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+      expect(runesAxe.violations, `${path} (${scheme}): ${JSON.stringify(runesAxe.violations, null, 2)}`).toHaveLength(0);
+    }
   });
 }

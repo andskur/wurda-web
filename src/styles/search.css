@@ -682,4 +682,15 @@
   .search-wotd-runes {
     padding: var(--wurda-space-3) var(--wurda-space-4);
   }
+
+  .search-other-lang-btn {
+    min-height: 44px;
+  }
+
+  .example-btn {
+    min-height: 30px;
+    min-width: 24px;
+    display: inline-flex;
+    align-items: center;
+  }
 }

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { selectHeaderAge, selectHeaderLanguage } from "./helpers/header";
+
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 
 test("an Old Norse word shows its form on Gotland with places and its own meaning", async ({
@@ -61,7 +63,7 @@ test("search and the word list find Gutnish words with Old Norse", async ({ page
   await expect(hit).toContainText("Old Gutnish", { timeout: 20_000 });
 
   await page.goto("/");
-  await page.getByRole("radio", { name: "Old Norse" }).first().click();
+  await selectHeaderLanguage(page, "Old Norse");
   await page.goto("/entry");
   if (FULL_PACK) {
     await page.getByRole("searchbox", { name: "Filter this word list" }).fill("boathook");
@@ -96,10 +98,10 @@ test("carved words from Gotland stand on the entry and lead to the inscription",
   await expect(carved).toContainText(`${allSteinnCount} inscriptions`);
   await carved.getByRole("button", { name: "Browse and filter" }).click();
   if (FULL_PACK) {
-    await expect(carved).toContainText(`Showing 1 to 10 of ${allSteinnCount} inscriptions`, {
+    await expect(carved).toContainText(`Showing ${allSteinnCount} inscriptions`, {
       timeout: 15_000,
     });
-    await expect(carved.locator(".attestation-card")).toHaveCount(10);
+    await expect(carved.locator(".attestation-card")).toHaveCount(allSteinnCount);
   } else {
     await expect(carved.locator(".attestation-card")).toHaveCount(allSteinnCount, {
       timeout: 15_000,
@@ -114,10 +116,10 @@ test("carved words from Gotland stand on the entry and lead to the inscription",
   await expect(own).toContainText(`${ogtSteinnCount} inscriptions`);
   await own.getByRole("button", { name: "Browse and filter" }).click();
   if (FULL_PACK) {
-    await expect(own).toContainText(`Showing 1 to 10 of ${ogtSteinnCount} inscriptions`, {
+    await expect(own).toContainText(`Showing ${ogtSteinnCount} inscriptions`, {
       timeout: 15_000,
     });
-    await expect(own.locator(".attestation-card")).toHaveCount(10);
+    await expect(own.locator(".attestation-card")).toHaveCount(ogtSteinnCount);
   } else {
     await expect(own.locator(".attestation-card")).toHaveCount(ogtSteinnCount, {
       timeout: 15_000,
@@ -141,26 +143,29 @@ test("a medieval inscription opens from its address with its medieval runes", as
   await expect(page.getByRole("region", { name: "Linked words" })).toContainText("steinn");
 });
 
-test("the inscriptions of Old Norse can be browsed by period", async ({ page }) => {
+test("the inscriptions of Old Norse can be browsed by age", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("radio", { name: "Old Norse" }).first().click();
+  await selectHeaderLanguage(page, "Old Norse");
   await page.goto("/inscriptions");
-  await page.getByRole("button", { name: "Gotland (Middle Ages)" }).click({ timeout: 20_000 });
+  await selectHeaderAge(page, "Middle Ages");
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      // 93 more when the preview pack of the Old English finds is attached.
-      /Showing 302 of (6593|6686) inscriptions/,
+      "Showing 2764 of 2764 inscriptions",
+      { timeout: 30_000 },
     );
-    await expect(page.locator(".inscriptions-row")).toHaveCount(50);
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "2765");
+    expect(await page.locator(".inscriptions-row").count()).toBeLessThan(80);
   } else {
     await expect(page.locator(".inscriptions-row")).toHaveCount(6);
   }
-  await page.getByRole("button", { name: "Viking Age", exact: true }).click();
+  await selectHeaderAge(page, "Viking Age");
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
-      /Showing 3400 of (6593|6686) inscriptions/,
+      "Showing 3400 of 3400 inscriptions",
+      { timeout: 30_000 },
     );
-    await expect(page.locator(".inscriptions-row")).toHaveCount(50);
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "3401");
+    expect(await page.locator(".inscriptions-row").count()).toBeLessThan(80);
   } else {
     await expect(page.locator(".inscriptions-row")).toHaveCount(5);
   }

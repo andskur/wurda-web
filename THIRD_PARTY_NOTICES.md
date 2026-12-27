@@ -123,14 +123,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Wurda Engines (MPL-2.0)
 
-The WebAssembly build compiles the following Wurda crates (source pin `d7e91733810c3528ecf4afccb5bc997b7c7a3dfd`), each licensed under the Mozilla Public License, Version 2.0:
+The WebAssembly build compiles the following Wurda crates (source pin `083ea38c0629a94210c6690bfc8b5321c9c4319f`), each licensed under the Mozilla Public License, Version 2.0:
 
-- **wurda** `0.11.0` (MPL-2.0): https://github.com/andskur/wurda/tree/d7e91733810c3528ecf4afccb5bc997b7c7a3dfd
+- **wurda** `0.11.0` (MPL-2.0): https://github.com/andskur/wurda/tree/083ea38c0629a94210c6690bfc8b5321c9c4319f
 - **wurda-alphabet** `0.4.0` (MPL-2.0): https://github.com/andskur/wurda-alphabet/tree/v0.4.0
 - **wurda-lexicon** `0.7.0` (MPL-2.0): https://github.com/andskur/wurda-lexicon/tree/v0.7.0
 - **wurda-morphology** `0.5.0` (MPL-2.0): https://github.com/andskur/wurda-morphology/tree/v0.5.0
 - **wurda-prosody** `0.3.0` (MPL-2.0): https://github.com/andskur/wurda-prosody/tree/v0.3.0
-- **wurda-wasm** `0.1.0` (MPL-2.0): https://github.com/andskur/wurda/tree/d7e91733810c3528ecf4afccb5bc997b7c7a3dfd/wasm
+- **wurda-wasm** `0.1.0` (MPL-2.0): https://github.com/andskur/wurda/tree/083ea38c0629a94210c6690bfc8b5321c9c4319f/wasm
 
 ```text
 Mozilla Public License Version 2.0

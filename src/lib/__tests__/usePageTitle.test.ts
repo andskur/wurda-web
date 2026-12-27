@@ -35,6 +35,7 @@ function makeEntry(lemma: string, gloss: string, attested = false): EntryDetail 
 
 describe("page title helpers", () => {
   it("formats section titles and falls back to the default title", () => {
+    expect(DEFAULT_PAGE_TITLE).toBe("Wurda · Old Germanic dictionary and runes");
     expect(formatPageTitle("")).toBe(DEFAULT_PAGE_TITLE);
     expect(formatPageTitle("Runes")).toBe("Runes · Wurda");
   });
