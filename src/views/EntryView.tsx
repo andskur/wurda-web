@@ -20,6 +20,7 @@ import { useWurda } from "../context/WurdaContext";
 import {
   LONG_GLOSS_LIMIT,
   PRINTED_DICTIONARIES,
+  carvedOnSources,
   isSenseFromWork,
   printedDictionaryOf,
   truncateGloss,
@@ -138,7 +139,7 @@ export function EntryView() {
   const params = useParams();
   const navigate = useNavigate();
   const { yfVariant, setYfVariant, loadLanguage } = useLanguage();
-  const { status, client, inscriptionsRevision } = useWurda();
+  const { status, client, meta, inscriptionsRevision } = useWurda();
   const { setActiveTabTitle } = useTabs();
   const { isSaved, toggleSavedWord } = useSaved();
   const { addEntryItem } = useDraft();
@@ -667,7 +668,10 @@ export function EntryView() {
               entryId={current.found.id}
               language={current.found.language}
               summary={current.found.carved_on}
-              sources={(current.found.attestations ?? []).map((att) => att.source)}
+              sources={carvedOnSources(
+                current.found,
+                meta?.info.inscriptions_packs ?? [],
+              )}
             />
           ) : (
             current.found.attestations &&

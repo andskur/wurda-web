@@ -1,7 +1,7 @@
 {
   "siteUrl": "https://app.wurda.net",
   "wurdaRepo": "https://github.com/andskur/wurda.git",
-  "wurdaSha": "9f5a1cb0e44eeea70a0ebc619d403b4d17adf839",
+  "wurdaSha": "863878c5b579b37189882417696d21fd0c151550",
   "rustVersion": "1.100.1",
   "wasmBindgenVersion": "0.2.130",
   "minNodeMajor": 22,

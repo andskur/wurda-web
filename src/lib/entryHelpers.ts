@@ -1,5 +1,10 @@
-import type { CrossLinkInfo, DescendantNode, SenseItem } from "../wasm/pkg/web/types";
-import { isOptionalLanguage } from "./pairings";
+import type {
+  CrossLinkInfo,
+  DescendantNode,
+  InscriptionSourceInfo,
+  SenseItem,
+} from "../wasm/pkg/web/types";
+import { isOptionalLanguage, languageSettings } from "./pairings";
 
 export const LONG_GLOSS_LIMIT = 240;
 
@@ -90,4 +95,20 @@ export function resolveDescendantTargetId(
     linkMap.get(crossLinkKey(node.lang, foldTerm(term))) ??
     null
   );
+}
+
+/**
+ * The databases to credit for the carvings of a word: those of the listed inscriptions, or, when
+ * only counts came with the word, those of every open pack that links to its language.
+ */
+export function carvedOnSources(
+  entry: { language: string; attestations?: readonly { source?: InscriptionSourceInfo }[] | null },
+  packs: readonly { corpus_id?: string; source: InscriptionSourceInfo }[],
+): InscriptionSourceInfo[] {
+  const listed = (entry.attestations ?? []).flatMap((att) => (att.source ? [att.source] : []));
+  if (listed.length > 0) return listed;
+  const carvedIn = languageSettings(entry.language)?.carvedIn ?? [];
+  return packs
+    .filter((pack) => carvedIn.includes(pack.corpus_id ?? "scandinavia"))
+    .map((pack) => pack.source);
 }

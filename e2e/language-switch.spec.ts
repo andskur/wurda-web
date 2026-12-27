@@ -90,6 +90,23 @@ test("Old Norse hides Word of the day and Carved in runes when Viking Age pack c
   await expect(page.getByRole("region", { name: "Carved in runes" })).toHaveCount(0);
 });
 
+test("Attested only needs finds that link to words of the chosen language", async ({ page }) => {
+  await page.route(/\/packs\/.*(viking-age|medieval).*\.wpk$/, (route) => route.abort("failed"));
+  await page.goto("/");
+  const box = page.getByRole("checkbox", { name: /Attested only/ });
+  await expect(box).toBeEnabled({ timeout: 20_000 });
+
+  // The finds in the Elder Futhark are open, but none of them links to an Old Norse word.
+  await langBar(page).getByRole("radio", { name: "Old Norse" }).click();
+  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/non%2F"]').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(box).toBeDisabled();
+
+  await langBar(page).getByRole("radio", { name: /Proto-Germanic|PGmc/i }).click();
+  await expect(box).toBeEnabled();
+});
+
 test("no gem-pro card is visible while Old Norse downloads", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator('.search-discover a[href^="/entry/gem-pro%2F"]').first()).toBeVisible({
