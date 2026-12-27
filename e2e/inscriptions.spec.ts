@@ -170,7 +170,7 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
       "Showing 433 inscriptions (Early runes). Show all 6,690",
     );
-    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "430");
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "434");
     const domCount = await rows.count();
     expect(domCount).toBeGreaterThan(0);
     expect(domCount).toBeLessThan(80);
@@ -424,7 +424,7 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
         ["Norway", "66", false],
         ["British Isles", "0", true],
         ["North Atlantic", "0", true],
-        ["Germany and neighbours", "155", false],
+        ["Germany and neighbours", "159", false],
         ["Elsewhere or not known", "7", false],
       ],
     },
@@ -592,7 +592,7 @@ test("All words and Inscriptions stay fixed-height, virtualize rows, scroll by k
       "Showing 6,690 inscriptions",
       { timeout: 30_000 },
     );
-    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "6687");
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "6691");
     const initialDomRows = await page.locator("tr.inscriptions-row").count();
     expect(initialDomRows).toBeLessThan(80);
 
