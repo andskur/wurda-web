@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "id": "n-600",
+  "signum": "N 600",
+  "rundata_signum": "N 600",
+  "other_signa": [],
+  "object": {
+    "type": "mynt",
+    "object_type_sv": "mynt",
+    "object_type_en": "coin",
+    "material_type": "metall",
+    "material_type_sv": "metall",
+    "material_type_en": "metal",
+    "material": null,
+    "material_sv": null,
+    "material_en": null,
+    "find_place": {
+      "place": null,
+      "parish": null,
+      "district": null,
+      "municipality": null,
+      "country": "NO"
+    },
+    "current_location": null,
+    "lost": false
+  },
+  "dating": {
+    "text": "V",
+    "period": "viking",
+    "year_from": null,
+    "year_to": null,
+    "basis": null
+  },
+  "inscription": {
+    "transliteration": "olafr kunukr",
+    "ornamental": false,
+    "sections": [
+      {
+        "label": "§A",
+        "variant_group": null,
+        "period": "viking",
+        "lines": [
+          {
+            "index": 0,
+            "text": "olafr kunukr"
+          }
+        ]
+      }
+    ],
+    "rune_variant": []
+  },
+  "readings": [
+    {
+      "kind": "fvn",
+      "language_label": "Old West Norse (FVN)",
+      "text": "\"Ólafr konungr.",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "FVN",
+        "signum": "N 600"
+      }
+    },
+    {
+      "kind": "english",
+      "language_label": "English",
+      "text": "King Ólafr.",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "ENGLISH",
+        "signum": "N 600"
+      }
+    }
+  ],
+  "tokens": [
+    {
+      "index": 0,
+      "section": "§A",
+      "raw": "olafr",
+      "span": {
+        "start": 0,
+        "end": 5
+      },
+      "normalised": "olafr",
+      "fvn": "Ólafr",
+      "is_name": true,
+      "links": [],
+      "unlinked_reason": "name_unmatched"
+    },
+    {
+      "index": 1,
+      "section": "§A",
+      "raw": "kunukr",
+      "span": {
+        "start": 6,
+        "end": 12
+      },
+      "normalised": "kunukr",
+      "fvn": "konungr",
+      "is_name": false,
+      "links": [
+        {
+          "entry": "non/konungr-1",
+          "kind": "direct",
+          "basis": "fvn_analyse_unique",
+          "status": "accepted",
+          "matched_form": "konungr",
+          "why": "fixture unique match",
+          "sources": [
+            {
+              "kind": "rundata",
+              "database": "Rundata 3.1",
+              "file": "FVN",
+              "signum": "N 600"
+            }
+          ]
+        }
+      ],
+      "unlinked_reason": null
+    }
+  ],
+  "source": {
+    "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+    "version": "Rundata 3.1",
+    "archive": "srd2014.zip",
+    "sha256": "7ca23e9ef9355581bacb7dcffe00bf19bbfd67c1f4d4225291b1f0c1f5c3ed2b",
+    "downloaded": "2026-12-19",
+    "url": "https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas",
+    "licence": "ODbL-1.0 AND DbCL-1.0"
+  }
+}

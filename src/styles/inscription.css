@@ -361,3 +361,10 @@
   border: 1px solid var(--wurda-color-border);
   color: var(--wurda-color-text-secondary);
 }
+
+@media (max-width: 600px) {
+  .inscription-metre-btn {
+    min-height: 44px;
+    height: auto;
+  }
+}

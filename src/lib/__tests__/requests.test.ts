@@ -11,6 +11,7 @@ import {
 import {
   buildAlliterateRequest,
   buildAnalyseRequest,
+  buildAttestsRequest,
   buildEntryRequest,
   buildEtymologyRequest,
   buildParadigmRequest,
@@ -46,6 +47,21 @@ describe("request builders", () => {
     expect(buildAnalyseRequest({ form: " wulfōs ", language: "gem-pro" })).toEqual({
       form: "wulfōs",
       language: "gem-pro",
+    });
+    expect(
+      buildAttestsRequest({
+        idOrLemma: " non/steinn-1 ",
+        language: "non",
+        country: "NO",
+        region: "Bergen",
+        period: "medieval",
+      }),
+    ).toEqual({
+      id_or_lemma: "non/steinn-1",
+      language: "non",
+      country: "NO",
+      region: "Bergen",
+      period: "medieval",
     });
   });
 
@@ -123,7 +139,7 @@ describe("format helpers", () => {
   });
 
   it("formats pos lines, slot chips, hrefs, and script font classes", () => {
-    expect(formatPosLine("noun", "m", "a-stem")).toBe("noun, m · a-stem");
+    expect(formatPosLine("noun", "m", "a-stem")).toBe("noun, masculine · a-stem");
     expect(formatPosLine("verb", null, null)).toBe("verb");
     expect(formatSlotChips("nom.pl")).toEqual(["nom", "pl"]);
     expect(formatSlotChips("Case=Nom|Number=Sing")).toEqual(["nom", "sing"]);

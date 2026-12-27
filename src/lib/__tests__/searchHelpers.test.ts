@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  choiceFromLangParam,
   formatMatchReason,
   getAvailableLanguages,
+  langParamForChoice,
+  otherLanguages,
   parseSearchParams,
   toSearchParams,
 } from "../searchHelpers";
@@ -11,6 +14,7 @@ describe("searchHelpers", () => {
   it("formats every match reason", () => {
     expect(formatMatchReason({ kind: "headword" })).toBe("headword");
     expect(formatMatchReason({ kind: "headword_exact" })).toBe("headword (exact)");
+    expect(formatMatchReason({ kind: "headword_variant" })).toBe("headword (variant)");
     expect(formatMatchReason({ kind: "headword_prefix" })).toBe("headword (prefix)");
     expect(formatMatchReason({ kind: "headword_typo", edits: 1 })).toBe("headword (1 edit)");
     expect(formatMatchReason({ kind: "headword_typo", edits: 2 })).toBe("headword (2 edits)");
@@ -92,5 +96,17 @@ describe("searchHelpers", () => {
     };
     expect(getAvailableLanguages(info)).toEqual(["ang", "gem-pro", "non"]);
     expect(getAvailableLanguages(null)).toEqual([]);
+  });
+
+  it("maps language choices to two options and falls back from both or empty", () => {
+    expect(langParamForChoice("gem-pro")).toBe("gem-pro");
+    expect(langParamForChoice("non")).toBe("non");
+    expect(choiceFromLangParam("non")).toBe("non");
+    expect(choiceFromLangParam("gem-pro")).toBe("gem-pro");
+    expect(choiceFromLangParam("got")).toBe("got");
+    expect(otherLanguages("got")).toEqual(["gem-pro", "non"]);
+    expect(otherLanguages("")).toEqual([]);
+    expect(choiceFromLangParam("both")).toBe("gem-pro");
+    expect(choiceFromLangParam("")).toBe("gem-pro");
   });
 });

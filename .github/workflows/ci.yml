@@ -41,6 +41,19 @@ jobs:
         with:
           tool: wasm-bindgen@0.2.130
 
+      - name: Install binaryen (wasm-opt)
+        env:
+          BINARYEN_VERSION: version_134.a
+          BINARYEN_SHA256: 1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd
+        run: |
+          tarball="binaryen-${BINARYEN_VERSION}-x86_64-linux.tar.gz"
+          curl -fsSL "https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN_VERSION}/${tarball}" -o "/tmp/${tarball}"
+          echo "${BINARYEN_SHA256}  /tmp/${tarball}" | sha256sum -c -
+          tar -xzf "/tmp/${tarball}" -C /tmp
+          sudo mv "/tmp/binaryen-${BINARYEN_VERSION}/bin/wasm-opt" /usr/local/bin/wasm-opt
+          rm -rf "/tmp/${tarball}" "/tmp/binaryen-${BINARYEN_VERSION}"
+          wasm-opt --version
+
       - name: Install dependencies
         run: npm ci
 
@@ -84,6 +97,19 @@ jobs:
         with:
           tool: wasm-bindgen@0.2.130
 
+      - name: Install binaryen (wasm-opt)
+        env:
+          BINARYEN_VERSION: version_134.a
+          BINARYEN_SHA256: 1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd
+        run: |
+          tarball="binaryen-${BINARYEN_VERSION}-x86_64-linux.tar.gz"
+          curl -fsSL "https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN_VERSION}/${tarball}" -o "/tmp/${tarball}"
+          echo "${BINARYEN_SHA256}  /tmp/${tarball}" | sha256sum -c -
+          tar -xzf "/tmp/${tarball}" -C /tmp
+          sudo mv "/tmp/binaryen-${BINARYEN_VERSION}/bin/wasm-opt" /usr/local/bin/wasm-opt
+          rm -rf "/tmp/${tarball}" "/tmp/binaryen-${BINARYEN_VERSION}"
+          wasm-opt --version
+
       - name: Install dependencies
         run: npm ci
 
@@ -99,3 +125,65 @@ jobs:
         run: |
           WURDA_FIXTURE_BUILD=1 npm run build
           npm run e2e
+
+  e2e-full:
+    name: E2E (Full Released Packs)
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust 1.100.1
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.100.1
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-bindgen
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
+        with:
+          tool: wasm-bindgen@0.2.130
+
+      - name: Install binaryen (wasm-opt)
+        env:
+          BINARYEN_VERSION: version_134.a
+          BINARYEN_SHA256: 1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd
+        run: |
+          tarball="binaryen-${BINARYEN_VERSION}-x86_64-linux.tar.gz"
+          curl -fsSL "https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN_VERSION}/${tarball}" -o "/tmp/${tarball}"
+          echo "${BINARYEN_SHA256}  /tmp/${tarball}" | sha256sum -c -
+          tar -xzf "/tmp/${tarball}" -C /tmp
+          sudo mv "/tmp/binaryen-${BINARYEN_VERSION}/bin/wasm-opt" /usr/local/bin/wasm-opt
+          rm -rf "/tmp/${tarball}" "/tmp/binaryen-${BINARYEN_VERSION}"
+          wasm-opt --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Build wurda-wasm bindings
+        run: npm run wasm
+
+      - name: Fetch and verify released packs
+        run: npm run fetch-pack
+
+      - name: Build word index
+        run: npm run build-index
+
+      - name: Build deploy site
+        run: WURDA_DEPLOY_BUILD=1 npm run build
+
+      - name: Run full-pack E2E suite against deploy build
+        run: WURDA_FULL_PACK=1 npx playwright test

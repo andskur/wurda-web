@@ -25,7 +25,7 @@ export function LicencesView() {
   return (
     <div className="licences-page">
       <header className="licences-header">
-        <h1 className="licences-title">Licences and third-party notices</h1>
+        <h1 className="page-title licences-title">Licences and third-party notices</h1>
         <p className="licences-sub">
           Full licence texts for the Wurda web app, its WebAssembly engines, compiled Rust crates,
           bundled npm packages, data sources, and fonts.

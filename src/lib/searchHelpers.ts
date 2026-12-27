@@ -1,4 +1,5 @@
 import type { InfoResult, SearchMatchKind, SearchMode } from "../wasm/pkg/web/types";
+import { LANGUAGES, isLanguageCode, type LanguageChoice, type LanguageCode } from "./pairings";
 
 export interface SearchQueryState {
   q: string;
@@ -21,12 +22,28 @@ export function getAvailableLanguages(info: InfoResult | null): string[] {
   return Array.from(langs).sort();
 }
 
+export function langParamForChoice(choice: LanguageChoice): string {
+  return choice;
+}
+
+export function choiceFromLangParam(param: string): LanguageChoice {
+  return isLanguageCode(param) ? param : "gem-pro";
+}
+
+/** The languages that a search in `lang` did not cover. */
+export function otherLanguages(lang: string): LanguageCode[] {
+  if (!isLanguageCode(lang)) return [];
+  return LANGUAGES.map((l) => l.code).filter((code) => code !== lang);
+}
+
 export function formatMatchReason(matched: SearchMatchKind): string {
   switch (matched.kind) {
     case "headword":
       return "headword";
     case "headword_exact":
       return "headword (exact)";
+    case "headword_variant":
+      return "headword (variant)";
     case "headword_prefix":
       return "headword (prefix)";
     case "headword_typo": {
@@ -37,6 +54,8 @@ export function formatMatchReason(matched: SearchMatchKind): string {
       return matched.sense ? `gloss (${matched.sense})` : "gloss";
     case "form":
       return matched.slot ? `form (${matched.slot})` : "form";
+    default:
+      return matched.kind;
   }
 }
 

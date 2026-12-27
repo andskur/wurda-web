@@ -5,7 +5,7 @@ export default defineConfig({
     __WURDA_FIXTURE_BUILD__: JSON.stringify(false),
   },
   test: {
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "scripts/**/*.test.ts"],
     exclude: ["node_modules", "dist", "e2e"],
   },
 });

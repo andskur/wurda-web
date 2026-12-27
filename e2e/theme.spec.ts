@@ -7,8 +7,13 @@ import { expect, test, type Page } from "@playwright/test";
 const SCREENSHOT_DIR = process.env.WURDA_SCREENSHOT_DIR;
 
 async function waitForPackReady(page: Page) {
-  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
-  await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
+  const path = new URL(page.url()).pathname.replace(/\/+$/, "") || "/";
+  if (path === "/entry" || path === "/inscriptions") {
+    await expect(page.locator(".compact-source-line")).toBeVisible({ timeout: 15_000 });
+  } else {
+    await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
+    await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
+  }
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
@@ -135,7 +140,7 @@ const VIEWS: ViewSpec[] = [
   {
     name: "runes-empty",
     open: async (page) => {
-      await page.goto("/runes");
+      await page.goto("/runes/alphabets");
       await waitForPackReady(page);
       await expect(page.getByLabel("Elder Futhark (G 88 Kylver order)")).toBeVisible();
     },
@@ -196,7 +201,7 @@ const VIEWS: ViewSpec[] = [
     open: async (page) => {
       await page.goto("/name");
       await waitForPackReady(page);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Name builder");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Names");
       const unavailable = page.getByLabel("Name builder unavailable");
       if (await unavailable.isVisible()) {
         // Format 2.0 full pack lacks NAME_ELEMENTS; still audit contrast on the unavailable state.

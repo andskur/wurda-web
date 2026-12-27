@@ -22,9 +22,64 @@ export function renderLemma(lemma: string, label: Label): string {
   return normalizeLemmaForDisplay(displayLemma(lemma, label));
 }
 
-export function formatPosLine(pos: string, gender: string | null, cls: string | null): string {
-  const head = gender ? `${pos}, ${gender}` : pos;
-  return cls ? `${head} · ${cls}` : head;
+const POS_LABELS: Record<string, string> = {
+  noun: "noun",
+  propn: "name",
+  verb: "verb",
+  adj: "adjective",
+  adv: "adverb",
+  pron: "pronoun",
+  det: "determiner",
+  num: "numeral",
+  adp: "preposition",
+  cconj: "conjunction",
+  part: "particle",
+  intj: "interjection",
+};
+
+const GENDER_LABELS: Record<string, string> = {
+  masc: "masculine",
+  fem: "feminine",
+  neut: "neuter",
+  m: "masculine",
+  f: "feminine",
+  n: "neuter",
+};
+
+export function formatPosLabel(pos: string, lemma?: string | null): string | null {
+  const key = pos.trim().toLowerCase();
+  if (!key) return null;
+  if (key === "x") {
+    const clean = (lemma ?? "").replace(/^\*+/, "").trim();
+    if (clean.startsWith("-") || clean.endsWith("-")) return "affix";
+    return null;
+  }
+  return POS_LABELS[key] ?? null;
+}
+
+export function formatPosFilterLabel(pos: string): string {
+  const key = pos.trim().toLowerCase();
+  if (key === "x") return "affix / other";
+  return POS_LABELS[key] ?? pos;
+}
+
+export function formatGenderLabel(gender: string | null | undefined): string | null {
+  if (!gender) return null;
+  const key = gender.trim().toLowerCase();
+  return GENDER_LABELS[key] ?? gender;
+}
+
+export function formatPosLine(
+  pos: string,
+  gender: string | null,
+  cls: string | null,
+  lemma?: string | null,
+): string {
+  const posLabel = formatPosLabel(pos, lemma);
+  const genderLabel = formatGenderLabel(gender);
+  const head = [posLabel, genderLabel].filter(Boolean).join(", ");
+  if (head && cls) return `${head} · ${cls}`;
+  return head || cls || "";
 }
 
 export function formatInscriptions(label: Label): string[] {

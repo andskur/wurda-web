@@ -11,10 +11,15 @@ export interface ParadigmTableBlock {
 }
 export interface LeftoverSlotRow { slot: string; label: string; forms: ParadigmForm[]; }
 export type ParadigmKind = "verb" | "adjective" | "gendered" | "nominal" | "other";
+export interface ParadigmMediopassiveData {
+  summary: ParadigmSummaryItem[];
+  tables: ParadigmTableBlock[];
+}
 export interface ParadigmViewData {
   kind: ParadigmKind;
   summary: ParadigmSummaryItem[];
   tables: ParadigmTableBlock[];
+  mediopassive?: ParadigmMediopassiveData;
   leftover: LeftoverSlotRow[];
 }
 
@@ -28,7 +33,8 @@ const HUMAN_SLOT_TABLE: readonly (readonly [string, string, string])[] = [
   ["Number", "Sing", "singular"], ["Number", "Dual", "dual"], ["Number", "Plur", "plural"],
   ["Tense", "Pres", "present"], ["Tense", "Past", "past"],
   ["Mood", "Ind", "indicative"], ["Mood", "Sub", "subjunctive"], ["Mood", "Imp", "imperative"],
-  ["Voice", "Act", "active"], ["Voice", "Pass", "passive"],
+  ["Voice", "Act", "active"], ["Voice", "Pass", "passive"], ["Voice", "Mid", "mediopassive"],
+  ["Definite", "Ind", "indefinite"], ["Definite", "Def", "definite"],
   ["VerbForm", "Inf", "infinitive"], ["VerbForm", "Part", "participle"],
 ];
 
@@ -41,6 +47,10 @@ const VERB_BLOCKS = [
   { id: "present-active", title: "Present active", tense: "Pres", voice: "Act", moods: ["Ind", "Sub", "Imp"], columns: ["Indicative", "Subjunctive", "Imperative"] },
   { id: "past-active", title: "Past active", tense: "Past", voice: "Act", moods: ["Ind", "Sub"], columns: ["Indicative", "Subjunctive"] },
   { id: "present-passive", title: "Present passive", tense: "Pres", voice: "Pass", moods: ["Ind", "Sub"], columns: ["Indicative", "Subjunctive"] },
+] as const;
+const VERB_MID_BLOCKS = [
+  { id: "present-mid", title: "Present mediopassive (-sk)", tense: "Pres", voice: "Mid", moods: ["Ind", "Sub", "Imp"], columns: ["Indicative", "Subjunctive", "Imperative"] },
+  { id: "past-mid", title: "Past mediopassive (-sk)", tense: "Past", voice: "Mid", moods: ["Ind", "Sub"], columns: ["Indicative", "Subjunctive"] },
 ] as const;
 
 const GENDER_COLS: readonly (readonly [string, string])[] = [["Masc", "Masculine"], ["Fem", "Feminine"], ["Neut", "Neuter"]];
@@ -58,6 +68,14 @@ const NOMINAL_CASES: readonly (readonly [string, string])[] = [
   ["Gen", "Genitive"], ["Dat", "Dative"], ["Ins", "Instrumental"],
 ];
 const NOMINAL_NUMS: readonly (readonly [string, string])[] = [["Sing", "Singular"], ["Dual", "Dual"], ["Plur", "Plural"]];
+const NOMINAL_DEF_COLS: readonly (readonly [string, string, string])[] = [
+  ["Sing", "Ind", "Sg ind."],
+  ["Sing", "Def", "Sg def."],
+  ["Dual", "Ind", "Du ind."],
+  ["Dual", "Def", "Du def."],
+  ["Plur", "Ind", "Pl ind."],
+  ["Plur", "Def", "Pl def."],
+];
 
 function parseUdPairs(slot: string): [string, string][] | null {
   if (!slot) return null;
@@ -144,24 +162,40 @@ function buildSummary(entries: [string, ParadigmForm[]][]): ParadigmSummaryItem[
 function buildVerbView(rows: ParadigmRow[], parsed: (Map<string, string> | null)[]): ParadigmViewData {
   const used = new Array<boolean>(rows.length).fill(false);
   const inf: ParadigmForm[] = [], presPart: ParadigmForm[] = [], pastPart: ParadigmForm[] = [];
+  const midInf: ParadigmForm[] = [], midPresPart: ParadigmForm[] = [], midPastPart: ParadigmForm[] = [];
   const grids = VERB_BLOCKS.map((b) => emptyGrid(VERB_ROWS.length, b.moods.length));
+  const midGrids = VERB_MID_BLOCKS.map((b) => emptyGrid(VERB_ROWS.length, b.moods.length));
 
   for (let i = 0; i < rows.length; i++) {
     const m = parsed[i];
     const forms = rows[i].forms;
     if (!m || forms.length === 0) continue;
     const vf = m.get("VerbForm");
+    const voice = m.get("Voice");
     if (m.size === 1 && vf === "Inf") { inf.push(...forms); used[i] = true; continue; }
+    if (m.size === 2 && vf === "Inf" && voice === "Mid") { midInf.push(...forms); used[i] = true; continue; }
     if (m.size === 2 && vf === "Part") {
       if (m.get("Tense") === "Pres") { presPart.push(...forms); used[i] = true; continue; }
       if (m.get("Tense") === "Past") { pastPart.push(...forms); used[i] = true; continue; }
     }
+    if (m.size === 3 && vf === "Part" && voice === "Mid") {
+      if (m.get("Tense") === "Pres") { midPresPart.push(...forms); used[i] = true; continue; }
+      if (m.get("Tense") === "Past") { midPastPart.push(...forms); used[i] = true; continue; }
+    }
     if (m.size !== 6 || vf !== "Fin") continue;
     const rIdx = VERB_ROWS.findIndex(([, p, n]) => p === m.get("Person") && n === m.get("Number"));
-    const bIdx = VERB_BLOCKS.findIndex((b) => b.tense === m.get("Tense") && b.voice === m.get("Voice"));
-    if (rIdx < 0 || bIdx < 0) continue;
-    const cIdx = (VERB_BLOCKS[bIdx].moods as readonly string[]).indexOf(m.get("Mood") ?? "");
-    if (cIdx >= 0) { grids[bIdx][rIdx][cIdx].push(...forms); used[i] = true; }
+    if (rIdx < 0) continue;
+    const bIdx = VERB_BLOCKS.findIndex((b) => b.tense === m.get("Tense") && b.voice === voice);
+    if (bIdx >= 0) {
+      const cIdx = (VERB_BLOCKS[bIdx].moods as readonly string[]).indexOf(m.get("Mood") ?? "");
+      if (cIdx >= 0) { grids[bIdx][rIdx][cIdx].push(...forms); used[i] = true; }
+      continue;
+    }
+    const mbIdx = VERB_MID_BLOCKS.findIndex((b) => b.tense === m.get("Tense") && b.voice === voice);
+    if (mbIdx >= 0) {
+      const cIdx = (VERB_MID_BLOCKS[mbIdx].moods as readonly string[]).indexOf(m.get("Mood") ?? "");
+      if (cIdx >= 0) { midGrids[mbIdx][rIdx][cIdx].push(...forms); used[i] = true; }
+    }
   }
 
   const rowLabels = VERB_ROWS.map(([l]) => l);
@@ -169,12 +203,25 @@ function buildVerbView(rows: ParadigmRow[], parsed: (Map<string, string> | null)
     const t = finalizeTable(b.id, b.title, "", [...b.columns], rowLabels, grids[i]);
     return t ? [t] : [];
   });
-  return {
+  const midSummary = buildSummary([
+    ["Infinitive", midInf],
+    ["Present participle", midPresPart],
+    ["Past participle", midPastPart],
+  ]);
+  const midTables = VERB_MID_BLOCKS.flatMap((b, i) => {
+    const t = finalizeTable(b.id, b.title, "", [...b.columns], rowLabels, midGrids[i]);
+    return t ? [t] : [];
+  });
+  const result: ParadigmViewData = {
     kind: "verb",
     summary: buildSummary([["Infinitive", inf], ["Present participle", presPart], ["Past participle", pastPart]]),
     tables,
     leftover: collectLeftover(rows, used),
   };
+  if (midSummary.length > 0 || midTables.length > 0) {
+    result.mediopassive = { summary: midSummary, tables: midTables };
+  }
+  return result;
 }
 
 function buildAdjectiveView(rows: ParadigmRow[], parsed: (Map<string, string> | null)[]): ParadigmViewData {
@@ -223,6 +270,31 @@ function buildGenderedView(rows: ParadigmRow[], parsed: (Map<string, string> | n
 
 function buildNominalView(rows: ParadigmRow[], parsed: (Map<string, string> | null)[]): ParadigmViewData {
   const used = new Array<boolean>(rows.length).fill(false);
+  const hasDefinite = parsed.some((m) => m?.has("Definite"));
+  if (hasDefinite) {
+    const raw = emptyGrid(NOMINAL_CASES.length, NOMINAL_DEF_COLS.length);
+    const active = new Array<boolean>(NOMINAL_DEF_COLS.length).fill(false);
+    for (let i = 0; i < rows.length; i++) {
+      const m = parsed[i];
+      const forms = rows[i].forms;
+      if (!m || m.size !== 3 || forms.length === 0) continue;
+      const rIdx = NOMINAL_CASES.findIndex(([cv]) => cv === m.get("Case"));
+      const cIdx = NOMINAL_DEF_COLS.findIndex(
+        ([nv, dv]) => nv === m.get("Number") && dv === m.get("Definite"),
+      );
+      if (rIdx >= 0 && cIdx >= 0) { raw[rIdx][cIdx].push(...forms); active[cIdx] = true; used[i] = true; }
+    }
+    const idxs = NOMINAL_DEF_COLS.map((_, j) => j).filter((j) => active[j]);
+    const table = finalizeTable(
+      "nominal-definite",
+      null,
+      "Case",
+      idxs.map((j) => NOMINAL_DEF_COLS[j][2]),
+      NOMINAL_CASES.map(([, l]) => l),
+      raw.map((row) => idxs.map((j) => row[j])),
+    );
+    return { kind: "nominal", summary: [], tables: table ? [table] : [], leftover: collectLeftover(rows, used) };
+  }
   const raw = emptyGrid(NOMINAL_CASES.length, NOMINAL_NUMS.length);
   const active = new Array<boolean>(NOMINAL_NUMS.length).fill(false);
   for (let i = 0; i < rows.length; i++) {
@@ -252,7 +324,15 @@ export function buildParadigmView(rows: ParadigmRow[]): ParadigmViewData {
   if (parsed.some((m) => m?.size === 3 && m.has("Case") && m.has("Gender") && m.has("Number"))) {
     return buildGenderedView(rows, parsed);
   }
-  if (parsed.some((m) => m?.size === 2 && m.has("Case") && m.has("Number"))) return buildNominalView(rows, parsed);
+  if (
+    parsed.some(
+      (m) =>
+        (m?.size === 2 && m.has("Case") && m.has("Number")) ||
+        (m?.size === 3 && m.has("Case") && m.has("Number") && m.has("Definite")),
+    )
+  ) {
+    return buildNominalView(rows, parsed);
+  }
   return {
     kind: "other",
     summary: [],

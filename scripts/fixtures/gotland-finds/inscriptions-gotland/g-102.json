@@ -1,0 +1,283 @@
+{
+  "format_version": 1,
+  "id": "g-102",
+  "signum": "G 102",
+  "rundata_signum": "G 102 M",
+  "other_signa": [
+    "L 1766"
+  ],
+  "object": {
+    "type": "gravhäll",
+    "object_type_sv": "gravhäll",
+    "object_type_en": "grave slab",
+    "material_type": "sten",
+    "material_type_sv": "sten",
+    "material_type_en": "stone",
+    "material": "ljus rödgrå kalksten",
+    "material_sv": "ljus rödgrå kalksten",
+    "material_en": "light reddish-grey limestone",
+    "find_place": {
+      "place": "Lye kyrka",
+      "parish": "Lye sn",
+      "district": "Garda ting",
+      "municipality": "Gotland",
+      "country": "SE"
+    },
+    "current_location": "I korgolvet.",
+    "lost": false
+  },
+  "dating": {
+    "text": "M 1400-t",
+    "period": "medieval",
+    "year_from": 1400,
+    "year_to": 1499,
+    "basis": null
+  },
+  "inscription": {
+    "transliteration": ": botolfr : megensa^rfa : li(t) : giara : stain : [hissan : o^k : leggþi : yfir] : petar : fadur : sen^a :",
+    "ornamental": false,
+    "sections": [
+      {
+        "label": "A",
+        "variant_group": null,
+        "period": "medieval",
+        "lines": [
+          {
+            "index": 0,
+            "text": ": botolfr : megensa^rfa : li(t) : giara : stain : [hissan : o^k : leggþi : yfir] : petar : fadur : sen^a :"
+          }
+        ]
+      }
+    ],
+    "rune_variant": null,
+    "rune_types_raw": null,
+    "style": null
+  },
+  "readings": [
+    {
+      "kind": "fornspr",
+      "language_label": "Old Gutnish (Rundata)",
+      "text": "\"BotulfR \"Mæginsarfa/\"Megensarve let gæra stæin þessan ok lagði yfiR \"Petar, faður sinn.",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "FORNSPR",
+        "signum": "G 102 M"
+      }
+    },
+    {
+      "kind": "fvn",
+      "language_label": "Old West Norse (FVN)",
+      "text": "\"Bótulfr \"Meginsarfa/\"Megensarve lét gera stein þenna ok lagði yfir \"Pétar, fôður sinn.",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "FVN",
+        "signum": "G 102 M"
+      }
+    },
+    {
+      "kind": "english",
+      "language_label": "English translation (Rundata)",
+      "text": "Bótulfr Meginsarfr/Megensarve had this stone made and laid over Pétar, his father.",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "ENGLISH",
+        "signum": "G 102 M"
+      }
+    }
+  ],
+  "tokens": [
+    {
+      "index": 0,
+      "section": "A",
+      "raw": "botolfr",
+      "span": {
+        "start": 2,
+        "end": 9
+      },
+      "normalised": "botolfr",
+      "fvn": "Bótulfr",
+      "is_name": true,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 1,
+      "section": "A",
+      "raw": "megensa^rfa",
+      "span": {
+        "start": 12,
+        "end": 23
+      },
+      "normalised": "megensarfa",
+      "fvn": "Meginsarfa/\"Megensarve",
+      "is_name": true,
+      "links": [],
+      "unlinked_reason": "unmatched_pending"
+    },
+    {
+      "index": 2,
+      "section": "A",
+      "raw": "li(t)",
+      "span": {
+        "start": 26,
+        "end": 31
+      },
+      "normalised": "lit",
+      "fvn": "lét",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 3,
+      "section": "A",
+      "raw": "giara",
+      "span": {
+        "start": 34,
+        "end": 39
+      },
+      "normalised": "giara",
+      "fvn": "gera",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 4,
+      "section": "A",
+      "raw": "stain",
+      "span": {
+        "start": 42,
+        "end": 47
+      },
+      "normalised": "stain",
+      "fvn": "stein",
+      "is_name": false,
+      "links": [
+        {
+          "entry": "non/steinn-1",
+          "kind": "direct",
+          "basis": "translated_word_list",
+          "status": "accepted",
+          "matched_form": "stein",
+          "sources": [
+            {
+              "kind": "rundata",
+              "database": "Rundata 3.1",
+              "file": "FVN",
+              "signum": "G 102 M"
+            }
+          ]
+        }
+      ],
+      "unlinked_reason": null
+    },
+    {
+      "index": 5,
+      "section": "A",
+      "raw": "[hissan",
+      "span": {
+        "start": 50,
+        "end": 57
+      },
+      "normalised": "hissan",
+      "fvn": "þenna",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 6,
+      "section": "A",
+      "raw": "o^k",
+      "span": {
+        "start": 60,
+        "end": 63
+      },
+      "normalised": "ok",
+      "fvn": "ok",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 7,
+      "section": "A",
+      "raw": "leggþi",
+      "span": {
+        "start": 66,
+        "end": 73
+      },
+      "normalised": "leggþi",
+      "fvn": "lagði",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 8,
+      "section": "A",
+      "raw": "yfir]",
+      "span": {
+        "start": 76,
+        "end": 81
+      },
+      "normalised": "yfir",
+      "fvn": "yfir",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 9,
+      "section": "A",
+      "raw": "petar",
+      "span": {
+        "start": 84,
+        "end": 89
+      },
+      "normalised": "petar",
+      "fvn": "Pétar",
+      "is_name": true,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 10,
+      "section": "A",
+      "raw": "fadur",
+      "span": {
+        "start": 92,
+        "end": 97
+      },
+      "normalised": "fadur",
+      "fvn": "fôður",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 11,
+      "section": "A",
+      "raw": "sen^a",
+      "span": {
+        "start": 100,
+        "end": 105
+      },
+      "normalised": "sena",
+      "fvn": "sinn",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    }
+  ],
+  "source": {
+    "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+    "version": "Rundata 3.1",
+    "archive": "srd2014.zip",
+    "sha256": "7ca23e9ef9355581bacb7dcffe00bf19bbfd67c1f4d4225291b1f0c1f5c3ed2b",
+    "downloaded": "2026-12-25",
+    "url": "https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas",
+    "licence": "ODbL-1.0 AND DbCL-1.0"
+  }
+}

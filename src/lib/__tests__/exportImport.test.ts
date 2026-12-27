@@ -148,4 +148,40 @@ describe("exportImport", () => {
       ).ok,
     ).toBe(false);
   });
+
+  it("imports v1 files without pairing and round-trips drafts with pairing", () => {
+    const incoming = JSON.stringify({
+      format: EXPORT_FORMAT,
+      version: EXPORT_VERSION,
+      exportedAt: "2026-12-24T00:00:00Z",
+      savedWords: [{ entryId: "non/ulfr-1", savedAt: "2026-12-24T00:00:00Z" }],
+      drafts: [
+        {
+          id: "d-legacy",
+          name: "Legacy PGmc",
+          separator: "space",
+          items: [],
+          createdAt: "2026-10-01T00:00:00Z",
+          updatedAt: "2026-10-01T00:00:00Z",
+        },
+        {
+          id: "d-non",
+          name: "Younger Futhark",
+          separator: "double-dot",
+          pairing: "non.younger-futhark.staveless",
+          items: [],
+          createdAt: "2026-12-24T00:00:00Z",
+          updatedAt: "2026-12-24T00:00:00Z",
+        },
+      ],
+    });
+    const res = parseAndMergeImport(incoming, emptyStoredData());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.next.drafts[0].pairing).toBeUndefined();
+    expect(res.next.drafts[1].pairing).toBe("non.younger-futhark.staveless");
+    const exported = JSON.parse(serializeExport(res.next)) as { drafts: Array<{ pairing?: string }> };
+    expect(exported.drafts[0].pairing).toBeUndefined();
+    expect(exported.drafts[1].pairing).toBe("non.younger-futhark.staveless");
+  });
 });

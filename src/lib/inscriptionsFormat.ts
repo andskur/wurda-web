@@ -5,10 +5,27 @@ import type {
 } from "../wasm/pkg/web/types";
 
 const COUNTRY_NAMES: Record<string, string> = {
-  DK: "Denmark",
-  SE: "Sweden",
-  NO: "Norway",
+  BY: "Belarus",
   DE: "Germany",
+  DK: "Denmark",
+  EE: "Estonia",
+  FI: "Finland",
+  FO: "Faroe Islands",
+  FR: "France",
+  GB: "United Kingdom",
+  GL: "Greenland",
+  IE: "Ireland",
+  IM: "Isle of Man",
+  IS: "Iceland",
+  IT: "Italy",
+  LV: "Latvia",
+  NL: "Netherlands",
+  NO: "Norway",
+  PL: "Poland",
+  RU: "Russia",
+  SE: "Sweden",
+  TR: "Turkey",
+  UA: "Ukraine",
 };
 
 const SWEDISH_PROVINCES: Record<string, string> = {
@@ -16,6 +33,7 @@ const SWEDISH_PROVINCES: Record<string, string> = {
   D: "Dalarna",
   Ds: "Dalsland",
   G: "Gotland",
+  Gs: "Gästrikland",
   Hr: "Härjedalen",
   Hs: "Hälsingland",
   J: "Jämtland",
@@ -27,6 +45,7 @@ const SWEDISH_PROVINCES: Record<string, string> = {
   U: "Uppland",
   Vg: "Västergötland",
   Vr: "Värmland",
+  Vs: "Västmanland",
   Ån: "Ångermanland",
   Ög: "Östergötland",
   Öl: "Öland",
@@ -34,6 +53,49 @@ const SWEDISH_PROVINCES: Record<string, string> = {
 
 export function countryName(code: string): string {
   return COUNTRY_NAMES[code] ?? code;
+}
+
+export function extractCountryCodeFromFindPlace(findPlace: string | null): string | null {
+  if (!findPlace) return null;
+  const parts = findPlace.split(",").map((t) => t.trim()).filter(Boolean);
+  if (parts.length === 0) return null;
+  const last = parts[parts.length - 1];
+  return /^[A-Z]{2}$/.test(last) ? last : null;
+}
+
+export function matchesAttestationFilter(
+  att: { inscription_id?: string; signum: string; find_place: string | null },
+  country: string,
+  regionQuery: string,
+  engineMatchedIds?: ReadonlySet<string>,
+): boolean {
+  const code = extractCountryCodeFromFindPlace(att.find_place);
+  if (country && code !== country) {
+    return false;
+  }
+  const needle = regionQuery.trim().toLowerCase();
+  if (!needle) {
+    return true;
+  }
+  if (att.inscription_id && engineMatchedIds?.has(att.inscription_id)) {
+    return true;
+  }
+  const candidates: string[] = [];
+  if (att.find_place) {
+    candidates.push(att.find_place.toLowerCase());
+  }
+  const prov = swedishProvinceFromSignum(att.signum);
+  if (prov) {
+    candidates.push(prov.toLowerCase());
+  }
+  if (code) {
+    candidates.push(countryName(code).toLowerCase());
+  }
+  const needles = [needle];
+  if (needle.includes("jutland")) {
+    needles.push(needle.replaceAll("jutland", "jylland"));
+  }
+  return candidates.some((c) => needles.some((n) => c.includes(n)));
 }
 
 export function swedishProvinceFromSignum(signum: string): string | null {
@@ -121,6 +183,113 @@ export function formatCompactAttestationPlace(signum: string, rawFindPlace: stri
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
+/** Swedish words in Rundata's datings, longer phrases first. */
+const SWEDISH_DATING_WORDS = new Map<string, string>([
+  ["ej yngre än mitten av ", "not later than the middle of the "],
+  ["utom D som är M troligen ", "except D, which is medieval, probably "],
+  ["går ej att tidfästa närmare", "cannot be dated more closely"],
+  ["ev. sen efterbildning av runsten", "possibly late imitation of a runestone"],
+  ["funnet i ett 1300-talslager", "found in a 1300s layer"],
+  ["eller något tidigare", "or somewhat earlier"],
+  ["eller något senare", "or somewhat later"],
+  ["eller lite senare", "or slightly later"],
+  ["eller strax efter", "or shortly after"],
+  ["eller ngt äldre", "or somewhat older"],
+  ["eller ännu yngre", "or even younger"],
+  ["eller möjligen M", "or possibly medieval"],
+  ["Eller från nyare tid?", "Or from modern times?"],
+  ["eller senare", "or later"],
+  ["eller sentida", "or post-medieval"],
+  ["senare delen av ", "later part of the "],
+  ["första delen av ", "first part of the "],
+  ["arkeologisk datering", "archaeological dating"],
+  ["konsthistorisk datering", "art-historical dating"],
+  ["numismatisk datering", "coin dating"],
+  ["dendrokronologisk datering", "tree-ring dating"],
+  ["dendrokronologi", "tree-ring dating"],
+  ["dendrokr.", "tree-ring dating"],
+  ["typologisk datering", "typological dating"],
+  ["stratigr.", "stratigraphic"],
+  ["stratig.", "stratigraphic"],
+  ["runogr.", "runographic"],
+  ["andra hälften av ", "second half of the "],
+  ["senare hälften av ", "second half of the "],
+  ["första hälften av ", "first half of the "],
+  ["sista hälften av ", "second half of the "],
+  ["2. hälften av ", "second half of the "],
+  ["början av ", "early "],
+  ["mitten av ", "mid-"],
+  ["slutet av ", "late "],
+  ["kristen efter-Jelling", "Christian after Jelling"],
+  ["efter-Jelling", "after Jelling"],
+  ["efter-jelling", "after Jelling"],
+  ["för-Jelling", "pre-Jelling"],
+  ["inte före ", "not before "],
+  ["ej senare än", "not later than"],
+  ["Ej äldre än", "not older than"],
+  ["äldre än ", "older than "],
+  ["tidigast ", "earliest "],
+  ["senast ", "latest "],
+  ["eventuellt ", "possibly "],
+  ["troligen ", "probably "],
+  ["troligen", "probably"],
+  ["trol. ", "probably "],
+  ["möjl. ", "possibly "],
+  ["ev. ", "possibly "],
+  ["ev ", "possibly "],
+  ["omkr. ", "ca "],
+  [" el. ", " or "],
+  ["strax efter ", "shortly after "],
+  ["samtidig med ", "contemporary with "],
+  ["hög-senmedeltid", "High to Late Middle Ages"],
+  ["hög/senmedeltid", "High or Late Middle Ages"],
+  ["högmedeltid", "High Middle Ages"],
+  ["sen medeltid", "late Middle Ages"],
+  ["tidig medeltid", "early Middle Ages"],
+  ["senmedeltid", "late Middle Ages"],
+  ["eftermedeltida", "post-medieval"],
+  ["sen vikingatid", "late Viking Age"],
+  ["tidigvikingatida", "early Viking Age"],
+  ["senromansk", "late Romanesque"],
+  ["romansk", "Romanesque"],
+  ["renässans", "Renaissance"],
+  ["övergångstid", "transitional period"],
+  ["tidig oornamenterad", "early unornamented"],
+  ["oornerad", "unornamented"],
+  ["tidigt ", "early "],
+  ["periode ", "period "],
+  ["korstolen är från", "the choir stall is from"],
+  ["(myntet)", "(coin)"],
+  ["(runinskriften)", "(runic inscription)"],
+  ["efter år ", "after "],
+  ["äldre", "older"],
+  ["yngre", "younger"],
+  ["efter ", "after "],
+  ["före ", "before "],
+  ["januari", "January"],
+  ["februari", "February"],
+  ["mars", "March"],
+  ["april", "April"],
+  ["maj", "May"],
+  ["juni", "June"],
+  ["juli", "July"],
+  ["augusti", "August"],
+  ["september", "September"],
+  ["oktober", "October"],
+  ["november", "November"],
+  ["december", "December"],
+  ["eller ", "or "],
+  ["ung, ", "young, "],
+]);
+
+const SWEDISH_DATING_PATTERN = new RegExp(
+  [...SWEDISH_DATING_WORDS.keys()].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"),
+  "g",
+);
+
+/** The end, middle and beginning of a century. */
+const PART_OF_CENTURY: Record<string, string> = { s: "late ", m: "mid-", b: "early " };
+
 function formatDatingRemainder(rest: string): string {
   const s = rest
     .replaceAll(
@@ -133,23 +302,39 @@ function formatDatingRemainder(rest: string): string {
     .replaceAll("något yngre än", "slightly younger than")
     .replaceAll("s 400-t - b 500-t", "late 400s\u2013early 500s")
     .replaceAll("m 500-t", "mid-500s")
-    .replaceAll(" - ca ", "\u2013ca ");
+    .replaceAll(" - ca ", "\u2013ca ")
+    .replace(SWEDISH_DATING_PATTERN, (word) => SWEDISH_DATING_WORDS.get(word) ?? word)
+    .replace(/(^| )([smb]) (?=[0-9])/g, (_, lead: string, part: string) =>
+      `${lead}${PART_OF_CENTURY[part]}`,
+    );
 
   let out = "";
   let i = 0;
   while (i < s.length) {
     const ch = s[i];
-    if (
-      ch === "-" &&
-      i + 1 < s.length &&
-      s[i + 1] === "t" &&
-      i > 0 &&
-      /[0-9]/.test(s[i - 1]) &&
-      (i + 2 === s.length || !/\p{L}/u.test(s[i + 2]))
-    ) {
-      out += "s";
-      i += 2;
-      continue;
+    if (ch === "-" && i > 0 && /[0-9]/.test(s[i - 1])) {
+      const tail = s.slice(i);
+      if (
+        tail.startsWith("-talets mitt") &&
+        (tail.length === 12 || !/\p{L}/u.test(tail[12]))
+      ) {
+        const match = out.match(/([0-9]+)$/);
+        if (match) {
+          out = `${out.slice(0, out.length - match[1].length)}mid-${match[1]}s`;
+          i += 12;
+          continue;
+        }
+      }
+      let matched = false;
+      for (const suf of ["-talet", "-tal", "-t"]) {
+        if (tail.startsWith(suf) && (tail.length === suf.length || !/\p{L}/u.test(tail[suf.length]))) {
+          out += "s";
+          i += suf.length;
+          matched = true;
+          break;
+        }
+      }
+      if (matched) continue;
     }
     if (
       ch === "-" &&
@@ -162,13 +347,12 @@ function formatDatingRemainder(rest: string): string {
       while (j < s.length && /[0-9]/.test(s[j])) {
         j += 1;
       }
-      if (
-        j + 1 < s.length &&
-        s[j] === "-" &&
-        s[j + 1] === "t" &&
-        (j + 2 === s.length || !/\p{L}/u.test(s[j + 2]))
-      ) {
-        out += "s";
+      const tail = s.slice(j);
+      for (const suf of ["-talet", "-tal", "-t"]) {
+        if (tail.startsWith(suf) && (tail.length === suf.length || !/\p{L}/u.test(tail[suf.length]))) {
+          out += "s";
+          break;
+        }
       }
       out += "\u2013";
       i += 1;
@@ -200,11 +384,20 @@ function formatDatingClause(clause: string): string {
   } else if (s.startsWith("U ")) {
     periodLabel = "Proto-Norse period";
     rest = s.slice(2);
+  } else if (s.startsWith("V/M")) {
+    periodLabel = "Viking Age or medieval period";
+    rest = s.slice(3);
+  } else if (s.startsWith("V?")) {
+    periodLabel = "Viking Age?";
+    rest = s.slice(2);
   } else if (s === "V") {
     periodLabel = "Viking Age";
     rest = "";
   } else if (s.startsWith("V ")) {
     periodLabel = "Viking Age";
+    rest = s.slice(2);
+  } else if (s.startsWith("M?")) {
+    periodLabel = "Medieval period?";
     rest = s.slice(2);
   } else if (s === "M") {
     periodLabel = "Medieval period";
@@ -212,6 +405,9 @@ function formatDatingClause(clause: string): string {
   } else if (s.startsWith("M ")) {
     periodLabel = "Medieval period";
     rest = s.slice(2);
+  } else if (s.startsWith("M, ")) {
+    periodLabel = "Medieval period";
+    rest = s.slice(3);
   } else {
     return formatDatingRemainder(s);
   }
@@ -228,6 +424,9 @@ function formatDatingClause(clause: string): string {
 
 export function formatDatingEn(raw: string): string {
   const trimmed = raw.trim();
+  if (trimmed.toLowerCase() === "undated") {
+    return "Undated";
+  }
   if (trimmed.includes(" ; ")) {
     return trimmed.split(" ; ").map(formatDatingClause).join("; ");
   }
@@ -246,7 +445,70 @@ export function formatDatingEn(raw: string): string {
   return formatDatingClause(trimmed);
 }
 
-export function formatReadingLabel(kind: string): string {
+/** How a carved word was linked to its dictionary entry. */
+export function formatLinkBasis(basis: string): string {
+  return basis === "translated_word_list" ? "word list" : basis;
+}
+
+const YEAR_PREFIX_PERIODS = new Set([
+  "viking",
+  "viking_uncertain",
+  "viking_and_medieval",
+  "medieval",
+  "medieval_uncertain",
+]);
+
+export function formatDatingWithYears(dating: {
+  text: string;
+  period?: string | null;
+  year_from?: number | null;
+  year_to?: number | null;
+}): string {
+  const words = formatDatingEn(dating.text);
+  const period = dating.period ?? "";
+  if (!YEAR_PREFIX_PERIODS.has(period)) {
+    return words;
+  }
+  const yf = dating.year_from ?? null;
+  const yt = dating.year_to ?? null;
+  if (yf !== null && yt !== null) {
+    const span = yf === yt ? `${yf}` : `${yf}\u2013${yt}`;
+    return `${span} (${words})`;
+  }
+  if (yf !== null) return `from ${yf} (${words})`;
+  if (yt !== null) return `to ${yt} (${words})`;
+  return words;
+}
+
+/**
+ * Groups counted or fragmentary object descriptions (such as "2 fragments of a grave slab"
+ * or "3 joining fragments of a runestone") under their base object name for the filter menu.
+ */
+export function objectTypeGroup(objectTypeEn: string): string {
+  let s = objectTypeEn.trim();
+  // Strip leading count + fragment/part/piece qualifiers.
+  s = s.replace(
+    /^\d+\s+(?:joining\s+|joined\s+|carved\s+)?(?:fragments?|parts?|pieces?)\s+(?:\([^)]*\)\s+)?of\s+(?:an?\s+|the\s+)?/i,
+    "",
+  );
+  s = s.replace(
+    /^(?:many|small|two|three|four)\s+fragments?\s+of\s+(?:an?\s+|the\s+)?/i,
+    "",
+  );
+  s = s.replace(/^fragment\s+of\s+(?:an?\s+|the\s+)?/i, "");
+  // Strip trailing parentheticals, comma clauses, and uncertainty markers.
+  s = s.split(",")[0] ?? s;
+  s = s.replace(/\s*\([^)]*\)\s*$/g, "").replace(/\?+$/, "").trim();
+  // Normalise simple plural heads produced after "fragments of ...".
+  if (s.endsWith("grave slabs")) s = "grave slab";
+  if (s.endsWith("runestones")) s = "runestone";
+  // Group "runestone shaped as ..." / "runestone in ..." under "runestone".
+  const baseMatch = s.match(/^(grave slab|runestone|stone cross|bowl|comb|amulet)\b/i);
+  if (baseMatch) return baseMatch[1].toLowerCase();
+  return s || objectTypeEn.trim();
+}
+
+export function formatReadingLabel(kind: string, text?: string): string {
   switch (kind) {
     case "fornspr":
       return "Normalisation (National Old Nordic)";
@@ -254,6 +516,9 @@ export function formatReadingLabel(kind: string): string {
       return "Normalisation (Old West Norse)";
     case "english":
     case "translation_en":
+      if (text && text.trimStart().startsWith("[Norska]")) {
+        return "Translation (Norwegian only; no English translation in source)";
+      }
       return "Translation (English)";
     case "translation_de":
       return "Translation (German)";

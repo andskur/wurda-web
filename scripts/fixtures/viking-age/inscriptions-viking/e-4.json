@@ -1,0 +1,161 @@
+{
+  "format_version": 1,
+  "id": "e-4",
+  "signum": "E 4",
+  "rundata_signum": "E 4",
+  "other_signa": [
+    "DR 418",
+    "Br E4"
+  ],
+  "object": {
+    "type": "kamfodral",
+    "object_type_sv": "kamfodral",
+    "object_type_en": "comb case",
+    "material_type": "ben/horn",
+    "material_type_sv": "ben/horn",
+    "material_type_en": "bone/horn",
+    "material": "hjorthorn",
+    "material_sv": "hjorthorn",
+    "material_en": "deer antler",
+    "find_place": {
+      "place": "Lincoln (I)",
+      "parish": null,
+      "district": "Lincolnshire, England",
+      "municipality": null,
+      "country": "GB"
+    },
+    "current_location": "British Museum (67 3-20 12)",
+    "lost": false
+  },
+  "dating": {
+    "text": "V",
+    "period": "viking",
+    "year_from": null,
+    "year_to": null,
+    "basis": null
+  },
+  "inscription": {
+    "transliteration": "kamb : koþan : kiari : þorfastr",
+    "ornamental": false,
+    "sections": [
+      {
+        "label": "§A",
+        "variant_group": null,
+        "period": "viking",
+        "lines": [
+          {
+            "index": 0,
+            "text": "kamb : koþan : kiari : þorfastr"
+          }
+        ]
+      }
+    ],
+    "rune_variant": []
+  },
+  "readings": [
+    {
+      "kind": "fvn",
+      "language_label": "Old West Norse (FVN)",
+      "text": "Kamb góðan gerði \"Þorfastr.",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "FVN",
+        "signum": "E 4"
+      }
+    },
+    {
+      "kind": "english",
+      "language_label": "English",
+      "text": "A good comb Þorfastr made.",
+      "source": {
+        "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+        "file": "ENGLISH",
+        "signum": "E 4"
+      }
+    }
+  ],
+  "tokens": [
+    {
+      "index": 0,
+      "section": "§A",
+      "raw": "kamb",
+      "span": {
+        "start": 0,
+        "end": 4
+      },
+      "normalised": "kamb",
+      "fvn": "Kamb",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 1,
+      "section": "§A",
+      "raw": "koþan",
+      "span": {
+        "start": 7,
+        "end": 13
+      },
+      "normalised": "koþan",
+      "fvn": "góðan",
+      "is_name": false,
+      "links": [
+        {
+          "entry": "non/godr-1",
+          "kind": "direct",
+          "basis": "fvn_analyse_unique",
+          "status": "accepted",
+          "matched_form": "góðan",
+          "why": "fixture unique match",
+          "sources": [
+            {
+              "kind": "rundata",
+              "database": "Rundata 3.1",
+              "file": "FVN",
+              "signum": "E 4"
+            }
+          ]
+        }
+      ],
+      "unlinked_reason": null
+    },
+    {
+      "index": 2,
+      "section": "§A",
+      "raw": "kiari",
+      "span": {
+        "start": 16,
+        "end": 21
+      },
+      "normalised": "kiari",
+      "fvn": "gerði",
+      "is_name": false,
+      "links": [],
+      "unlinked_reason": "no_entry"
+    },
+    {
+      "index": 3,
+      "section": "§A",
+      "raw": "þorfastr",
+      "span": {
+        "start": 24,
+        "end": 33
+      },
+      "normalised": "þorfastr",
+      "fvn": "Þorfastr",
+      "is_name": true,
+      "links": [],
+      "unlinked_reason": "name_unmatched"
+    }
+  ],
+  "source": {
+    "database": "Samnordisk runtextdatabas (Scandinavian Runic-text Database), Uppsala University",
+    "version": "Rundata 3.1",
+    "archive": "srd2014.zip",
+    "sha256": "7ca23e9ef9355581bacb7dcffe00bf19bbfd67c1f4d4225291b1f0c1f5c3ed2b",
+    "downloaded": "2026-12-19",
+    "url": "https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas",
+    "licence": "ODbL-1.0 AND DbCL-1.0"
+  }
+}
