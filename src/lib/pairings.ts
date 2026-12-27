@@ -255,7 +255,7 @@ export const SCRIPT_DESCRIPTIONS: Readonly<
   },
   "anglo-frisian-futhorc": {
     summary:
-      "The runes of Anglo-Saxon England: the Elder Futhark with changed and added signs for the sounds of Old English. It has 31 signs known from inscriptions, in the order of Codex Vindobonensis 795, with ᛣ, ᛤ and ᚸ added at the end.",
+      "The runes of Anglo-Saxon England and Frisia: the Elder Futhark with changed and added signs for the sounds of Old English and early Frisian. It has 31 signs known from inscriptions, in the order of Codex Vindobonensis 795, with ᛣ, ᛤ and ᚸ added at the end.",
     source: "Codex Vindobonensis 795; R. I. Page (1984); Unicode Runic block",
   },
   "medieval-runes": {
