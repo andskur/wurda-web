@@ -36,7 +36,7 @@ export function titleFromPath(path: string): string {
     if (params.get("attested") === "1") return "Attested";
     return "Search";
   }
-  if (pathname === "/entry") return "Entry";
+  if (pathname === "/entry") return "All words";
   if (pathname.startsWith("/entry/")) {
     const raw = pathname.slice("/entry/".length);
     try {
@@ -58,9 +58,11 @@ export function titleFromPath(path: string): string {
   }
   if (pathname === "/saved") return "Saved";
   if (pathname === "/compare") return "Compare";
-  if (pathname === "/draft") return "Draft";
-  if (pathname === "/name") return "Name";
-  if (pathname === "/runes") return "Runes";
+  if (pathname === "/draft") return "Drafts";
+  if (pathname === "/name") return "Names";
+  if (pathname === "/runes") return "Write";
+  if (pathname === "/runes/read") return "Read";
+  if (pathname === "/runes/alphabets") return "Alphabets";
   if (pathname === "/verse") return "Verse";
   if (pathname === "/metre") return "Metre";
   if (pathname === "/about") return "About";

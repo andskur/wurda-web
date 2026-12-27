@@ -359,3 +359,18 @@
 .compare-empty-dash {
   color: var(--wurda-color-text-muted);
 }
+
+@media (max-width: 600px) {
+  .compare-btn,
+  .compare-search-input {
+    min-height: 44px;
+  }
+
+  .compare-chip-remove {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}

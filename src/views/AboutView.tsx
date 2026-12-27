@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import config from "../../wurda.config.json";
+import { AboutSkeleton } from "../components/PageSkeleton";
 import { useWurda } from "../context/WurdaContext";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/about.css";
@@ -49,7 +50,7 @@ export function AboutView() {
 
   return (
     <div className="about-page">
-      <h1 className="section-heading">About</h1>
+      <h1 className="page-title">About</h1>
 
       <section className="card" aria-label="Privacy">
         <h2 className="section-heading">Privacy</h2>
@@ -118,12 +119,7 @@ export function AboutView() {
       </section>
 
       {status === "loading" || !meta || !info || !packMeta ? (
-        <section className="card">
-          <p className="about-muted">
-            Engine versions, pack verification details, and entry counts will appear once the
-            dictionary finishes loading.
-          </p>
-        </section>
+        <AboutSkeleton />
       ) : (
         <>
           <div className="about-grid">

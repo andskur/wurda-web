@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { InscriptionSkeleton } from "../components/InscriptionSkeleton";
 import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
@@ -241,10 +242,8 @@ export function InscriptionView() {
 
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
-      {target && !current && status === "ready" && (
-        <p className="inscription-muted" role="status">
-          Loading inscription...
-        </p>
+      {target && ((status === "loading") || (!current && status === "ready")) && (
+        <InscriptionSkeleton label="Loading inscription…" />
       )}
 
       {detail && (
@@ -554,7 +553,12 @@ export function InscriptionView() {
             {linkedRows.length === 0 ? (
               <p className="inscription-muted">No accepted links to dictionary entries.</p>
             ) : (
-              <div className="paradigm-scroll">
+              <div
+                className="paradigm-scroll scroll-table-wrap wurda-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Token links"
+              >
                 <table className="inscription-tokens-table">
                   <thead>
                     <tr>

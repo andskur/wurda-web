@@ -419,3 +419,18 @@
     padding: 8px var(--wurda-layout-gutter);
   }
 }
+
+@media (max-width: 600px) {
+  .draft-btn,
+  .draft-bar-link,
+  .draft-name-input,
+  .draft-select,
+  .draft-text-input {
+    min-height: 44px;
+  }
+
+  .draft-add-btn {
+    min-width: 24px;
+    min-height: 24px;
+  }
+}

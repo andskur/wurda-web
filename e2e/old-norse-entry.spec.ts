@@ -138,7 +138,8 @@ test("keeps yr runes consistent across Entry, Table, Compare, and Draft in all 3
   });
   await page.getByRole("button", { name: "Add ulfr to draft" }).first().click();
   await page.getByRole("button", { name: "Add konungr to draft" }).first().click();
-  await page.getByRole("button", { name: "Open draft" }).click();
+  await page.locator(".header-utilities").getByRole("link", { name: /^Saved/ }).click();
+  await page.getByRole("navigation", { name: "Saved pages" }).getByRole("link", { name: "Drafts", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Draft", { timeout: 10_000 });
   const draftPreview = page.getByLabel("Draft preview");
   const scriptSelect = page.getByLabel("Draft script");

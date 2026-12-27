@@ -5,6 +5,7 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { CompareSkeleton } from "../components/PageSkeleton";
 import { useDraft } from "../context/DraftContext";
 import { compareSlotRank } from "../lib/draft";
 import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
@@ -26,7 +27,7 @@ import {
   replaceCompareWord,
   serializeCompareWordsParam,
 } from "../lib/compare";
-import { entryHref, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
+import { entryHref, formatPosLabel, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
 import {
   buildCompareRequest,
@@ -68,7 +69,7 @@ export function CompareView() {
   const { status, client } = useWurda();
   const { savedWords } = useSaved();
   const { addEntryItem } = useDraft();
-  const { setActiveTabTitle } = useTabs();
+  const { tabs, setActiveTabTitle } = useTabs();
 
   const wordsParam = searchParams.get("words");
   const words = useMemo(() => parseCompareWordsParam(wordsParam), [wordsParam]);
@@ -80,6 +81,7 @@ export function CompareView() {
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<SearchHit[]>([]);
   const [savedDetails, setSavedDetails] = useState<Record<string, EntryDetail>>({});
+  const [resolvedSingles, setResolvedSingles] = useState<Record<string, EntryDetail | null>>({});
   const [compareState, setCompareState] = useState<CompareState | null>(null);
   const [nonFormMeta, setNonFormMeta] = useState<{
     key: string;
@@ -138,6 +140,30 @@ export function CompareView() {
       active = false;
     };
   }, [status, client, savedWords, savedDetails]);
+
+  // Resolve a single word opened directly from a link so raw entry IDs are not flashed.
+  useEffect(() => {
+    if (status !== "ready" || !client || waiting || words.length !== 1) return;
+    const single = words[0];
+    if (single in savedDetails || single in resolvedSingles) return;
+    let active = true;
+    client
+      .entry(buildEntryRequest({ idOrLemma: single, withRunes: false }))
+      .then((env) => {
+        if (!active) return;
+        setResolvedSingles((prev) => ({
+          ...prev,
+          [single]: env.ok && "found" in env.result ? env.result.found : null,
+        }));
+      })
+      .catch(() => {
+        if (!active) return;
+        setResolvedSingles((prev) => ({ ...prev, [single]: null }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [status, client, waiting, words, savedDetails, resolvedSingles]);
 
   // Live search suggestions for adding words to the comparison.
   useEffect(() => {
@@ -330,21 +356,48 @@ export function CompareView() {
     return Boolean(detail) && !words.includes(item.entryId);
   });
 
+  const openWordTabs = useMemo(() => {
+    const seen = new Set<string>();
+    const out: Array<{ entryId: string; title: string }> = [];
+    for (const tab of tabs) {
+      const match = tab.path.match(/^\/entry\/([^?#]+)/);
+      if (!match) continue;
+      let id = match[1];
+      try {
+        id = decodeURIComponent(id);
+      } catch {
+        // Keep raw segment if percent-decoding fails.
+      }
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      out.push({ entryId: id, title: tab.title });
+    }
+    return out;
+  }, [tabs]);
+
+  const unaddedWordTabs = openWordTabs.filter((t) => !words.includes(t.entryId));
+  const canCompareOpenTabs =
+    openWordTabs.length >= MIN_COMPARE_WORDS &&
+    unaddedWordTabs.length > 0;
+
   const hasAttestationData =
     payload !== null &&
     ((payload.inscriptions_sources?.length ?? 0) > 0 ||
       payload.inscriptions_source !== null ||
       payload.words.some((word) => word.attestations.length > 0));
 
-  const isLoadingCompare =
-    status === "ready" &&
-    words.length >= MIN_COMPARE_WORDS &&
-    activeState === null;
+  const isInitialCompareLoading =
+    words.length > 0 &&
+    status !== "error" &&
+    (status === "loading" ||
+      waiting ||
+      (words.length >= MIN_COMPARE_WORDS && activeState === null) ||
+      (words.length === 1 && !(words[0] in savedDetails) && !(words[0] in resolvedSingles)));
 
   return (
     <div className="compare-page">
       <div className="compare-header">
-        <h1 className="compare-title">Compare words</h1>
+        <h1 className="page-title">Compare words</h1>
         <p className="compare-sub">
           Compare {MIN_COMPARE_WORDS} to {MAX_COMPARE_WORDS} words side by side for runes, sound,
           attestations, and singular case forms.
@@ -410,7 +463,7 @@ export function CompareView() {
           </ul>
         )}
 
-        {words.length > 0 && (
+        {words.length > 0 && !isInitialCompareLoading && (
           <div className="compare-chip-group">
             <span className="compare-chip-label">
               Selected ({words.length}/{MAX_COMPARE_WORDS})
@@ -420,7 +473,12 @@ export function CompareView() {
                 const matched = payload?.words.find(
                   (w) => w.entry_id === word || w.lemma === word,
                 );
-                const label = matched ? renderLemma(matched.lemma, matched.label) : word;
+                const resolvedSingle = savedDetails[word] ?? resolvedSingles[word] ?? null;
+                const label = matched
+                  ? renderLemma(matched.lemma, matched.label)
+                  : resolvedSingle
+                    ? renderLemma(resolvedSingle.lemma, resolvedSingle.label)
+                    : word;
                 return (
                   <span key={word} className="compare-selected-chip">
                     <span>{label}</span>
@@ -435,6 +493,33 @@ export function CompareView() {
                   </span>
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {openWordTabs.length > 0 && unaddedWordTabs.length > 0 && words.length < MAX_COMPARE_WORDS && (
+          <div className="compare-chip-group">
+            <span className="compare-chip-label">From open tabs</span>
+            <div className="compare-chip-row">
+              {canCompareOpenTabs && (
+                <button
+                  type="button"
+                  className="compare-btn compare-btn-primary"
+                  onClick={() => updateWords(openWordTabs.slice(0, MAX_COMPARE_WORDS).map((t) => t.entryId))}
+                >
+                  Compare open tabs
+                </button>
+              )}
+              {unaddedWordTabs.map((item) => (
+                <button
+                  key={item.entryId}
+                  type="button"
+                  className="compare-btn"
+                  onClick={() => handlePickWord(item.entryId)}
+                >
+                  + {item.title}
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -462,7 +547,7 @@ export function CompareView() {
         )}
       </section>
 
-      {words.length < MIN_COMPARE_WORDS && (
+      {words.length < MIN_COMPARE_WORDS && !isInitialCompareLoading && (
         <section className="card" aria-label="Comparison guidance">
           <p className="compare-guidance">
             {words.length === 0
@@ -472,10 +557,8 @@ export function CompareView() {
         </section>
       )}
 
-      {isLoadingCompare && (
-        <section className="card">
-          <p className="compare-guidance">Comparing words...</p>
-        </section>
+      {isInitialCompareLoading && (
+        <CompareSkeleton columns={Math.max(MIN_COMPARE_WORDS, words.length)} />
       )}
 
       {activeState?.kind === "error" && (
@@ -498,8 +581,12 @@ export function CompareView() {
                     <LanguageBadge language={candidate.language} compact />
                     <LabelPill label={candidate.label} showInscriptions={false} />
                     <span className="compare-suggestion-gloss">
-                      {candidate.pos}
-                      {candidate.gloss_preview ? ` · ${candidate.gloss_preview}` : ""}
+                      {[
+                        formatPosLabel(candidate.pos, candidate.lemma),
+                        candidate.gloss_preview,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </div>
                   <button
@@ -522,7 +609,12 @@ export function CompareView() {
 
       {payload && (
         <section className="card" aria-label="Comparison table">
-          <div className="compare-table-wrap">
+          <div
+            className="compare-table-wrap scroll-table-wrap wurda-scroll"
+            tabIndex={0}
+            role="region"
+            aria-label="Side-by-side matrix"
+          >
             <table className="compare-table">
               <thead>
                 <tr>

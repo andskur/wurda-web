@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { CopyButton } from "../components/CopyButton";
 import { LabelPill } from "../components/LabelPill";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { DraftSkeleton } from "../components/PageSkeleton";
 import { useDraft } from "../context/DraftContext";
 import { useRequiredLanguages } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
@@ -567,7 +568,7 @@ export function DraftView() {
       <div className="draft-header">
         <div className="draft-header-top">
           <div>
-            <h1 className="draft-title">Draft inscription</h1>
+            <h1 className="page-title">Draft inscription</h1>
             <p className="draft-sub">
               Compose a draft in {pairingDisplayLabel(pairing, meta)}. Every draft is labeled
               reconstructed and stays in this browser.
@@ -731,6 +732,14 @@ export function DraftView() {
             Add words from the dictionary below, from an entry page, from the Compare page, or type
             a name or word not in the dictionary.
           </p>
+        ) : status === "loading" || Boolean(waitingLanguage && waitingPack?.state.status !== "error") ? (
+          <DraftSkeleton
+            label={
+              waitingLanguage
+                ? `Loading ${languageLabel(waitingLanguage)} dictionary…`
+                : "Loading draft…"
+            }
+          />
         ) : (
           <div className="draft-preview-lines">
             <div

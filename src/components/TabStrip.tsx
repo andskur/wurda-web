@@ -10,8 +10,6 @@ export function TabStrip() {
     tabs,
     activeTabId,
     announcement,
-    newTab,
-    openOrFocusTab,
     selectTab,
     closeTab,
   } = useTabs();
@@ -47,6 +45,14 @@ export function TabStrip() {
   function handleClose(tabId: string) {
     const nextActive = closeTab(tabId);
     focusTab(nextActive.id);
+  }
+
+  if (tabs.length < 2) {
+    return (
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
+    );
   }
 
   return (
@@ -92,32 +98,6 @@ export function TabStrip() {
               </div>
             );
           })}
-          <button
-            type="button"
-            className="tab-new"
-            aria-label="New tab"
-            title="New tab"
-            onClick={newTab}
-          >
-            <span aria-hidden="true">+</span>
-          </button>
-        </div>
-
-        <div className="tab-strip-actions">
-          <button
-            type="button"
-            className="tab-action-btn"
-            onClick={() => openOrFocusTab("/compare")}
-          >
-            Compare
-          </button>
-          <button
-            type="button"
-            className="tab-action-btn"
-            onClick={() => openOrFocusTab("/draft")}
-          >
-            Open draft
-          </button>
         </div>
       </div>
       <div className="sr-only" aria-live="polite" aria-atomic="true">

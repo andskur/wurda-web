@@ -1,6 +1,15 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import {
+  ageDropdownTrigger,
+  expectHeaderAge,
+  expectHeaderRegion,
+  regionDropdownTrigger,
+  selectHeaderAge,
+  selectHeaderRegion,
+} from "./helpers/header";
+
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 const RUNDATA_TEXT =
   "Based on the Scandinavian Runic-text Database, Uppsala University (ODbL), https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas";
@@ -8,6 +17,12 @@ const RUNDATA_TEXT =
 async function waitForPackReady(page: import("@playwright/test").Page) {
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/);
   await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
+}
+
+async function waitForInscriptionsListReady(page: import("@playwright/test").Page) {
+  await expect(page.locator(".inscriptions-list-attribution .compact-source-line")).toBeVisible({
+    timeout: 15_000,
+  });
 }
 
 test("shows attested badges, attested-only toggle, entry Attested in section, and inscription page", async ({
@@ -150,12 +165,15 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
   await expect(page).toHaveURL(/\/inscriptions$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Inscriptions");
 
-  const rows = page.getByLabel("Inscriptions list").locator("tbody tr");
+  const rows = page.getByLabel("Inscriptions list").locator("tbody tr.inscriptions-row");
   if (FULL_PACK) {
     await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
       "Showing 429 of 429 inscriptions",
     );
-    await expect(rows).toHaveCount(50);
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "430");
+    const domCount = await rows.count();
+    expect(domCount).toBeGreaterThan(0);
+    expect(domCount).toBeLessThan(80);
   } else {
     const count = await rows.count();
     expect(count).toBeGreaterThanOrEqual(2);
@@ -315,4 +333,411 @@ test("separates word labels, rune labels, carved line, and reconstructed table f
       }
     }
   }
+});
+
+test("Age and Region dropdowns sync URL, Back, inscription detail, and 390px mobile sheet", async ({
+  page,
+}) => {
+  await page.goto("/inscriptions");
+  await waitForInscriptionsListReady(page);
+
+  await expect(ageDropdownTrigger(page)).toBeVisible();
+  await expect(regionDropdownTrigger(page)).toBeVisible();
+  await expectHeaderAge(page, "Early runes");
+  await expectHeaderRegion(page, "All regions");
+
+  // Keyboard open + Escape restores focus on Age dropdown.
+  await ageDropdownTrigger(page).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("listbox", { name: "Age" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(ageDropdownTrigger(page)).toBeFocused();
+
+  // Select Denmark in Region dropdown and verify URL + Back navigation.
+  await selectHeaderRegion(page, "Denmark");
+  await expect(page).toHaveURL(/\/inscriptions\?age=early&region=denmark/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/inscriptions\/?$/);
+  await expectHeaderRegion(page, "All regions");
+
+  // Inscription detail page keeps Age & Region dropdowns and selecting opens the list with that choice.
+  await page.goto("/inscription/dr-207");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("DR 207", { timeout: 15_000 });
+  await selectHeaderRegion(page, "Sweden");
+  await expect(page).toHaveURL(/\/inscriptions\?age=early&region=sweden/);
+  await expectHeaderRegion(page, "Sweden");
+
+  // Mobile 390px: dropdown opens as bottom sheet, targets >= 44px, zero sideways scroll.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const ageBox = await ageDropdownTrigger(page).boundingBox();
+  const regionBox = await regionDropdownTrigger(page).boundingBox();
+  expect(ageBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(regionBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("full-pack Age and Region counts match released packs and disable zero-count regions", async ({
+  page,
+}) => {
+  test.skip(!FULL_PACK, "requires WURDA_FULL_PACK=1");
+
+  await page.goto("/inscriptions");
+  await waitForInscriptionsListReady(page);
+  await expectHeaderAge(page, "Early runes");
+
+  // British Isles and North Atlantic have 0 records in Early runes and must be disabled.
+  await regionDropdownTrigger(page).click();
+  const earlyRegionBox = page.getByRole("listbox", { name: "Region" });
+  await expect(earlyRegionBox.getByRole("option", { name: /^British Isles/i })).toBeDisabled();
+  await expect(earlyRegionBox.getByRole("option", { name: /^North Atlantic/i })).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  // Trigger optional pack download by selecting All ages.
+  await selectHeaderAge(page, "All ages");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+    "Showing 6593 of 6593 inscriptions",
+    { timeout: 30_000 },
+  );
+
+  // Check every Age option count.
+  await ageDropdownTrigger(page).click();
+  const ageBox = page.getByRole("listbox", { name: "Age" });
+  await expect(ageBox.getByRole("option", { name: /^All ages/i })).toContainText("6,593");
+  await expect(ageBox.getByRole("option", { name: /^Early runes/i })).toContainText("429");
+  await expect(ageBox.getByRole("option", { name: /^Viking Age/i })).toContainText("3,400");
+  await expect(ageBox.getByRole("option", { name: /^Middle Ages/i })).toContainText("2,764");
+  await page.keyboard.press("Escape");
+
+  const expectedByAge: Array<{
+    age: "Early runes" | "Viking Age" | "Middle Ages";
+    regions: Array<[string, string, boolean]>;
+  }> = [
+    {
+      age: "Early runes",
+      regions: [
+        ["Sweden", "75", false],
+        ["Denmark", "126", false],
+        ["Norway", "66", false],
+        ["British Isles", "0", true],
+        ["North Atlantic", "0", true],
+        ["Germany and neighbours", "155", false],
+        ["Elsewhere or not known", "7", false],
+      ],
+    },
+    {
+      age: "Viking Age",
+      regions: [
+        ["Sweden", "2,799", false],
+        ["Denmark", "197", false],
+        ["Norway", "129", false],
+        ["British Isles", "84", false],
+        ["North Atlantic", "4", false],
+        ["Germany and neighbours", "40", false],
+        ["Elsewhere or not known", "147", false],
+      ],
+    },
+    {
+      age: "Middle Ages",
+      regions: [
+        ["Sweden", "829", false],
+        ["Denmark", "243", false],
+        ["Norway", "1,455", false],
+        ["British Isles", "63", false],
+        ["North Atlantic", "153", false],
+        ["Germany and neighbours", "17", false],
+        ["Elsewhere or not known", "4", false],
+      ],
+    },
+  ];
+
+  for (const group of expectedByAge) {
+    await selectHeaderAge(page, group.age);
+    await regionDropdownTrigger(page).click();
+    const listbox = page.getByRole("listbox", { name: "Region" });
+    for (const [label, countText, shouldDisable] of group.regions) {
+      const opt = listbox.getByRole("option", { name: new RegExp(`^${label}\\b`, "i") });
+      await expect(opt, `${group.age} / ${label}`).toContainText(countText);
+      if (shouldDisable) {
+        await expect(opt, `${group.age} / ${label} disabled`).toBeDisabled();
+      } else {
+        await expect(opt, `${group.age} / ${label} enabled`).toBeEnabled();
+      }
+    }
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("zero-count region URL normalizes to All regions", async ({ page }) => {
+  await page.goto("/inscriptions?age=early&region=north-atlantic");
+  await waitForInscriptionsListReady(page);
+  await expectHeaderAge(page, "Early runes");
+  await expectHeaderRegion(page, "All regions");
+  await expect(page.getByLabel("Inscriptions list").locator("tbody tr").first()).toBeVisible();
+});
+
+test("failed optional download after navigating away does not hijack Dictionary word page", async ({
+  page,
+}) => {
+  let releaseAbort: (() => void) | null = null;
+  const held = new Promise<void>((resolve) => {
+    releaseAbort = resolve;
+  });
+  await page.route(/\/packs\/.*non.*\.wpk$/, async (route) => {
+    await held;
+    await route.abort("failed");
+  });
+
+  await page.goto("/inscriptions");
+  await waitForInscriptionsListReady(page);
+
+  await ageDropdownTrigger(page).click();
+  await page.getByRole("listbox", { name: "Age" }).getByRole("option", { name: /^Viking Age/i }).click();
+  await expect(page).toHaveURL(/\/inscriptions\?age=viking/);
+
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Dictionary", exact: true }).click();
+  await page.getByRole("navigation", { name: "Dictionary pages" }).getByRole("link", { name: "All words", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("All ", { timeout: 15_000 });
+  await page.getByLabel("Entry ID or lemma").fill("gem-pro/harjaz-1");
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("harjaz", { timeout: 15_000 });
+
+  // Release the held abort and confirm the word page is not replaced by /inscriptions.
+  releaseAbort!();
+  await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/entry\/gem-pro%2Fharjaz-1/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("harjaz");
+});
+
+test("picking Old Norse during an in-flight inscriptions load reverts cleanly on failure", async ({
+  page,
+}) => {
+  let releaseAbort: (() => void) | null = null;
+  const held = new Promise<void>((resolve) => {
+    releaseAbort = resolve;
+  });
+  await page.route(/\/packs\/.*non.*\.wpk$/, async (route) => {
+    await held;
+    await route.abort("failed");
+  });
+
+  await page.goto("/inscriptions");
+  await waitForInscriptionsListReady(page);
+
+  await ageDropdownTrigger(page).click();
+  await page.getByRole("listbox", { name: "Age" }).getByRole("option", { name: /^Viking Age/i }).click();
+
+  // Switch to Dictionary and pick Old Norse while the same load is still in flight.
+  await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Dictionary", exact: true }).click();
+  await page.locator("#header-language-dropdown").click();
+  await page.getByRole("listbox", { name: "Language" }).getByRole("option", { name: /^Old Norse/i }).click();
+
+  releaseAbort!();
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("#header-language-dropdown")).toContainText("Proto-Germanic");
+  await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
+test("All words and Inscriptions stay fixed-height, virtualize rows, scroll by keyboard, and allow low-height page scroll", async ({
+  page,
+}) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto("/inscriptions");
+    await waitForInscriptionsListReady(page);
+    await expect(page.locator(".inscriptions-row").first()).toBeVisible();
+
+    const insOverflowY = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    );
+    expect(insOverflowY, `inscriptions fixed height at ${width}px`).toBeLessThanOrEqual(1);
+
+    await page.goto("/entry");
+    await expect(page.locator(".word-row").first()).toBeVisible({ timeout: 20_000 });
+    const entryOverflowY = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    );
+    expect(entryOverflowY, `entry fixed height at ${width}px`).toBeLessThanOrEqual(1);
+  }
+
+  // On a low viewport (< 500px height), normal page scrolling resumes while the inner scroller stays active.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.goto("/inscriptions");
+  await waitForInscriptionsListReady(page);
+  await expect(page.locator(".inscriptions-row").first()).toBeVisible();
+  const lowMode = await page.evaluate(() => {
+    const shell = document.querySelector(".app-shell") as HTMLElement;
+    const vpEl = document.querySelector(".inscriptions-scroll-viewport") as HTMLElement;
+    return {
+      shellOverflow: getComputedStyle(shell).overflow,
+      vpOverflowY: getComputedStyle(vpEl).overflowY,
+      vpMinHeight: parseFloat(getComputedStyle(vpEl).minHeight),
+    };
+  });
+  expect(lowMode.shellOverflow).toBe("visible");
+  expect(lowMode.vpOverflowY).toBe("auto");
+  expect(lowMode.vpMinHeight).toBeGreaterThanOrEqual(200);
+
+  // Full-pack: scroll to the last of 6,593 inscriptions inside the viewport while header stays visible.
+  if (FULL_PACK) {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/inscriptions");
+    await waitForInscriptionsListReady(page);
+    await selectHeaderAge(page, "All ages");
+    await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+      "Showing 6593 of 6593 inscriptions",
+      { timeout: 30_000 },
+    );
+    await expect(page.locator(".inscriptions-table")).toHaveAttribute("aria-rowcount", "6594");
+    const initialDomRows = await page.locator("tr.inscriptions-row").count();
+    expect(initialDomRows).toBeLessThan(80);
+
+    const vp = page.locator(".inscriptions-scroll-viewport");
+    await vp.focus();
+    await page.keyboard.press("End");
+    await expect
+      .poll(async () => vp.evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 4))
+      .toBe(true);
+    const headerTop = await page.locator(".site-header").evaluate((el) => el.getBoundingClientRect().top);
+    expect(headerTop).toBeGreaterThanOrEqual(0);
+    expect(headerTop).toBeLessThanOrEqual(2);
+
+    // Scrolling up after End must stay up (never snap back to bottom).
+    await vp.evaluate((el) => el.scrollTo({ top: 1200, behavior: "instant" }));
+    await page.waitForTimeout(200);
+    const afterScrollUp = await vp.evaluate((el) => el.scrollTop);
+    expect(afterScrollUp).toBeLessThan(2000);
+
+    // Changing filter after End resets scrollTop to 0 and keeps it there.
+    await page.keyboard.press("End");
+    await page.getByLabel("Filter", { exact: true }).fill("DR ");
+    await expect
+      .poll(async () => vp.evaluate((el) => el.scrollTop))
+      .toBe(0);
+    await page.getByLabel("Filter", { exact: true }).fill("");
+
+    // Back from an inscription restores the same visible row in the virtualized list.
+    await vp.evaluate((el) => el.scrollTo({ top: 4000, behavior: "instant" }));
+    await expect
+      .poll(async () => vp.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(3500);
+    await page.waitForTimeout(150);
+    const targetRowLink = page.locator("tr.inscriptions-row a.inscription-row-signum").nth(15);
+    const clickedSignum = (await targetRowLink.innerText()).trim();
+    const beforeOpen = await vp.evaluate((el) => el.scrollTop);
+    await targetRowLink.click();
+    await expect(page).toHaveURL(/\/inscription\/.+/);
+    await page.goBack();
+    await expect(vp).toBeVisible({ timeout: 15_000 });
+    await expect(vp.getByRole("link", { name: clickedSignum, exact: true })).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect
+      .poll(
+        async () => vp.evaluate((el, target) => Math.abs(el.scrollTop - target), beforeOpen),
+        { timeout: 10_000 },
+      )
+      .toBeLessThanOrEqual(200);
+  }
+});
+
+test("long forms table scrolls inside its card while short table does not", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  // wulfaz (noun) has a short forms table; verify no inner vertical scrollbar.
+  await page.goto("/entry/gem-pro%2Fwulfaz-1");
+  await waitForPackReady(page);
+  const shortScroll = page.locator(".paradigm-scroll").first();
+  await expect(shortScroll).toBeVisible();
+  const shortHasVScroll = await shortScroll.evaluate(
+    (el) => el.scrollHeight > el.clientHeight + 2,
+  );
+  expect(shortHasVScroll).toBe(false);
+
+  // Full-pack: at 500px height (70dvh = 350px), a multi-mood verb table scrolls inside its card
+  // and keeps overscroll-behavior-y: auto so scrolling hands off to the page.
+  if (FULL_PACK) {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await page.goto("/entry/gem-pro%2Ftalgijana-1");
+    await expect(page.locator(".paradigm-scroll").first()).toBeVisible({ timeout: 15_000 });
+    const scrollInfo = await page.evaluate(() => {
+      const boxes = Array.from(document.querySelectorAll<HTMLElement>(".paradigm-scroll"));
+      return boxes.map((el) => ({
+        scrolls: el.scrollHeight > el.clientHeight + 2,
+        overscrollY: getComputedStyle(el).overscrollBehaviorY,
+        sh: el.scrollHeight,
+        ch: el.clientHeight,
+      }));
+    });
+    expect(scrollInfo.some((b) => b.scrolls), JSON.stringify(scrollInfo)).toBe(true);
+    expect(scrollInfo.every((b) => b.overscrollY === "auto")).toBe(true);
+  }
+});
+
+test("Inscriptions stays on Early runes and preserves scroll position while optional collections arrive", async ({
+  page,
+}) => {
+  test.skip(!FULL_PACK, "requires WURDA_FULL_PACK=1");
+
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "wurda.web.v1",
+      JSON.stringify({
+        version: 1,
+        windows: {},
+        lastActiveWindowId: null,
+        savedWords: [],
+        drafts: [],
+        activeDraftId: null,
+        recentEntries: [],
+        languageChoice: "non",
+      }),
+    );
+  });
+
+  let releaseOptional: () => void = () => {};
+  const holdOptional = new Promise<void>((resolve) => {
+    releaseOptional = resolve;
+  });
+  await page.route(/\/packs\/.*(non|ogt|viking-age|medieval).*\.wpk$/, async (route) => {
+    await holdOptional;
+    await route.continue();
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/inscriptions");
+  await waitForInscriptionsListReady(page);
+  await expectHeaderAge(page, "Early runes");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+    "Showing 429 of 429 inscriptions",
+  );
+
+  const vp = page.locator(".inscriptions-scroll-viewport");
+  await vp.evaluate((el) => {
+    el.scrollTop = 600;
+  });
+  await expect.poll(() => vp.evaluate((el) => el.scrollTop)).toBeGreaterThan(500);
+  const beforeScroll = await vp.evaluate((el) => el.scrollTop);
+
+  releaseOptional();
+
+  // Wait until optional collections finish arriving and populate dropdown counts.
+  await expect
+    .poll(async () => {
+      await ageDropdownTrigger(page).click();
+      const text = (await page.getByRole("listbox", { name: "Age" }).innerText()).replace(/\s+/g, " ");
+      await page.keyboard.press("Escape");
+      return text;
+    }, { timeout: 30_000 })
+    .toContain("6,593");
+
+  // Choice, row count, and scroll position must all remain unchanged.
+  await expectHeaderAge(page, "Early runes");
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+    "Showing 429 of 429 inscriptions",
+  );
+  const afterScroll = await vp.evaluate((el) => el.scrollTop);
+  expect(Math.abs(afterScroll - beforeScroll)).toBeLessThanOrEqual(2);
 });
