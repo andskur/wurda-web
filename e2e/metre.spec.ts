@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { expectHeaderLanguage, selectHeaderLanguage } from "./helpers/header";
+
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 
 async function waitForPackReady(page: Page) {
@@ -23,7 +25,7 @@ test("examples keep source labels until edited, and checks show plain text witho
   await waitForPackReady(page);
 
   const navLink = page
-    .getByRole("navigation", { name: "Primary" })
+    .getByRole("navigation", { name: "Dictionary pages" })
     .getByRole("link", { name: "Metre", exact: true });
   await expect(navLink).toBeVisible();
 
@@ -39,7 +41,7 @@ test("examples keep source labels until edited, and checks show plain text witho
 
   // Click Vǫluspá 3 example: keeps its title and source, NOT "Your composition".
   await examples.getByRole("button", { name: /Vǫluspá 3/i }).click();
-  await expect(page.getByLabel("Language")).toHaveValue("non");
+  await expectHeaderLanguage(page, "Old Norse");
   await expect(metreSelect).toHaveValue("fornyrdislag");
 
   const results = page.getByLabel("Metre results");
@@ -150,7 +152,7 @@ test("shows summary table first, collapsible metres, short-text wording, and mis
 
   // 2. Short text (2 of 6 lines) in ljóðaháttr says "Fits so far (2 of 6 lines)".
   await page.getByLabel("Verse lines (one line per verse line)").fill("Deyr fé\ndeyja frændr");
-  await page.getByLabel("Language", { exact: true }).selectOption("non");
+  await selectHeaderLanguage(page, "Old Norse");
   await page.getByLabel("Metre", { exact: true }).selectOption("ljodahattr");
   await page.getByRole("button", { name: "Check metre" }).click();
   const shortCard = results.locator('[data-metre-id="ljodahattr"]');
@@ -162,7 +164,7 @@ test("shows summary table first, collapsible metres, short-text wording, and mis
   await page
     .getByLabel("Verse lines (one line per verse line)")
     .fill("Folginn kom hinns fólki\nflestr vissi þat mestar");
-  await page.getByLabel("Language", { exact: true }).selectOption("non");
+  await selectHeaderLanguage(page, "Old Norse");
   await page.getByLabel("Metre", { exact: true }).selectOption("drottkvaett");
   await page.getByRole("button", { name: "Check metre" }).click();
   const dkShort = results.locator('[data-metre-id="drottkvaett"]');
@@ -174,7 +176,7 @@ test("shows summary table first, collapsible metres, short-text wording, and mis
 
   // 4. Non-fitting couplet shows Does not fit and reason without internal codes.
   await page.getByLabel("Verse lines (one line per verse line)").fill("dagaz swerdą\nwulfaz hurną");
-  await page.getByLabel("Language", { exact: true }).selectOption("gem-pro");
+  await selectHeaderLanguage(page, "Proto-Germanic");
   await page.getByLabel("Metre", { exact: true }).selectOption("germanic_long_line");
   await page.getByRole("button", { name: "Check metre" }).click();
   const badCard = results.locator('[data-metre-id="germanic_long_line"]');

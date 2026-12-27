@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import config from "../../wurda.config.json";
+import { AboutSkeleton } from "../components/PageSkeleton";
 import { useWurda } from "../context/WurdaContext";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/about.css";
@@ -49,15 +50,16 @@ export function AboutView() {
 
   return (
     <div className="about-page">
-      <h1 className="section-heading">About</h1>
+      <h1 className="page-title">About</h1>
 
       <section className="card" aria-label="Privacy">
         <h2 className="section-heading">Privacy</h2>
         <p className="about-copy">
-          Searches and all dictionary tools run directly in your browser. Your saved words and
-          draft inscriptions stay in this browser and are never uploaded. There are no analytics
-          and no cookies. GitHub hosts this site and receives visitors&apos; IP addresses as for
-          any website.
+          Searches and all dictionary tools run directly in your browser for Proto-Germanic,
+          Old Norse and Gothic. The Old Norse and Gothic packs download only when you first choose
+          the language or open one of its links. Your saved words and draft inscriptions stay in
+          this browser and are never uploaded. There are no analytics and no cookies. GitHub hosts this site and
+          receives visitors&apos; IP addresses as for any website.
         </p>
       </section>
 
@@ -117,12 +119,7 @@ export function AboutView() {
       </section>
 
       {status === "loading" || !meta || !info || !packMeta ? (
-        <section className="card">
-          <p className="about-muted">
-            Engine versions, pack verification details, and entry counts will appear once the
-            dictionary finishes loading.
-          </p>
-        </section>
+        <AboutSkeleton />
       ) : (
         <>
           <div className="about-grid">
@@ -363,6 +360,21 @@ export function AboutView() {
               </p>
             ))}
             <p className="about-muted">
+              Proto-Germanic, Old Norse and Gothic dictionary entries come from English Wiktionary (CC
+              BY-SA 4.0). Supplementary Old Norse glosses come from Geir T. Zoëga,{" "}
+              <em>A Concise Dictionary of Old Icelandic</em> (1910 book, public domain), via
+              Sean Crist and the Germanic Lexicon Project, Northvegr, Tim Stridmann, and{" "}
+              <a
+                href="https://github.com/stscoundrel/old-icelandic-zoega"
+                target="_blank"
+                rel="noreferrer"
+              >
+                old-icelandic-zoega
+              </a>{" "}
+              1.2.5 (no licence stated for the digital text). Words from Gotland (Old Gutnish) come from Hugo Pipping,{" "}
+              <em>Guta lag och Guta saga jämte ordbok</em> (1905&ndash;1907, public domain), with
+              English meanings translated by Wurda from its Swedish. Staveless runes
+              are displayed using BabelStone Runic Staveless v3.002 (SIL Open Font License 1.1).
               Signatures for released data packs are checked inside this browser with WebAssembly
               before the dictionary opens. See{" "}
               <Link to="/licences">Licences and third-party notices</Link> for full code, engine,

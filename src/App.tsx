@@ -2,7 +2,10 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { Layout } from "./components/Layout";
+import { LicencesSkeleton } from "./components/PageSkeleton";
 import { DraftProvider } from "./context/DraftContext";
+import { InscriptionsProvider } from "./context/InscriptionsContext";
+import { LanguageProvider } from "./context/LanguageContext";
 import { SavedProvider } from "./context/SavedContext";
 import { TabsProvider } from "./context/TabsContext";
 import { WurdaProvider } from "./context/WurdaContext";
@@ -28,44 +31,44 @@ export function App() {
   return (
     <BrowserRouter>
       <WurdaProvider>
-        <SavedProvider>
-          <DraftProvider>
-            <TabsProvider>
-              <Layout>
-                <Routes>
-                  <Route path="/" element={<SearchView />} />
-                  <Route path="/entry" element={<EntryView />} />
-                  <Route path="/entry/*" element={<EntryView />} />
-                  <Route path="/inscriptions" element={<InscriptionsView />} />
-                  <Route path="/inscription/*" element={<InscriptionView />} />
-                  <Route path="/saved" element={<SavedView />} />
-                  <Route path="/compare" element={<CompareView />} />
-                  <Route path="/draft" element={<DraftView />} />
-                  <Route path="/name" element={<NameView />} />
-                  <Route path="/runes" element={<RunesView />} />
-                  <Route path="/verse" element={<VerseView />} />
-                  <Route path="/metre" element={<MetreView />} />
-                  <Route path="/about" element={<AboutView />} />
-                  <Route
-                    path="/licences"
-                    element={
-                      <Suspense
-                        fallback={
-                          <section className="card">
-                            <p className="about-muted">Loading licences…</p>
-                          </section>
-                        }
-                      >
-                        <LicencesView />
-                      </Suspense>
-                    }
-                  />
-                  <Route path="*" element={<NotFoundView />} />
-                </Routes>
-              </Layout>
-            </TabsProvider>
-          </DraftProvider>
-        </SavedProvider>
+        <LanguageProvider>
+          <InscriptionsProvider>
+            <SavedProvider>
+              <DraftProvider>
+                <TabsProvider>
+                  <Layout>
+                  <Routes>
+                    <Route path="/" element={<SearchView />} />
+                    <Route path="/entry" element={<EntryView />} />
+                    <Route path="/entry/*" element={<EntryView />} />
+                    <Route path="/inscriptions" element={<InscriptionsView />} />
+                    <Route path="/inscription/*" element={<InscriptionView />} />
+                    <Route path="/saved" element={<SavedView />} />
+                    <Route path="/compare" element={<CompareView />} />
+                    <Route path="/draft" element={<DraftView />} />
+                    <Route path="/name" element={<NameView />} />
+                    <Route path="/runes" element={<RunesView section="write" />} />
+                    <Route path="/runes/read" element={<RunesView section="read" />} />
+                    <Route path="/runes/alphabets" element={<RunesView section="alphabets" />} />
+                    <Route path="/verse" element={<VerseView />} />
+                    <Route path="/metre" element={<MetreView />} />
+                    <Route path="/about" element={<AboutView />} />
+                    <Route
+                      path="/licences"
+                      element={
+                        <Suspense fallback={<LicencesSkeleton />}>
+                          <LicencesView />
+                        </Suspense>
+                      }
+                    />
+                    <Route path="*" element={<NotFoundView />} />
+                  </Routes>
+                  </Layout>
+                </TabsProvider>
+              </DraftProvider>
+            </SavedProvider>
+          </InscriptionsProvider>
+        </LanguageProvider>
       </WurdaProvider>
     </BrowserRouter>
   );

@@ -3,14 +3,17 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { MetreSkeleton } from "../components/PageSkeleton";
 import { useDraft } from "../context/DraftContext";
+import { useLanguage } from "../context/LanguageContext";
+import { languageForPairing, languageSettings } from "../lib/pairings";
+import { NoProsodyNote } from "../components/NoProsodyNote";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { formatDraftTransliteration } from "../lib/draft";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
 import {
   METRE_EXAMPLES,
-  METRE_LANGUAGES,
   annotateLineWords,
   draftToMetreWords,
   extractInscriptionSections,
@@ -45,6 +48,7 @@ interface MetreLocationState {
   draftWords?: MetreWordInput[];
   draftText?: string;
   draftName?: string;
+  draftLanguage?: string;
 }
 
 interface MetreErrorState {
@@ -215,6 +219,7 @@ function MetreCard({
 export function MetreView() {
   usePageTitle(formatPageTitle("Metre"));
   const { status, client, meta } = useWurda();
+  const { languageChoice, setLanguageChoice, oldNorsePack, oldNorseState } = useLanguage();
   const { setActiveTabTitle } = useTabs();
   const { activeDraft } = useDraft();
   const location = useLocation();
@@ -227,10 +232,13 @@ export function MetreView() {
 
   const locState = (location.state as MetreLocationState | null) ?? null;
 
+  const noProsodyLanguage = languageSettings(languageChoice)?.hasProsody ? null : languageChoice;
+  const defaultLang = noProsodyLanguage ? "gem-pro" : languageChoice;
+  const language = defaultLang;
   const [text, setText] = useState("");
-  const [language, setLanguage] = useState<string>("gem-pro");
   const [metre, setMetre] = useState<string>("");
   const [metreOptions, setMetreOptions] = useState<MetreListItem[]>([]);
+  const prevLangRef = useRef<string>(language);
 
   const [draftWords, setDraftWords] = useState<MetreWordInput[] | null>(null);
   const [draftName, setDraftName] = useState<string>("");
@@ -243,6 +251,19 @@ export function MetreView() {
   const [loading, setLoading] = useState(false);
 
   const lastAutoKeyRef = useRef<string>("");
+  const mountedRef = useRef(true);
+  const languageRef = useRef(language);
+
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const applyResult = useCallback((next: MetreResult | null) => {
     setResult(next);
@@ -351,14 +372,12 @@ export function MetreView() {
       lastAutoKeyRef.current = key;
       const reqId = ++requestSeqRef.current;
 
-      let active = true;
       const c = client;
       const runIns = async () => {
         setActiveExample(null);
         setDraftWords(null);
         setDraftName("");
         setText("");
-        setLanguage("gem-pro");
         setMetre("");
         setLoading(true);
         setError(null);
@@ -373,7 +392,7 @@ export function MetreView() {
               }),
             ),
           ]);
-          if (!active || reqId !== requestSeqRef.current) return;
+          if (!mountedRef.current || reqId !== requestSeqRef.current) return;
           setInsDetail(insEnv && insEnv.ok ? insEnv.result : null);
           if (metreEnv.ok) {
             applyResult(metreEnv.result);
@@ -388,25 +407,20 @@ export function MetreView() {
             });
           }
         } catch (err: unknown) {
-          if (!active || reqId !== requestSeqRef.current) return;
+          if (!mountedRef.current || reqId !== requestSeqRef.current) return;
           applyResult(null);
           setError({
             code: "worker_error",
             message: err instanceof Error ? err.message : String(err),
           });
         } finally {
-          if (active && reqId === requestSeqRef.current) {
+          if (mountedRef.current && reqId === requestSeqRef.current) {
             setLoading(false);
           }
         }
       };
       void runIns();
-      return () => {
-        active = false;
-        if (lastAutoKeyRef.current === key) {
-          lastAutoKeyRef.current = "";
-        }
-      };
+      return;
     }
 
     if (sourceParam === "draft") {
@@ -419,12 +433,14 @@ export function MetreView() {
           ? locState.draftText
           : formatDraftTransliteration(activeDraft.items);
       const incomingName = locState?.draftName ?? activeDraft.name;
-      const key = `draft:${incomingText}:${incomingWords.map((w) => `${w.entry_id ?? ""}:${w.form}:${w.line_break_after ? 1 : 0}`).join(",")}`;
+      const incomingLang =
+        locState?.draftLanguage ??
+        (languageForPairing(activeDraft.pairing) ?? defaultLang);
+      const key = `draft:${incomingLang}:${incomingText}:${incomingWords.map((w) => `${w.entry_id ?? ""}:${w.form}:${w.line_break_after ? 1 : 0}`).join(",")}`;
       if (lastAutoKeyRef.current === key) return;
       lastAutoKeyRef.current = key;
       const reqId = ++requestSeqRef.current;
 
-      let active = true;
       const c = client;
       const runDraft = async () => {
         setActiveExample(null);
@@ -432,7 +448,12 @@ export function MetreView() {
         setDraftWords(incomingWords);
         setDraftName(incomingName);
         setText(incomingText);
-        setLanguage("gem-pro");
+        if (
+          (incomingLang === "gem-pro" || incomingLang === "non") &&
+          incomingLang !== languageRef.current
+        ) {
+          setLanguageChoice(incomingLang);
+        }
         setMetre("");
         if (incomingWords.length === 0) return;
         setLoading(true);
@@ -440,11 +461,11 @@ export function MetreView() {
         try {
           const env = await c.metre(
             buildMetreRequest({
-              language: "gem-pro",
+              language: incomingLang,
               words: incomingWords,
             }),
           );
-          if (!active || reqId !== requestSeqRef.current) return;
+          if (!mountedRef.current || reqId !== requestSeqRef.current) return;
           if (env.ok) {
             applyResult(env.result);
             setError(null);
@@ -458,29 +479,24 @@ export function MetreView() {
             });
           }
         } catch (err: unknown) {
-          if (!active || reqId !== requestSeqRef.current) return;
+          if (!mountedRef.current || reqId !== requestSeqRef.current) return;
           applyResult(null);
           setError({
             code: "worker_error",
             message: err instanceof Error ? err.message : String(err),
           });
         } finally {
-          if (active && reqId === requestSeqRef.current) {
+          if (mountedRef.current && reqId === requestSeqRef.current) {
             setLoading(false);
           }
         }
       };
       void runDraft();
-      return () => {
-        active = false;
-        if (lastAutoKeyRef.current === key) {
-          lastAutoKeyRef.current = "";
-        }
-      };
+      return;
     }
 
     lastAutoKeyRef.current = "";
-  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, applyResult]);
+  }, [status, client, insParam, sectionParam, sourceParam, locState, activeDraft, applyResult, setLanguageChoice, defaultLang]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -527,6 +543,51 @@ export function MetreView() {
     }
   }
 
+  // Re-run metre check asynchronously when the header language changes while text is entered.
+  useEffect(() => {
+    if (prevLangRef.current === language) return;
+    prevLangRef.current = language;
+    if (noProsodyLanguage || !text.trim() || status !== "ready" || !client) return;
+    let active = true;
+    const reqId = ++requestSeqRef.current;
+    const req = buildMetreRequest({
+      language,
+      metre: metre || undefined,
+      text,
+    });
+    client
+      .metre(req)
+      .then((env) => {
+        if (!active || reqId !== requestSeqRef.current) return;
+        if (!env.ok) {
+          applyResult(null);
+          setError({
+            code: env.error.code,
+            message: env.error.message,
+            field: env.error.details?.field,
+            candidates: env.error.details?.candidates,
+          });
+          setLoading(false);
+          return;
+        }
+        setError(null);
+        applyResult(env.result);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (!active || reqId !== requestSeqRef.current) return;
+        applyResult(null);
+        setError({
+          code: "worker_error",
+          message: err instanceof Error ? err.message : String(err),
+        });
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [language, noProsodyLanguage, status, client, metre, text, applyResult]);
+
   function handleExample(ex: MetreExample) {
     lastAutoKeyRef.current = "";
     setActiveExample(ex);
@@ -534,7 +595,12 @@ export function MetreView() {
     setDraftName("");
     setInsDetail(null);
     setText(ex.text);
-    setLanguage(ex.language);
+    if (
+      (ex.language === "gem-pro" || ex.language === "non") &&
+      ex.language !== language
+    ) {
+      setLanguageChoice(ex.language);
+    }
     setMetre(ex.metre);
     if (insParam || sectionParam || sourceParam) {
       setSearchParams({}, { replace: true });
@@ -586,15 +652,25 @@ export function MetreView() {
       error.candidates.length > 0,
   );
 
+  const visibleResult =
+    result && (result.source.kind === "inscription" || result.language === language)
+      ? result
+      : null;
+  const isWaitingLanguageResult = Boolean(
+    result && !visibleResult && !error && text.trim() && status === "ready",
+  );
   const splitResults = useMemo(
-    () => (result ? splitMetreResults(result.language, result.metres) : { primary: [], modern: [] }),
-    [result],
+    () =>
+      visibleResult
+        ? splitMetreResults(visibleResult.language, visibleResult.metres)
+        : { primary: [], modern: [] },
+    [visibleResult],
   );
   const displayedExample = useMemo(
     () => matchActiveExample(activeExample, text),
     [activeExample, text],
   );
-  const collapsible = Boolean(result && result.metres.length > 1);
+  const collapsible = Boolean(visibleResult && visibleResult.metres.length > 1);
 
   const inscriptionsSources =
     meta?.info.inscriptions_packs && meta.info.inscriptions_packs.length > 0
@@ -602,15 +678,39 @@ export function MetreView() {
       : meta?.info.inscriptions_pack?.source
         ? [meta.info.inscriptions_pack.source]
         : [];
-  const showEmptyExamples = !text.trim() && !insParam && !draftWords && !result && !error && !loading;
+  const waitingOldNorse =
+    language === "non" &&
+    !oldNorsePack.loaded &&
+    oldNorsePack.available &&
+    oldNorseState.status !== "error";
+  const showEmptyExamples =
+    !text.trim() &&
+    !insParam &&
+    !draftWords &&
+    !visibleResult &&
+    !error &&
+    !loading &&
+    status !== "loading" &&
+    !waitingOldNorse;
 
   const draftEntryCount = draftWords ? draftWords.filter((w) => Boolean(w.entry_id)).length : 0;
   const draftFreeCount = draftWords ? draftWords.length - draftEntryCount : 0;
 
+  if (noProsodyLanguage) {
+    return (
+      <div className="metre-page">
+        <header className="metre-header">
+          <h1 className="page-title">Metre</h1>
+        </header>
+        <NoProsodyNote language={noProsodyLanguage} what="Metre is" />
+      </div>
+    );
+  }
+
   return (
     <div className="metre-page">
       <header className="metre-header">
-        <h1 className="metre-title">Metre</h1>
+        <h1 className="page-title">Metre</h1>
         <p className="metre-sub">
           Check Proto-Germanic or Old Norse verse lines against alliterative and skaldic metres.
         </p>
@@ -647,25 +747,6 @@ export function MetreView() {
           </div>
 
           <div className="metre-controls">
-            <div className="metre-control-group">
-              <label htmlFor="metre-language" className="metre-label">
-                Language
-              </label>
-              <select
-                id="metre-language"
-                className="metre-select"
-                aria-label="Language"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-              >
-                {METRE_LANGUAGES.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
             <div className="metre-control-group">
               <label htmlFor="metre-picker" className="metre-label">
                 Metre
@@ -779,11 +860,15 @@ export function MetreView() {
         </section>
       )}
 
+      {(loading || status === "loading" || waitingOldNorse || isWaitingLanguageResult) && (
+        <MetreSkeleton />
+      )}
+
       {error && !showSectionPicker && <ErrorBanner code={error.code} message={error.message} />}
 
-      {result && (
+      {visibleResult && !loading && (
         <div className="metre-results-stack" aria-label="Metre results">
-          {result.source.kind === "composition" ? (
+          {visibleResult.source.kind === "composition" ? (
             displayedExample ? (
               <div className="metre-banner" aria-label="Example source">
                 <div className="metre-banner-row">
@@ -807,16 +892,16 @@ export function MetreView() {
             <div className="metre-banner" aria-label="Inscription source">
               <div className="metre-banner-row">
                 <span className="pill pill-mixed">Inscription reading</span>
-                {result.source.inscription && (
+                {visibleResult.source.inscription && (
                   <span>
-                    <Link to={inscriptionHref(result.source.inscription.id)}>
-                      {result.source.inscription.signum}
+                    <Link to={inscriptionHref(visibleResult.source.inscription.id)}>
+                      {visibleResult.source.inscription.signum}
                     </Link>
-                    {result.source.inscription.section
-                      ? ` ${result.source.inscription.section}`
+                    {visibleResult.source.inscription.section
+                      ? ` ${visibleResult.source.inscription.section}`
                       : ""}{" "}
-                    ({result.source.inscription.rundata_signum},{" "}
-                    {result.source.inscription.reading_kind} reading)
+                    ({visibleResult.source.inscription.rundata_signum},{" "}
+                    {visibleResult.source.inscription.reading_kind} reading)
                   </span>
                 )}
               </div>
@@ -827,16 +912,21 @@ export function MetreView() {
             </div>
           )}
 
-          {result.not_found_words.length > 0 && (
+          {visibleResult.not_found_words.length > 0 && (
             <p className="metre-not-found">
-              Not found in lexicon: {result.not_found_words.join(", ")}
+              Not found in lexicon: {visibleResult.not_found_words.join(", ")}
             </p>
           )}
 
           {collapsible && (
             <section className="card metre-summary-card" aria-label="Metre summary">
               <h2 className="section-heading">Summary</h2>
-              <div className="metre-summary-wrap">
+              <div
+                className="metre-summary-wrap scroll-table-wrap wurda-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Summary rows"
+              >
                 <table className="metre-summary-table">
                   <thead>
                     <tr>
@@ -945,11 +1035,11 @@ export function MetreView() {
             </section>
           )}
 
-          {result.suggestions.length > 0 && (
+          {visibleResult.suggestions.length > 0 && (
             <section className="card" aria-label="Suggestions">
               <h2 className="section-heading">Suggestions</h2>
               <ul className="metre-suggestions">
-                {result.suggestions.map((s, idx) => (
+                {visibleResult.suggestions.map((s, idx) => (
                   <li key={`${s.line_index}-${s.missing_kind}-${idx}`}>{s.reason}</li>
                 ))}
               </ul>

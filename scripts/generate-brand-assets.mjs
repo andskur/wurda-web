@@ -275,9 +275,9 @@ html, body {
 
     <div class="main">
       <div>
-        <h1 class="headline">Proto-Germanic dictionary</h1>
+        <h1 class="headline">Old Germanic dictionary and runes</h1>
         <p class="sub">
-          ${totalEntries.toLocaleString()} entries, Elder Futhark runes, inflections, etymology, verse metre, and inscriptions. Runs locally in your browser.
+          ${totalEntries.toLocaleString()} entries, runic alphabets, inflections, etymology, verse metre, and inscriptions. Runs locally in your browser.
         </p>
       </div>
 

@@ -67,6 +67,12 @@
   cursor: pointer;
   display: inline-flex;
   align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.tab-button .lang-badge {
+  flex-shrink: 0;
 }
 
 .tab-item-active .tab-button {
@@ -77,6 +83,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .tab-close {
@@ -190,6 +197,13 @@
 .open-in-tab-btn:hover {
   background: var(--wurda-color-bg-hover);
   color: var(--wurda-color-text-primary);
+}
+
+@media (max-width: 600px) {
+  .open-in-tab-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
 }
 
 @media (max-width: 720px) {

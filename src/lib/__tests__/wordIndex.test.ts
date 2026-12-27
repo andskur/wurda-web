@@ -2,13 +2,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   indexLetterForLemma as walkIndexLetter,
+  nonIndexLetterForLemma as walkNonIndexLetter,
+  sortWordIndexEntries,
   walkWordIndex,
   type RawWordIndexHit,
 } from "../../../scripts/word-index-walk.mjs";
 import type { InfoResult } from "../../wasm/pkg/web/types";
 import {
+  NON_INDEX_LETTER_ORDER,
+  compareIndexLetters,
+  foldForFilter,
+  getCachedWordIndex,
   indexLetterForLemma,
   loadWordIndex,
+  nonIndexLetterForLemma,
   parseAndValidateWordIndex,
   resetWordIndexCache,
 } from "../wordIndex";
@@ -189,6 +196,65 @@ describe("indexLetterForLemma", () => {
       expect(indexLetterForLemma(input)).toBe(expected);
     }
   });
+
+  it("sorts Old Norse letters in traditional order with þ, æ, ø, ǫ at the end", () => {
+    const cases: Array<[string, string]> = [
+      ["armr", "a"],
+      ["á", "á"],
+      ["dagr", "d"],
+      ["ð", "ð"],
+      ["eldr", "e"],
+      ["þegn", "þ"],
+      ["ævi", "æ"],
+      ["øx", "ø"],
+      ["œx", "ø"],
+      ["ǫl", "ǫ"],
+      ["öx", "ǫ"],
+      ["-ligr", "-"],
+      ["ᚢᛁᚦᛒᛁᛅᚱᚾ", "runes"],
+      ["-ᚱ", "runes"],
+      ["ꝥ", "runes"],
+      ["ꝧ", "runes"],
+    ];
+    for (const [input, expected] of cases) {
+      expect(walkNonIndexLetter(input)).toBe(expected);
+      expect(nonIndexLetterForLemma(input)).toBe(expected);
+    }
+    expect(NON_INDEX_LETTER_ORDER.slice(-6)).toEqual(["þ", "æ", "ø", "ǫ", "-", "runes"]);
+
+    const sorted = sortWordIndexEntries(
+      [
+        { id: "non/ol-1", lemma: "ǫl", pos: "noun", class: null, gloss: "ale", attested: true },
+        { id: "non/ox-1", lemma: "øx", pos: "noun", class: null, gloss: "axe", attested: true },
+        { id: "non/aevi-1", lemma: "ævi", pos: "noun", class: null, gloss: "life", attested: true },
+        { id: "non/thegn-1", lemma: "þegn", pos: "noun", class: null, gloss: "thane", attested: true },
+        { id: "non/a-1", lemma: "á", pos: "noun", class: null, gloss: "river", attested: true },
+        { id: "non/armr-1", lemma: "armr", pos: "noun", class: null, gloss: "arm", attested: true },
+        { id: "non/ligr-1", lemma: "-ligr", pos: "suffix", class: null, gloss: "-ly", attested: true },
+      ],
+      { language: "non" },
+    );
+    expect(sorted.map((e) => e.lemma)).toEqual(["armr", "á", "þegn", "ævi", "øx", "ǫl", "-ligr"]);
+  });
+});
+
+describe("Gothic letter order", () => {
+  it("keeps ƕ after h and þ after t, in the walk and in the app", () => {
+    const lemmas = ["þiudans", "ƕas", "tagl", "hairus", "iudaius", "ūt", "-isks"];
+    const entries = lemmas.map((lemma) => ({
+      id: `got/${lemma}`,
+      lemma,
+      pos: "noun",
+      class: null,
+      gloss: "",
+      attested: true,
+    }));
+    const sorted = sortWordIndexEntries(entries, { language: "got" }).map((e) => e.lemma);
+    expect(sorted).toEqual(["hairus", "ƕas", "iudaius", "tagl", "þiudans", "ūt", "-isks"]);
+    const letters = sorted.map((lemma) => indexLetterForLemma(lemma, "got"));
+    expect(letters).toEqual(["h", "ƕ", "i", "t", "þ", "u", "-"]);
+    expect([...letters].sort((a, b) => compareIndexLetters(a, b, "got"))).toEqual(letters);
+  });
 });
 
 describe("parseAndValidateWordIndex and loadWordIndex", () => {
@@ -230,6 +296,33 @@ describe("parseAndValidateWordIndex and loadWordIndex", () => {
     const info = makeInfo("2026.10.01-2", null);
     const res = parseAndValidateWordIndex({ ...validPayload, inscriptionsRelease: null }, info);
     expect(res.status).toBe("ready");
+  });
+
+  it("keeps words of a companion pack only while that pack is open", () => {
+    const info = makeInfo("2026.10.01-2", "2026.12.20-1");
+    const payload = {
+      ...validPayload,
+      companionReleases: { "gmq-ogt": "2026.12.25-1" },
+      count: 3,
+      entries: [
+        ...validPayload.entries,
+        ["gmq-ogt/kexi-1", "kexi", "noun", null, "boathook", true],
+      ],
+    };
+    const without = parseAndValidateWordIndex(payload, info);
+    expect(without.status === "ready" && without.data.count).toBe(2);
+
+    const companion = (version: string): InfoResult => ({
+      ...info,
+      packs: [
+        ...info.packs,
+        { ...info.packs[0], languages: ["gmq-ogt"], data_version: version },
+      ],
+    });
+    const withPack = parseAndValidateWordIndex(payload, companion("2026.12.25-1"));
+    expect(withPack.status === "ready" && withPack.data.count).toBe(3);
+    const other = parseAndValidateWordIndex(payload, companion("2026.12.26-1"));
+    expect(other.status === "unavailable" && other.reason).toBe("stale");
   });
 
   it("rejects mismatched lexicon release with dev and visitor messages", () => {
@@ -285,5 +378,236 @@ describe("parseAndValidateWordIndex and loadWordIndex", () => {
     if (res.status === "unavailable") {
       expect(res.reason).toBe("invalid");
     }
+  });
+
+  it("folds diacritics and runes for filtering and caches ready index synchronously", async () => {
+    expect(foldForFilter("úlfr")).toBe("ulfr");
+    expect(foldForFilter("sverð")).toBe("sverd");
+    expect(foldForFilter("þegn")).toBe("thegn");
+    expect(foldForFilter("ǫl")).toBe("ol");
+    expect(foldForFilter("ævi")).toBe("aevi");
+    expect(foldForFilter("ƕas")).toBe("hwas");
+    expect(foldForFilter("𐍈𐌰𐍃")).toBe("hwas");
+    expect(foldForFilter("𐌸𐌹𐌿𐌳𐌰𐌽𐍃")).toBe(foldForFilter("þiudans"));
+    expect(foldForFilter("ascii")).toBe("ascii");
+
+    const info = makeInfo("2026.10.01-2", "2026.12.20-1");
+    expect(getCachedWordIndex(info)).toBeNull();
+    const raw = JSON.stringify(validPayload);
+    const encoded = new TextEncoder().encode(raw);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const mid = Math.floor(encoded.byteLength / 2);
+        controller.enqueue(encoded.slice(0, mid));
+        controller.enqueue(encoded.slice(mid));
+        controller.close();
+      },
+    });
+    const events: Array<{ loadedBytes: number; totalBytes: number }> = [];
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": String(encoded.byteLength),
+        },
+      }),
+    );
+
+    const res = await loadWordIndex(info, fetchMock, {
+      onProgress: (p) => events.push(p),
+    });
+    expect(res.status).toBe("ready");
+    expect(events.length).toBeGreaterThanOrEqual(2);
+    expect(events[events.length - 1]).toEqual({
+      loadedBytes: encoded.byteLength,
+      totalBytes: encoded.byteLength,
+    });
+    expect(getCachedWordIndex(info)?.count).toBe(2);
+  });
+
+  it("accepts Proto-Germanic word index and keeps cache when Old Norse and its inscription packs are open", async () => {
+    const baseInfo = makeInfo("2026.10.01-3", "2026.12.20-1");
+    const scandinaviaIns = {
+      ...baseInfo.inscriptions_pack!,
+      corpus_id: "scandinavia",
+      data_version: "2026.12.20-1",
+    };
+    const continentalIns = {
+      ...baseInfo.inscriptions_pack!,
+      corpus_id: "continental",
+      data_version: "2026.12.25-1",
+    };
+    const vikingIns = {
+      ...baseInfo.inscriptions_pack!,
+      corpus_id: "viking-age",
+      data_version: "2026.12.25-4",
+    };
+    const medievalIns = {
+      ...baseInfo.inscriptions_pack!,
+      corpus_id: "medieval",
+      data_version: "2026.12.25-4",
+    };
+    const gotlandIns = {
+      ...baseInfo.inscriptions_pack!,
+      corpus_id: "gotland-medieval",
+      data_version: "2026.12.25-4",
+    };
+
+    const packMeta = {
+      inscriptionsPacks: [
+        { corpus: "scandinavia", version: "2026.12.20-1" },
+        { corpus: "continental", version: "2026.12.25-1" },
+      ],
+      optionalPacks: {
+        non: { language: "non" },
+        "gmq-ogt": { language: "gmq-ogt", companionOf: "non" },
+      },
+    };
+    const pgmcOnlyInfo: InfoResult = {
+      ...baseInfo,
+      inscriptions_packs: [scandinaviaIns, continentalIns],
+    };
+    const withOldNorseInfo: InfoResult = {
+      ...baseInfo,
+      packs: [
+        ...baseInfo.packs,
+        { ...baseInfo.packs[0], languages: ["non"], data_version: "2026.12.25-4" },
+        { ...baseInfo.packs[0], languages: ["gmq-ogt"], data_version: "2026.12.25-4" },
+      ],
+      inscriptions_packs: [scandinaviaIns, continentalIns, gotlandIns, medievalIns, vikingIns],
+    };
+    const pgmcPayload = {
+      ...validPayload,
+      language: "gem-pro",
+      lexiconRelease: "2026.10.01-3",
+      inscriptionsRelease: "2026.12.20-1+2026.12.25-1",
+    };
+
+    const parsed = parseAndValidateWordIndex(pgmcPayload, withOldNorseInfo, false, "gem-pro", packMeta);
+    expect(parsed.status).toBe("ready");
+
+    // Still rejects wrong dictionary release.
+    const wrongDictInfo: InfoResult = {
+      ...withOldNorseInfo,
+      packs: [
+        { ...withOldNorseInfo.packs[0], data_version: "2026.10.01-9" },
+        ...withOldNorseInfo.packs.slice(1),
+      ],
+    };
+    const wrongDictRes = parseAndValidateWordIndex(pgmcPayload, wrongDictInfo, false, "gem-pro", packMeta);
+    expect(wrongDictRes.status === "unavailable" && wrongDictRes.reason).toBe("stale");
+
+    // Still rejects wrong Proto-Germanic inscription release.
+    const wrongInsInfo: InfoResult = {
+      ...withOldNorseInfo,
+      inscriptions_packs: [
+        { ...scandinaviaIns, data_version: "2026.12.99-1" },
+        continentalIns,
+        gotlandIns,
+        medievalIns,
+        vikingIns,
+      ],
+    };
+    const wrongInsRes = parseAndValidateWordIndex(pgmcPayload, wrongInsInfo, false, "gem-pro", packMeta);
+    expect(wrongInsRes.status === "unavailable" && wrongInsRes.reason).toBe("stale");
+
+    // Still rejects when no base inscription pack is loaded even if viking-age is open.
+    const noBaseInsRes = parseAndValidateWordIndex(
+      pgmcPayload,
+      { ...withOldNorseInfo, inscriptions_packs: [vikingIns], inscriptions_pack: null },
+      false,
+      "gem-pro",
+      packMeta,
+    );
+    expect(noBaseInsRes.status === "unavailable" && noBaseInsRes.reason).toBe("stale");
+
+    // Cached Proto-Germanic list survives opening Old Norse, Old Gutnish, and their inscription packs.
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify(pgmcPayload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const loaded = await loadWordIndex(pgmcOnlyInfo, fetchMock, {
+      language: "gem-pro",
+      packMeta,
+    });
+    expect(loaded.status).toBe("ready");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(getCachedWordIndex(withOldNorseInfo, { language: "gem-pro", packMeta })?.count).toBe(2);
+    const cached = await loadWordIndex(withOldNorseInfo, fetchMock, {
+      language: "gem-pro",
+      packMeta,
+    });
+    expect(cached.status).toBe("ready");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Companion pack (Old Gutnish) on Old Norse still filters missing, rejects stale, and keys cache.
+    const nonPayload = {
+      format: 1,
+      language: "non",
+      lexiconRelease: "2026.12.25-4",
+      inscriptionsRelease: null,
+      companionReleases: { "gmq-ogt": "2026.12.25-4" },
+      count: 2,
+      fields: ["id", "lemma", "pos", "class", "gloss", "attested"],
+      entries: [
+        ["non/ulfr-1", "ulfr", "noun", null, "wolf", false],
+        ["gmq-ogt/kexi-1", "kexi", "noun", null, "boathook", true],
+      ],
+    };
+    const nonWithoutCompanion: InfoResult = {
+      ...baseInfo,
+      packs: [
+        baseInfo.packs[0],
+        { ...baseInfo.packs[0], languages: ["non"], data_version: "2026.12.25-4" },
+      ],
+      inscriptions_packs: [scandinaviaIns, continentalIns, vikingIns],
+    };
+    const nonFiltered = parseAndValidateWordIndex(nonPayload, nonWithoutCompanion, false, "non", packMeta);
+    expect(nonFiltered.status === "ready" && nonFiltered.data.count).toBe(1);
+    const nonStaleCompanion = parseAndValidateWordIndex(
+      nonPayload,
+      {
+        ...withOldNorseInfo,
+        packs: [
+          withOldNorseInfo.packs[0],
+          withOldNorseInfo.packs[1],
+          { ...withOldNorseInfo.packs[2], data_version: "2026.12.26-1" },
+        ],
+      },
+      false,
+      "non",
+      packMeta,
+    );
+    expect(nonStaleCompanion.status === "unavailable" && nonStaleCompanion.reason).toBe("stale");
+
+    const nonFetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
+      new Response(JSON.stringify(nonPayload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const nonLoadedWithout = await loadWordIndex(nonWithoutCompanion, nonFetchMock, {
+      file: "word-index-non.json",
+      language: "non",
+      packMeta,
+    });
+    expect(nonLoadedWithout.status === "ready" && nonLoadedWithout.data.count).toBe(1);
+    expect(
+      getCachedWordIndex(withOldNorseInfo, {
+        file: "word-index-non.json",
+        language: "non",
+        packMeta,
+      }),
+    ).toBeNull();
+    const nonLoadedWith = await loadWordIndex(withOldNorseInfo, nonFetchMock, {
+      file: "word-index-non.json",
+      language: "non",
+      packMeta,
+    });
+    expect(nonLoadedWith.status === "ready" && nonLoadedWith.data.count).toBe(2);
+    expect(nonFetchMock).toHaveBeenCalledTimes(2);
   });
 });

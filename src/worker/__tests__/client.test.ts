@@ -272,4 +272,51 @@ describe("WurdaClient", () => {
     expect(metreEnv.ok).toBe(true);
     client.dispose();
   });
+
+  it("loads an optional language lazily, deduplicates concurrent calls, and handles errors", async () => {
+    const worker = new FakeWorker();
+    const client = new WurdaClient(worker);
+    const readyP = client.init();
+    worker.emit({ type: "ready", payload: sampleReady });
+    await readyP;
+
+    const seen: string[] = [];
+    const p1 = client.loadLanguage("non", {
+      onProgress: (p) => seen.push(`${p.phase}:${p.loadedBytes}/${p.totalBytes}`),
+    });
+    const p2 = client.loadLanguage("non");
+    expect(worker.sent.filter((m) => m.type === "load-language")).toHaveLength(1);
+
+    worker.emit({
+      type: "language-progress",
+      language: "non",
+      progress: { phase: "downloading", loadedBytes: 100, totalBytes: 200 },
+    });
+    worker.emit({
+      type: "language-ready",
+      language: "non",
+      payload: {
+        language: "non",
+        openMs: 5.5,
+        verifyMs: null,
+        verification: null,
+        info: sampleReady.info,
+      },
+    });
+
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1.language).toBe("non");
+    expect(r2.language).toBe("non");
+    expect(seen).toEqual(["downloading:100/200"]);
+
+    const failP = client.loadLanguage("non", { forceReload: true });
+    worker.emit({
+      type: "language-error",
+      language: "non",
+      code: "load_failed",
+      message: "The Old Norse dictionary could not be downloaded.",
+    });
+    await expect(failP).rejects.toThrow("The Old Norse dictionary could not be downloaded.");
+    client.dispose();
+  });
 });

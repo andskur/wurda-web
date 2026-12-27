@@ -1,3 +1,5 @@
+import type { LanguageCode } from "./pairings";
+
 // Hand-picked entry IDs, group names, inscription signums, and try-chip queries.
 // Holds identifiers only. Glosses, runes, readings, and dates come from the open packs.
 
@@ -117,18 +119,295 @@ export const VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
   "gem-pro/harjaz-1",
 ];
 
+// Verified Old Norse entry IDs from preview pack 2026.12.24-1.
+export const NON_SEARCH_TRY_CHIPS: readonly TryChip[] = [
+  { query: "wolf", label: "wolf", hint: "meaning" },
+  { query: "konungr", label: "konungr", hint: "headword" },
+  { query: "hond", label: "hǫnd", hint: "without accent" },
+];
+
+export const NON_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+  {
+    name: "Family",
+    entryIds: [
+      "non/fadir-1",
+      "non/modir-1",
+      "non/brodir-1",
+      "non/systir-1",
+      "non/sonr-1",
+      "non/dottir-1",
+    ],
+  },
+  {
+    name: "Animals",
+    entryIds: [
+      "non/ulfr-1",
+      "non/bjorn-2",
+      "non/hrafn-1",
+      "non/orn-1",
+      "non/hundr-1",
+      "non/hestr-1",
+    ],
+  },
+  {
+    name: "Sky and weather",
+    entryIds: [
+      "non/sol-1",
+      "non/mani-1",
+      "non/stjarna-1",
+      "non/thruma-1",
+      "non/snaer-1",
+      "non/vindr-2",
+    ],
+  },
+  {
+    name: "War",
+    entryIds: [
+      "non/sverd-1",
+      "non/geirr-2",
+      "non/skjoldr-2",
+      "non/hjalmr-1",
+      "non/herr-1",
+      "non/strid-1",
+    ],
+  },
+  {
+    name: "Body",
+    entryIds: [
+      "non/hond-1",
+      "non/fotr-1",
+      "non/hjarta-1",
+      "non/auga-1",
+      "non/eyra-1",
+      "non/munnr-1",
+    ],
+  },
+  {
+    name: "Time",
+    entryIds: [
+      "non/dagr-1",
+      "non/nott-1",
+      "non/ar-4",
+      "non/manadr-1",
+      "non/sumar-1",
+      "non/vetr-2",
+    ],
+  },
+];
+
+export const NON_RUNES_WRITE_EXAMPLE_ID = "non/konungr-1";
+export const NON_VERSE_EXAMPLE_ENTRY_ID = "non/land-1";
+
+export const NON_VERSE_EASY_TO_RHYME_IDS: readonly string[] = [
+  "non/fall-1",
+  "non/land-1",
+  "non/borg-1",
+  "non/steinn-1",
+  "non/dagr-1",
+  "non/skip-1",
+];
+
+export const NON_CARVED_IN_RUNES: readonly CarvedInRunesItem[] = [
+  { entryId: "non/konungr-1", signum: "N 600" },
+  { entryId: "non/bru-1", signum: "U 316" },
+  { entryId: "non/kambr-1", signum: "E 4" },
+  { entryId: "non/steinn-1", signum: "Ög 38" },
+  { entryId: "non/kumbl-1", signum: "DR 17" },
+  { entryId: "non/skip-1", signum: "DR 335" },
+];
+
+export const NON_WORD_OF_THE_DAY: readonly CarvedInRunesItem[] = [
+  { entryId: "non/austr-1", signum: "Sö 148" },
+  { entryId: "non/barn-1", signum: "U 332" },
+  { entryId: "non/bjarga-1", signum: "Ög 99" },
+  { entryId: "non/bondi-1", signum: "Ög 192" },
+  { entryId: "non/brodir-1", signum: "Vr 2" },
+  { entryId: "non/bru-1", signum: "U 316" },
+  { entryId: "non/bryti-1", signum: "DR 40" },
+  { entryId: "non/daudr-1", signum: "Ög 184" },
+  { entryId: "non/dottir-1", signum: "U 314" },
+  { entryId: "non/drengr-1", signum: "DR 288" },
+  { entryId: "non/drottning-1", signum: "DR 26" },
+  { entryId: "non/drukna-1", signum: "U 455" },
+  { entryId: "non/fadir-1", signum: "Sö 240" },
+  { entryId: "non/fara-1", signum: "U 636" },
+  { entryId: "non/felagi-1", signum: "DR 262" },
+  { entryId: "non/gera-1", signum: "DR 238" },
+  { entryId: "non/godr-1", signum: "E 4" },
+  { entryId: "non/gull-1", signum: "Sö 163" },
+  { entryId: "non/haugr-1", signum: "U 135" },
+  { entryId: "non/hella-1", signum: "Ög 45" },
+  { entryId: "non/hjalpa-1", signum: "U 804" },
+  { entryId: "non/hoggva-1", signum: "DR 393" },
+  { entryId: "non/huskarl-1", signum: "U 335" },
+  { entryId: "non/kambr-1", signum: "E 4" },
+  { entryId: "non/kona-1", signum: "U 280" },
+  { entryId: "non/konungr-1", signum: "DR 41" },
+  { entryId: "non/kristr-1", signum: "DR 390" },
+  { entryId: "non/kross-1", signum: "IM MM132" },
+  { entryId: "non/kumbl-1", signum: "DR 17" },
+  { entryId: "non/kvikr-1", signum: "U 164" },
+  { entryId: "non/madr-1", signum: "N 244" },
+  { entryId: "non/magr-2", signum: "DR 69" },
+  { entryId: "non/mildr-1", signum: "DR 291" },
+  { entryId: "non/modir-1", signum: "N A53" },
+  { entryId: "non/njota-1", signum: "DR 211" },
+  { entryId: "non/ond-2", signum: "U 804" },
+  { entryId: "non/orrosta-1", signum: "Vg 40" },
+  { entryId: "non/reisa-1", signum: "Sö 123" },
+  { entryId: "non/rista-1", signum: "U 268" },
+  { entryId: "non/run-1", signum: "U 251" },
+  { entryId: "non/setja-1", signum: "Ög 38" },
+  { entryId: "non/skip-1", signum: "DR 335" },
+  { entryId: "non/sonr-1", signum: "U 244" },
+  { entryId: "non/steinn-1", signum: "Ög 38" },
+  { entryId: "non/systir-1", signum: "Vg 79" },
+  { entryId: "non/thegn-1", signum: "Vg 150" },
+];
+
+export const CARVED_IN_RUNES_BY_LANGUAGE: Readonly<
+  Partial<Record<LanguageCode, readonly CarvedInRunesItem[]>>
+> = {
+  "gem-pro": CARVED_IN_RUNES,
+  non: NON_CARVED_IN_RUNES,
+};
+
+export const WORD_OF_THE_DAY_BY_LANGUAGE: Readonly<
+  Partial<Record<LanguageCode, readonly CarvedInRunesItem[]>>
+> = {
+  non: NON_WORD_OF_THE_DAY,
+};
+
 export function allFeaturedEntryIds(): string[] {
   const ids = new Set<string>();
-  for (const item of CARVED_IN_RUNES) ids.add(item.entryId);
+  for (const list of Object.values(CARVED_IN_RUNES_BY_LANGUAGE)) {
+    if (!list) continue;
+    for (const item of list) ids.add(item.entryId);
+  }
+  for (const list of Object.values(WORD_OF_THE_DAY_BY_LANGUAGE)) {
+    if (!list) continue;
+    for (const item of list) ids.add(item.entryId);
+  }
   for (const group of BY_MEANING_GROUPS) {
+    for (const id of group.entryIds) ids.add(id);
+  }
+  for (const group of NON_BY_MEANING_GROUPS) {
     for (const id of group.entryIds) ids.add(id);
   }
   ids.add(VERSE_EXAMPLE_ENTRY_ID);
   ids.add(RUNES_WRITE_EXAMPLE_ID);
   for (const id of VERSE_EASY_TO_RHYME_IDS) ids.add(id);
+  ids.add(NON_VERSE_EXAMPLE_ENTRY_ID);
+  ids.add(NON_RUNES_WRITE_EXAMPLE_ID);
+  for (const id of NON_VERSE_EASY_TO_RHYME_IDS) ids.add(id);
   return Array.from(ids);
 }
 
 export function allFeaturedSignums(): string[] {
-  return Array.from(new Set([...CARVED_IN_RUNES.map((item) => item.signum), VERSE_EXAMPLE_SIGNUM]));
+  const signums = new Set<string>([VERSE_EXAMPLE_SIGNUM]);
+  for (const list of Object.values(CARVED_IN_RUNES_BY_LANGUAGE)) {
+    if (!list) continue;
+    for (const item of list) signums.add(item.signum);
+  }
+  for (const list of Object.values(WORD_OF_THE_DAY_BY_LANGUAGE)) {
+    if (!list) continue;
+    for (const item of list) signums.add(item.signum);
+  }
+  return Array.from(signums);
 }
+
+// Gothic entry IDs, checked in signed pack got-2026.12.26-1.
+export const GOT_SEARCH_TRY_CHIPS: readonly TryChip[] = [
+  { query: "sword", label: "sword", hint: "meaning" },
+  { query: "𐍅𐌿𐌻𐍆𐍃", label: "𐍅𐌿𐌻𐍆𐍃", hint: "Gothic letters" },
+  { query: "hairjus", label: "hairjus", hint: "inflected form" },
+];
+
+export const GOT_BY_MEANING_GROUPS: readonly MeaningGroup[] = [
+  {
+    name: "Family",
+    entryIds: [
+      "got/atta-1",
+      "got/aithei-1",
+      "got/brothar-1",
+      "got/swistar-1",
+      "got/sunus-1",
+      "got/dauhtar-1",
+    ],
+  },
+  {
+    name: "Animals",
+    entryIds: [
+      "got/wulfs-1",
+      "got/ara-1",
+      "got/fisks-1",
+      "got/hunds-1",
+      "got/gaits-1",
+      "got/fula-1",
+    ],
+  },
+  {
+    name: "Sky and weather",
+    entryIds: [
+      "got/sunno-1",
+      "got/mena-1",
+      "got/stairno-1",
+      "got/himins-1",
+      "got/rign-1",
+      "got/winds-1",
+    ],
+  },
+  {
+    name: "War",
+    entryIds: [
+      "got/hairus-1",
+      "got/mekeis-1",
+      "got/skildus-1",
+      "got/hilms-1",
+      "got/harjis-1",
+      "got/waihjo-1",
+    ],
+  },
+  {
+    name: "Body",
+    entryIds: [
+      "got/handus-1",
+      "got/fotus-1",
+      "got/hairto-1",
+      "got/augo-1",
+      "got/auso-1",
+      "got/munths-1",
+    ],
+  },
+  {
+    name: "Time",
+    entryIds: [
+      "got/dags-1",
+      "got/nahts-1",
+      "got/jer-1",
+      "got/menoths-1",
+      "got/asans-1",
+      "got/wintrus-2",
+    ],
+  },
+];
+
+export const GOT_RUNES_WRITE_EXAMPLE_ID = "got/wulfs-1";
+
+export const SEARCH_TRY_CHIPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonly TryChip[]>> = {
+  "gem-pro": SEARCH_TRY_CHIPS,
+  non: NON_SEARCH_TRY_CHIPS,
+  got: GOT_SEARCH_TRY_CHIPS,
+};
+
+export const MEANING_GROUPS_BY_LANGUAGE: Readonly<Record<LanguageCode, readonly MeaningGroup[]>> = {
+  "gem-pro": BY_MEANING_GROUPS,
+  non: NON_BY_MEANING_GROUPS,
+  got: GOT_BY_MEANING_GROUPS,
+};
+
+export const RUNES_WRITE_EXAMPLE_BY_LANGUAGE: Readonly<Record<LanguageCode, string>> = {
+  "gem-pro": RUNES_WRITE_EXAMPLE_ID,
+  non: NON_RUNES_WRITE_EXAMPLE_ID,
+  got: GOT_RUNES_WRITE_EXAMPLE_ID,
+};

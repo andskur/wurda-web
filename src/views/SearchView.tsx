@@ -1,12 +1,21 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LabelPill } from "../components/LabelPill";
+import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { SearchDiscoverSkeleton, SearchResultsSkeleton } from "../components/PageSkeleton";
+import { SpecialCharBar } from "../components/SpecialCharBar";
+import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
-import { BY_MEANING_GROUPS, CARVED_IN_RUNES, SEARCH_TRY_CHIPS } from "../lib/featured";
+import {
+  CARVED_IN_RUNES_BY_LANGUAGE,
+  MEANING_GROUPS_BY_LANGUAGE,
+  SEARCH_TRY_CHIPS_BY_LANGUAGE,
+  WORD_OF_THE_DAY_BY_LANGUAGE,
+} from "../lib/featured";
 import {
   entryHref,
   formatPosLine,
@@ -16,6 +25,16 @@ import {
   scriptFontClass,
 } from "../lib/format";
 import { formatDatingEn, inscriptionHref, splitBySpan } from "../lib/inscriptionsFormat";
+import {
+  entryLanguageCode,
+  formatBytesMb,
+  isLanguageCode,
+  languageLabel,
+  languageSettings,
+  type LanguageChoice,
+  type LanguageCode,
+} from "../lib/pairings";
+import { formatPlaces } from "../lib/verses";
 import { buildAnalyseRequest, buildEntryRequest, buildSearchRequest } from "../lib/requests";
 import {
   extractCarvedEvidence,
@@ -29,8 +48,9 @@ import {
   type SimpleDescendant,
 } from "../lib/searchEmpty";
 import {
+  choiceFromLangParam,
   formatMatchReason,
-  getAvailableLanguages,
+  otherLanguages,
   parseSearchParams,
   toSearchParams,
   type SearchQueryState,
@@ -70,6 +90,7 @@ interface MeaningGroupData {
 }
 
 interface EmptyScreenData {
+  language: LanguageChoice;
   wordOfTheDay: WordOfTheDayData | null;
   carved: CarvedCardData[];
   meaningGroups: MeaningGroupData[];
@@ -86,32 +107,33 @@ function primaryGloss(entry: EntryDetail): string {
 
 function SearchForm({
   initial,
-  languages,
   disabled,
   hasInscriptions,
+  inscriptionsMissing,
   onSubmit,
 }: {
   initial: SearchQueryState;
-  languages: string[];
   disabled: boolean;
   hasInscriptions: boolean;
+  inscriptionsMissing: boolean;
   onSubmit: (next: SearchQueryState) => void;
 }) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const [inputQ, setInputQ] = useState(initial.q);
   const [mode, setMode] = useState<SearchMode>(initial.mode);
-  const [lang, setLang] = useState(initial.lang);
   const [typos, setTypos] = useState(initial.typos);
   const [attestedOnly, setAttestedOnly] = useState(initial.attestedOnly);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    onSubmit({ q: inputQ, mode, lang, typos, attestedOnly });
+    onSubmit({ q: inputQ, mode, lang: initial.lang, typos, attestedOnly });
   }
 
   return (
     <form className="search-form" onSubmit={handleSubmit} role="search">
       <div className="search-bar-row">
         <input
+          ref={inputRef}
           className="search-input"
           type="search"
           name="q"
@@ -132,24 +154,18 @@ function SearchForm({
           <option value="gloss">Gloss</option>
         </select>
 
-        <select
-          className="search-select"
-          aria-label="Language"
-          value={lang}
-          onChange={(e) => setLang(e.target.value)}
-        >
-          <option value="">All languages</option>
-          {languages.map((code) => (
-            <option key={code} value={code}>
-              {code}
-            </option>
-          ))}
-        </select>
-
         <button className="btn-primary search-submit" type="submit" disabled={disabled}>
           Search
         </button>
       </div>
+
+      <SpecialCharBar
+        inputRef={inputRef}
+        value={inputQ}
+        onChange={setInputQ}
+        language={initial.lang}
+        labelSuffix=" into search"
+      />
 
       <div className="search-options-row">
         <div className="search-toggles">
@@ -162,30 +178,32 @@ function SearchForm({
             <span>Allow typos</span>
           </label>
 
-          <label className={hasInscriptions ? "typo-toggle" : "typo-toggle typo-toggle-disabled"}>
-            <input
-              type="checkbox"
-              checked={attestedOnly && hasInscriptions}
-              disabled={!hasInscriptions}
-              onChange={(e) => {
-                const next = e.target.checked;
-                setAttestedOnly(next);
-                onSubmit({ q: inputQ, mode, lang, typos, attestedOnly: next });
-              }}
-            />
-            <span>
-              Attested only
-              {!hasInscriptions ? " (no inscriptions pack)" : ""}
-            </span>
-          </label>
+          {languageSettings(initial.lang)?.hasCarvedWords && (
+            <label className={inscriptionsMissing ? "typo-toggle typo-toggle-disabled" : "typo-toggle"}>
+              <input
+                type="checkbox"
+                checked={attestedOnly && hasInscriptions}
+                disabled={disabled || !hasInscriptions}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setAttestedOnly(next);
+                  onSubmit({ q: inputQ, mode, lang: initial.lang, typos, attestedOnly: next });
+                }}
+              />
+              <span>
+                Attested only
+                {inscriptionsMissing ? " (no inscriptions pack)" : ""}
+              </span>
+            </label>
+          )}
         </div>
 
         <div className="example-links" aria-label="Try searches">
           <span>Try:</span>
-          {SEARCH_TRY_CHIPS.map((chip) => (
+          {SEARCH_TRY_CHIPS_BY_LANGUAGE[choiceFromLangParam(initial.lang)].map((chip) => (
             <Link
               key={chip.query}
-              to={`/?${toSearchParams({ q: chip.query, mode: "auto", lang, typos, attestedOnly: false }).toString()}`}
+              to={`/?${toSearchParams({ q: chip.query, mode: "auto", lang: initial.lang, typos, attestedOnly: false }).toString()}`}
               className="example-btn"
               title={`Search by ${chip.hint}`}
               draggable={false}
@@ -238,10 +256,19 @@ function RunicEvidencePanel({ evidence }: { evidence: CarvedEvidence }) {
 }
 
 export function SearchView() {
-  const { status, client, meta } = useWurda();
+  const { status, client, meta, loadedLanguages } = useWurda();
+  const { languageChoice, setLanguageChoice, packs } = useLanguage();
   const { openInNewTab } = useTabs();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeQuery = parseSearchParams(searchParams);
+  const parsed = parseSearchParams(searchParams);
+  const explicitLang: LanguageChoice | null = isLanguageCode(parsed.lang) ? parsed.lang : null;
+  const effectiveLang: LanguageChoice = explicitLang ?? languageChoice;
+  const activeQuery: SearchQueryState = {
+    ...parsed,
+    lang: effectiveLang,
+    // Without carved words there is no "Attested only" box to turn the flag off again.
+    attestedOnly: parsed.attestedOnly && (languageSettings(effectiveLang)?.hasCarvedWords ?? true),
+  };
   const trimmedQuery = activeQuery.q.trim();
   usePageTitle(trimmedQuery ? formatPageTitle(`Search: ${trimmedQuery}`) : DEFAULT_PAGE_TITLE);
   const inscriptionsPacks =
@@ -252,67 +279,127 @@ export function SearchView() {
         : [];
   const inscriptionsSources = inscriptionsPacks.map((p) => p.source);
   const hasInscriptions = inscriptionsPacks.length > 0;
+  const baseInscriptionsCorpora = new Set(
+    (meta?.packMeta.inscriptionsPacks && meta.packMeta.inscriptionsPacks.length > 0
+      ? meta.packMeta.inscriptionsPacks
+      : meta?.packMeta.inscriptions
+        ? [meta.packMeta.inscriptions]
+        : []
+    ).map((p) => p.corpus ?? "scandinavia"),
+  );
+  const hasPgmcInscriptions = inscriptionsPacks.some((p) =>
+    baseInscriptionsCorpora.has(p.corpus_id ?? "scandinavia"),
+  );
+  const hasVikingAgeInscriptions = inscriptionsPacks.some(
+    (p) => p.corpus_id === "viking-age",
+  );
+  const hasCardInscriptions =
+    effectiveLang === "non" ? hasVikingAgeInscriptions : hasPgmcInscriptions;
   const shouldSearch = Boolean(trimmedQuery) || activeQuery.attestedOnly;
-  const queryKey = `${trimmedQuery}\0${activeQuery.mode}\0${activeQuery.lang}\0${activeQuery.typos}\0${activeQuery.attestedOnly}`;
+  // Downloads the dictionary when the page or its URL asks for another language.
+  const waitingPack = useRequiredLanguages([effectiveLang]);
+  const langReady = waitingPack === null;
+  const formKey = `${trimmedQuery}\0${activeQuery.mode}\0${activeQuery.typos}\0${activeQuery.attestedOnly}`;
+  const queryKey = `${formKey}\0${activeQuery.lang}\0${langReady ? "ready" : "waiting"}`;
 
   const [emptyData, setEmptyData] = useState<EmptyScreenData | null>(null);
   const [outcome, setOutcome] = useState<QueryOutcome | null>(null);
   const [closeHitsState, setCloseHitsState] = useState<CloseHitsState | null>(null);
-  const languages = getAvailableLanguages(meta?.info ?? null);
+  const [otherLangState, setOtherLangState] = useState<{
+    key: string;
+    found: { language: LanguageCode; count: number }[];
+  } | null>(null);
 
   useEffect(() => {
     if (shouldSearch || status !== "ready" || !client) return;
+    const targetLang = effectiveLang;
+    if (!langReady) return;
     let active = true;
 
     async function loadEmptyScreen() {
       if (!client) return;
 
-      const wotdPromise = hasInscriptions
-        ? client
-            .search(buildSearchRequest({ query: "", attestedOnly: true, limit: 100 }))
-            .then(async (env): Promise<WordOfTheDayData | null> => {
-              if (!env.ok) return null;
-              const pool = filterWordOfTheDayPool(env.result.hits);
-              const picked = pickWordOfTheDay(pool);
-              if (!picked) return null;
-              const entryEnv = await client.entry(buildEntryRequest({ idOrLemma: picked.entry_id }));
-              if (!entryEnv.ok || !("found" in entryEnv.result)) return null;
-              const detail = entryEnv.result.found;
-              const firstAtt = detail.attestations?.[0];
-              if (!firstAtt) return null;
-              const insEnv = await client.inscription(firstAtt.inscription_id);
-              if (!insEnv.ok) return null;
-              return {
-                entry: detail,
-                evidence: extractCarvedEvidence(detail, insEnv.result),
-                descendants: pickLivingDescendants(detail.etymology.descendants, 5),
-              };
-            })
-            .catch(() => null)
-        : Promise.resolve(null);
-
-      const carvedPromise = hasInscriptions
-        ? Promise.all(
-            CARVED_IN_RUNES.map(async (item): Promise<CarvedCardData | null> => {
+      const fixedWotd = WORD_OF_THE_DAY_BY_LANGUAGE[targetLang];
+      const wotdPromise = !hasCardInscriptions
+        ? Promise.resolve(null)
+        : fixedWotd && fixedWotd.length > 0
+          ? (async (): Promise<WordOfTheDayData | null> => {
               try {
+                const picked = pickWordOfTheDay(fixedWotd);
+                if (!picked) return null;
                 const [entryEnv, insEnv] = await Promise.all([
-                  client.entry(buildEntryRequest({ idOrLemma: item.entryId })),
-                  client.inscription(item.signum),
+                  client.entry(buildEntryRequest({ idOrLemma: picked.entryId })),
+                  client.inscription(picked.signum),
                 ]);
                 if (!entryEnv.ok || !("found" in entryEnv.result) || !insEnv.ok) return null;
+                const detail = entryEnv.result.found;
                 return {
-                  entry: entryEnv.result.found,
-                  evidence: extractCarvedEvidence(entryEnv.result.found, insEnv.result),
+                  entry: detail,
+                  evidence: extractCarvedEvidence(detail, insEnv.result),
+                  descendants: pickLivingDescendants(detail.etymology.descendants, 5),
                 };
               } catch {
                 return null;
               }
-            }),
-          ).then(filterDefined)
-        : Promise.resolve([]);
+            })()
+          : targetLang === "gem-pro"
+            ? client
+                .search(
+                  buildSearchRequest({
+                    query: "",
+                    language: "gem-pro",
+                    attestedOnly: true,
+                    limit: 100,
+                  }),
+                )
+                .then(async (env): Promise<WordOfTheDayData | null> => {
+                  if (!env.ok) return null;
+                  const pool = filterWordOfTheDayPool(env.result.hits);
+                  const picked = pickWordOfTheDay(pool);
+                  if (!picked) return null;
+                  const entryEnv = await client.entry(
+                    buildEntryRequest({ idOrLemma: picked.entry_id }),
+                  );
+                  if (!entryEnv.ok || !("found" in entryEnv.result)) return null;
+                  const detail = entryEnv.result.found;
+                  const firstAtt = detail.attestations?.[0];
+                  if (!firstAtt) return null;
+                  const insEnv = await client.inscription(firstAtt.inscription_id);
+                  if (!insEnv.ok) return null;
+                  return {
+                    entry: detail,
+                    evidence: extractCarvedEvidence(detail, insEnv.result),
+                    descendants: pickLivingDescendants(detail.etymology.descendants, 5),
+                  };
+                })
+                .catch(() => null)
+            : Promise.resolve(null);
 
+      const carvedItems = CARVED_IN_RUNES_BY_LANGUAGE[targetLang] ?? [];
+      const carvedPromise =
+        hasCardInscriptions && carvedItems.length > 0
+          ? Promise.all(
+              carvedItems.map(async (item): Promise<CarvedCardData | null> => {
+                try {
+                  const [entryEnv, insEnv] = await Promise.all([
+                    client.entry(buildEntryRequest({ idOrLemma: item.entryId })),
+                    client.inscription(item.signum),
+                  ]);
+                  if (!entryEnv.ok || !("found" in entryEnv.result) || !insEnv.ok) return null;
+                  return {
+                    entry: entryEnv.result.found,
+                    evidence: extractCarvedEvidence(entryEnv.result.found, insEnv.result),
+                  };
+                } catch {
+                  return null;
+                }
+              }),
+            ).then(filterDefined)
+          : Promise.resolve([]);
+
+      const meaningSource = MEANING_GROUPS_BY_LANGUAGE[effectiveLang];
       const groupsPromise = Promise.all(
-        BY_MEANING_GROUPS.map(async (group): Promise<MeaningGroupData | null> => {
+        meaningSource.map(async (group): Promise<MeaningGroupData | null> => {
           const resolved = await Promise.all(
             group.entryIds.map(async (id): Promise<EntryDetail | null> => {
               try {
@@ -335,14 +422,14 @@ export function SearchView() {
         groupsPromise,
       ]);
       if (!active) return;
-      setEmptyData({ wordOfTheDay, carved, meaningGroups });
+      setEmptyData({ language: targetLang, wordOfTheDay, carved, meaningGroups });
     }
 
     void loadEmptyScreen();
     return () => {
       active = false;
     };
-  }, [shouldSearch, status, client, hasInscriptions]);
+  }, [shouldSearch, status, client, hasCardInscriptions, effectiveLang, langReady]);
 
   useEffect(() => {
     if (!shouldSearch || status !== "ready" || !client) return;
@@ -407,13 +494,76 @@ export function SearchView() {
     activeQuery.mode,
     activeQuery.typos,
     activeQuery.attestedOnly,
+    langReady,
   ]);
 
   const current = shouldSearch && outcome?.key === queryKey ? outcome : null;
-  const searching = shouldSearch && status === "ready" && !current;
+  const waitingFailedOrMissing = Boolean(
+    waitingPack &&
+      (waitingPack.state.status === "error" ||
+        (status === "ready" && !waitingPack.available)),
+  );
+  const searching =
+    shouldSearch &&
+    status !== "error" &&
+    !waitingFailedOrMissing &&
+    (status === "loading" || !current || Boolean(waitingPack));
   const noResultsWithQuery = Boolean(
     current?.result && current.result.hits.length === 0 && trimmedQuery,
   );
+  const otherLangsKey = noResultsWithQuery
+    ? otherLanguages(activeQuery.lang)
+        .filter((code) => loadedLanguages.includes(code))
+        .join(" ")
+    : "";
+
+  useEffect(() => {
+    if (!otherLangsKey || status !== "ready" || !client) return;
+    let active = true;
+    void Promise.all(
+      otherLangsKey.split(" ").map(async (code) => {
+        const env = await client.search(
+          buildSearchRequest({
+            query: trimmedQuery,
+            language: code,
+            mode: activeQuery.mode,
+            typos: activeQuery.typos,
+            limit: 50,
+            attestedOnly: activeQuery.attestedOnly,
+          }),
+        );
+        return { language: code as LanguageCode, count: env.ok ? env.result.hits.length : 0 };
+      }),
+    )
+      .then((counts) => {
+        if (!active) return;
+        const found = counts.filter((c) => c.count > 0);
+        setOtherLangState(found.length > 0 ? { key: queryKey, found } : null);
+      })
+      .catch(() => {
+        if (active) setOtherLangState(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    otherLangsKey,
+    status,
+    client,
+    queryKey,
+    trimmedQuery,
+    activeQuery.mode,
+    activeQuery.typos,
+    activeQuery.attestedOnly,
+  ]);
+
+  const otherLangHits =
+    noResultsWithQuery && otherLangState?.key === queryKey ? otherLangState.found : [];
+  // Other dictionaries that this browser has not downloaded, offered from Proto-Germanic.
+  const offeredPacks =
+    activeQuery.lang === "gem-pro"
+      ? Object.values(packs).filter((p) => p.available && !p.loaded)
+      : [];
 
   useEffect(() => {
     if (!noResultsWithQuery || status !== "ready" || !client) return;
@@ -449,52 +599,77 @@ export function SearchView() {
   const showInscriptionsCredit = Boolean(
     hasInscriptions && (activeQuery.attestedOnly || hasAttestedHit || hasAttestedCloseHit),
   );
+  const visibleEmptyData =
+    !shouldSearch &&
+    status === "ready" &&
+    emptyData &&
+    emptyData.language === effectiveLang &&
+    langReady
+      ? emptyData
+      : null;
   const browseLetter = trimmedQuery ? indexLetterForLemma(trimmedQuery) : "";
 
   return (
     <div className="search-page">
-      <h1 className="section-heading">Search dictionary</h1>
+      <h1 className="page-title">Search dictionary</h1>
 
       <SearchForm
-        key={queryKey}
+        key={formKey}
         initial={activeQuery}
-        languages={languages}
         disabled={status !== "ready"}
         hasInscriptions={hasInscriptions}
-        onSubmit={(next) => setSearchParams(toSearchParams(next))}
+        inscriptionsMissing={status === "ready" && !hasInscriptions}
+        onSubmit={(next) => {
+          setSearchParams(toSearchParams(next));
+        }}
       />
 
-      {!shouldSearch && emptyData && (
+      {!shouldSearch &&
+        !visibleEmptyData &&
+        status !== "error" &&
+        !waitingFailedOrMissing && (
+          <SearchDiscoverSkeleton
+            label={
+              waitingPack
+                ? `Loading ${languageLabel(waitingPack.language)} dictionary…`
+                : `Loading ${languageLabel(effectiveLang)} overview…`
+            }
+          />
+        )}
+
+      {visibleEmptyData && (
         <div className="search-discover">
-          {emptyData.wordOfTheDay && (
+          {visibleEmptyData.wordOfTheDay && (
             <section className="card search-wotd-card" aria-label="Word of the day">
               <div className="search-wotd-head">
                 <div className="search-wotd-title-wrap">
                   <h2 className="section-heading">Word of the day</h2>
                   <div className="search-wotd-lemma-row">
                     <Link
-                      to={entryHref(emptyData.wordOfTheDay.entry.id)}
+                      to={entryHref(visibleEmptyData.wordOfTheDay.entry.id)}
                       className="search-wotd-lemma"
                       draggable={false}
                     >
                       {renderLemma(
-                        emptyData.wordOfTheDay.entry.lemma,
-                        emptyData.wordOfTheDay.entry.label,
+                        visibleEmptyData.wordOfTheDay.entry.lemma,
+                        visibleEmptyData.wordOfTheDay.entry.label,
                       )}
                     </Link>
-                    <LabelPill label={emptyData.wordOfTheDay.entry.label} showInscriptions={false} />
+                    <LabelPill label={visibleEmptyData.wordOfTheDay.entry.label} showInscriptions={false} />
                   </div>
-                  <p className="search-wotd-gloss">{primaryGloss(emptyData.wordOfTheDay.entry)}</p>
-                  <p className="search-hit-meta">
-                    {formatPosLine(
-                      emptyData.wordOfTheDay.entry.pos,
-                      emptyData.wordOfTheDay.entry.gender,
-                      emptyData.wordOfTheDay.entry.class,
-                    )}
-                  </p>
+                  <p className="search-wotd-gloss">{primaryGloss(visibleEmptyData.wordOfTheDay.entry)}</p>
+                  {(() => {
+                    const posLine = formatPosLine(
+                      visibleEmptyData.wordOfTheDay.entry.pos,
+                      visibleEmptyData.wordOfTheDay.entry.gender,
+                      visibleEmptyData.wordOfTheDay.entry.class,
+                      visibleEmptyData.wordOfTheDay.entry.lemma,
+                    );
+                    return posLine ? <p className="search-hit-meta">{posLine}</p> : null;
+                  })()}
                 </div>
                 <Link
-                  to={entryHref(emptyData.wordOfTheDay.entry.id)}
+                  to={entryHref(visibleEmptyData.wordOfTheDay.entry.id)}
                   className="search-open-entry-link"
                 >
                   Open entry →
@@ -502,36 +677,36 @@ export function SearchView() {
               </div>
 
               <div className="search-wotd-inscription">
-                <RunicEvidencePanel evidence={emptyData.wordOfTheDay.evidence} />
+                <RunicEvidencePanel evidence={visibleEmptyData.wordOfTheDay.evidence} />
                 <div className="search-wotd-ins-meta">
                   <Link
-                    to={inscriptionHref(emptyData.wordOfTheDay.evidence.inscriptionId)}
+                    to={inscriptionHref(visibleEmptyData.wordOfTheDay.evidence.inscriptionId)}
                     className="search-carved-signum"
                   >
-                    {emptyData.wordOfTheDay.evidence.signum}
+                    {visibleEmptyData.wordOfTheDay.evidence.signum}
                   </Link>
                   <span>
                     {[
-                      emptyData.wordOfTheDay.evidence.objectType,
-                      emptyData.wordOfTheDay.evidence.place,
-                      formatDatingEn(emptyData.wordOfTheDay.evidence.dating),
+                      visibleEmptyData.wordOfTheDay.evidence.objectType,
+                      visibleEmptyData.wordOfTheDay.evidence.place,
+                      formatDatingEn(visibleEmptyData.wordOfTheDay.evidence.dating),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
                 </div>
-                {emptyData.wordOfTheDay.evidence.translation && (
+                {visibleEmptyData.wordOfTheDay.evidence.translation && (
                   <p className="search-wotd-translation">
-                    {emptyData.wordOfTheDay.evidence.translation}
+                    {visibleEmptyData.wordOfTheDay.evidence.translation}
                   </p>
                 )}
               </div>
 
-              {emptyData.wordOfTheDay.descendants.length > 0 && (
+              {visibleEmptyData.wordOfTheDay.descendants.length > 0 && (
                 <div className="search-wotd-desc">
                   <span className="search-wotd-desc-label">Living descendants:</span>
                   <ul className="search-desc-chips">
-                    {emptyData.wordOfTheDay.descendants.map((d) => (
+                    {visibleEmptyData.wordOfTheDay.descendants.map((d) => (
                       <li key={`${d.lang}-${d.term}`} className="search-desc-chip">
                         <span className="search-desc-lang">{d.lang}</span>{" "}
                         <span className={scriptFontClass(d.lang)}>
@@ -543,15 +718,15 @@ export function SearchView() {
                 </div>
               )}
 
-              <InscriptionAttribution source={emptyData.wordOfTheDay.evidence.source} />
+              <InscriptionAttribution source={visibleEmptyData.wordOfTheDay.evidence.source} />
             </section>
           )}
 
-          {emptyData.carved.length > 0 && (
+          {visibleEmptyData.carved.length > 0 && (
             <section className="card" aria-label="Carved in runes">
               <h2 className="section-heading">Carved in runes</h2>
               <div className="search-carved-grid">
-                {emptyData.carved.map((item) => (
+                {visibleEmptyData.carved.map((item) => (
                   <article key={item.entry.id} className="search-carved-item">
                     <div className="search-carved-runes" lang="und-Runr">
                       {item.evidence.runes ?? item.evidence.transliteration}
@@ -583,16 +758,16 @@ export function SearchView() {
                 ))}
               </div>
               <InscriptionAttribution
-                sources={emptyData.carved.map((item) => item.evidence.source)}
+                sources={visibleEmptyData.carved.map((item) => item.evidence.source)}
               />
             </section>
           )}
 
-          {emptyData.meaningGroups.length > 0 && (
+          {visibleEmptyData.meaningGroups.length > 0 && (
             <section className="card" aria-label="By meaning">
               <h2 className="section-heading">By meaning</h2>
               <div className="search-meaning-grid">
-                {emptyData.meaningGroups.map((group) => (
+                {visibleEmptyData.meaningGroups.map((group) => (
                   <div key={group.name} className="search-meaning-group">
                     <h3 className="search-meaning-title">{group.name}</h3>
                     <ul className="search-meaning-list">
@@ -627,9 +802,13 @@ export function SearchView() {
       {current?.error && <ErrorBanner code={current.error.code} message={current.error.message} />}
 
       {searching && (
-        <p className="search-summary" role="status">
-          Searching…
-        </p>
+        <SearchResultsSkeleton
+          label={
+            waitingPack
+              ? `Loading ${languageLabel(waitingPack.language)} dictionary…`
+              : "Searching dictionary…"
+          }
+        />
       )}
 
       {current?.result && (
@@ -668,6 +847,46 @@ export function SearchView() {
                   : `No matching entries for “${trimmedQuery}”.`}
               </p>
 
+              {otherLangHits.map(({ language, count }) => (
+                <div key={language} className="search-other-lang-banner" role="status">
+                  <span>
+                    Not found in {languageLabel(activeQuery.lang)}. Found <strong>{count}</strong>{" "}
+                    {count === 1 ? "entry" : "entries"} in {languageLabel(language)}.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-primary search-other-lang-btn"
+                    onClick={() => {
+                      setLanguageChoice(language);
+                      setSearchParams(toSearchParams({ ...activeQuery, lang: language }));
+                    }}
+                  >
+                    View {languageLabel(language)} results
+                  </button>
+                </div>
+              ))}
+
+              {otherLangHits.length === 0 &&
+                trimmedQuery &&
+                offeredPacks.map(({ language, sizeBytes }) => (
+                  <div key={language} className="search-other-lang-banner" role="status">
+                    <span>
+                      {languageLabel(language)} is not downloaded yet
+                      {sizeBytes ? ` (${formatBytesMb(sizeBytes)} once)` : ""}.
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-primary search-other-lang-btn"
+                      onClick={() => {
+                        setLanguageChoice(language);
+                        setSearchParams(toSearchParams({ ...activeQuery, lang: language }));
+                      }}
+                    >
+                      Search {languageLabel(language)} for “{trimmedQuery}”
+                    </button>
+                  </div>
+                ))}
+
               {closeHits && closeHits.hits.length > 0 && (
                 <div className="search-close-section" aria-label="Close words">
                   <h2 className="section-heading">
@@ -687,11 +906,18 @@ export function SearchView() {
                           {hit.gloss_preview && (
                             <span className="search-hit-gloss">{hit.gloss_preview}</span>
                           )}
-                          <span className="search-hit-meta">
-                            {formatPosLine(hit.pos, hit.gender, hit.class)}
-                          </span>
+                          {(() => {
+                            const posLine = formatPosLine(
+                              hit.pos,
+                              hit.gender,
+                              hit.class,
+                              hit.lemma,
+                            );
+                            return posLine ? <span className="search-hit-meta">{posLine}</span> : null;
+                          })()}
                         </div>
                         <div className="search-hit-right">
+                          <LanguageBadge language={hit.language} compact />
                           <LabelPill label={hit.label} showInscriptions={false} />
                           <button
                             type="button"
@@ -738,7 +964,13 @@ export function SearchView() {
             </section>
           ) : (
             <section className="card search-results-card" aria-label="Search results">
-              <ul className="search-hit-list">
+              <div
+                className="search-results-scroll scroll-card-body wurda-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Matching entries"
+              >
+                <ul className="search-hit-list">
                 {current.result.hits.map((hit) => (
                   <li key={`${hit.entry_id}-${hit.matched.kind}`} className="search-hit-row">
                     <div className="search-hit-main">
@@ -750,12 +982,19 @@ export function SearchView() {
                         {renderLemma(hit.lemma, hit.label)}
                       </Link>
                       {hit.gloss_preview && <span className="search-hit-gloss">{hit.gloss_preview}</span>}
-                      <span className="search-hit-meta">
-                        {formatPosLine(hit.pos, hit.gender, hit.class)}
-                        {trimmedQuery ? ` · matched on ${formatMatchReason(hit.matched)}` : ""}
-                      </span>
+                      {(() => {
+                        const posLine = formatPosLine(hit.pos, hit.gender, hit.class, hit.lemma);
+                        const meta = [
+                          posLine,
+                          trimmedQuery ? `matched on ${formatMatchReason(hit.matched)}` : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+                        return meta ? <span className="search-hit-meta">{meta}</span> : null;
+                      })()}
                     </div>
                     <div className="search-hit-right">
+                      <LanguageBadge language={hit.language} compact />
                       <LabelPill label={hit.label} showInscriptions={false} />
                       <button
                         type="button"
@@ -768,7 +1007,8 @@ export function SearchView() {
                     </div>
                   </li>
                 ))}
-              </ul>
+                </ul>
+              </div>
               {showInscriptionsCredit && (
                 <div className="search-results-attribution">
                   <InscriptionAttribution sources={inscriptionsSources} />
@@ -799,7 +1039,10 @@ export function SearchView() {
                         <span className="lemma">{lemmaText}</span>
                       )}
                     </span>
-                    <LabelPill label={hit.label} showInscriptions={false} />
+                    <span className="analyser-badges">
+                      <LanguageBadge language={entryLanguageCode(hit.entry_id) ?? activeQuery.lang} compact />
+                      <LabelPill label={hit.label} showInscriptions={false} />
+                    </span>
                   </div>
                   <div className="slot-chips">
                     {chips.map((chip, cidx) => (
@@ -808,6 +1051,14 @@ export function SearchView() {
                       </span>
                     ))}
                   </div>
+                  {hit.in_text && (
+                    <span className="analyser-meta">
+                      {hit.in_text.text}: {formatPlaces(hit.in_text)}
+                      {hit.in_text.fit === "several_words"
+                        ? " (another word has the same spelling)"
+                        : ""}
+                    </span>
+                  )}
                   <span className="analyser-meta">
                     Source: {hit.source}
                     {hit.class ? ` · ${hit.class}` : ""}

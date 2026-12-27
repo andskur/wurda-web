@@ -1,6 +1,8 @@
 import { useRef, type KeyboardEvent } from "react";
 
 import { useTabs } from "../context/TabsContext";
+import { entryLanguageForPath } from "../lib/pairings";
+import { LanguageBadge } from "./LanguageBadge";
 import "../styles/tabs.css";
 
 export function TabStrip() {
@@ -8,8 +10,6 @@ export function TabStrip() {
     tabs,
     activeTabId,
     announcement,
-    newTab,
-    openOrFocusTab,
     selectTab,
     closeTab,
   } = useTabs();
@@ -47,12 +47,21 @@ export function TabStrip() {
     focusTab(nextActive.id);
   }
 
+  if (tabs.length < 2) {
+    return (
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
+    );
+  }
+
   return (
     <div className="tab-strip-shell">
       <div className="tab-strip-inner">
         <div className="tab-strip-scroll" role="tablist" aria-label="Open tabs">
           {tabs.map((tab, index) => {
             const isActive = tab.id === activeTabId;
+            const tabLang = entryLanguageForPath(tab.path);
             return (
               <div
                 key={tab.id}
@@ -75,6 +84,7 @@ export function TabStrip() {
                   onClick={() => selectTab(tab.id)}
                   onKeyDown={(e) => handleTabKeyDown(e, index)}
                 >
+                  {tabLang && <LanguageBadge language={tabLang} compact />}
                   <span className="tab-button-label">{tab.title}</span>
                 </button>
                 <button
@@ -88,32 +98,6 @@ export function TabStrip() {
               </div>
             );
           })}
-          <button
-            type="button"
-            className="tab-new"
-            aria-label="New tab"
-            title="New tab"
-            onClick={newTab}
-          >
-            <span aria-hidden="true">+</span>
-          </button>
-        </div>
-
-        <div className="tab-strip-actions">
-          <button
-            type="button"
-            className="tab-action-btn"
-            onClick={() => openOrFocusTab("/compare")}
-          >
-            Compare
-          </button>
-          <button
-            type="button"
-            className="tab-action-btn"
-            onClick={() => openOrFocusTab("/draft")}
-          >
-            Open draft
-          </button>
         </div>
       </div>
       <div className="sr-only" aria-live="polite" aria-atomic="true">

@@ -19,9 +19,14 @@ test("tab strip opens, switches, closes, persists across reload, and isolates tw
   const resultLink = page.locator(".search-hit-lemma").first();
   await expect(resultLink).toHaveAttribute("href", /^\/entry\//);
 
-  // Opening in a new tab keeps the current search tab active.
+  // Single open tab hides the tab strip; "+" stays visible in header row 2.
+  await expect(page.locator(".tab-strip-shell")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "New tab", exact: true })).toBeVisible();
+
+  // Opening in a new tab keeps the current search tab active and shows the tab strip.
   await openBtn.click();
   const tabs = page.getByRole("tab");
+  await expect(page.locator(".tab-strip-shell")).toBeVisible();
   await expect(tabs).toHaveCount(2);
   await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
   expect(page.url()).toContain("q=swerd");
@@ -52,22 +57,18 @@ test("tab strip opens, switches, closes, persists across reload, and isolates tw
   await waitForPackReady(page);
   await expect(page.getByRole("tab")).toHaveCount(2);
 
-  // Closing the active tab moves focus to the remaining tab.
+  // Closing the active tab leaves one tab and hides the tab strip again.
   await page.getByRole("button", { name: /^Close .* tab$/ }).first().click();
-  await expect(page.getByRole("tab")).toHaveCount(1);
-  await expect(page.getByRole("tab").first()).toBeFocused();
+  await expect(page.locator(".tab-strip-shell")).toHaveCount(0);
+  await expect(page.getByRole("tab")).toHaveCount(0);
 
-  // Closing the last tab leaves one empty search tab.
-  await page.getByRole("button", { name: /^Close .* tab$/ }).first().click();
-  await expect(page.getByRole("tab")).toHaveCount(1);
-  await expect(page.getByRole("tab").first()).toContainText("Search");
-
-  // New tab button opens an empty search tab; Compare and Open draft open their tabs.
+  // New tab button in row 2 opens a second tab and shows the strip again; Saved menu holds Compare and Drafts.
   await page.getByRole("button", { name: "New tab", exact: true }).click();
   await expect(page.getByRole("tab")).toHaveCount(2);
-  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await page.locator(".header-utilities").getByRole("link", { name: /^Saved/ }).click();
+  await page.getByRole("navigation", { name: "Saved pages" }).getByRole("link", { name: "Compare", exact: true }).click();
   await expect(page).toHaveURL(/\/compare$/);
-  await page.getByRole("button", { name: "Open draft", exact: true }).click();
+  await page.getByRole("navigation", { name: "Saved pages" }).getByRole("link", { name: "Drafts", exact: true }).click();
   await expect(page).toHaveURL(/\/draft$/);
 
   // Two browser windows do not destroy each other's tabs.
@@ -78,19 +79,23 @@ test("tab strip opens, switches, closes, persists across reload, and isolates tw
   await page2.getByRole("button", { name: "New tab", exact: true }).click();
   const win2Count = await page2.getByRole("tab").count();
   await page2.getByRole("button", { name: /^Close .* tab$/ }).first().click();
-  await expect(page2.getByRole("tab")).toHaveCount(win2Count - 1);
+  if (win2Count === 2) {
+    await expect(page2.locator(".tab-strip-shell")).toHaveCount(0);
+  } else {
+    await expect(page2.getByRole("tab")).toHaveCount(win2Count - 1);
+  }
 
   await page.reload();
   await waitForPackReady(page);
-  await expect(page.getByRole("tab")).toHaveCount(4);
+  await expect(page.getByRole("tab")).toHaveCount(2);
 
   // Direct link in a fresh window opens in the active tab.
   const page3 = await context.newPage();
   await page3.goto("/entry/gem-pro%2Fswerda-1");
   await waitForPackReady(page3);
   await expect(page3).toHaveURL(/\/entry\/gem-pro%2Fswerda-1$/);
-  await expect(page3.getByRole("tab").nth(3)).toHaveAttribute("aria-selected", "true");
-  await expect(page3.getByRole("tab").nth(3)).toContainText("swerdą");
+  await expect(page3.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(page3.getByRole("tab").nth(1)).toContainText("swerdą");
   await page3.close();
   await page2.close();
 });
@@ -104,11 +109,17 @@ test("tab keeps scroll position and preserves native Cmd/Ctrl-click links", asyn
   await waitForPackReady(page);
   await expect(page.locator(".search-hit-lemma").first()).toBeVisible();
 
+  // Open a second tab before scrolling so the sticky tab strip is visible.
+  await page.getByRole("button", { name: "New tab", exact: true }).click();
+  await expect(page.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab").nth(0).click();
+  await expect(page.locator(".search-hit-lemma").first()).toBeVisible();
+
   await page.evaluate(() => window.scrollTo(0, 320));
   const scrolled = await page.evaluate(() => window.scrollY);
   expect(scrolled).toBeGreaterThan(100);
 
-  await page.getByRole("button", { name: "New tab", exact: true }).click();
+  await page.getByRole("tab").nth(1).click();
   await expect(page.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true");
 
   await page.getByRole("tab").nth(0).click();

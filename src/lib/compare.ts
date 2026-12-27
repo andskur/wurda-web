@@ -7,7 +7,7 @@ import type {
   CompareRime,
   CompareWord,
 } from "../wasm/pkg/web/types";
-import { renderLemma } from "./format";
+import { formatGenderLabel, formatPosLabel, renderLemma } from "./format";
 
 export const MIN_COMPARE_WORDS = 2;
 export const MAX_COMPARE_WORDS = 8;
@@ -104,22 +104,16 @@ function humanClass(cls: string | null): string | null {
   return cls.startsWith("pron.") ? cls.slice("pron.".length) : cls;
 }
 
-function formatGender(gender: CompareWord["gender"]): string | null {
-  if (!gender) return null;
-  if (gender === "masc") return "masculine";
-  if (gender === "fem") return "feminine";
-  if (gender === "neut") return "neuter";
-  return gender;
-}
-
-export function formatCompareClass(word: Pick<CompareWord, "pos" | "gender" | "class">): string {
+export function formatCompareClass(
+  word: Pick<CompareWord, "pos" | "gender" | "class"> & { lemma?: string | null },
+): string {
   const parts: string[] = [];
-  const genderLabel = formatGender(word.gender);
+  const genderLabel = formatGenderLabel(word.gender);
   const classLabel = humanClass(word.class);
   if (genderLabel) parts.push(genderLabel);
   if (classLabel) parts.push(classLabel);
   if (parts.length > 0) return parts.join(", ");
-  return word.pos;
+  return formatPosLabel(word.pos, word.lemma) ?? "–";
 }
 
 export function formatCompareRime(rime: CompareRime | null): string {

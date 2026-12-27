@@ -21,6 +21,8 @@ const FIXED_ROUTES = [
   "inscriptions",
   "name",
   "runes",
+  "runes/read",
+  "runes/alphabets",
   "verse",
   "metre",
   "saved",

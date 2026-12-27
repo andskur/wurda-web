@@ -41,6 +41,7 @@ const MIME_TYPES = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
   ".wpk": "application/octet-stream",
   ".minisig": "text/plain; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
