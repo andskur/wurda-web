@@ -6,6 +6,7 @@ import {
   photoCredit,
   photoShard,
   photoSrc,
+  thumbSrc,
   type InscriptionPhoto,
 } from "../photos";
 
@@ -95,6 +96,51 @@ describe("createPhotoLoader", () => {
     const loader = createPhotoLoader(server({}) as typeof fetch);
     expect(await loader.loadMeta()).toBeNull();
     expect(await loader.loadEntry("dr-207")).toBeNull();
+  });
+
+  it("builds safe thumbnail paths only for valid inscription ids", () => {
+    expect(thumbSrc("dr-207")).toBe("/photos/thumbs/dr-207.webp");
+    expect(thumbSrc("dr-207", "2026.12.28-2")).toBe("/photos/thumbs/dr-207.webp?v=2026.12.28-2");
+    expect(thumbSrc("dr-207", "none")).toBe("/photos/thumbs/dr-207.webp");
+    expect(thumbSrc("../dr-207")).toBeNull();
+    expect(thumbSrc("DR 207")).toBeNull();
+  });
+
+  it("loads the compact photo list once without touching shards", async () => {
+    const fetchImpl = server({
+      "/photos/list.json": {
+        version: "2026.12.28-2",
+        with_photo: ["dr-207", "u-933"],
+        with_thumb: ["dr-207"],
+      },
+    });
+    const loader = createPhotoLoader(fetchImpl as typeof fetch);
+    const first = await loader.loadList();
+    const second = await loader.loadList();
+    expect(first).toBe(second);
+    expect(first?.version).toBe("2026.12.28-2");
+    expect(first?.withPhoto.has("u-933")).toBe(true);
+    expect(first?.withThumb.has("u-933")).toBe(false);
+    expect(first?.withThumb.has("dr-207")).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).toHaveBeenCalledWith("/photos/list.json");
+  });
+
+  it("returns null for a missing photo list and retries after a network error", async () => {
+    const missing = createPhotoLoader(server({}) as typeof fetch);
+    expect(await missing.loadList()).toBeNull();
+
+    const files = server({
+      "/photos/list.json": {
+        version: "2026.12.28-2",
+        with_photo: ["dr-207"],
+        with_thumb: ["dr-207"],
+      },
+    });
+    const fetchImpl = vi.fn(files).mockRejectedValueOnce(new TypeError("offline"));
+    const loader = createPhotoLoader(fetchImpl as typeof fetch);
+    expect(await loader.loadList()).toBeNull();
+    expect((await loader.loadList())?.withPhoto.has("dr-207")).toBe(true);
   });
 
   it("tries again after a network failure", async () => {

@@ -173,3 +173,146 @@ test("inscription pages show an outline while they load", async ({ page, context
   await expect(page.getByRole("heading", { level: 1 })).toContainText("DR 207");
   await expect(page.locator(".inscription-skeleton")).toHaveCount(0);
 });
+
+async function servePhotoList(
+  page: Page,
+  {
+    withPhoto,
+    withThumb,
+    failThumbs = false,
+  }: { withPhoto: string[]; withThumb: string[]; failThumbs?: boolean },
+) {
+  const shardRequests: string[] = [];
+  const wikimediaRequests: string[] = [];
+  await page.route("**/wikimedia.org/**", (route) => {
+    wikimediaRequests.push(route.request().url());
+    return route.abort();
+  });
+  await page.route("**/photos/**", async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith("/list.json")) {
+      await route.fulfill({
+        json: {
+          version: "2026.12.28-2",
+          with_photo: withPhoto,
+          with_thumb: withThumb,
+        },
+      });
+    } else if (pathname.includes("/thumbs/")) {
+      if (failThumbs) {
+        await route.fulfill({ status: 404, body: "Not found" });
+      } else {
+        await route.fulfill({ contentType: "image/webp", body: PICTURE });
+      }
+    } else if (/\/index-[^/]+\.json$/.test(pathname)) {
+      shardRequests.push(pathname);
+      await route.fulfill({ status: 404, body: "Not found" });
+    } else {
+      await route.fulfill({ status: 404, body: "Not found" });
+    }
+  });
+  return { shardRequests, wikimediaRequests };
+}
+
+test("inscription list shows thumbnails, empty tiles, and filters without loading shards", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { shardRequests, wikimediaRequests } = await servePhotoList(page, {
+    withPhoto: ["dr-207", "n-kj63"],
+    withThumb: ["dr-207"],
+  });
+
+  await page.goto("/inscriptions");
+  await expect(page.locator(".inscriptions-table")).toBeVisible({ timeout: 20_000 });
+
+  const dr207Row = page
+    .locator("tr.inscriptions-row")
+    .filter({ has: page.getByRole("link", { name: "DR 207", exact: true }) });
+  await expect(dr207Row).toHaveCount(1);
+  const thumb = dr207Row.locator("img.inscription-thumb-img");
+  await expect(thumb).toHaveCount(1);
+  await expect(thumb).toHaveAttribute("alt", "");
+  await expect(thumb).toHaveAttribute("loading", "lazy");
+  await expect(thumb).toHaveAttribute("decoding", "async");
+  await expect(thumb).toHaveAttribute("width", "48");
+  await expect(thumb).toHaveAttribute("height", "48");
+  await expect
+    .poll(() => thumb.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(dr207Row).toContainText("has a photo");
+
+  // Filter with "With photo" on and verify counts and empty state.
+  const withPhotoBox = page.getByLabel("With photo");
+  await withPhotoBox.check();
+  await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
+    /Showing \d+ of \d+ inscriptions/,
+  );
+
+  await page.getByLabel("Filter", { exact: true }).fill("zzznomatch");
+  await expect(page.getByText("No inscription with a photo matches.")).toBeVisible();
+  await page.getByRole("button", { name: "Turn off With photo" }).click();
+  await expect(withPhotoBox).not.toBeChecked();
+  await expect(page.getByText("No inscriptions match the current filters.")).toBeVisible();
+
+  expect(shardRequests).toEqual([]);
+  expect(wikimediaRequests).toEqual([]);
+});
+
+test("narrow inscription list shows 56px thumbnails and counts With photo on Filters button", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  const { shardRequests } = await servePhotoList(page, {
+    withPhoto: ["dr-207"],
+    withThumb: ["dr-207"],
+  });
+
+  await page.goto("/inscriptions");
+  await expect(page.locator(".inscriptions-narrow-list")).toBeVisible({ timeout: 20_000 });
+  const dr207Row = page
+    .locator("li.inscriptions-narrow-row")
+    .filter({ has: page.getByRole("link", { name: "DR 207", exact: true }) });
+  const thumb = dr207Row.locator("img.inscription-thumb-img");
+  await expect(thumb).toHaveAttribute("width", "56");
+  await expect(thumb).toHaveAttribute("height", "56");
+  await expect(thumb).toHaveAttribute("alt", "");
+
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await page.getByLabel("With photo").check();
+  await page.getByRole("button", { name: "Hide filters" }).click();
+  await expect(page.getByRole("button", { name: "Filters (1)" })).toBeVisible();
+  await expect(page.locator("li.inscriptions-narrow-row")).toHaveCount(1);
+  expect(shardRequests).toEqual([]);
+});
+
+test("failed thumbnail falls back to the empty tile", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await servePhotoList(page, {
+    withPhoto: ["dr-207"],
+    withThumb: ["dr-207"],
+    failThumbs: true,
+  });
+
+  await page.goto("/inscriptions");
+  const dr207Row = page
+    .locator("tr.inscriptions-row")
+    .filter({ has: page.getByRole("link", { name: "DR 207", exact: true }) });
+  await expect(dr207Row).toHaveCount(1);
+  await expect(dr207Row.locator("img.inscription-thumb-img")).toHaveCount(0);
+  await expect(dr207Row.locator(".inscription-thumb")).toHaveCount(1);
+});
+
+test("word page attestation rows show thumbnails and empty tiles", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { shardRequests } = await servePhotoList(page, {
+    withPhoto: ["dr-207", "n-kj18"],
+    withThumb: ["dr-207"],
+  });
+
+  await page.goto("/entry/gem-pro%2Fharjaz-1");
+  const section = page.getByLabel("Attested in");
+  await expect(section).toBeVisible({ timeout: 20_000 });
+  await expect(section.locator(".inscription-thumb").first()).toBeVisible();
+  expect(shardRequests).toEqual([]);
+});

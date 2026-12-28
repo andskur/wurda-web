@@ -13,8 +13,10 @@ import {
 import { normalizeLemmaForDisplay } from "../lib/format";
 import { isStavelessPairing } from "../lib/pairings";
 import { buildAttestsRequest } from "../lib/requests";
+import { usePhotoList } from "../lib/usePhotoList";
 import { useWurda } from "../context/WurdaContext";
 import { InscriptionAttribution } from "./InscriptionAttribution";
+import { InscriptionThumb } from "./InscriptionThumb";
 import { CarvedOnSkeleton } from "./PageSkeleton";
 import type { AttestsResult, CarvedOnSummary, InscriptionSourceInfo } from "../wasm/pkg/web/types";
 
@@ -51,6 +53,7 @@ function formatPeriodLabel(period: string | null | undefined): string | null {
 
 export function CarvedOnSection({ entryId, language, summary, sources }: CarvedOnSectionProps) {
   const { status, client, inscriptionsRevision } = useWurda();
+  const photoList = usePhotoList();
 
   const [expanded, setExpanded] = useState(false);
   const [country, setCountry] = useState("");
@@ -290,23 +293,34 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
           {summary.sample.map((sample) => {
             const place = formatCompactAttestationPlace(sample.signum, sample.find_place);
             const metaParts = [place, formatDatingEn(sample.dating)].filter(Boolean);
+            const hasPhoto = Boolean(photoList?.withPhoto.has(sample.inscription_id));
+            const hasThumb = Boolean(photoList?.withThumb.has(sample.inscription_id));
             return (
               <article key={sample.inscription_id} className="attestation-card">
-                <header className="attestation-card-head">
-                  <div className="attestation-card-title">
-                    <Link
-                      to={inscriptionHref(sample.inscription_id)}
-                      className="attestation-signum"
-                    >
-                      {sample.signum}
-                    </Link>
-                    {metaParts.length > 0 && (
-                      <span className="attestation-meta">{metaParts.join(" · ")}</span>
-                    )}
+                <header className="attestation-card-head attestation-card-head-with-thumb">
+                  <InscriptionThumb
+                    inscriptionId={sample.inscription_id}
+                    hasThumb={hasThumb}
+                    version={photoList?.version}
+                    size={48}
+                  />
+                  <div className="attestation-card-head-main">
+                    <div className="attestation-card-title">
+                      <Link
+                        to={inscriptionHref(sample.inscription_id)}
+                        className="attestation-signum"
+                      >
+                        {sample.signum}
+                      </Link>
+                      {hasPhoto && <span className="sr-only">, has a photo</span>}
+                      {metaParts.length > 0 && (
+                        <span className="attestation-meta">{metaParts.join(" · ")}</span>
+                      )}
+                    </div>
+                    <span className="attestation-form-pill">
+                      {normalizeLemmaForDisplay(sample.token_raw)}
+                    </span>
                   </div>
-                  <span className="attestation-form-pill">
-                    {normalizeLemmaForDisplay(sample.token_raw)}
-                  </span>
                 </header>
               </article>
             );
@@ -402,24 +416,35 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
                     const translitParts = att.transliteration
                       ? splitBySpan(att.transliteration, att.token_span)
                       : null;
+                    const hasPhoto = Boolean(photoList?.withPhoto.has(att.inscription_id));
+                    const hasThumb = Boolean(photoList?.withThumb.has(att.inscription_id));
                     return (
                       <article
                         key={`${att.inscription_id}-${att.token_raw}-${idx}`}
                         className="attestation-card"
                       >
-                        <header className="attestation-card-head">
-                          <div className="attestation-card-title">
-                            <Link
-                              to={inscriptionHref(att.inscription_id)}
-                              className="attestation-signum"
-                            >
-                              {att.signum}
-                            </Link>
-                            <span className="attestation-meta">{metaParts.join(" · ")}</span>
+                        <header className="attestation-card-head attestation-card-head-with-thumb">
+                          <InscriptionThumb
+                            inscriptionId={att.inscription_id}
+                            hasThumb={hasThumb}
+                            version={photoList?.version}
+                            size={48}
+                          />
+                          <div className="attestation-card-head-main">
+                            <div className="attestation-card-title">
+                              <Link
+                                to={inscriptionHref(att.inscription_id)}
+                                className="attestation-signum"
+                              >
+                                {att.signum}
+                              </Link>
+                              {hasPhoto && <span className="sr-only">, has a photo</span>}
+                              <span className="attestation-meta">{metaParts.join(" · ")}</span>
+                            </div>
+                            <span className="attestation-form-pill">
+                              {normalizeLemmaForDisplay(att.token_raw)}
+                            </span>
                           </div>
-                          <span className="attestation-form-pill">
-                            {normalizeLemmaForDisplay(att.token_raw)}
-                          </span>
                         </header>
                         {att.transliteration && (
                           <div className="rune-panel attestation-runestone">

@@ -105,6 +105,13 @@
   flex-wrap: wrap;
 }
 
+.inscriptions-toggles {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+}
+
 .inscriptions-toggle {
   display: inline-flex;
   align-items: center;
@@ -112,6 +119,17 @@
   font-size: 14px;
   color: var(--wurda-color-text-secondary);
   cursor: pointer;
+}
+
+.inscriptions-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.inscriptions-empty-action {
+  min-height: 36px;
 }
 
 .inscriptions-count {
@@ -182,6 +200,82 @@
   vertical-align: top;
   padding: 10px 14px;
   border-bottom: 1px solid var(--wurda-color-border);
+}
+
+.inscriptions-table th.inscriptions-thumb-col,
+.inscriptions-table td.inscriptions-thumb-cell {
+  width: 72px;
+  padding: 10px 0 10px 14px;
+  vertical-align: middle;
+}
+
+.inscription-thumb {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--wurda-color-bg-surface);
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.inscription-thumb-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.inscriptions-narrow-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.inscriptions-narrow-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--wurda-color-border);
+  break-inside: avoid;
+}
+
+.inscriptions-narrow-row:last-child {
+  border-bottom: none;
+}
+
+.inscription-narrow-body {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inscription-narrow-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.inscription-narrow-meta {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--wurda-color-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.inscription-narrow-runes {
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--wurda-color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .inscriptions-table thead th {
@@ -307,6 +401,11 @@
   .inscriptions-select {
     min-height: 44px;
     height: auto;
+  }
+
+  .inscriptions-toggle,
+  .inscriptions-empty-action {
+    min-height: 44px;
   }
 
   .inscriptions-page:not(.inscriptions-filters-open) .inscriptions-controls {

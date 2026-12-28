@@ -28,15 +28,34 @@ export interface PhotoIndexMeta {
   shards: string[];
 }
 
+export interface PhotoListIndex {
+  version: string;
+  with_photo: string[];
+  with_thumb: string[];
+}
+
+export interface PhotoListSets {
+  version: string;
+  withPhoto: ReadonlySet<string>;
+  withThumb: ReadonlySet<string>;
+}
+
 type Shard = Record<string, InscriptionPhotoEntry>;
 
 const PHOTO_FILE = /^[a-z0-9-]+\.webp$/;
+const INSCRIPTION_ID = /^[a-z0-9-]+$/;
 // The content security policy in vite.config.ts allows pictures from these hosts only.
 const REMOTE_PHOTO = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/[^?#\s"<>]+$/;
 
 /** The index is split by the first part of the inscription ID: "u-164" is in "u". */
 export function photoShard(inscriptionId: string): string {
   return inscriptionId.split("-", 1)[0];
+}
+
+export function thumbSrc(inscriptionId: string, version?: string): string | null {
+  if (!INSCRIPTION_ID.test(inscriptionId)) return null;
+  const suffix = version && version !== "none" ? `?v=${encodeURIComponent(version)}` : "";
+  return `/photos/thumbs/${inscriptionId}.webp${suffix}`;
 }
 
 export function photoSrc(photo: InscriptionPhoto): string | null {
@@ -70,6 +89,7 @@ async function fetchJson<T>(url: string, fetchImpl: typeof fetch): Promise<T | n
 
 export function createPhotoLoader(fetchImpl: typeof fetch) {
   let meta: Promise<PhotoIndexMeta | null> | null = null;
+  let list: Promise<PhotoListSets | null> | null = null;
   const shards = new Map<string, Promise<Shard | null>>();
 
   function loadMeta(): Promise<PhotoIndexMeta | null> {
@@ -78,6 +98,25 @@ export function createPhotoLoader(fetchImpl: typeof fetch) {
       return null;
     });
     return meta;
+  }
+
+  function loadList(): Promise<PhotoListSets | null> {
+    list ??= fetchJson<PhotoListIndex>("/photos/list.json", fetchImpl)
+      .then((raw) => {
+        if (!raw || !Array.isArray(raw.with_photo) || !Array.isArray(raw.with_thumb)) {
+          return null;
+        }
+        return {
+          version: typeof raw.version === "string" ? raw.version : "",
+          withPhoto: new Set(raw.with_photo),
+          withThumb: new Set(raw.with_thumb),
+        };
+      })
+      .catch(() => {
+        list = null;
+        return null;
+      });
+    return list;
   }
 
   async function loadEntry(inscriptionId: string): Promise<InscriptionPhotoEntry | null> {
@@ -99,7 +138,7 @@ export function createPhotoLoader(fetchImpl: typeof fetch) {
     return entries && Object.hasOwn(entries, inscriptionId) ? entries[inscriptionId] : null;
   }
 
-  return { loadMeta, loadEntry };
+  return { loadMeta, loadList, loadEntry };
 }
 
 export const photoLoader = createPhotoLoader((...args) => fetch(...args));

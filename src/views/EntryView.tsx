@@ -11,6 +11,7 @@ import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { ParadigmTable } from "../components/ParadigmTable";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
+import { InscriptionThumb } from "../components/InscriptionThumb";
 import { EntrySkeleton } from "../components/PageSkeleton";
 import { WordBrowseView } from "../components/WordBrowseView";
 import { useDraft } from "../context/DraftContext";
@@ -59,13 +60,14 @@ import {
 } from "../lib/pairings";
 import { formatPlaces } from "../lib/verses";
 import { recordRecentEntry } from "../lib/recentEntries";
+import { usePhotoList } from "../lib/usePhotoList";
 import {
   buildEntryRequest,
   buildEtymologyRequest,
   buildParadigmRequest,
   buildWriteRequest,
 } from "../lib/requests";
-import { formatEntryPageTitle, formatPageTitle, usePageTitle } from "../lib/usePageTitle";
+import { formatPageTitle, formatEntryPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/entry.css";
 import type {
   EntryDetail,
@@ -170,6 +172,7 @@ export function EntryView() {
   const [entryState, setEntryState] = useState<EntryState | null>(null);
   const [etymState, setEtymState] = useState<EtymologyState | null>(null);
   const [variantState, setVariantState] = useState<VariantWriteState | null>(null);
+  const photoList = usePhotoList();
   const stateKey = targetId;
 
   useEffect(() => {
@@ -711,34 +714,45 @@ export function EntryView() {
                   const translitParts = att.transliteration
                     ? splitBySpan(att.transliteration, att.token_span)
                     : null;
+                  const hasPhoto = Boolean(photoList?.withPhoto.has(att.inscription_id));
+                  const hasThumb = Boolean(photoList?.withThumb.has(att.inscription_id));
                   return (
                     <article
                       key={`${att.inscription_id}-${att.kind}-${att.token_raw}-${idx}`}
                       className="attestation-card"
                     >
-                      <header className="attestation-card-head">
-                        <div className="attestation-card-title">
-                          <Link
-                            to={inscriptionHref(att.inscription_id)}
-                            className="attestation-signum"
-                          >
-                            {att.signum}
-                          </Link>
-                          <span className="attestation-meta">{metaParts.join(" · ")}</span>
-                          {att.region_label && (
-                            <span className="attestation-region-pill">{att.region_label}</span>
-                          )}
+                      <header className="attestation-card-head attestation-card-head-with-thumb">
+                        <InscriptionThumb
+                          inscriptionId={att.inscription_id}
+                          hasThumb={hasThumb}
+                          version={photoList?.version}
+                          size={48}
+                        />
+                        <div className="attestation-card-head-main">
+                          <div className="attestation-card-title">
+                            <Link
+                              to={inscriptionHref(att.inscription_id)}
+                              className="attestation-signum"
+                            >
+                              {att.signum}
+                            </Link>
+                            {hasPhoto && <span className="sr-only">, has a photo</span>}
+                            <span className="attestation-meta">{metaParts.join(" · ")}</span>
+                            {att.region_label && (
+                              <span className="attestation-region-pill">{att.region_label}</span>
+                            )}
+                          </div>
+                          <span className="attestation-form-pill">
+                            {att.kind === "compound" ? (
+                              <>
+                                <span className="attestation-compound-prefix">in </span>
+                                {normalizeLemmaForDisplay(att.matched_form)}
+                              </>
+                            ) : (
+                              normalizeLemmaForDisplay(att.token_raw)
+                            )}
+                          </span>
                         </div>
-                        <span className="attestation-form-pill">
-                          {att.kind === "compound" ? (
-                            <>
-                              <span className="attestation-compound-prefix">in </span>
-                              {normalizeLemmaForDisplay(att.matched_form)}
-                            </>
-                          ) : (
-                            normalizeLemmaForDisplay(att.token_raw)
-                          )}
-                        </span>
                       </header>
 
                       <div className="rune-panel attestation-runestone">

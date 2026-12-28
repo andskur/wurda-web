@@ -41,12 +41,20 @@ for (const route of FIXED_ROUTES) {
   fs.writeFileSync(path.join(dir, "index.html"), indexHtml);
 }
 
-// Without a photo collection, an empty index keeps the pages free of 404 requests.
+// Without a photo collection, empty index files keep the pages free of 404 requests.
 const photoIndex = path.join(distDir, "photos", "index.json");
 if (!fs.existsSync(photoIndex)) {
   fs.mkdirSync(path.dirname(photoIndex), { recursive: true });
   const counts = { photos: 0, inscriptions_with_photos: 0, links: 0 };
   fs.writeFileSync(photoIndex, JSON.stringify({ version: "none", counts, shards: [] }));
+}
+const photoList = path.join(distDir, "photos", "list.json");
+if (!fs.existsSync(photoList)) {
+  fs.mkdirSync(path.dirname(photoList), { recursive: true });
+  fs.writeFileSync(
+    photoList,
+    JSON.stringify({ version: "none", with_photo: [], with_thumb: [] }),
+  );
 }
 
 console.log(

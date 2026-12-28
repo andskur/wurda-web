@@ -231,10 +231,12 @@ export function InscriptionListSkeleton({ label = "Loading inscriptions…" }: {
     <SkeletonRegion label={label} className="inscription-skeleton inscription-skeleton-list">
       <div aria-hidden="true">
         <div className="inscription-skeleton-head">
+          <span className="inscription-skeleton-thumb-spacer" />
           <Bars widths={[52, 46, 48, 58]} />
         </div>
         {Array.from({ length: 10 }).map((_, idx) => (
           <div key={idx} className="inscription-skeleton-row">
+            <span className="skeleton-bar inscription-skeleton-thumb" />
             <Bars
               widths={[
                 60 + ((idx * 17) % 30),
@@ -457,7 +459,10 @@ export function CarvedOnSkeleton({ label = "Loading inscriptions…" }: { label?
       <div className="skeleton-carved-list" aria-hidden="true">
         {Array.from({ length: 3 }).map((_, idx) => (
           <div key={idx} className="skeleton-carved-card">
-            <Bars widths={[38 + idx * 8, 82 - idx * 6]} />
+            <span className="skeleton-bar skeleton-carved-thumb" />
+            <div className="skeleton-carved-lines">
+              <Bars widths={[38 + idx * 8, 82 - idx * 6]} />
+            </div>
           </div>
         ))}
       </div>

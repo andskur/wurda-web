@@ -234,3 +234,74 @@ export function formatInscriptionsCount({
     age !== "all" && totalCount !== null && totalCount > scopedCount ? totalCount : null;
   return { summary, showAllCount };
 }
+
+export function matchesPhotoFilter(
+  ins: Pick<InscriptionSummary, "id">,
+  withPhotoOnly: boolean,
+  photoIds: ReadonlySet<string> | null,
+): boolean {
+  if (!withPhotoOnly) return true;
+  return Boolean(photoIds?.has(ins.id));
+}
+
+export function buildInscriptionsScopeKey({
+  age,
+  region,
+  query,
+  objectType,
+  sort,
+  onlyAttesting,
+  withPhoto,
+}: {
+  age: AgeId;
+  region: RegionId;
+  query: string;
+  objectType: string;
+  sort: string;
+  onlyAttesting: boolean;
+  withPhoto: boolean;
+}): string {
+  return `${age}|${region}|${query.trim()}|${objectType}|${sort}|${onlyAttesting ? 1 : 0}|${withPhoto ? 1 : 0}`;
+}
+
+export function countActiveMobileFilters({
+  query,
+  objectType,
+  onlyAttesting,
+  withPhoto,
+  sort,
+}: {
+  query: string;
+  objectType: string;
+  onlyAttesting: boolean;
+  withPhoto: boolean;
+  sort: string;
+}): number {
+  return (
+    (query.trim() ? 1 : 0) +
+    (objectType ? 1 : 0) +
+    (onlyAttesting ? 1 : 0) +
+    (withPhoto ? 1 : 0) +
+    (sort !== "signature" ? 1 : 0)
+  );
+}
+
+export function formatInscriptionsEmptyMessage(withPhotoOnly: boolean): string {
+  return withPhotoOnly
+    ? "No inscription with a photo matches."
+    : "No inscriptions match the current filters.";
+}
+
+export function formatNarrowRowMeta(
+  objectType: string | null | undefined,
+  place: string | null | undefined,
+  dating: string | null | undefined,
+): string {
+  const parts: string[] = [];
+  for (const raw of [objectType, place, dating]) {
+    const value = raw?.trim();
+    if (!value || value === "-" || value === "Unknown find place") continue;
+    parts.push(value);
+  }
+  return parts.join(" · ");
+}
