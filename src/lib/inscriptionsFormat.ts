@@ -675,6 +675,7 @@ const NO_RUNES_REASONS: Readonly<Record<string, string>> = {
   frisian_or_non_elder_futhark_runes: "Uses runes outside the Elder Futhark.",
   letter_without_rune: "The reading has a letter with no known rune.",
   no_certain_runes: "No rune is read with certainty.",
+  rune_shapes_disputed: "The rune shapes are disputed.",
 };
 
 export function formatNoRunesReason(reason: string | null | undefined): string {
