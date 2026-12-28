@@ -88,7 +88,9 @@ test("shows attested badges, attested-only toggle, entry Attested in section, an
   await expect(cards.nth(1)).toContainText("runestone");
   await expect(cards.nth(1)).toContainText("Rö, Bohuslän, Sweden");
   await expect(cards.nth(1)).toContainText("in swabaharjaz");
-  await expect(cards.nth(1)).toContainText("ᛖᚲ ᚺᚱᚨᛉᚨᛉ ᛊᚨᛏᛁᛞᛟ ᛊᚹᚨᛒᚨᚺᚨᚱᛃᚨᛉ");
+  await expect(cards.nth(1)).toContainText(
+    "ᛖᚲ ᚺᚱᚨ(ᛉ)ᚨᛉ ᛊᚨᛏᛁᛞᛟ -ᛏᚨᛁᚾ ᚨᚾᚨ----(ᚱ) ᛊᚹᚨᛒᚨᚺᚨᚱᛃᚨᛉ ᛊ-ᛁᚱᚨᚹᛁᛞᚨᛉ … ᛊᛏᚨᛁᚾᚨᚹᚨᚱᛁᛃᚨᛉ ᚠᚨᚺᛁᛞᛟ",
+  );
   await expect(cards.nth(1)).toContainText("ek hra(z)az/hra(þ)az satido -tain");
   await expect(cards.nth(1)).toContainText("stainawarijaz fahido");
   await expect(cards.nth(1)).toContainText("Stainawarijaz carved.");

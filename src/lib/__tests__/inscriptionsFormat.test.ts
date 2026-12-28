@@ -9,6 +9,7 @@ import {
   formatDatingWithYears,
   formatDetailFindPlace,
   formatMaterialEn,
+  formatNoRunesReason,
   formatObjectTypeEn,
   formatReadingLabel,
   formatSummaryFindPlace,
@@ -435,5 +436,23 @@ describe("inscriptionsFormat", () => {
       "Translation (Norwegian only; no English translation in source)",
     );
     expect(formatReadingLabel("english", "May God bless you")).toBe("Translation (English)");
+  });
+
+  it("maps every engine runes_reason code to reader-facing copy", () => {
+    const codes = [
+      "contains_latin_letters",
+      "frisian_or_non_elder_futhark_runes",
+      "letter_without_rune",
+      "no_certain_runes",
+      "rune_shapes_disputed",
+    ];
+    for (const code of codes) {
+      const label = formatNoRunesReason(code);
+      expect(label).not.toBe(code);
+      expect(label).not.toBe("-");
+      expect(label.length).toBeGreaterThan(5);
+    }
+    expect(formatNoRunesReason(null)).toBe("No readable runes.");
+    expect(formatNoRunesReason(undefined)).toBe("No readable runes.");
   });
 });

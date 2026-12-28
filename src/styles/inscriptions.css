@@ -217,7 +217,13 @@
   color: var(--wurda-color-text-primary);
   min-width: 140px;
   max-width: 300px;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.inscription-row-no-runes {
+  font-size: 13px;
+  color: var(--wurda-color-text-muted);
 }
 
 .inscription-row-count {
