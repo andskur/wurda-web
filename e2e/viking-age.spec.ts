@@ -99,39 +99,41 @@ test("Viking Age stones load only when chosen, keep chosen language, render Carv
   await expect(sections).toBeVisible();
   await expect(sections).toContainText("§P");
   await expect(sections).toContainText("§Q");
+});
 
-  if (FULL_PACK) {
-    // Full Rundata runes: dotted letters, dividers, damage, and notes.
-    await page.goto("/inscription/u-19");
-    await expect(page.getByRole("heading", { name: "U 19" })).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator(".inscription-runes-large")).toHaveText(
-      "᛬ ᚠᚱᛂᚤᛋᛏᛁᚾ ᛬ ᚱᛂᛁᛋᛏᛁ ᛬ ᛋᛏᛂᛁᚾ ᛬ ᚦᛂᚾᛋᛅ ᛬ ᛂᚠᛏᛁᛦ ᛬ ᚼᛅᚦᛋᚴᛅ ᛬ ᚠᛅᚦᚢᚱ ᛋᛁᚾ ᛬",
-    );
-    await expect(page.locator("main")).toContainText("dotted runes");
+test("full Rundata runes, phone-width wrapping, and empty-rune reasons", async ({ page }) => {
+  test.skip(!FULL_PACK, "Full pack validation runs only with WURDA_FULL_PACK=1");
 
-    await page.goto("/inscription/ir-1");
-    await expect(page.getByRole("heading", { name: "IR 1" })).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator(".inscription-runes-large")).toHaveText(
-      "ᛏᚬᛘᚾᛅᛚ ᛋᛂᛚᛋᚼᚬᚠᚬᚦ ᛅ ᛋᚬᛂᚱᚦ ᚦᛂᛏᛅ",
-    );
+  // Full Rundata runes: dotted letters, dividers, damage, and notes.
+  await page.goto("/inscription/u-19");
+  await expect(page.getByRole("heading", { name: "U 19" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".inscription-runes-large")).toHaveText(
+    "᛬ ᚠᚱᛂᚤᛋᛏᛁᚾ ᛬ ᚱᛂᛁᛋᛏᛁ ᛬ ᛋᛏᛂᛁᚾ ᛬ ᚦᛂᚾᛋᛅ ᛬ ᛂᚠᛏᛁᛦ ᛬ ᚼᛅᚦᛋᚴᛅ ᛬ ᚠᛅᚦᚢᚱ ᛋᛁᚾ ᛬",
+  );
+  await expect(page.locator("main")).toContainText("dotted runes");
 
-    // Phone width: long runic line (U 11) wraps cleanly without horizontal overflow.
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("/inscription/u-11");
-    await expect(page.getByRole("heading", { name: "U 11" })).toBeVisible({ timeout: 20_000 });
-    const u11Runes = page.locator(".inscription-runes-large");
-    await expect(u11Runes).toContainText("ᛚᛁᛏᚢ ᛬ ᚱᛁᛋ… …- ᛬ ᚦᛅᚢᚾ ᛬ ᚼᛁᚬᚾ ᛬ ᛂᚠᛏᛁᛦ …ᚴ ᛬ ᛘᛂᚱᚴᛁ");
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(1);
-    const box = await u11Runes.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThan(60);
+  await page.goto("/inscription/ir-1");
+  await expect(page.getByRole("heading", { name: "IR 1" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".inscription-runes-large")).toHaveText(
+    "ᛏᚬᛘᚾᛅᛚ ᛋᛂᛚᛋᚼᚬᚠᚬᚦ ᛅ ᛋᚬᛂᚱᚦ ᚦᛂᛏᛅ",
+  );
 
-    // Empty-rune record shows a plain reason, never a bare "-".
-    await page.goto("/inscription/n-b459");
-    await expect(page.getByRole("heading", { name: "N B459" })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByLabel("Inscription text")).toContainText("Carved in Latin letters.");
-    await expect(page.getByLabel("Inscription text")).not.toContainText(/^\s*-\s*$/);
-  }
+  // Phone width: long runic line (U 11) wraps cleanly without horizontal overflow.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/inscription/u-11");
+  await expect(page.getByRole("heading", { name: "U 11" })).toBeVisible({ timeout: 20_000 });
+  const u11Runes = page.locator(".inscription-runes-large");
+  await expect(u11Runes).toContainText("ᛚᛁᛏᚢ ᛬ ᚱᛁᛋ… …- ᛬ ᚦᛅᚢᚾ ᛬ ᚼᛁᚬᚾ ᛬ ᛂᚠᛏᛁᛦ …ᚴ ᛬ ᛘᛂᚱᚴᛁ");
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+  const box = await u11Runes.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThan(60);
+
+  // Empty-rune record shows a plain reason, never a bare "-".
+  await page.goto("/inscription/n-b459");
+  await expect(page.getByRole("heading", { name: "N B459" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel("Inscription text")).toContainText("Carved in Latin letters.");
+  await expect(page.getByLabel("Inscription text")).not.toContainText(/^\s*-\s*$/);
 });
