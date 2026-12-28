@@ -16,6 +16,7 @@ import {
   formatDetailFindPlace,
   formatLinkBasis,
   formatMaterialEn,
+  formatNoRunesReason,
   formatObjectTypeEn,
   formatReadingLabel,
   inscriptionHref,
@@ -44,13 +45,6 @@ function formatEntryLabel(detail: EntryDetail): string {
   return displayLemma(detail.lemma, detail.label);
 }
 
-const NO_RUNES_REASONS: Readonly<Record<string, string>> = {
-  contains_latin_letters: "this line is in Latin letters.",
-  frisian_or_non_elder_futhark_runes: "this line has runes that are not in the Elder Futhark.",
-  letter_without_rune: "the reading has a letter with no known rune.",
-  no_certain_runes: "no rune is read with certainty.",
-};
-
 function formatRunesBasisNote(
   runes: string | null | undefined,
   basis: string | null | undefined,
@@ -58,7 +52,7 @@ function formatRunesBasisNote(
 ): string | null {
   if (!runes) {
     if (!reason) return null;
-    return `No runes rendered: ${NO_RUNES_REASONS[reason] ?? reason}`;
+    return `No runes rendered: ${formatNoRunesReason(reason)}`;
   }
   if (basis === "rendering_of_reading") {
     return "Runes are a rendering of the reading, not a drawing of the object.";
@@ -497,7 +491,7 @@ export function InscriptionView() {
                   </div>
                 ) : (
                   <>
-                    {detail.runes && (
+                    {detail.runes ? (
                       <div className="inscription-runes-row">
                         <div
                           className={
@@ -530,6 +524,10 @@ export function InscriptionView() {
                           variant="dark"
                         />
                       </div>
+                    ) : (
+                      <p className="inscription-certainty-note">
+                        {formatNoRunesReason(detail.runes_reason)}
+                      </p>
                     )}
                     <div className="inscription-translit-row">
                       <div className="inscription-translit">
@@ -631,8 +629,16 @@ export function InscriptionView() {
                       <tr key={row.key}>
                         <td className="lemma">{normalizeLemmaForDisplay(row.raw)}</td>
                         {showLinkedRunes && (
-                          <td className={isStaveless ? "runes runes-staveless" : "runes"}>
-                            {row.runes ?? "-"}
+                          <td
+                            className={
+                              !row.runes
+                                ? "inscription-muted"
+                                : isStaveless
+                                  ? "runes runes-staveless"
+                                  : "runes"
+                            }
+                          >
+                            {row.runes ?? "No runes"}
                           </td>
                         )}
                         <td>

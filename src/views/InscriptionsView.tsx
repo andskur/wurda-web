@@ -24,6 +24,7 @@ import {
 } from "../lib/inscriptionsFilter";
 import {
   formatDatingEn,
+  formatNoRunesReason,
   formatSummaryFindPlace,
   inscriptionHref,
   objectTypeGroup,
@@ -765,12 +766,14 @@ export function InscriptionsView() {
                     <td>{formatDatingEn(ins.dating.text)}</td>
                     <td
                       className={
-                        ins.rune_variant?.includes("staveless")
-                          ? "runes runes-staveless inscription-row-runes"
-                          : "runes inscription-row-runes"
+                        !ins.runes
+                          ? "inscription-row-runes inscription-row-no-runes"
+                          : ins.rune_variant?.includes("staveless")
+                            ? "runes runes-staveless inscription-row-runes"
+                            : "runes inscription-row-runes"
                       }
                     >
-                      {ins.runes ?? "-"}
+                      {ins.runes ?? formatNoRunesReason(ins.runes_reason)}
                     </td>
                     <td className="inscription-row-count">{ins.attests_count}</td>
                   </tr>

@@ -48,7 +48,9 @@ function countTransliteratedWords(transliteration: string): number {
 }
 
 function countRunicWords(runes: string): number {
-  return runes.split(/\s+/).filter((part) => /[\u{16A0}-\u{16FF}]/u.test(part)).length;
+  return runes
+    .split(/[\s᛫᛬᛭×÷+']+/)
+    .filter((part) => /[\u{16A0}-\u{16EA}\u{16EE}-\u{16F8}]/u.test(part)).length;
 }
 
 async function waitForPackReady(page: import("@playwright/test").Page) {
