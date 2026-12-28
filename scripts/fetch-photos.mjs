@@ -19,6 +19,7 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const outDir = path.join(rootDir, "public/photos");
 const FORMAT_VERSION = 1;
 const PHOTO_FILE = /^[a-z0-9-]+\.webp$/;
+const THUMB_FILE = /^thumbs\/[a-z0-9-]+\.webp$/;
 const REMOTE_PHOTO = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/[^?#\s"<>]+$/;
 
 function sha256(bytes) {
@@ -42,17 +43,20 @@ async function downloadPinned(release, workDir) {
   return folder;
 }
 
-function install(fromDir) {
+export function installPhotos(fromDir, targetDir = outDir) {
   const index = JSON.parse(fs.readFileSync(path.join(fromDir, "photos.json"), "utf8"));
   if (index.format_version !== FORMAT_VERSION) {
     throw new Error(`Photo collection format ${index.format_version} is not supported.`);
   }
-  const tmpDir = `${outDir}.tmp.${process.pid}`;
+  const tmpDir = `${targetDir}.tmp.${process.pid}`;
   fs.rmSync(tmpDir, { recursive: true, force: true });
-  fs.mkdirSync(tmpDir, { recursive: true });
+  fs.mkdirSync(path.join(tmpDir, "thumbs"), { recursive: true });
   try {
     const shards = {};
+    const withPhoto = [];
+    const withThumb = [];
     let count = 0;
+    let thumbCount = 0;
     let remote = 0;
     for (const [id, entry] of Object.entries(index.inscriptions)) {
       const photos = entry.photos.map(({ sha256: expected, bytes, ...photo }) => {
@@ -68,11 +72,48 @@ function install(fromDir) {
         count += 1;
         return photo;
       });
-      (shards[id.split("-", 1)[0]] ??= {})[id] = { ...entry, photos };
+      if (entry.thumb !== null && entry.thumb !== undefined) {
+        const expectedThumbPath = `thumbs/${id}.webp`;
+        if (
+          typeof entry.thumb.file !== "string" ||
+          !THUMB_FILE.test(entry.thumb.file) ||
+          entry.thumb.file !== expectedThumbPath
+        ) {
+          throw new Error(`Bad thumbnail file name: ${entry.thumb.file}`);
+        }
+        if (typeof entry.thumb.bytes !== "number" || typeof entry.thumb.sha256 !== "string") {
+          throw new Error(`Missing size or SHA-256 for thumbnail: ${entry.thumb.file}`);
+        }
+        const thumbData = fs.readFileSync(path.join(fromDir, entry.thumb.file));
+        if (thumbData.length !== entry.thumb.bytes || sha256(thumbData) !== entry.thumb.sha256) {
+          throw new Error(`${entry.thumb.file} does not match its size and SHA-256.`);
+        }
+        fs.writeFileSync(path.join(tmpDir, entry.thumb.file), thumbData);
+        withThumb.push(id);
+        thumbCount += 1;
+      }
+      if (photos.length > 0) {
+        withPhoto.push(id);
+      }
+      (shards[id.split("-", 1)[0]] ??= {})[id] = {
+        signum: entry.signum,
+        photos,
+        link: entry.link ?? null,
+      };
     }
     for (const [name, entries] of Object.entries(shards)) {
       fs.writeFileSync(path.join(tmpDir, `index-${name}.json`), JSON.stringify(entries));
     }
+    withPhoto.sort();
+    withThumb.sort();
+    fs.writeFileSync(
+      path.join(tmpDir, "list.json"),
+      JSON.stringify({
+        version: index.version,
+        with_photo: withPhoto,
+        with_thumb: withThumb,
+      }),
+    );
     fs.copyFileSync(path.join(fromDir, "CREDITS.md"), path.join(tmpDir, "CREDITS.md"));
     const meta = {
       version: index.version,
@@ -80,34 +121,42 @@ function install(fromDir) {
       shards: Object.keys(shards).sort(),
     };
     fs.writeFileSync(path.join(tmpDir, "index.json"), JSON.stringify(meta));
-    fs.rmSync(outDir, { recursive: true, force: true });
-    fs.renameSync(tmpDir, outDir);
-    console.log(`Checked and installed ${count} photos (${index.version}) into public/photos/; ${remote} more load from Wikimedia.`);
+    fs.rmSync(targetDir, { recursive: true, force: true });
+    fs.renameSync(tmpDir, targetDir);
+    console.log(
+      `Checked and installed ${count} photos and ${thumbCount} thumbnails (${index.version}) into public/photos/; ${remote} more load from Wikimedia.`,
+    );
+    return { count, thumbCount, remote, withPhoto, withThumb };
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 }
 
-const args = process.argv.slice(2);
-if (args.length > 0 && (args[0] !== "--from" || args.length !== 2)) {
-  console.error("Usage: node scripts/fetch-photos.mjs [--from FOLDER]");
-  process.exit(2);
-}
-const { photosRelease } = JSON.parse(
-  fs.readFileSync(path.join(rootDir, "wurda.config.json"), "utf8"),
-);
-const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "wurda-photos-"));
-try {
-  if (args.length === 2) {
-    install(path.resolve(args[1]));
-  } else if (photosRelease) {
-    install(await downloadPinned(photosRelease, workDir));
-  } else {
-    console.log("No photosRelease in wurda.config.json; the app will have no inscription photos.");
+const isMain =
+  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
+  const args = process.argv.slice(2);
+  if (args.length > 0 && (args[0] !== "--from" || args.length !== 2)) {
+    console.error("Usage: node scripts/fetch-photos.mjs [--from FOLDER]");
+    process.exit(2);
   }
-} catch (err) {
-  console.error(err instanceof Error ? err.message : String(err));
-  process.exitCode = 1;
-} finally {
-  fs.rmSync(workDir, { recursive: true, force: true });
+  const { photosRelease } = JSON.parse(
+    fs.readFileSync(path.join(rootDir, "wurda.config.json"), "utf8"),
+  );
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "wurda-photos-"));
+  try {
+    if (args.length === 2) {
+      installPhotos(path.resolve(args[1]));
+    } else if (photosRelease) {
+      installPhotos(await downloadPinned(photosRelease, workDir));
+    } else {
+      console.log("No photosRelease in wurda.config.json; the app will have no inscription photos.");
+    }
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exitCode = 1;
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
 }

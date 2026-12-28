@@ -13,13 +13,19 @@ import {
   inscriptionSourcesToCompactItems,
 } from "../components/CompactSourceLine";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { InscriptionThumb } from "../components/InscriptionThumb";
 import { InscriptionListSkeleton } from "../components/PageSkeleton";
 import { useInscriptions } from "../context/InscriptionsContext";
 import { useWurda } from "../context/WurdaContext";
 import {
   ageDefinition,
+  buildInscriptionsScopeKey,
+  countActiveMobileFilters,
   formatInscriptionsCount,
+  formatInscriptionsEmptyMessage,
+  formatNarrowRowMeta,
   matchesAge,
+  matchesPhotoFilter,
   matchesRegion,
 } from "../lib/inscriptionsFilter";
 import {
@@ -29,6 +35,7 @@ import {
   inscriptionHref,
   objectTypeGroup,
 } from "../lib/inscriptionsFormat";
+import { usePhotoList } from "../lib/usePhotoList";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import {
   BinaryIndexedTree,
@@ -40,8 +47,8 @@ import type { InscriptionSummary } from "../wasm/pkg/web/types";
 
 type SortMode = "signature" | "dating";
 
-const ESTIMATED_ROW_HEIGHT_DESKTOP = 58;
-const ESTIMATED_ROW_HEIGHT_MOBILE = 84;
+const ESTIMATED_ROW_HEIGHT_DESKTOP = 68;
+const ESTIMATED_ROW_HEIGHT_MOBILE = 96;
 const OVERSCAN_BEFORE = 12;
 const OVERSCAN_AFTER = 20;
 const SCROLL_STORE_PREFIX = "wurda.inscriptions.scroll.";
@@ -110,10 +117,12 @@ export function InscriptionsView() {
   const [objectType, setObjectType] = useState("");
   const [sort, setSort] = useState<SortMode>("signature");
   const [onlyAttesting, setOnlyAttesting] = useState(false);
+  const [withPhoto, setWithPhoto] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [widthBucket, setWidthBucket] = useState<boolean>(() => isNarrowViewport());
   const [layoutTick, setLayoutTick] = useState(0);
   const [hasMoreBelow, setHasMoreBelow] = useState(false);
+  const photoList = usePhotoList();
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const restoringPopRef = useRef(false);
@@ -139,8 +148,10 @@ export function InscriptionsView() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const photoIds = photoList?.withPhoto ?? null;
     const list = ageAndRegionScoped.filter((ins) => {
       if (onlyAttesting && ins.attests_count === 0) return false;
+      if (!matchesPhotoFilter(ins, withPhoto, photoIds)) return false;
       if (
         effectiveObjectType &&
         (!ins.object_type_en || objectTypeGroup(ins.object_type_en) !== effectiveObjectType)
@@ -173,7 +184,7 @@ export function InscriptionsView() {
       sorted.sort((a, b) => NATURAL_COLLATOR.compare(a.signum, b.signum));
     }
     return sorted;
-  }, [ageAndRegionScoped, query, effectiveObjectType, sort, onlyAttesting]);
+  }, [ageAndRegionScoped, query, effectiveObjectType, sort, onlyAttesting, withPhoto, photoList]);
 
   // Key the row-height Fenwick tree by row IDs + attestation counts + length so newly loaded
   // optional collections do not reset measured row heights or scrollTop for unchanged rows.
@@ -191,7 +202,15 @@ export function InscriptionsView() {
     return map;
   }, [filtered]);
 
-  const scopeKey = `${age}|${region}|${query.trim()}|${effectiveObjectType}|${sort}|${onlyAttesting ? 1 : 0}`;
+  const scopeKey = buildInscriptionsScopeKey({
+    age,
+    region,
+    query,
+    objectType: effectiveObjectType,
+    sort,
+    onlyAttesting,
+    withPhoto,
+  });
   const fallbackScrollKey = `latest:${scopeKey}`;
   const [prevScopeKey, setPrevScopeKey] = useState(scopeKey);
   const scopeChanged = prevScopeKey !== scopeKey;
@@ -280,7 +299,7 @@ export function InscriptionsView() {
   useLayoutEffect(() => {
     const el = viewportRef.current;
     if (!el || filtered.length === 0) return;
-    const rows = el.querySelectorAll<HTMLTableRowElement>("tr[data-vindex]");
+    const rows = el.querySelectorAll<HTMLElement>("[data-vindex]");
     let changed = false;
     let aboveDelta = 0;
 
@@ -379,7 +398,7 @@ export function InscriptionsView() {
       if (saved.anchorId && c) {
         const idx = indexById.get(saved.anchorId);
         if (idx !== undefined) {
-          const rowEl = c.querySelector<HTMLTableRowElement>(`tr[data-vindex="${idx}"]`);
+          const rowEl = c.querySelector<HTMLElement>(`[data-vindex="${idx}"]`);
           if (rowEl) {
             const drift =
               rowEl.getBoundingClientRect().top -
@@ -478,7 +497,7 @@ export function InscriptionsView() {
       (pack) => pack.corpus === "medieval" || pack.corpus === "gotland-medieval",
     );
   const ageLabel = ageDefinition(age).label;
-  const hasActiveFilter = Boolean(query.trim() || effectiveObjectType || onlyAttesting);
+  const hasActiveFilter = Boolean(query.trim() || effectiveObjectType || onlyAttesting || withPhoto);
   const countDisplay = formatInscriptionsCount({
     filteredCount: filtered.length,
     scopedCount: ageAndRegionScoped.length,
@@ -488,11 +507,13 @@ export function InscriptionsView() {
     hasActiveFilter,
   });
 
-  const activeMobileFilterCount =
-    (query.trim() ? 1 : 0) +
-    (effectiveObjectType ? 1 : 0) +
-    (onlyAttesting ? 1 : 0) +
-    (sort !== "signature" ? 1 : 0);
+  const activeMobileFilterCount = countActiveMobileFilters({
+    query,
+    objectType: effectiveObjectType,
+    onlyAttesting,
+    withPhoto,
+    sort,
+  });
 
   if (status === "ready" && (!hasPack || error?.code === "not_available")) {
     return (
@@ -609,14 +630,24 @@ export function InscriptionsView() {
         </div>
 
         <div className="inscriptions-filter-footer">
-          <label className="inscriptions-toggle">
-            <input
-              type="checkbox"
-              checked={onlyAttesting}
-              onChange={(e) => setOnlyAttesting(e.target.checked)}
-            />
-            <span>Only those that attest a word</span>
-          </label>
+          <div className="inscriptions-toggles">
+            <label className="inscriptions-toggle">
+              <input
+                type="checkbox"
+                checked={onlyAttesting}
+                onChange={(e) => setOnlyAttesting(e.target.checked)}
+              />
+              <span>Only those that attest a word</span>
+            </label>
+            <label className="inscriptions-toggle">
+              <input
+                type="checkbox"
+                checked={withPhoto}
+                onChange={(e) => setWithPhoto(e.target.checked)}
+              />
+              <span>With photo</span>
+            </label>
+          </div>
           {data && !isAgeLoading && (
             <span className="inscriptions-count" role="status">
               {countDisplay.summary}
@@ -667,9 +698,18 @@ export function InscriptionsView() {
         )}
 
         {!isAgeLoading && data && filtered.length === 0 && (
-          <p className="inscriptions-muted inscriptions-list-status">
-            No inscriptions match the current filters.
-          </p>
+          <div className="inscriptions-list-status inscriptions-empty-state">
+            <p className="inscriptions-muted">{formatInscriptionsEmptyMessage(withPhoto)}</p>
+            {withPhoto && (
+              <button
+                type="button"
+                className="btn-secondary inscriptions-empty-action"
+                onClick={() => setWithPhoto(false)}
+              >
+                Turn off With photo
+              </button>
+            )}
+          </div>
         )}
 
         {!isAgeLoading && data && filtered.length > 0 && (
@@ -716,75 +756,165 @@ export function InscriptionsView() {
               }
             }}
           >
-            <table
-              className="inscriptions-table"
-              aria-rowcount={filtered.length + 1}
-            >
-              <thead>
-                <tr aria-rowindex={1}>
-                  <th scope="col">Signature</th>
-                  <th scope="col">Find place</th>
-                  <th scope="col">Object</th>
-                  <th scope="col">Dating</th>
-                  <th scope="col">Runes</th>
-                  <th scope="col">Words</th>
-                </tr>
-              </thead>
-              <tbody>
+            {widthBucket ? (
+              <ul className="inscriptions-narrow-list" aria-label="Inscriptions">
                 {topSpacerPx > 0 && (
-                  <tr className="inscriptions-spacer-row" aria-hidden="true">
-                    <td colSpan={6} style={{ height: topSpacerPx }} />
-                  </tr>
+                  <li
+                    className="inscriptions-spacer-row"
+                    aria-hidden="true"
+                    style={{ height: topSpacerPx }}
+                  />
                 )}
-                {visibleRows.map(({ ins, index }) => (
-                  <tr
-                    key={ins.id}
-                    data-vindex={index}
-                    aria-rowindex={index + 2}
-                    className="inscriptions-row"
-                  >
-                    <td>
-                      <Link
-                        to={inscriptionHref(ins.id)}
-                        className="inscription-row-signum"
-                        onClick={(e) => {
-                          const row = (e.currentTarget as HTMLElement).closest("tr");
-                          const vp = viewportRef.current;
-                          const top =
-                            row && vp
-                              ? row.getBoundingClientRect().top - vp.getBoundingClientRect().top
-                              : 0;
-                          saveScrollState(ins.id, top);
-                        }}
-                      >
-                        {ins.signum}
-                      </Link>
-                      {ins.title_en && <div className="inscription-row-title">{ins.title_en}</div>}
-                    </td>
-                    <td>{formatRowPlace(ins)}</td>
-                    <td>{ins.object_type_en ?? "-"}</td>
-                    <td>{formatDatingEn(ins.dating.text)}</td>
-                    <td
-                      className={
-                        !ins.runes
-                          ? "inscription-row-runes inscription-row-no-runes"
-                          : ins.rune_variant?.includes("staveless")
-                            ? "runes runes-staveless inscription-row-runes"
-                            : "runes inscription-row-runes"
-                      }
+                {visibleRows.map(({ ins, index }) => {
+                  const hasPhoto = Boolean(photoList?.withPhoto.has(ins.id));
+                  const hasThumb = Boolean(photoList?.withThumb.has(ins.id));
+                  const narrowMeta = formatNarrowRowMeta(
+                    ins.object_type_en,
+                    formatRowPlace(ins),
+                    formatDatingEn(ins.dating.text),
+                  );
+                  return (
+                    <li
+                      key={ins.id}
+                      data-vindex={index}
+                      className="inscriptions-row inscriptions-narrow-row"
                     >
-                      {ins.runes ?? formatNoRunesReason(ins.runes_reason)}
-                    </td>
-                    <td className="inscription-row-count">{ins.attests_count}</td>
-                  </tr>
-                ))}
+                      <InscriptionThumb
+                        inscriptionId={ins.id}
+                        hasThumb={hasThumb}
+                        version={photoList?.version}
+                        size={56}
+                      />
+                      <div className="inscription-narrow-body">
+                        <div className="inscription-narrow-head">
+                          <Link
+                            to={inscriptionHref(ins.id)}
+                            className="inscription-row-signum"
+                            onClick={(e) => {
+                              const row = (e.currentTarget as HTMLElement).closest("[data-vindex]");
+                              const vp = viewportRef.current;
+                              const top =
+                                row && vp
+                                  ? row.getBoundingClientRect().top - vp.getBoundingClientRect().top
+                                  : 0;
+                              saveScrollState(ins.id, top);
+                            }}
+                          >
+                            {ins.signum}
+                          </Link>
+                          {hasPhoto && <span className="sr-only">, has a photo</span>}
+                        </div>
+                        {narrowMeta && <div className="inscription-narrow-meta">{narrowMeta}</div>}
+                        <div
+                          className={
+                            !ins.runes
+                              ? "inscription-narrow-runes inscription-row-no-runes"
+                              : ins.rune_variant?.includes("staveless")
+                                ? "runes runes-staveless inscription-narrow-runes"
+                                : "runes inscription-narrow-runes"
+                          }
+                        >
+                          {ins.runes ?? formatNoRunesReason(ins.runes_reason)}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
                 {bottomSpacerPx > 0 && (
-                  <tr className="inscriptions-spacer-row" aria-hidden="true">
-                    <td colSpan={6} style={{ height: bottomSpacerPx }} />
-                  </tr>
+                  <li
+                    className="inscriptions-spacer-row"
+                    aria-hidden="true"
+                    style={{ height: bottomSpacerPx }}
+                  />
                 )}
-              </tbody>
-            </table>
+              </ul>
+            ) : (
+              <table
+                className="inscriptions-table"
+                aria-rowcount={filtered.length + 1}
+              >
+                <thead>
+                  <tr aria-rowindex={1}>
+                    <th scope="col" className="inscriptions-thumb-col">
+                      <span className="sr-only">Photo</span>
+                    </th>
+                    <th scope="col">Signature</th>
+                    <th scope="col">Find place</th>
+                    <th scope="col">Object</th>
+                    <th scope="col">Dating</th>
+                    <th scope="col">Runes</th>
+                    <th scope="col">Words</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topSpacerPx > 0 && (
+                    <tr className="inscriptions-spacer-row" aria-hidden="true">
+                      <td colSpan={7} style={{ height: topSpacerPx }} />
+                    </tr>
+                  )}
+                  {visibleRows.map(({ ins, index }) => {
+                    const hasPhoto = Boolean(photoList?.withPhoto.has(ins.id));
+                    const hasThumb = Boolean(photoList?.withThumb.has(ins.id));
+                    return (
+                      <tr
+                        key={ins.id}
+                        data-vindex={index}
+                        aria-rowindex={index + 2}
+                        className="inscriptions-row"
+                      >
+                        <td className="inscriptions-thumb-cell">
+                          <InscriptionThumb
+                            inscriptionId={ins.id}
+                            hasThumb={hasThumb}
+                            version={photoList?.version}
+                            size={48}
+                          />
+                        </td>
+                        <td>
+                          <Link
+                            to={inscriptionHref(ins.id)}
+                            className="inscription-row-signum"
+                            onClick={(e) => {
+                              const row = (e.currentTarget as HTMLElement).closest("[data-vindex]");
+                              const vp = viewportRef.current;
+                              const top =
+                                row && vp
+                                  ? row.getBoundingClientRect().top - vp.getBoundingClientRect().top
+                                  : 0;
+                              saveScrollState(ins.id, top);
+                            }}
+                          >
+                            {ins.signum}
+                          </Link>
+                          {hasPhoto && <span className="sr-only">, has a photo</span>}
+                          {ins.title_en && <div className="inscription-row-title">{ins.title_en}</div>}
+                        </td>
+                        <td>{formatRowPlace(ins)}</td>
+                        <td>{ins.object_type_en ?? "-"}</td>
+                        <td>{formatDatingEn(ins.dating.text)}</td>
+                        <td
+                          className={
+                            !ins.runes
+                              ? "inscription-row-runes inscription-row-no-runes"
+                              : ins.rune_variant?.includes("staveless")
+                                ? "runes runes-staveless inscription-row-runes"
+                                : "runes inscription-row-runes"
+                          }
+                        >
+                          {ins.runes ?? formatNoRunesReason(ins.runes_reason)}
+                        </td>
+                        <td className="inscription-row-count">{ins.attests_count}</td>
+                      </tr>
+                    );
+                  })}
+                  {bottomSpacerPx > 0 && (
+                    <tr className="inscriptions-spacer-row" aria-hidden="true">
+                      <td colSpan={7} style={{ height: bottomSpacerPx }} />
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            )}
           </div>
         )}
 

@@ -4,11 +4,16 @@ import type { InscriptionSummary } from "../../wasm/pkg/web/types";
 import {
   ageForCollection,
   ageRequiresOptionalPack,
+  buildInscriptionsScopeKey,
   buildInscriptionsUrl,
+  countActiveMobileFilters,
   countByAge,
   countByRegion,
   formatInscriptionsCount,
+  formatInscriptionsEmptyMessage,
+  formatNarrowRowMeta,
   matchesAge,
+  matchesPhotoFilter,
   matchesRegion,
   parseAgeParam,
   parseRegionParam,
@@ -217,5 +222,63 @@ describe("inscriptionsFilter", () => {
       summary: "Showing 1 inscription (Early runes)",
       showAllCount: null,
     });
+  });
+
+  it("filters by photo ids and updates scopeKey, mobile filter count, empty copy, and narrow meta", () => {
+    const photoIds = new Set(["dr-207", "u-933"]);
+    expect(matchesPhotoFilter({ id: "dr-207" }, false, null)).toBe(true);
+    expect(matchesPhotoFilter({ id: "dr-207" }, true, null)).toBe(false);
+    expect(matchesPhotoFilter({ id: "dr-207" }, true, photoIds)).toBe(true);
+    expect(matchesPhotoFilter({ id: "u-933" }, true, photoIds)).toBe(true);
+    expect(matchesPhotoFilter({ id: "n-10" }, true, photoIds)).toBe(false);
+
+    const offKey = buildInscriptionsScopeKey({
+      age: "viking",
+      region: "denmark",
+      query: "jelling",
+      objectType: "Runestone",
+      sort: "dating",
+      onlyAttesting: true,
+      withPhoto: false,
+    });
+    const onKey = buildInscriptionsScopeKey({
+      age: "viking",
+      region: "denmark",
+      query: "jelling",
+      objectType: "Runestone",
+      sort: "dating",
+      onlyAttesting: true,
+      withPhoto: true,
+    });
+    expect(offKey).not.toBe(onKey);
+    expect(onKey).toContain("|1|1");
+
+    expect(
+      countActiveMobileFilters({
+        query: "",
+        objectType: "",
+        onlyAttesting: false,
+        withPhoto: false,
+        sort: "signature",
+      }),
+    ).toBe(0);
+    expect(
+      countActiveMobileFilters({
+        query: "dr",
+        objectType: "Comb",
+        onlyAttesting: true,
+        withPhoto: true,
+        sort: "dating",
+      }),
+    ).toBe(5);
+
+    expect(formatInscriptionsEmptyMessage(false)).toBe("No inscriptions match the current filters.");
+    expect(formatInscriptionsEmptyMessage(true)).toBe("No inscription with a photo matches.");
+
+    expect(formatNarrowRowMeta("Runestone", "Jelling, Denmark", "Viking Age")).toBe(
+      "Runestone · Jelling, Denmark · Viking Age",
+    );
+    expect(formatNarrowRowMeta(null, "Unknown find place", "Viking Age")).toBe("Viking Age");
+    expect(formatNarrowRowMeta("Comb", "-", "")).toBe("Comb");
   });
 });

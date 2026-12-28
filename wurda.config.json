@@ -115,9 +115,9 @@
   },
   "photosRelease": {
     "repo": "andskur/wurda-inscriptions",
-    "tag": "photos-2026.12.25-5",
-    "baseUrl": "https://github.com/andskur/wurda-inscriptions/releases/download/photos-2026.12.25-5",
-    "archive": "wurda-inscription-photos-2026.12.25-5.tar",
-    "sha256": "f17178bcc482ec94d5266db437047c912d35502119930051b8e55eeacc092e9e"
+    "tag": "photos-2026.12.28-2",
+    "baseUrl": "https://github.com/andskur/wurda-inscriptions/releases/download/photos-2026.12.28-2",
+    "archive": "wurda-inscription-photos-2026.12.28-2.tar",
+    "sha256": "79e67c6c17ea90637e9824a92a9dd85d390b3cdc0e7ed1d02d17a8cec3a0f42f"
   }
 }
