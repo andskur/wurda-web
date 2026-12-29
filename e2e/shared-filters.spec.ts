@@ -228,6 +228,20 @@ test.describe("shared inscriptions filters", () => {
     await page.waitForTimeout(100);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 
+    // Search and Sort are reachable inside the phone Filters sheet in List view
+    await page.goto("/inscriptions?age=early");
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    const listSheet = page.getByRole("dialog", { name: "Filters" });
+    await listSheet.getByLabel("Search inscriptions").fill("Vimose");
+    await listSheet.getByLabel("Sort").selectOption("dating");
+    await listSheet.locator(".filter-sheet-apply").click();
+    await expect(listSheet).toBeHidden();
+    await expect(page.locator(".inscriptions-search-tag")).toContainText("Vimose");
+    await expect(page.getByRole("button", { name: "Filters (1)" })).toBeVisible();
+    await expect(page.locator("li.inscriptions-narrow-row")).toHaveCount(7);
+    await page.getByRole("button", { name: "Clear search Vimose" }).click();
+    await expect(page.locator(".inscriptions-search-tag")).toHaveCount(0);
+
     expect(errors, `Console/page errors: ${errors.join("; ")}`).toEqual([]);
   });
 });

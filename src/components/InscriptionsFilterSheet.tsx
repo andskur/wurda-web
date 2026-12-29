@@ -18,6 +18,10 @@ export interface InscriptionsFilterSheetProps {
   counts: FacetCountsResult;
   resultCount: number;
   hasAnyFilter: boolean;
+  query: string;
+  onQueryChange: (q: string) => void;
+  sort?: "signature" | "dating";
+  onSortChange?: (s: "signature" | "dating") => void;
   onToggle: (group: FacetGroupKey, value: string) => void;
   onClearAll: () => void;
   onClose: () => void;
@@ -28,6 +32,10 @@ export default function InscriptionsFilterSheet({
   counts,
   resultCount,
   hasAnyFilter,
+  query,
+  onQueryChange,
+  sort,
+  onSortChange,
   onToggle,
   onClearAll,
   onClose,
@@ -118,6 +126,32 @@ export default function InscriptionsFilterSheet({
       </header>
 
       <div className="filter-sheet-body">
+        <div className="filter-sheet-controls">
+          <label className="filter-sheet-field">
+            <span className="filter-sheet-field-label">Search inscriptions</span>
+            <input
+              type="search"
+              className="inscriptions-input"
+              placeholder="Signature, find place, object, or province"
+              value={query}
+              onChange={(e) => onQueryChange(e.target.value)}
+            />
+          </label>
+          {sort && onSortChange && (
+            <label className="filter-sheet-field">
+              <span className="filter-sheet-field-label">Sort</span>
+              <select
+                className="inscriptions-select"
+                aria-label="Sort"
+                value={sort}
+                onChange={(e) => onSortChange(e.target.value as "signature" | "dating")}
+              >
+                <option value="signature">Signature</option>
+                <option value="dating">Dating (oldest first)</option>
+              </select>
+            </label>
+          )}
+        </div>
         {FILTER_GROUPS.map((group) => {
           const selected = selectedForGroup(filters, group.key);
           const isOpen = openGroups.has(group.key);

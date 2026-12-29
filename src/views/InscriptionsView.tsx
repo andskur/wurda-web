@@ -243,8 +243,10 @@ export function InscriptionsView() {
   }, [filters.regions, filters.objects, filters.materials, filters.runes, filters.more, facetCounts.subregionsByMain]);
 
   const selectedFilterTagCount = countSelectedFilterTags(filters);
+  const trimmedQuery = query.trim();
   const totalTagCount = activeTags.length + (wordFilter ? 1 : 0);
-  const hasAnyNonAgeFilter = Boolean(query.trim() || totalTagCount > 0);
+  const hasVisibleMobileTags = totalTagCount > 0 || Boolean(trimmedQuery);
+  const hasAnyNonAgeFilter = Boolean(trimmedQuery || totalTagCount > 0);
   const withPhotoOnly = filters.more.includes("photo");
 
   // Key the row-height Fenwick tree by row IDs only so newly loaded optional
@@ -575,7 +577,7 @@ export function InscriptionsView() {
     hasActiveFilter: hasAnyNonAgeFilter,
   });
 
-  const activeMobileFilterCount = selectedFilterTagCount + (wordFilter ? 1 : 0);
+  const activeMobileFilterCount = selectedFilterTagCount + (wordFilter ? 1 : 0) + (trimmedQuery ? 1 : 0);
 
   if (status === "ready" && (!hasPack || error?.code === "not_available")) {
     return (
@@ -612,7 +614,7 @@ export function InscriptionsView() {
     <div
       className={[
         "inscriptions-page",
-        totalTagCount > 0 ? "inscriptions-has-tags" : "",
+        hasVisibleMobileTags ? "inscriptions-has-tags" : "",
         effectiveViewMode === "map" ? "inscriptions-map-active" : "",
       ]
         .filter(Boolean)
@@ -701,9 +703,24 @@ export function InscriptionsView() {
           )}
         </div>
 
-        {(totalTagCount > 0 || (data && !isAgeLoading && !wordFilterLoading)) && (
+        {(hasVisibleMobileTags || (data && !isAgeLoading && !wordFilterLoading)) && (
           <div className="inscriptions-filter-footer">
             <div className="inscriptions-tags-row inscriptions-tags-scroll">
+              {trimmedQuery && (
+                <span className="filter-tag inscriptions-search-tag">
+                  <span>
+                    Search: <strong>{trimmedQuery}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="filter-tag-btn"
+                    aria-label={`Clear search ${trimmedQuery}`}
+                    onClick={() => setSearchQuery("")}
+                  >
+                    ×
+                  </button>
+                </span>
+              )}
               {wordFilter && (
                 <span className="filter-tag inscriptions-word-tag">
                   <span>
@@ -769,9 +786,13 @@ export function InscriptionsView() {
             filters={filters}
             counts={facetCounts}
             resultCount={filtered.length}
-            hasAnyFilter={totalTagCount > 0}
+            hasAnyFilter={hasAnyNonAgeFilter}
+            query={query}
+            onQueryChange={setSearchQuery}
+            sort={effectiveViewMode === "list" ? sort : undefined}
+            onSortChange={effectiveViewMode === "list" ? (s) => setSort(s) : undefined}
             onToggle={toggleFilter}
-            onClearAll={() => clearAllFilters(false)}
+            onClearAll={() => clearAllFilters(true)}
             onClose={() => {
               setMobileFiltersOpen(false);
               filtersBtnRef.current?.focus();

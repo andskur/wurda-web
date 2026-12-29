@@ -336,7 +336,9 @@ export default function InscriptionsFilterRow({
             key={group.key}
             className="filter-group"
             onBlur={(e) => {
-              if (isOpen && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              // Ignore null relatedTarget (e.g. Safari/clicking padding inside popover);
+              // outside clicks are handled by the window mousedown listener.
+              if (isOpen && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) {
                 onOpenMenuChange(null);
               }
             }}

@@ -561,7 +561,8 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
   const needsFacetsForActiveFilters =
     filters.objects.length > 0 ||
     filters.materials.length > 0 ||
-    filters.regions.some((r) => r.includes("/"));
+    filters.regions.some((r) => r.includes("/")) ||
+    filters.more.some((m) => m === "latin" || m === "translation" || m === "lost");
   const facetsLoading = Boolean(facetsFile && !facetsChecked && needsFacetsForActiveFilters);
 
   const value = useMemo<InscriptionsContextValue>(
