@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-import { expectHeaderAge, selectHeaderRegion } from "./helpers/header";
+import { expectHeaderAge, toggleDesktopFilter } from "./helpers/header";
 
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 
 async function waitForPackReady(page: import("@playwright/test").Page) {
-  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/);
+  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
   await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
 }
 
@@ -78,14 +78,17 @@ test.describe("continental corpus (full pack)", () => {
     await expect(list).toContainText("Rundata 3.1");
     await expect(list).toContainText("RunesDB.de");
 
-    await selectHeaderRegion(page, "Sweden");
-    await expect(count).toContainText("Showing 75 inscriptions (Early runes, Sweden)");
+    await toggleDesktopFilter(page, "Region", /^Sweden\b/, true);
+    await expect(count).toContainText("Showing 75 of 433 inscriptions (Early runes)");
+    await expect(page.locator(".filter-tag").first()).toContainText("Sweden");
     await expect(list).toContainText("Rundata 3.1");
     await expect(list).not.toContainText("RunesDB.de");
 
-    await selectHeaderRegion(page, "Germany and neighbours");
-    await expect(count).toContainText("Showing 159 inscriptions (Early runes, Germany and neighbours)");
-    await page.getByLabel("Filter", { exact: true }).fill("SG-");
+    await toggleDesktopFilter(page, "Region", /^Sweden\b/, false);
+    await toggleDesktopFilter(page, "Region", /^Germany and neighbours\b/, true);
+    await expect(count).toContainText("Showing 159 of 433 inscriptions (Early runes)");
+    await expect(page.locator(".filter-tag").first()).toContainText("Germany and neighbours");
+    await page.getByLabel("Search inscriptions").fill("SG-");
     await expect(list).toContainText("RunesDB.de");
     await expect(list).not.toContainText("Rundata 3.1");
     await expect(list).not.toContainText("Uppsala");

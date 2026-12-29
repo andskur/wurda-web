@@ -503,6 +503,21 @@
   .inscriptions-empty-action {
     min-height: 44px;
   }
+
+  .inscriptions-page:not(.inscriptions-has-tags) .inscriptions-controls {
+    display: none;
+  }
+
+  .inscriptions-page.inscriptions-has-tags .inscriptions-controls {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .inscriptions-page.inscriptions-has-tags .inscriptions-controls .inscriptions-filter-row {
+    display: none;
+  }
 }
 
 @media (max-height: 499px) {
