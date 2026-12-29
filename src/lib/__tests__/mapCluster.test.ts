@@ -131,4 +131,30 @@ describe("mapData & mapCluster", () => {
     expect(lundLabels).toHaveLength(1);
     expect(lundLabels[0].text).toBe("Lund (121)");
   });
+
+  it("preserves origin 2 and 3 approximate flags on earlier/nearby-only spots", () => {
+    const exact = makeIns("u-1", "U 1", "viking-age", "Stockholm");
+    const hand = makeIns("n-kj91", "N KJ91", "scandinavia", "Tørvika");
+    const site = makeIns("n-288", "N 288", "medieval", "Bergen");
+    const xy1 = projectLonLat(18.06, 59.33);
+    const xy2 = projectLonLat(6.17, 60.3);
+    const xy3 = projectLonLat(5.32, 60.39);
+    const map = new Map([
+      ["u-1", { lat: 59.33, lon: 18.06, x: xy1.x, y: xy1.y, origin: 0 as const }],
+      ["n-kj91", { lat: 60.3, lon: 6.17, x: xy2.x, y: xy2.y, origin: 2 as const }],
+      ["n-288", { lat: 60.39, lon: 5.32, x: xy3.x, y: xy3.y, origin: 3 as const }],
+    ]);
+
+    const spots = groupIntoSpots([], [exact, hand, site], map);
+    expect(spots).toHaveLength(3);
+    const exactSpot = spots.find((s) => s.placeLabel === "Stockholm")!;
+    expect(exactSpot.allPlacedByHand).toBe(false);
+    expect(exactSpot.allPlacedBySite).toBe(false);
+    const handSpot = spots.find((s) => s.placeLabel === "Tørvika")!;
+    expect(handSpot.hasPlacedByHand).toBe(true);
+    expect(handSpot.allPlacedByHand).toBe(true);
+    const siteSpot = spots.find((s) => s.placeLabel === "Bergen")!;
+    expect(siteSpot.hasPlacedBySite).toBe(true);
+    expect(siteSpot.allPlacedBySite).toBe(true);
+  });
 });

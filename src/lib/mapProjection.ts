@@ -159,6 +159,43 @@ export function visibleMapBounds(
   };
 }
 
+/**
+ * Clamp camera zoom and center so the viewport stays inside the outline bounds
+ * and never reveals empty sea past a clipped coastline edge.
+ */
+export function clampCameraToBounds(
+  camera: CameraState,
+  bounds: MapBounds,
+  width: number,
+  height: number,
+  options: { minZoom?: number; maxZoom?: number } = {},
+): CameraState {
+  if (width <= 0 || height <= 0) return camera;
+  const boundsW = bounds.maxX - bounds.minX;
+  const boundsH = bounds.maxY - bounds.minY;
+  if (boundsW <= 0 || boundsH <= 0) return camera;
+
+  const baseMinZoom = options.minZoom ?? 0.08;
+  const maxZoom = options.maxZoom ?? 24;
+  const fitMinZoom = Math.max(width / boundsW, height / boundsH);
+  const effectiveMinZoom = Math.min(maxZoom, Math.max(baseMinZoom, fitMinZoom));
+  const zoom = Math.max(effectiveMinZoom, Math.min(maxZoom, camera.zoom));
+
+  const halfW = width / (2 * zoom);
+  const halfH = height / (2 * zoom);
+  const minCx = bounds.minX + halfW;
+  const maxCx = bounds.maxX - halfW;
+  const minCy = bounds.minY + halfH;
+  const maxCy = bounds.maxY - halfH;
+
+  const cx =
+    minCx > maxCx ? (bounds.minX + bounds.maxX) / 2 : Math.max(minCx, Math.min(maxCx, camera.cx));
+  const cy =
+    minCy > maxCy ? (bounds.minY + bounds.maxY) / 2 : Math.max(minCy, Math.min(maxCy, camera.cy));
+
+  return { cx, cy, zoom };
+}
+
 /** Default starting camera bounds covering Scandinavia, British Isles, and Northern Europe. */
 export const DEFAULT_NORDIC_BOUNDS: MapBounds = (() => {
   const nw = projectLonLat(-12, 69);

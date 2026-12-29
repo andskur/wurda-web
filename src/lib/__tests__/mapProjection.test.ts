@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  clampCameraToBounds,
   computeBounds,
   fitBoundsToCamera,
   mapToScreen,
@@ -65,6 +66,46 @@ describe("mapProjection", () => {
       expect(pt.x, `${name} x <= maxX`).toBeLessThanOrEqual(WHOLE_MAP_BOUNDS.maxX);
       expect(pt.y, `${name} y >= minY`).toBeGreaterThanOrEqual(WHOLE_MAP_BOUNDS.minY);
       expect(pt.y, `${name} y <= maxY`).toBeLessThanOrEqual(WHOLE_MAP_BOUNDS.maxY);
+    }
+  });
+
+  it("clamps camera to outline bounds and keeps GR 90 and Piraeus inside at widest view", () => {
+    const outline = { minX: -4600, minY: -3400, maxX: 4800, maxY: 2300 };
+    const gr90 = projectLonLat(-56.6833, 74.3333);
+    const piraeus = projectLonLat(23.6433, 37.9446);
+
+    for (const [w, h] of [
+      [900, 520],
+      [390, 400],
+    ] as const) {
+      const zoomedOut = clampCameraToBounds({ cx: 9999, cy: -9999, zoom: 0.05 }, outline, w, h);
+      const leftEdge = zoomedOut.cx - w / (2 * zoomedOut.zoom);
+      const rightEdge = zoomedOut.cx + w / (2 * zoomedOut.zoom);
+      const topEdge = zoomedOut.cy - h / (2 * zoomedOut.zoom);
+      const bottomEdge = zoomedOut.cy + h / (2 * zoomedOut.zoom);
+      expect(leftEdge).toBeGreaterThanOrEqual(outline.minX - 1e-6);
+      expect(rightEdge).toBeLessThanOrEqual(outline.maxX + 1e-6);
+      expect(topEdge).toBeGreaterThanOrEqual(outline.minY - 1e-6);
+      expect(bottomEdge).toBeLessThanOrEqual(outline.maxY + 1e-6);
+
+      const fitted = clampCameraToBounds(
+        fitBoundsToCamera(WHOLE_MAP_BOUNDS, w, h, { paddingPx: 24, minZoom: 0.08 }),
+        outline,
+        w,
+        h,
+      );
+      const fLeft = fitted.cx - w / (2 * fitted.zoom);
+      const fRight = fitted.cx + w / (2 * fitted.zoom);
+      const fTop = fitted.cy - h / (2 * fitted.zoom);
+      const fBottom = fitted.cy + h / (2 * fitted.zoom);
+      expect(fLeft).toBeGreaterThanOrEqual(outline.minX - 1e-6);
+      expect(fRight).toBeLessThanOrEqual(outline.maxX + 1e-6);
+      expect(fTop).toBeGreaterThanOrEqual(outline.minY - 1e-6);
+      expect(fBottom).toBeLessThanOrEqual(outline.maxY + 1e-6);
+      expect(gr90.x).toBeGreaterThanOrEqual(fLeft);
+      expect(gr90.y).toBeGreaterThanOrEqual(fTop);
+      expect(piraeus.x).toBeLessThanOrEqual(fRight);
+      expect(piraeus.y).toBeLessThanOrEqual(fBottom);
     }
   });
 });

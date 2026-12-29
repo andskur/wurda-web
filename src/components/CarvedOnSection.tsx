@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -53,11 +53,17 @@ function formatPeriodLabel(period: string | null | undefined): string | null {
   return null;
 }
 
+export function shouldLoadWordCarvings(expanded: boolean, mapVisible: boolean): boolean {
+  return expanded || mapVisible;
+}
+
 export function CarvedOnSection({ entryId, language, summary, sources }: CarvedOnSectionProps) {
   const { status, client, inscriptionsRevision, deferredInscriptionsLoading } = useWurda();
   const photoList = usePhotoList();
 
   const [expanded, setExpanded] = useState(false);
+  const [visibleKey, setVisibleKey] = useState<string | null>(null);
+  const mapSlotRef = useRef<HTMLDivElement | null>(null);
   const [country, setCountry] = useState("");
   const [region, setRegion] = useState("");
   const [appliedRegion, setAppliedRegion] = useState("");
@@ -79,6 +85,8 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
 
   const summaryKey = `${entryId}\0${language}\0${inscriptionsRevision}`;
   const queryKey = summaryKey;
+  const mapVisible = typeof IntersectionObserver === "undefined" || visibleKey === queryKey;
+  const shouldLoadCarvings = shouldLoadWordCarvings(expanded, mapVisible);
   const current = fetchState?.key === queryKey ? fetchState : null;
   const allData = current?.data ?? null;
   const error = current?.error ?? null;
@@ -116,7 +124,23 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
   }, [inscriptionsRevision, status, client, entryId, language, summaryKey]);
 
   useEffect(() => {
-    if (status !== "ready" || !client) return;
+    const el = mapSlotRef.current;
+    if (!el || mapVisible || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleKey(queryKey);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [mapVisible, queryKey]);
+
+  useEffect(() => {
+    if (!shouldLoadCarvings || status !== "ready" || !client) return;
     let active = true;
     client
       .attestations(
@@ -145,7 +169,7 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
     return () => {
       active = false;
     };
-  }, [status, client, entryId, language, queryKey]);
+  }, [shouldLoadCarvings, status, client, entryId, language, queryKey]);
 
   useEffect(() => {
     if (!expanded || status !== "ready" || !client || !hasFilter) return;
@@ -265,16 +289,18 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
         </button>
       </div>
 
-      {mapInscriptionIds.length > 0 && (
-        <Suspense fallback={null}>
-          <LazyWordMapCard
-            entryId={entryId}
-            inscriptionIds={mapInscriptionIds}
-            totalInscriptions={expanded && hasFilter ? totalMatching : totalCount}
-            loadingMore={deferredInscriptionsLoading}
-          />
-        </Suspense>
-      )}
+      <div ref={mapSlotRef} className="word-map-slot">
+        {mapInscriptionIds.length > 0 && (
+          <Suspense fallback={null}>
+            <LazyWordMapCard
+              entryId={entryId}
+              inscriptionIds={mapInscriptionIds}
+              totalInscriptions={expanded && hasFilter ? totalMatching : totalCount}
+              loadingMore={deferredInscriptionsLoading}
+            />
+          </Suspense>
+        )}
+      </div>
 
       {displaySpellings.length > 0 || computed ? (
         <div className="carved-spellings-box" aria-label="Carved and computed spellings">

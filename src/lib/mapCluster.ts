@@ -60,7 +60,13 @@ export function groupIntoSpots(
 ): MapSpot[] {
   const map = new Map<
     string,
-    MapSpot & { _labelCounts: Map<string, number>; _handCount: number; _siteCount: number }
+    MapSpot & {
+      _labelCounts: Map<string, number>;
+      _handCount: number;
+      _siteCount: number;
+      _earlierHandCount: number;
+      _earlierSiteCount: number;
+    }
   >();
 
   const ensure = (ins: InscriptionSummary, pt: ResolvedInscriptionPoint) => {
@@ -83,6 +89,8 @@ export function groupIntoSpots(
         _labelCounts: new Map(),
         _handCount: 0,
         _siteCount: 0,
+        _earlierHandCount: 0,
+        _earlierSiteCount: 0,
       };
       map.set(key, spot);
     }
@@ -94,6 +102,11 @@ export function groupIntoSpots(
     if (!pt) continue;
     const spot = ensure(ins, pt);
     spot.earlierIds.push(ins.id);
+    if (pt.origin === 2) {
+      spot._earlierHandCount += 1;
+    } else if (pt.origin === 3) {
+      spot._earlierSiteCount += 1;
+    }
   }
 
   for (const ins of activeInscriptions) {
@@ -124,6 +137,10 @@ export function groupIntoSpots(
         bestLabel = label;
       }
     }
+    const hasActive = spot.activeIds.length > 0;
+    const handCount = hasActive ? spot._handCount : spot._earlierHandCount;
+    const siteCount = hasActive ? spot._siteCount : spot._earlierSiteCount;
+    const denom = hasActive ? spot.activeIds.length : spot.earlierIds.length;
     result.push({
       key: spot.key,
       lat: spot.lat,
@@ -133,10 +150,10 @@ export function groupIntoSpots(
       placeLabel: bestLabel,
       activeIds: spot.activeIds,
       earlierIds: spot.earlierIds,
-      hasPlacedByHand: spot.hasPlacedByHand,
-      allPlacedByHand: spot.activeIds.length > 0 && spot._handCount === spot.activeIds.length,
-      hasPlacedBySite: spot.hasPlacedBySite,
-      allPlacedBySite: spot.activeIds.length > 0 && spot._siteCount === spot.activeIds.length,
+      hasPlacedByHand: handCount > 0,
+      allPlacedByHand: denom > 0 && handCount === denom,
+      hasPlacedBySite: siteCount > 0,
+      allPlacedBySite: denom > 0 && siteCount === denom,
     });
   }
 

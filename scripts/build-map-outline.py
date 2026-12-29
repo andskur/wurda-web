@@ -19,7 +19,9 @@ Pinned source files (public domain, Natural Earth Vector v5.1.2):
 Reproduce the committed public/map/outline.json byte-for-byte with:
   python3 scripts/build-map-outline.py <ne_dir> public/map/outline.json
 (defaults: --simplify 0.5 --scale 2 --min-land-area 6.0 --min-lake-area 10.0;
-produces 820 land rings, 262 lake rings, 306,596 B raw, 94,241 B gzip -9).
+bounds [-4600, -3400, 4800, 2300]; produces 1,068 land rings, 541 lake rings,
+449,571 B raw, 138,335 B gzip -9, SHA-256
+e94beb61f0b9819a7f89b6dc13912ff5c7441a0fc70c83415fa5b2b346029f46).
 """
 
 from __future__ import annotations
@@ -217,21 +219,12 @@ def main() -> int:
             verify_input_sha256(args.ne_dir / filename, expected_hash)
 
     # Clip wider than the projected frame so only the map frame edges cut land.
-    clip_lonlat = box(-76.0, 28.0, 72.0, 84.0)
+    clip_lonlat = box(-100.0, 20.0, 115.0, 85.0)
 
-    # Projected bounding box covering Greenland through the Black Sea and Greece.
-    sample_pts = [
-        project(-58.0, 75.5),
-        project(-60.0, 58.0),
-        project(-10.0, 36.0),
-        project(38.0, 36.0),
-        project(42.0, 68.0),
-        project(15.0, 72.0),
-    ]
-    min_x = math.floor(min(p[0] for p in sample_pts) - 100)
-    max_x = math.ceil(max(p[0] for p in sample_pts) + 100)
-    min_y = math.floor(min(p[1] for p in sample_pts) - 100)
-    max_y = math.ceil(max(p[1] for p in sample_pts) + 100)
+    # Deterministic projected bounds covering Greenland, North Atlantic, Europe,
+    # the Black Sea, Greece, and wide eastern Eurasia so zoomed-out views never
+    # expose a straight cut-off edge.
+    min_x, min_y, max_x, max_y = -4600, -3400, 4800, 2300
     clip_proj = box(min_x, min_y, max_x, max_y)
 
     land = build_layer(
