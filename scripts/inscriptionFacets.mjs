@@ -104,14 +104,14 @@ const COUNTRY_TO_GROUP_AND_SUB = {
 };
 
 const MATERIAL_RULES = [
-  ["gold", /gold/],
-  ["silver", /silver/],
-  ["lead", /\blead/],
-  ["other-metal", /metal|bronze|iron|copper|brass|tin|pewter/],
-  ["bone", /bone|antler|horn|ivory|tooth|tusk|whale/],
-  ["wood", /wood|yew|pine|oak|ash|maple|birch|fir|spruce|juniper|alder|box/],
-  ["plaster", /plaster|lime\b/],
-  ["stone", /stone|granite|slate|schist|marble|gneiss|dolomite|jet|soapstone|steatite/],
+  ["gold", /\bgold(?:en|ed)?\b/],
+  ["silver", /\bsilver(?:ed)?\b/],
+  ["lead", /\blead(?:en|ed)?\b/],
+  ["other-metal", /\b(?:metal|bronze|iron|copper|brass|tin|pewter)(?:s|ic|ed)?\b/],
+  ["bone", /\b(?:bone|antler|horn|ivory|tooth|teeth|tusk|whalebone|whale)(?:s|ed)?\b/],
+  ["wood", /\b(?:wood(?:en|s)?|yew|pine|oak|ash|maple|birch|fir|spruce|juniper|alder|boxwood)\b/],
+  ["plaster", /\b(?:plaster|lime)(?:ed)?\b/],
+  ["stone", /\b(?:(?:sand|lime|soap|runic|rune|flag|field|grave)?stone|granite|slate|schist|marble|gneiss|dolomite|jet|steatite)s?\b/],
 ];
 
 export function loadObjectGroupsTable(rootDir) {

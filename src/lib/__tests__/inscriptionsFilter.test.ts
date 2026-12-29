@@ -329,7 +329,10 @@ describe("inscriptionsFilter", () => {
 
     expect(parseRegionsParam("british-isles")).toEqual(["britain-and-ireland"]);
     expect(parseRegionsParam("germany")).toEqual(["germany"]);
-    expect(parseRegionsParam("other")).toEqual(["elsewhere", "not-known"]);
+    expect(parseRegionsParam("other")).toEqual(["eastern-europe", "elsewhere", "not-known"]);
+    expect(buildInscriptionsUrl("all", "other")).toBe(
+      "/inscriptions?age=all&region=eastern-europe%2Celsewhere%2Cnot-known",
+    );
     expect(parseRegionsParam("all")).toEqual([]);
     expect(parseRegionsParam("bogus,sweden/Uppland,sweden")).toEqual(["sweden/uppland"]);
 
@@ -357,6 +360,23 @@ describe("inscriptionsFilter", () => {
       word: "non/steinn-1",
     });
     expect(countSelectedFilterTags(parsed)).toBe(9);
+
+    // Search haystack matches country names.
+    const noIns = makeIns({ id: "n-1", signum: "N 1", find_place: makePlace("NO") });
+    const isIns = makeIns({ id: "is-1", signum: "IS 1", find_place: makePlace("IS") });
+    const prep = prepareInscriptions([noIns, isIns], null, null);
+    const hitNo = evaluateInscriptionsFilters(
+      prep,
+      { age: "all", regions: [], objects: [], materials: [], runes: [], more: [], q: "Norway", word: null },
+      null,
+    );
+    expect(hitNo.filtered.map((x) => x.id)).toEqual(["n-1"]);
+    const hitIs = evaluateInscriptionsFilters(
+      prep,
+      { age: "all", regions: [], objects: [], materials: [], runes: [], more: [], q: "iceland", word: null },
+      null,
+    );
+    expect(hitIs.filtered.map((x) => x.id)).toEqual(["is-1"]);
   });
 
   it("applies OR within groups, AND across groups, AND within More, and computes disjunctive counts", () => {

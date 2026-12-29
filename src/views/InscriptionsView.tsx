@@ -135,6 +135,7 @@ export function InscriptionsView() {
     optionalInscriptionsLoaded,
     optionalDownloadSizeBytes,
     facetsReady,
+    facetsLoading,
     filters,
     age,
     region,
@@ -799,7 +800,7 @@ export function InscriptionsView() {
 
       {effectiveViewMode === "map" ? (
         <section className="map-pane" aria-label="Inscriptions map">
-          {(status === "loading" || loading || isAgeLoading || wordFilterLoading) && (
+          {(status === "loading" || loading || isAgeLoading || wordFilterLoading || facetsLoading) && (
             <InscriptionListSkeleton
               label={
                 isAgeLoading
@@ -808,7 +809,7 @@ export function InscriptionsView() {
               }
             />
           )}
-          {!isAgeLoading && data && (
+          {!isAgeLoading && !facetsLoading && data && (
             <Suspense
               fallback={
                 <p className="entry-muted" role="status">
@@ -842,7 +843,7 @@ export function InscriptionsView() {
         </section>
       ) : (
         <section className="card inscriptions-list-card" aria-label="Inscriptions list">
-        {(status === "loading" || loading || isAgeLoading || wordFilterLoading) && (
+        {(status === "loading" || loading || isAgeLoading || wordFilterLoading || facetsLoading) && (
           <InscriptionListSkeleton
             label={
               isAgeLoading
@@ -852,7 +853,7 @@ export function InscriptionsView() {
           />
         )}
 
-        {!isAgeLoading && !wordFilterLoading && data && filtered.length === 0 && (
+        {!isAgeLoading && !wordFilterLoading && !facetsLoading && data && filtered.length === 0 && (
           <div className="inscriptions-list-status inscriptions-empty-state">
             <p className="inscriptions-muted">{formatInscriptionsEmptyMessage(withPhotoOnly)}</p>
             {hasAnyNonAgeFilter && (
@@ -867,7 +868,7 @@ export function InscriptionsView() {
           </div>
         )}
 
-        {!isAgeLoading && !wordFilterLoading && data && filtered.length > 0 && (
+        {!isAgeLoading && !wordFilterLoading && !facetsLoading && data && filtered.length > 0 && (
           <div
             ref={viewportRef}
             className={

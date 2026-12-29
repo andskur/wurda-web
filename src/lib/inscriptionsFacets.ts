@@ -121,6 +121,7 @@ export function loadInscriptionsFacets(
   const promise = fetchImpl(url)
     .then(async (res) => {
       if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) {
+        facetsCache.delete(fileName);
         return null;
       }
       const data = (await res.json()) as Partial<InscriptionsFacetsFile>;
@@ -134,11 +135,15 @@ export function loadInscriptionsFacets(
         !data.entries ||
         typeof data.entries !== "object"
       ) {
+        facetsCache.delete(fileName);
         return null;
       }
       return data as InscriptionsFacetsFile;
     })
-    .catch(() => null);
+    .catch(() => {
+      facetsCache.delete(fileName);
+      return null;
+    });
   facetsCache.set(fileName, promise);
   return promise;
 }

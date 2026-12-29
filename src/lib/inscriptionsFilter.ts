@@ -1,4 +1,5 @@
 import type { InscriptionSummary } from "../wasm/pkg/web/types";
+import { countryName } from "./inscriptionsFormat";
 import {
   FACET_FLAG_LATIN,
   FACET_FLAG_LOST,
@@ -247,6 +248,7 @@ export function parseRegionsParam(raw: string | null): string[] {
       continue;
     }
     if (token === "other") {
+      add("eastern-europe");
       add("elsewhere");
       add("not-known");
       continue;
@@ -309,7 +311,7 @@ export function buildInscriptionsUrl(
       : region === "british-isles"
         ? ["britain-and-ireland"]
         : region === "other"
-          ? ["elsewhere", "not-known"]
+          ? ["eastern-europe", "elsewhere", "not-known"]
           : [region];
   return buildInscriptionsUrlFromFilters({
     age,
@@ -495,6 +497,7 @@ export function prepareInscriptions(
       fp.parish,
       fp.district,
       fp.municipality,
+      fp.country ? countryName(fp.country) : "",
       subregionName,
       ins.object_type_en,
       ins.title_en,

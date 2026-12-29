@@ -14,6 +14,25 @@ async function openFilterMenu(page: Page, label: "Region" | "Object" | "Material
   return { trigger, dialog };
 }
 
+test.describe("shared inscriptions filters (fixture & full pack)", () => {
+  test("legacy region URL redirects cleanly and unknown values are ignored", async ({ page }) => {
+    await page.goto("/inscriptions?age=early&region=british-isles,nonsense&object=fake");
+    await expect(page.locator(".filter-tag")).toHaveCount(1, { timeout: 30_000 });
+    await expect(page.locator(".filter-tag").first()).toContainText("Britain and Ireland");
+  });
+
+  test("falls back to legacy Age and Region dropdowns when facets file is missing", async ({ page }) => {
+    await page.route("**/packs/inscriptions-facets-*.json", (route) =>
+      route.fulfill({ status: 404, body: "Not found" }),
+    );
+    await page.goto("/inscriptions?age=early");
+    await expect(page.locator("#header-age-dropdown")).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("#header-region-dropdown")).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(".inscriptions-filter-row-groups")).toHaveCount(0);
+    await expect(page.locator(".inscriptions-table")).toBeVisible({ timeout: 20_000 });
+  });
+});
+
 test.describe("shared inscriptions filters", () => {
   test.skip(!FULL_PACK, "Full-pack shared filter tests run with WURDA_FULL_PACK=1.");
 
@@ -164,23 +183,6 @@ test.describe("shared inscriptions filters", () => {
     expect(elapsedMs).toBeLessThan(100);
 
     expect(errors, `Console/page errors: ${errors.join("; ")}`).toEqual([]);
-  });
-
-  test("legacy region URL redirects cleanly and unknown values are ignored", async ({ page }) => {
-    await page.goto("/inscriptions?age=early&region=british-isles,nonsense&object=fake");
-    await expect(page.locator(".filter-tag")).toHaveCount(1, { timeout: 30_000 });
-    await expect(page.locator(".filter-tag").first()).toContainText("Britain and Ireland");
-  });
-
-  test("falls back to legacy Age and Region dropdowns when facets file is missing", async ({ page }) => {
-    await page.route("**/packs/inscriptions-facets-*.json", (route) =>
-      route.fulfill({ status: 404, body: "Not found" }),
-    );
-    await page.goto("/inscriptions?age=early");
-    await expect(page.locator("#header-age-dropdown")).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator("#header-region-dropdown")).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator(".inscriptions-filter-row-groups")).toHaveCount(0);
-    await expect(page.locator(".inscriptions-table")).toBeVisible({ timeout: 20_000 });
   });
 
   test("phone 390x664 light and dark: Filters sheet, 44px touch targets, horizontal tag scroll, no page overflow", async ({

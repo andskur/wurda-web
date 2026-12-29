@@ -57,6 +57,7 @@ export interface InscriptionsContextValue {
   optionalDownloadSizeBytes: number | null;
   facets: InscriptionsFacetsFile | null;
   facetsReady: boolean;
+  facetsLoading: boolean;
   filters: InscriptionsFilterState;
   age: AgeId;
   region: RegionId;
@@ -134,6 +135,7 @@ const InscriptionsContext = createContext<InscriptionsContextValue>({
   optionalDownloadSizeBytes: null,
   facets: null,
   facetsReady: false,
+  facetsLoading: false,
   filters: EMPTY_FILTERS,
   age: "early",
   region: "all",
@@ -227,7 +229,12 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
   const currentKey = onListRoute ? `${location.pathname}${location.search}` : "";
   if (onListRoute && urlFilters && lastSyncedKey !== currentKey) {
     setLastSyncedKey(currentKey);
-    setRememberedFilters(urlFilters);
+    // Preserve trailing spaces while typing when the URL differs only by trim().
+    const preservedQ =
+      urlFilters.q === rememberedFilters.q.trim() && rememberedFilters.q !== urlFilters.q
+        ? rememberedFilters.q
+        : urlFilters.q;
+    setRememberedFilters({ ...urlFilters, q: preservedQ });
   }
   const filters: InscriptionsFilterState = rememberedFilters;
 
@@ -551,6 +558,11 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
 
   const region = deriveLegacyRegion(filters.regions);
   const facetsReady = Boolean(facets) && facetsChecked;
+  const needsFacetsForActiveFilters =
+    filters.objects.length > 0 ||
+    filters.materials.length > 0 ||
+    filters.regions.some((r) => r.includes("/"));
+  const facetsLoading = Boolean(facetsFile && !facetsChecked && needsFacetsForActiveFilters);
 
   const value = useMemo<InscriptionsContextValue>(
     () => ({
@@ -564,6 +576,7 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       optionalDownloadSizeBytes,
       facets,
       facetsReady,
+      facetsLoading,
       filters,
       age: filters.age,
       region,
@@ -599,6 +612,7 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       optionalDownloadSizeBytes,
       facets,
       facetsReady,
+      facetsLoading,
       filters,
       region,
       activeWordFilter,

@@ -332,7 +332,15 @@ export default function InscriptionsFilterRow({
         const isActive = selected.length > 0;
         const label = getGroupTriggerText(group.key, group.label, selected, counts);
         return (
-          <div key={group.key} className="filter-group">
+          <div
+            key={group.key}
+            className="filter-group"
+            onBlur={(e) => {
+              if (isOpen && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                onOpenMenuChange(null);
+              }
+            }}
+          >
             <button
               ref={(el) => {
                 triggerRefs.current[group.key] = el;
