@@ -57,6 +57,16 @@ if (!fs.existsSync(photoList)) {
   );
 }
 
+// Without a points file, an empty meta file keeps pages free of 404 requests.
+const mapMeta = path.join(distDir, "map", "meta.json");
+if (!fs.existsSync(mapMeta)) {
+  fs.mkdirSync(path.dirname(mapMeta), { recursive: true });
+  fs.writeFileSync(
+    mapMeta,
+    JSON.stringify({ format_version: 1, version: "none", count: 0 }),
+  );
+}
+
 console.log(
   `Wrote dist/404.html and ${FIXED_ROUTES.length} fixed-route index.html copies for GitHub Pages.`,
 );

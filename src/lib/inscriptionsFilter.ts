@@ -2,6 +2,8 @@ import type { InscriptionSummary } from "../wasm/pkg/web/types";
 
 export type AgeId = "all" | "early" | "anglo-saxon" | "viking" | "medieval";
 
+export type InscriptionsViewMode = "list" | "map";
+
 export type RegionId =
   | "all"
   | "sweden"
@@ -180,11 +182,35 @@ export function parseRegionParam(raw: string | null): RegionId | null {
   return REGION_IDS.has(norm) ? norm : null;
 }
 
-export function buildInscriptionsUrl(age: AgeId, region: RegionId): string {
+export function parseViewParam(raw: string | null): InscriptionsViewMode {
+  if (!raw) return "list";
+  return raw.trim().toLowerCase() === "map" ? "map" : "list";
+}
+
+export function parseWordParam(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 160) return null;
+  // Allow stable entry IDs like "non/steinn-1", "gem-pro/harjaz", "ang/stan-1".
+  if (!/^[a-z0-9-]+\/[^\s?#]+$/i.test(trimmed)) return null;
+  return trimmed;
+}
+
+export function buildInscriptionsUrl(
+  age: AgeId,
+  region: RegionId,
+  options: { view?: InscriptionsViewMode; word?: string | null } = {},
+): string {
   const params = new URLSearchParams();
   params.set("age", age);
   if (region !== "all") {
     params.set("region", region);
+  }
+  if (options.view === "map") {
+    params.set("view", "map");
+  }
+  if (options.word) {
+    params.set("word", options.word);
   }
   return `/inscriptions?${params.toString()}`;
 }

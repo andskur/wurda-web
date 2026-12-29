@@ -392,6 +392,10 @@ jobs:
         if: steps.green.outputs.hit != 'true'
         run: npm run fetch-photos
 
+      - name: Fetch and check released inscription map points
+        if: steps.green.outputs.hit != 'true'
+        run: npm run fetch-points
+
       - name: Build word index
         if: steps.green.outputs.hit != 'true'
         run: npm run build-index

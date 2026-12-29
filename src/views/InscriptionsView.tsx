@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -16,7 +18,10 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionThumb } from "../components/InscriptionThumb";
 import { InscriptionListSkeleton } from "../components/PageSkeleton";
 import { useInscriptions } from "../context/InscriptionsContext";
+import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
+import { displayLemma } from "../lib/format";
+import { isOptionalLanguage, languageForEntryId } from "../lib/pairings";
 import {
   ageDefinition,
   buildInscriptionsScopeKey,
@@ -35,6 +40,7 @@ import {
   inscriptionHref,
   objectTypeGroup,
 } from "../lib/inscriptionsFormat";
+import { buildAttestsRequest, buildEntryRequest } from "../lib/requests";
 import { usePhotoList } from "../lib/usePhotoList";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import {
@@ -44,6 +50,13 @@ import {
 } from "../lib/wordVirtualizer";
 import "../styles/inscriptions.css";
 import type { InscriptionSummary } from "../wasm/pkg/web/types";
+
+const LazyInscriptionsMapPane = lazy(() => import("../components/InscriptionsMapPane"));
+
+interface MapMetaState {
+  available: boolean;
+  checked: boolean;
+}
 
 type SortMode = "signature" | "dating";
 
@@ -109,9 +122,95 @@ export function InscriptionsView() {
   usePageTitle(formatPageTitle("Inscriptions"));
   const location = useLocation();
   const navigationType = useNavigationType();
-  const { status, meta, retry } = useWurda();
-  const { data, loading, isAgeLoading, error, hasPack, age, region, totalInscriptionsCount, selectAge } =
-    useInscriptions();
+  const { status, client, meta, inscriptionsRevision, retry } = useWurda();
+  const { loadLanguage, packs } = useLanguage();
+  const {
+    data,
+    loading,
+    isAgeLoading,
+    error,
+    hasPack,
+    optionalInscriptionsAvailable,
+    optionalInscriptionsLoaded,
+    optionalDownloadSizeBytes,
+    age,
+    region,
+    viewMode,
+    wordFilter,
+    totalInscriptionsCount,
+    selectAge,
+    selectViewMode,
+    selectWordFilter,
+  } = useInscriptions();
+
+  const [mapMeta, setMapMeta] = useState<MapMetaState>({ available: false, checked: false });
+  const [wordState, setWordState] = useState<{
+    id: string;
+    label: string;
+    ids: ReadonlySet<string> | null;
+  } | null>(null);
+
+  // Check only the tiny /map/meta.json file when visiting /inscriptions (never on /).
+  useEffect(() => {
+    let active = true;
+    fetch("/map/meta.json")
+      .then(async (res) => {
+        if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) {
+          return { available: false, checked: true };
+        }
+        const json = (await res.json()) as { format_version?: number; count?: number };
+        return {
+          available: json.format_version === 1 && typeof json.count === "number" && json.count > 0,
+          checked: true,
+        };
+      })
+      .catch(() => ({ available: false, checked: true }))
+      .then((next) => {
+        if (active) setMapMeta(next);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load attestations for ?word=<entryId> when present.
+  const wordLang = wordFilter ? languageForEntryId(wordFilter) : null;
+  const wordOptLang = wordLang && isOptionalLanguage(wordLang) ? wordLang : null;
+  const wordLangLoaded = wordOptLang ? Boolean(packs[wordOptLang]?.loaded) : true;
+  useEffect(() => {
+    if (!wordFilter || status !== "ready" || !client) return;
+    if (wordOptLang && !wordLangLoaded && packs[wordOptLang]?.state.status === "idle") {
+      void loadLanguage(wordOptLang);
+      return;
+    }
+    if (wordOptLang && !wordLangLoaded) return;
+    let active = true;
+    Promise.all([
+      client.entry(buildEntryRequest({ idOrLemma: wordFilter, language: wordLang ?? undefined, withRunes: false })),
+      client.attestations(buildAttestsRequest({ idOrLemma: wordFilter, language: wordLang ?? undefined, limit: 5000 })),
+    ])
+      .then(([entryEnv, attEnv]) => {
+        if (!active) return;
+        const label =
+          entryEnv.ok && "found" in entryEnv.result
+            ? displayLemma(entryEnv.result.found.lemma, entryEnv.result.found.label)
+            : wordFilter;
+        const ids = attEnv.ok
+          ? new Set(attEnv.result.attestations.map((a) => a.inscription_id))
+          : new Set<string>();
+        setWordState({ id: wordFilter, label, ids });
+      })
+      .catch(() => {
+        if (active) setWordState({ id: wordFilter, label: wordFilter, ids: new Set() });
+      });
+    return () => {
+      active = false;
+    };
+  }, [client, inscriptionsRevision, loadLanguage, packs, status, wordFilter, wordLang, wordOptLang, wordLangLoaded]);
+
+  const activeWordFilter = wordFilter && wordState?.id === wordFilter ? wordState : null;
+  const wordFilterLoading = Boolean(wordFilter && (!activeWordFilter || activeWordFilter.ids === null));
+  const effectiveViewMode = mapMeta.available ? viewMode : "list";
 
   const [query, setQuery] = useState("");
   const [objectType, setObjectType] = useState("");
@@ -146,10 +245,14 @@ export function InscriptionsView() {
   const effectiveObjectType =
     objectType && objectTypes.includes(objectType) ? objectType : "";
 
-  const filtered = useMemo(() => {
+  const nonAgeMatches = useMemo(() => {
+    if (!data) return [];
     const q = query.trim().toLowerCase();
     const photoIds = photoList?.withPhoto ?? null;
-    const list = ageAndRegionScoped.filter((ins) => {
+    const wordIds = activeWordFilter?.ids ?? null;
+    return data.inscriptions.filter((ins) => {
+      if (!matchesRegion(ins, region)) return false;
+      if (wordFilter && (!wordIds || !wordIds.has(ins.id))) return false;
       if (onlyAttesting && ins.attests_count === 0) return false;
       if (!matchesPhotoFilter(ins, withPhoto, photoIds)) return false;
       if (
@@ -177,6 +280,10 @@ export function InscriptionsView() {
       }
       return true;
     });
+  }, [data, region, wordFilter, activeWordFilter, onlyAttesting, withPhoto, photoList, effectiveObjectType, query]);
+
+  const filtered = useMemo(() => {
+    const list = nonAgeMatches.filter((ins) => matchesAge(ins, age));
     const sorted = [...list];
     if (sort === "dating") {
       sorted.sort(compareByDating);
@@ -184,7 +291,7 @@ export function InscriptionsView() {
       sorted.sort((a, b) => NATURAL_COLLATOR.compare(a.signum, b.signum));
     }
     return sorted;
-  }, [ageAndRegionScoped, query, effectiveObjectType, sort, onlyAttesting, withPhoto, photoList]);
+  }, [nonAgeMatches, age, sort]);
 
   // Key the row-height Fenwick tree by row IDs + attestation counts + length so newly loaded
   // optional collections do not reset measured row heights or scrollTop for unchanged rows.
@@ -557,18 +664,40 @@ export function InscriptionsView() {
       <header className="inscriptions-header">
         <div className="inscriptions-header-top">
           <h1 className="page-title inscriptions-title">Inscriptions</h1>
-          <button
-            type="button"
-            className="btn-secondary inscriptions-mobile-filters-btn"
-            aria-expanded={mobileFiltersOpen}
-            onClick={() => setMobileFiltersOpen((open) => !open)}
-          >
-            {mobileFiltersOpen
-              ? "Hide filters"
-              : activeMobileFilterCount > 0
-                ? `Filters (${activeMobileFilterCount})`
-                : "Filters"}
-          </button>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            {mapMeta.available && (
+              <div className="map-view-switch" role="group" aria-label="Inscriptions view">
+                <button
+                  type="button"
+                  className="map-view-switch-btn"
+                  aria-pressed={effectiveViewMode === "list"}
+                  onClick={() => selectViewMode("list")}
+                >
+                  List
+                </button>
+                <button
+                  type="button"
+                  className="map-view-switch-btn"
+                  aria-pressed={effectiveViewMode === "map"}
+                  onClick={() => selectViewMode("map")}
+                >
+                  Map
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              className="btn-secondary inscriptions-mobile-filters-btn"
+              aria-expanded={mobileFiltersOpen}
+              onClick={() => setMobileFiltersOpen((open) => !open)}
+            >
+              {mobileFiltersOpen
+                ? "Hide filters"
+                : activeMobileFilterCount > 0
+                  ? `Filters (${activeMobileFilterCount})`
+                  : "Filters"}
+            </button>
+          </div>
         </div>
         <p className="inscriptions-sub">
           {age === "anglo-saxon"
@@ -616,21 +745,38 @@ export function InscriptionsView() {
             </select>
           </label>
 
-          <label className="inscriptions-field">
-            <span className="inscriptions-field-label">Sort</span>
-            <select
-              className="inscriptions-select"
-              value={sort}
-              onChange={(e) => setSort(e.target.value as SortMode)}
-            >
-              <option value="signature">Signature</option>
-              <option value="dating">Dating (oldest first)</option>
-            </select>
-          </label>
+          {effectiveViewMode === "list" && (
+            <label className="inscriptions-field">
+              <span className="inscriptions-field-label">Sort</span>
+              <select
+                className="inscriptions-select"
+                value={sort}
+                onChange={(e) => setSort(e.target.value as SortMode)}
+              >
+                <option value="signature">Signature</option>
+                <option value="dating">Dating (oldest first)</option>
+              </select>
+            </label>
+          )}
         </div>
 
         <div className="inscriptions-filter-footer">
           <div className="inscriptions-toggles">
+            {wordFilter && (
+              <span className="inscriptions-word-tag">
+                <span>
+                  Word: <strong>{activeWordFilter?.label ?? wordFilter}</strong>
+                </span>
+                <button
+                  type="button"
+                  className="inscriptions-word-tag-remove"
+                  aria-label={`Remove word filter ${activeWordFilter?.label ?? wordFilter}`}
+                  onClick={() => selectWordFilter(null)}
+                >
+                  ×
+                </button>
+              </span>
+            )}
             <label className="inscriptions-toggle">
               <input
                 type="checkbox"
@@ -686,7 +832,43 @@ export function InscriptionsView() {
         </div>
       )}
 
-      <section className="card inscriptions-list-card" aria-label="Inscriptions list">
+      {effectiveViewMode === "map" ? (
+        <section className="map-pane" aria-label="Inscriptions map">
+          {(status === "loading" || loading || isAgeLoading || wordFilterLoading) && (
+            <InscriptionListSkeleton
+              label={
+                isAgeLoading
+                  ? `Loading ${ageLabel.toLowerCase()} inscriptions…`
+                  : "Loading map…"
+              }
+            />
+          )}
+          {!isAgeLoading && data && (
+            <Suspense
+              fallback={
+                <p className="entry-muted" role="status">
+                  Loading map…
+                </p>
+              }
+            >
+              <LazyInscriptionsMapPane
+                allInscriptions={nonAgeMatches}
+                filteredInscriptions={filtered}
+                age={age}
+                region={region}
+                wordFilter={wordFilter}
+                isAgeLoading={isAgeLoading}
+                optionalInscriptionsAvailable={optionalInscriptionsAvailable}
+                optionalInscriptionsLoaded={optionalInscriptionsLoaded}
+                optionalDownloadSizeBytes={optionalDownloadSizeBytes}
+                photoList={photoList}
+                onSelectAge={selectAge}
+              />
+            </Suspense>
+          )}
+        </section>
+      ) : (
+        <section className="card inscriptions-list-card" aria-label="Inscriptions list">
         {(status === "loading" || loading || isAgeLoading) && (
           <InscriptionListSkeleton
             label={
@@ -928,6 +1110,7 @@ export function InscriptionsView() {
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }
