@@ -23,11 +23,21 @@ function sha256(bytes) {
 
 function validatePointsBytes(bytes, expected = null) {
   if (expected !== null) {
-    if (typeof expected.bytes === "number" && bytes.length !== expected.bytes) {
+    if (
+      typeof expected.bytes !== "number" ||
+      !Number.isInteger(expected.bytes) ||
+      expected.bytes <= 0
+    ) {
+      throw new Error("Pinned pointsRelease must define a positive integer bytes value.");
+    }
+    if (typeof expected.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(expected.sha256)) {
+      throw new Error("Pinned pointsRelease must define a 64-character lowercase hex sha256.");
+    }
+    if (bytes.length !== expected.bytes) {
       throw new Error(`Points file size mismatch: got ${bytes.length}, expected ${expected.bytes}.`);
     }
     const digest = sha256(bytes);
-    if (typeof expected.sha256 === "string" && digest !== expected.sha256) {
+    if (digest !== expected.sha256) {
       throw new Error(`Points file SHA-256 mismatch: got ${digest}, expected ${expected.sha256}.`);
     }
   }
@@ -126,6 +136,22 @@ export async function main(argv = process.argv.slice(2), options = {}) {
   if (!release) {
     console.log("No pointsRelease in wurda.config.json; the app will be built without the map.");
     return;
+  }
+  if (typeof release.baseUrl !== "string" || !release.baseUrl.trim()) {
+    throw new Error("Pinned pointsRelease must define a non-empty baseUrl string.");
+  }
+  if (typeof release.file !== "string" || !release.file.trim()) {
+    throw new Error("Pinned pointsRelease must define a non-empty file string.");
+  }
+  if (
+    typeof release.bytes !== "number" ||
+    !Number.isInteger(release.bytes) ||
+    release.bytes <= 0
+  ) {
+    throw new Error("Pinned pointsRelease must define a positive integer bytes value.");
+  }
+  if (typeof release.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(release.sha256)) {
+    throw new Error("Pinned pointsRelease must define a 64-character lowercase hex sha256.");
   }
   const bytes =
     fetchImpl === fetch

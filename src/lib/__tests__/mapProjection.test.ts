@@ -7,6 +7,7 @@ import {
   projectLonLat,
   screenToMap,
   unprojectXY,
+  WHOLE_MAP_BOUNDS,
 } from "../mapProjection";
 
 describe("mapProjection", () => {
@@ -51,5 +52,19 @@ describe("mapProjection", () => {
     expect(cam.cx).toBeCloseTo(pt.x, 4);
     expect(cam.cy).toBeCloseTo(pt.y, 4);
     expect(cam.zoom).toBeLessThanOrEqual(2);
+  });
+
+  it("includes both GR 90 and Piraeus inside WHOLE_MAP_BOUNDS", () => {
+    const gr90 = projectLonLat(-56.6833, 74.3333);
+    const piraeus = projectLonLat(23.6433, 37.9446);
+    for (const [name, pt] of [
+      ["GR 90", gr90],
+      ["Piraeus", piraeus],
+    ] as const) {
+      expect(pt.x, `${name} x >= minX`).toBeGreaterThanOrEqual(WHOLE_MAP_BOUNDS.minX);
+      expect(pt.x, `${name} x <= maxX`).toBeLessThanOrEqual(WHOLE_MAP_BOUNDS.maxX);
+      expect(pt.y, `${name} y >= minY`).toBeGreaterThanOrEqual(WHOLE_MAP_BOUNDS.minY);
+      expect(pt.y, `${name} y <= maxY`).toBeLessThanOrEqual(WHOLE_MAP_BOUNDS.maxY);
+    }
   });
 });

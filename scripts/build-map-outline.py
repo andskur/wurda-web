@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Build public/map/outline.json from Natural Earth 1:10m land and lakes.
+"""Build public/map/outline.json from Natural Earth 1:10m land and lakes (v5.1.2).
 
 Uses the same Lambert conformal conic projection as wurda-site (50 and 62
 degrees north, origin 56 N, 11 E, scale 6000 map units per earth radius).
@@ -8,14 +8,25 @@ Covers Greenland to the Black Sea and Mediterranean. Rings are simplified in
 projected units and delta-encoded on a quantized integer grid so the file
 stays well under 200 KB gzipped.
 
-Usage:
-  python3 scripts/build-map-outline.py <ne_dir> <out_json> [--preview <out_png>]
+Pinned source files (public domain, Natural Earth Vector v5.1.2):
+  ne_10m_land.geojson
+    URL:    https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_land.geojson
+    SHA256: 1ac90796408bc6ad6911d69448485d3c4dbf2190370080368a09976e1c9f7416
+  ne_10m_lakes.geojson
+    URL:    https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_lakes.geojson
+    SHA256: 2d036f53dedec578001c5c30c2959ee7d4eebc1306900fa4367c49929ec8f2d9
+
+Reproduce the committed public/map/outline.json byte-for-byte with:
+  python3 scripts/build-map-outline.py <ne_dir> public/map/outline.json
+(defaults: --simplify 0.5 --scale 2 --min-land-area 6.0 --min-lake-area 10.0;
+produces 820 land rings, 262 lake rings, 306,596 B raw, 94,241 B gzip -9).
 """
 
 from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import math
 import pathlib
@@ -24,6 +35,13 @@ from typing import Any
 from shapely import transform
 from shapely.geometry import box, shape
 from shapely.ops import unary_union
+
+NE_VERSION = "v5.1.2"
+NE_BASE_URL = f"https://raw.githubusercontent.com/nvkelso/natural-earth-vector/{NE_VERSION}/geojson"
+NE_SHA256: dict[str, str] = {
+    "ne_10m_land.geojson": "1ac90796408bc6ad6911d69448485d3c4dbf2190370080368a09976e1c9f7416",
+    "ne_10m_lakes.geojson": "2d036f53dedec578001c5c30c2959ee7d4eebc1306900fa4367c49929ec8f2d9",
+}
 
 # Lambert conformal conic parameters (matching wurda-site/tools/build-map.py).
 P1_DEG = 50.0
@@ -169,16 +187,34 @@ def render_preview(doc: dict[str, Any], out_png: pathlib.Path) -> None:
     img.save(out_png)
 
 
+def verify_input_sha256(path: pathlib.Path, expected_sha256: str) -> None:
+    if not path.is_file():
+        raise SystemExit(
+            f"Missing input file: {path}\nDownload from: {NE_BASE_URL}/{path.name}"
+        )
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest != expected_sha256:
+        raise SystemExit(
+            f"SHA-256 mismatch for {path.name}: got {digest}, expected {expected_sha256}\n"
+            f"Download Natural Earth {NE_VERSION} from: {NE_BASE_URL}/{path.name}"
+        )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ne_dir", type=pathlib.Path, help="Folder containing ne_10m_land.geojson and ne_10m_lakes.geojson")
     parser.add_argument("out_json", type=pathlib.Path, help="Output outline.json path")
-    parser.add_argument("--simplify", type=float, default=1.2, help="Simplification tolerance in map units")
-    parser.add_argument("--scale", type=int, default=1, help="Quantization multiplier per map unit")
-    parser.add_argument("--min-land-area", type=float, default=18.0, help="Minimum land polygon area in map units^2")
-    parser.add_argument("--min-lake-area", type=float, default=22.0, help="Minimum lake polygon area in map units^2")
+    parser.add_argument("--simplify", type=float, default=0.5, help="Simplification tolerance in map units")
+    parser.add_argument("--scale", type=int, default=2, help="Quantization multiplier per map unit")
+    parser.add_argument("--min-land-area", type=float, default=6.0, help="Minimum land polygon area in map units^2")
+    parser.add_argument("--min-lake-area", type=float, default=10.0, help="Minimum lake polygon area in map units^2")
+    parser.add_argument("--skip-hash-check", action="store_true", help="Skip SHA-256 verification of Natural Earth input files")
     parser.add_argument("--preview", type=pathlib.Path, help="Optional PNG preview path")
     args = parser.parse_args()
+
+    if not args.skip_hash_check:
+        for filename, expected_hash in NE_SHA256.items():
+            verify_input_sha256(args.ne_dir / filename, expected_hash)
 
     # Clip wider than the projected frame so only the map frame edges cut land.
     clip_lonlat = box(-76.0, 28.0, 72.0, 84.0)

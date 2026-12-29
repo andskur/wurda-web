@@ -278,6 +278,7 @@ export function buildInscriptionsScopeKey({
   sort,
   onlyAttesting,
   withPhoto,
+  wordFilter,
 }: {
   age: AgeId;
   region: RegionId;
@@ -286,8 +287,9 @@ export function buildInscriptionsScopeKey({
   sort: string;
   onlyAttesting: boolean;
   withPhoto: boolean;
+  wordFilter?: string | null;
 }): string {
-  return `${age}|${region}|${query.trim()}|${objectType}|${sort}|${onlyAttesting ? 1 : 0}|${withPhoto ? 1 : 0}`;
+  return `${age}|${region}|${query.trim()}|${objectType}|${sort}|${onlyAttesting ? 1 : 0}|${withPhoto ? 1 : 0}|${wordFilter ?? ""}`;
 }
 
 export function countActiveMobileFilters({
@@ -296,19 +298,22 @@ export function countActiveMobileFilters({
   onlyAttesting,
   withPhoto,
   sort,
+  wordFilter,
 }: {
   query: string;
   objectType: string;
   onlyAttesting: boolean;
   withPhoto: boolean;
   sort: string;
+  wordFilter?: string | null;
 }): number {
   return (
     (query.trim() ? 1 : 0) +
     (objectType ? 1 : 0) +
     (onlyAttesting ? 1 : 0) +
     (withPhoto ? 1 : 0) +
-    (sort !== "signature" ? 1 : 0)
+    (sort !== "signature" ? 1 : 0) +
+    (wordFilter ? 1 : 0)
   );
 }
 

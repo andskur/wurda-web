@@ -317,6 +317,7 @@ export function InscriptionsView() {
     sort,
     onlyAttesting,
     withPhoto,
+    wordFilter,
   });
   const fallbackScrollKey = `latest:${scopeKey}`;
   const [prevScopeKey, setPrevScopeKey] = useState(scopeKey);
@@ -604,7 +605,9 @@ export function InscriptionsView() {
       (pack) => pack.corpus === "medieval" || pack.corpus === "gotland-medieval",
     );
   const ageLabel = ageDefinition(age).label;
-  const hasActiveFilter = Boolean(query.trim() || effectiveObjectType || onlyAttesting || withPhoto);
+  const hasActiveFilter = Boolean(
+    query.trim() || effectiveObjectType || onlyAttesting || withPhoto || wordFilter,
+  );
   const countDisplay = formatInscriptionsCount({
     filteredCount: filtered.length,
     scopedCount: ageAndRegionScoped.length,
@@ -620,6 +623,7 @@ export function InscriptionsView() {
     onlyAttesting,
     withPhoto,
     sort,
+    wordFilter,
   });
 
   if (status === "ready" && (!hasPack || error?.code === "not_available")) {
@@ -794,7 +798,7 @@ export function InscriptionsView() {
               <span>With photo</span>
             </label>
           </div>
-          {data && !isAgeLoading && (
+          {data && !isAgeLoading && !wordFilterLoading && (
             <span className="inscriptions-count" role="status">
               {countDisplay.summary}
               {countDisplay.showAllCount !== null && (
@@ -814,7 +818,7 @@ export function InscriptionsView() {
         </div>
       </section>
 
-      {data && !isAgeLoading && (
+      {data && !isAgeLoading && !wordFilterLoading && (
         <div className="inscriptions-mobile-count">
           <span>
             {countDisplay.summary}
@@ -857,6 +861,13 @@ export function InscriptionsView() {
                 age={age}
                 region={region}
                 wordFilter={wordFilter}
+                wordFitKey={
+                  wordFilter
+                    ? activeWordFilter
+                      ? `${wordFilter}:${activeWordFilter.ids?.size ?? 0}`
+                      : `${wordFilter}:loading`
+                    : ""
+                }
                 isAgeLoading={isAgeLoading}
                 optionalInscriptionsAvailable={optionalInscriptionsAvailable}
                 optionalInscriptionsLoaded={optionalInscriptionsLoaded}
@@ -869,7 +880,7 @@ export function InscriptionsView() {
         </section>
       ) : (
         <section className="card inscriptions-list-card" aria-label="Inscriptions list">
-        {(status === "loading" || loading || isAgeLoading) && (
+        {(status === "loading" || loading || isAgeLoading || wordFilterLoading) && (
           <InscriptionListSkeleton
             label={
               isAgeLoading
@@ -879,7 +890,7 @@ export function InscriptionsView() {
           />
         )}
 
-        {!isAgeLoading && data && filtered.length === 0 && (
+        {!isAgeLoading && !wordFilterLoading && data && filtered.length === 0 && (
           <div className="inscriptions-list-status inscriptions-empty-state">
             <p className="inscriptions-muted">{formatInscriptionsEmptyMessage(withPhoto)}</p>
             {withPhoto && (
@@ -894,7 +905,7 @@ export function InscriptionsView() {
           </div>
         )}
 
-        {!isAgeLoading && data && filtered.length > 0 && (
+        {!isAgeLoading && !wordFilterLoading && data && filtered.length > 0 && (
           <div
             ref={viewportRef}
             className={

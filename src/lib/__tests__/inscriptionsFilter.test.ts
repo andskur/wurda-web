@@ -267,8 +267,20 @@ describe("inscriptionsFilter", () => {
       onlyAttesting: true,
       withPhoto: true,
     });
+    const wordKey = buildInscriptionsScopeKey({
+      age: "viking",
+      region: "denmark",
+      query: "jelling",
+      objectType: "Runestone",
+      sort: "dating",
+      onlyAttesting: true,
+      withPhoto: true,
+      wordFilter: "non/steinn-1",
+    });
     expect(offKey).not.toBe(onKey);
-    expect(onKey).toContain("|1|1");
+    expect(onKey).toContain("|1|1|");
+    expect(wordKey).not.toBe(onKey);
+    expect(wordKey).toContain("|non/steinn-1");
 
     expect(
       countActiveMobileFilters({
@@ -286,8 +298,9 @@ describe("inscriptionsFilter", () => {
         onlyAttesting: true,
         withPhoto: true,
         sort: "dating",
+        wordFilter: "non/steinn-1",
       }),
-    ).toBe(5);
+    ).toBe(6);
 
     expect(formatInscriptionsEmptyMessage(false)).toBe("No inscriptions match the current filters.");
     expect(formatInscriptionsEmptyMessage(true)).toBe("No inscription with a photo matches.");

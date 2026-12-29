@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 import { selectHeaderRegion } from "./helpers/header";
@@ -104,6 +105,10 @@ test("List / Map switch syncs with URL, back/forward, reload, and preserves filt
   await expect(page.locator(".map-canvas")).toBeVisible({ timeout: 20_000 });
   await expect(page).toHaveURL(/view=map/);
 
+  // Accessibility scan in light theme on desktop map view.
+  const lightAxe = await new AxeBuilder({ page }).analyze();
+  expect(lightAxe.violations, "axe violations on desktop map view (light)").toEqual([]);
+
   // Back returns to List view.
   await page.goBack();
   await expect(page.locator(".inscriptions-table")).toBeVisible({ timeout: 20_000 });
@@ -129,15 +134,22 @@ test("Map controls, phone bottom sheet, and dark theme render without errors or 
   expect(ctrlBox!.width).toBeGreaterThanOrEqual(44);
   expect(ctrlBox!.height).toBeGreaterThanOrEqual(44);
 
-  // Toggle phone sheet open and closed.
+  // Toggle phone sheet open, check Escape closes it and restores focus.
   const sheetBtn = page
     .getByRole("complementary", { name: "Finds on the map" })
     .getByRole("button", { name: /^(List|Hide)$/ });
   if (await sheetBtn.isVisible()) {
     await sheetBtn.click();
     await expect(page.locator(".map-sidebar-open")).toBeVisible();
-    await sheetBtn.click();
+    await expect(page.getByRole("complementary", { name: "Finds on the map" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".map-sidebar-open")).toHaveCount(0);
+    await expect(sheetBtn).toBeFocused();
   }
+
+  // Accessibility scan in dark theme on phone map view.
+  const darkAxe = await new AxeBuilder({ page }).analyze();
+  expect(darkAxe.violations, "axe violations on phone map view (dark)").toEqual([]);
 
   // Play and stop age timeline.
   const playBtn = page.getByRole("button", { name: "Play" });

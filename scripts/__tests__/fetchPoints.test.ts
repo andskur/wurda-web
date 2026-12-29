@@ -118,4 +118,136 @@ describe("fetch-points", () => {
     const meta = JSON.parse(fs.readFileSync(path.join(out, "meta.json"), "utf8"));
     expect(meta.count).toBe(1);
   });
+
+  it("rejects missing or mistyped bytes and sha256 in pinned config", async () => {
+    const dir = makeTempDir();
+    const out = path.join(dir, "out");
+    const bytes = Buffer.from(
+      JSON.stringify({
+        format_version: 1,
+        version: "2026.12.29-1",
+        points: { "u-1": [59.33, 18.06, 0] },
+      }),
+    );
+    const digest = crypto.createHash("sha256").update(bytes).digest("hex");
+    const fakeFetch = async () => new Response(bytes, { status: 200 });
+
+    fs.writeFileSync(
+      path.join(dir, "wurda.config.json"),
+      JSON.stringify({
+        pointsRelease: {
+          baseUrl: "https://example.test",
+          file: "points.json",
+          sha256: digest,
+        },
+      }),
+    );
+    await expect(fetchPointsMain([], { rootDir: dir, outDir: out, fetchImpl: fakeFetch })).rejects.toThrow(
+      /positive integer bytes/,
+    );
+
+    fs.writeFileSync(
+      path.join(dir, "wurda.config.json"),
+      JSON.stringify({
+        pointsRelease: {
+          baseUrl: "https://example.test",
+          file: "points.json",
+          bytes: String(bytes.length),
+          sha256: digest,
+        },
+      }),
+    );
+    await expect(fetchPointsMain([], { rootDir: dir, outDir: out, fetchImpl: fakeFetch })).rejects.toThrow(
+      /positive integer bytes/,
+    );
+
+    fs.writeFileSync(
+      path.join(dir, "wurda.config.json"),
+      JSON.stringify({
+        pointsRelease: {
+          baseUrl: "https://example.test",
+          file: "points.json",
+          bytes: bytes.length,
+        },
+      }),
+    );
+    await expect(fetchPointsMain([], { rootDir: dir, outDir: out, fetchImpl: fakeFetch })).rejects.toThrow(
+      /hex sha256/,
+    );
+    expect(fs.existsSync(path.join(out, "points.json"))).toBe(false);
+  });
+
+  it("rejects out-of-range coordinates, bad ids, wrong format_version, and HTTP errors", async () => {
+    const dir = makeTempDir();
+    const out = path.join(dir, "out");
+
+    const badLat = path.join(dir, "bad-lat.json");
+    fs.writeFileSync(
+      badLat,
+      JSON.stringify({
+        format_version: 1,
+        version: "2026.12.29-1",
+        points: { "u-1": [91.5, 18.0, 0] },
+      }),
+    );
+    await expect(fetchPointsMain(["--from", badLat], { rootDir: dir, outDir: out })).rejects.toThrow(
+      /Out-of-range coordinates/,
+    );
+
+    const badLon = path.join(dir, "bad-lon.json");
+    fs.writeFileSync(
+      badLon,
+      JSON.stringify({
+        format_version: 1,
+        version: "2026.12.29-1",
+        points: { "u-1": [59.0, -181.0, 0] },
+      }),
+    );
+    await expect(fetchPointsMain(["--from", badLon], { rootDir: dir, outDir: out })).rejects.toThrow(
+      /Out-of-range coordinates/,
+    );
+
+    const badId = path.join(dir, "bad-id.json");
+    fs.writeFileSync(
+      badId,
+      JSON.stringify({
+        format_version: 1,
+        version: "2026.12.29-1",
+        points: { "../bad": [59.0, 18.0, 0] },
+      }),
+    );
+    await expect(fetchPointsMain(["--from", badId], { rootDir: dir, outDir: out })).rejects.toThrow(
+      /Bad inscription id/,
+    );
+
+    const badVer = path.join(dir, "bad-ver.json");
+    fs.writeFileSync(
+      badVer,
+      JSON.stringify({
+        format_version: 2,
+        version: "2026.12.29-1",
+        points: { "u-1": [59.0, 18.0, 0] },
+      }),
+    );
+    await expect(fetchPointsMain(["--from", badVer], { rootDir: dir, outDir: out })).rejects.toThrow(
+      /not supported/,
+    );
+
+    fs.writeFileSync(
+      path.join(dir, "wurda.config.json"),
+      JSON.stringify({
+        pointsRelease: {
+          baseUrl: "https://example.test",
+          file: "points.json",
+          bytes: 100,
+          sha256: "a".repeat(64),
+        },
+      }),
+    );
+    const httpErrFetch = async () => new Response("boom", { status: 500 });
+    await expect(fetchPointsMain([], { rootDir: dir, outDir: out, fetchImpl: httpErrFetch })).rejects.toThrow(
+      /HTTP 500/,
+    );
+    expect(fs.existsSync(path.join(out, "points.json"))).toBe(false);
+  });
 });

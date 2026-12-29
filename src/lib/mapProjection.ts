@@ -171,11 +171,13 @@ export const DEFAULT_NORDIC_BOUNDS: MapBounds = (() => {
   };
 })();
 
-/** Whole map bounds from Greenland through the Black Sea and Greece. */
+/** Whole map bounds from Greenland through the Black Sea and Greece (including Piraeus). */
 export const WHOLE_MAP_BOUNDS: MapBounds = (() => {
   const pts = [
     projectLonLat(-57, 74.5),
     projectLonLat(-52, 59.5),
+    projectLonLat(11, 36.8),
+    projectLonLat(23.6433, 37.9446),
     projectLonLat(34, 37.5),
     projectLonLat(35, 65),
   ];

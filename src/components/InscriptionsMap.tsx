@@ -371,10 +371,10 @@ export function InscriptionsMap({
       const hovKey = hoveredRef.current?.key ?? null;
       const pad = 24;
 
-      // Pass 1: earlier-age grey dots (single batched path).
+      // Pass 1: earlier-age grey dots (single batched path, >= 3:1 contrast vs land and sea).
       ctx.beginPath();
       ctx.fillStyle = palette.earlier;
-      ctx.globalAlpha = 0.42;
+      ctx.globalAlpha = 0.85;
       for (let i = 0; i < curSpots.length; i += 1) {
         const s = curSpots[i];
         if (s.activeIds.length > 0 || s.earlierIds.length === 0) continue;
@@ -388,13 +388,13 @@ export function InscriptionsMap({
       ctx.fill();
       ctx.globalAlpha = 1;
 
-      // Pass 2: active filled dots (single batched path).
+      // Pass 2: active exact filled dots (single batched path).
       ctx.beginPath();
       ctx.fillStyle = palette.accent;
       ctx.globalAlpha = mode === "mini" ? 0.88 : 0.82;
       for (let i = 0; i < curSpots.length; i += 1) {
         const s = curSpots[i];
-        if (s.activeIds.length === 0 || s.allPlacedByHand) continue;
+        if (s.activeIds.length === 0 || s.allPlacedByHand || s.allPlacedBySite) continue;
         const sx = size.w / 2 + (s.x - cam.cx) * cam.zoom;
         const sy = size.h / 2 + (s.y - cam.cy) * cam.zoom;
         if (sx < -pad || sx > size.w + pad || sy < -pad || sy > size.h + pad) continue;
@@ -425,6 +425,33 @@ export function InscriptionsMap({
       if (hasHollow) {
         ctx.fill();
         ctx.stroke();
+      }
+
+      // Pass 3b: town/site-placed circles (origin === 3) with soft fill and dashed ring.
+      ctx.beginPath();
+      let hasSite = false;
+      for (let i = 0; i < curSpots.length; i += 1) {
+        const s = curSpots[i];
+        if (!s.allPlacedBySite || s.activeIds.length === 0) continue;
+        const sx = size.w / 2 + (s.x - cam.cx) * cam.zoom;
+        const sy = size.h / 2 + (s.y - cam.cy) * cam.zoom;
+        if (sx < -pad || sx > size.w + pad || sy < -pad || sy > size.h + pad) continue;
+        const r = mode === "mini" ? Math.min(8, spotRadius(s.activeIds.length) * 0.72) : spotRadius(s.activeIds.length);
+        ctx.moveTo(sx + r, sy);
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        hasSite = true;
+      }
+      if (hasSite) {
+        ctx.fillStyle = palette.accent;
+        ctx.globalAlpha = 0.28;
+        ctx.fill();
+        ctx.strokeStyle = palette.accent;
+        ctx.lineWidth = 1.8;
+        ctx.globalAlpha = 0.95;
+        ctx.setLineDash([3, 2]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
       }
 
       // Pass 4: selected / highlighted / hovered emphasis ring.
@@ -791,6 +818,26 @@ export function InscriptionsMap({
       e.preventDefault();
       onUserInteract?.();
       flyTo(fitBoundsToCamera(WHOLE_MAP_BOUNDS, size.w, size.h, { paddingPx: 24, minZoom: MIN_ZOOM }));
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onUserInteract?.();
+      const cam = cameraRef.current;
+      let best: MapSpot | null = null;
+      let bestDist = Infinity;
+      for (const s of spotsRef.current) {
+        if (s.activeIds.length === 0) continue;
+        const p = mapToScreen(s.x, s.y, cam, size.w, size.h);
+        if (p.x < 0 || p.x > size.w || p.y < 0 || p.y > size.h) continue;
+        const d = Math.hypot(s.x - cam.cx, s.y - cam.cy);
+        if (d < bestDist) {
+          best = s;
+          bestDist = d;
+        }
+      }
+      if (best) onSelectSpot?.(best.key);
+    } else if (e.key === "Escape" && selectedRef.current) {
+      e.preventDefault();
+      onSelectSpot?.(null);
     }
   };
 
@@ -859,6 +906,11 @@ export function InscriptionsMap({
         >
           <strong>{hovered.spot.placeLabel}</strong> · {hovered.spot.activeIds.length}{" "}
           {hovered.spot.activeIds.length === 1 ? "find" : "finds"}
+          {hovered.spot.allPlacedByHand
+            ? " · placed by village or parish"
+            : hovered.spot.allPlacedBySite || hovered.spot.hasPlacedBySite
+              ? " · placed by town or site"
+              : ""}
         </div>
       )}
     </div>

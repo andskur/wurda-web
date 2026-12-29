@@ -64,21 +64,30 @@ describe("mapData & mapCluster", () => {
     const a = makeIns("dr-1", "DR 1", "viking-age", "Lund");
     const b = makeIns("dr-2", "DR 2", "viking-age", "Lund");
     const c = makeIns("n-kj91", "N KJ91", "scandinavia", "Tørvika");
+    const d = makeIns("n-288", "N 288", "medieval", "Bergen");
     const xy1 = projectLonLat(13.19, 55.7);
     const xy2 = projectLonLat(6.17, 60.3);
+    const xy3 = projectLonLat(5.32, 60.39);
     const map = new Map([
       ["dr-1", { lat: 55.7, lon: 13.19, x: xy1.x, y: xy1.y, origin: 0 as const }],
       ["dr-2", { lat: 55.7, lon: 13.19, x: xy1.x, y: xy1.y, origin: 0 as const }],
       ["n-kj91", { lat: 60.3, lon: 6.17, x: xy2.x, y: xy2.y, origin: 2 as const }],
+      ["n-288", { lat: 60.39, lon: 5.32, x: xy3.x, y: xy3.y, origin: 3 as const }],
     ]);
 
-    const spots = groupIntoSpots([a, b, c], [], map);
-    expect(spots).toHaveLength(2);
+    const spots = groupIntoSpots([a, b, c, d], [], map);
+    expect(spots).toHaveLength(3);
     const lund = spots.find((s) => s.placeLabel === "Lund")!;
     expect(lund.activeIds).toEqual(["dr-1", "dr-2"]);
     expect(lund.allPlacedByHand).toBe(false);
+    expect(lund.allPlacedBySite).toBe(false);
     const kj91 = spots.find((s) => s.placeLabel === "Tørvika")!;
     expect(kj91.allPlacedByHand).toBe(true);
+    expect(kj91.hasPlacedBySite).toBe(false);
+    const bergen = spots.find((s) => s.placeLabel === "Bergen")!;
+    expect(bergen.hasPlacedBySite).toBe(true);
+    expect(bergen.allPlacedBySite).toBe(true);
+    expect(bergen.allPlacedByHand).toBe(false);
 
     expect(isEarlierAge(c, "viking")).toBe(true);
     expect(isEarlierAge(a, "viking")).toBe(false);
@@ -99,6 +108,8 @@ describe("mapData & mapCluster", () => {
         earlierIds: [],
         hasPlacedByHand: false,
         allPlacedByHand: false,
+        hasPlacedBySite: false,
+        allPlacedBySite: false,
       },
       {
         key: "2",
@@ -111,6 +122,8 @@ describe("mapData & mapCluster", () => {
         earlierIds: [],
         hasPlacedByHand: false,
         allPlacedByHand: false,
+        hasPlacedBySite: false,
+        allPlacedBySite: false,
       },
     ];
     const labels = layoutMapLabels(spots, { cx: xy.x, cy: xy.y, zoom: 2.0 }, 800, 600);

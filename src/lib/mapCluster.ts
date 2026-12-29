@@ -14,6 +14,8 @@ export interface MapSpot {
   earlierIds: string[];
   hasPlacedByHand: boolean;
   allPlacedByHand: boolean;
+  hasPlacedBySite: boolean;
+  allPlacedBySite: boolean;
 }
 
 export interface MapLabelItem {
@@ -56,7 +58,10 @@ export function groupIntoSpots(
   earlierInscriptions: readonly InscriptionSummary[],
   pointsById: ReadonlyMap<string, ResolvedInscriptionPoint>,
 ): MapSpot[] {
-  const map = new Map<string, MapSpot & { _labelCounts: Map<string, number>; _handCount: number }>();
+  const map = new Map<
+    string,
+    MapSpot & { _labelCounts: Map<string, number>; _handCount: number; _siteCount: number }
+  >();
 
   const ensure = (ins: InscriptionSummary, pt: ResolvedInscriptionPoint) => {
     const key = spotKeyForCoords(pt.lat, pt.lon);
@@ -73,8 +78,11 @@ export function groupIntoSpots(
         earlierIds: [],
         hasPlacedByHand: false,
         allPlacedByHand: false,
+        hasPlacedBySite: false,
+        allPlacedBySite: false,
         _labelCounts: new Map(),
         _handCount: 0,
+        _siteCount: 0,
       };
       map.set(key, spot);
     }
@@ -96,6 +104,9 @@ export function groupIntoSpots(
     if (pt.origin === 2) {
       spot.hasPlacedByHand = true;
       spot._handCount += 1;
+    } else if (pt.origin === 3) {
+      spot.hasPlacedBySite = true;
+      spot._siteCount += 1;
     }
     const label = formatPlaceLabel(ins);
     if (label && label !== "Unnamed place") {
@@ -124,6 +135,8 @@ export function groupIntoSpots(
       earlierIds: spot.earlierIds,
       hasPlacedByHand: spot.hasPlacedByHand,
       allPlacedByHand: spot.activeIds.length > 0 && spot._handCount === spot.activeIds.length,
+      hasPlacedBySite: spot.hasPlacedBySite,
+      allPlacedBySite: spot.activeIds.length > 0 && spot._siteCount === spot.activeIds.length,
     });
   }
 

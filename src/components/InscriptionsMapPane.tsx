@@ -51,6 +51,7 @@ export interface InscriptionsMapPaneProps {
   age: AgeId;
   region: RegionId;
   wordFilter: string | null;
+  wordFitKey?: string;
   isAgeLoading: boolean;
   optionalInscriptionsAvailable: boolean;
   optionalInscriptionsLoaded: boolean;
@@ -81,6 +82,7 @@ export default function InscriptionsMapPane({
   age,
   region,
   wordFilter,
+  wordFitKey,
   isAgeLoading,
   optionalInscriptionsAvailable,
   optionalInscriptionsLoaded,
@@ -100,6 +102,17 @@ export default function InscriptionsMapPane({
   const [scrollTop, setScrollTop] = useState(0);
   const [listHeight, setListHeight] = useState(420);
   const listRef = useRef<HTMLUListElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const sheetToggleRef = useRef<HTMLButtonElement | null>(null);
+  const prevSheetOpenRef = useRef(false);
+
+  // Move focus into the phone bottom sheet when it opens.
+  useEffect(() => {
+    if (sheetOpen && !prevSheetOpenRef.current && isPhoneWidth()) {
+      sidebarRef.current?.focus();
+    }
+    prevSheetOpenRef.current = sheetOpen;
+  }, [sheetOpen]);
 
   // Lazy load outline and points only when the map pane mounts.
   useEffect(() => {
@@ -155,8 +168,9 @@ export default function InscriptionsMapPane({
     [filteredInscriptions, pointsById],
   );
 
-  // Fit bounds when age, region, or word filter changes. Search typing does NOT move the map.
-  const cameraScopeKey = `${age}|${region}|${wordFilter ?? ""}`;
+  // Fit bounds when age, region, or word filter (including loaded word IDs) changes.
+  // Search typing does NOT move the map.
+  const cameraScopeKey = `${age}|${region}|${wordFitKey ?? wordFilter ?? ""}`;
   const [fitState, setFitState] = useState<{ key: string; trigger: number }>({
     key: cameraScopeKey,
     trigger: 0,
@@ -329,7 +343,7 @@ export default function InscriptionsMapPane({
               highlightedSpotKey={highlightedSpotKey}
               focusSpotKey={sheetOpen && isPhoneWidth() ? selectedSpotKey : null}
               focusBottomOffsetPx={sheetOpen && isPhoneWidth() ? Math.round(window.innerHeight * 0.25) : 0}
-              ariaLabel="Map of runic inscriptions. Use arrow keys to move, plus and minus to zoom, and 0 for the whole map."
+              ariaLabel="Map of runic inscriptions. Use arrow keys to move, plus and minus to zoom, 0 for the whole map, Enter to select the nearest place, and Escape to clear."
               onCameraChange={handleCameraChange}
               onSelectSpot={handleSelectSpot}
               onUserInteract={stopPlay}
@@ -375,8 +389,17 @@ export default function InscriptionsMapPane({
         </div>
 
         <aside
+          ref={sidebarRef}
+          tabIndex={-1}
           className={`map-sidebar${sheetOpen ? " map-sidebar-open" : ""}`}
           aria-label="Finds on the map"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && sheetOpen) {
+              e.preventDefault();
+              setSheetOpen(false);
+              sheetToggleRef.current?.focus();
+            }
+          }}
         >
           <div className="map-sidebar-head">
             <span className="map-sidebar-count" role="status" aria-live="polite">
@@ -396,6 +419,7 @@ export default function InscriptionsMapPane({
                 </button>
               )}
               <button
+                ref={sheetToggleRef}
                 type="button"
                 className="map-sheet-toggle"
                 aria-expanded={sheetOpen}
@@ -425,6 +449,10 @@ export default function InscriptionsMapPane({
                   style={{ minHeight: ROW_HEIGHT }}
                   onMouseEnter={() => setHighlightedSpotKey(spotKey)}
                   onMouseLeave={() => setHighlightedSpotKey(null)}
+                  onFocus={() => setHighlightedSpotKey(spotKey)}
+                  onBlur={() =>
+                    setHighlightedSpotKey((prev) => (prev === spotKey ? null : prev))
+                  }
                 >
                   <Link to={inscriptionHref(ins.id)} className="map-find-row">
                     <InscriptionThumb

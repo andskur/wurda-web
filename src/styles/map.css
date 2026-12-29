@@ -240,6 +240,17 @@
   background: var(--wurda-color-bg-hover);
 }
 
+.map-find-row:focus-visible {
+  background: var(--wurda-color-bg-hover);
+  outline: 2px solid var(--wurda-color-focus);
+  outline-offset: -2px;
+}
+
+.map-sidebar:focus-visible {
+  outline: 2px solid var(--wurda-color-focus);
+  outline-offset: -2px;
+}
+
 .map-find-main {
   min-width: 0;
   flex: 1;

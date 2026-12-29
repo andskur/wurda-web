@@ -151,6 +151,23 @@ jobs:
           npm test
           npm run build
 
+      - name: Check start bundle gzip budget
+        if: steps.green.outputs.hit != 'true'
+        run: |
+          set -euo pipefail
+          max_bytes=188065
+          files=(dist/assets/index-*.js)
+          if [ "${#files[@]}" -ne 1 ] || [ ! -f "${files[0]}" ]; then
+            echo "::error::Expected exactly one dist/assets/index-*.js file, found: ${files[*]}"
+            exit 1
+          fi
+          actual_bytes=$(gzip -c "${files[0]}" | wc -c | tr -d ' ')
+          echo "Start bundle gzip bytes: ${actual_bytes} (budget: ${max_bytes}, baseline: 184993 + 3072)"
+          if [ "${actual_bytes}" -gt "${max_bytes}" ]; then
+            echo "::error::Start bundle ${files[0]} grew past budget: ${actual_bytes} > ${max_bytes} bytes gzipped."
+            exit 1
+          fi
+
       - name: Record green marker
         if: success() && steps.green.outputs.hit != 'true'
         uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green

@@ -32,22 +32,32 @@ test("initial Proto-Germanic visit does not download another language's packs or
 test("visiting a word that was never carved does not download any map file", async ({ page }) => {
   const mapRequests: string[] = [];
   page.on("request", (req) => {
-    if (/\/map\//.test(req.url())) {
+    if (/\/map\/|InscriptionsMapPane/i.test(req.url())) {
       mapRequests.push(req.url());
     }
   });
 
-  // Search for a word without inscriptions and open it.
-  await page.goto("/?q=wolf");
-  await expect(page.getByRole("region", { name: "Search results" })).toBeVisible({
+  await page.goto("/entry/gem-pro%2Fwulfaz-1");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/wulfaz/i, {
     timeout: 15_000,
   });
-  await page.getByRole("link", { name: /wulfaz/i }).first().click();
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 });
-  // Only assert zero map requests if the word truly has no Carved on / Attested in section.
-  const hasCarved = (await page.getByLabel("Carved on").count()) > 0;
-  const hasAttested = (await page.getByLabel("Attested in").count()) > 0;
-  if (!hasCarved && !hasAttested) {
-    expect(mapRequests).toEqual([]);
-  }
+  await expect(page.getByLabel("Carved on")).toHaveCount(0);
+  await expect(page.getByLabel("Attested in")).toHaveCount(0);
+  expect(mapRequests, "Uncarved word must not download any map file or map chunk").toEqual([]);
+});
+
+test("Inscriptions List view does not download points, outline, or map chunk", async ({ page }) => {
+  const mapAssetRequests: string[] = [];
+  page.on("request", (req) => {
+    if (/\/map\/(?:points|outline)\.json|InscriptionsMapPane/i.test(req.url())) {
+      mapAssetRequests.push(req.url());
+    }
+  });
+
+  await page.goto("/inscriptions?age=early");
+  await expect(page.locator(".inscriptions-table")).toBeVisible({ timeout: 20_000 });
+  expect(
+    mapAssetRequests,
+    "List view must not download points.json, outline.json, or the map chunk",
+  ).toEqual([]);
 });
