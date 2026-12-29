@@ -132,6 +132,21 @@ export function InscriptionsMap({
   const highlightedRef = useRef(highlightedSpotKey);
   const hoveredRef = useRef<MapSpot | null>(null);
   const onCameraChangeRef = useRef(onCameraChange);
+  const baseCacheRef = useRef<{
+    canvas: HTMLCanvasElement;
+    w: number;
+    h: number;
+    margin: number;
+    cx: number;
+    cy: number;
+    zoom: number;
+    dpr: number;
+    paths: { land: Path2D; lakes: Path2D } | null;
+    palette: MapThemePalette;
+  } | null>(null);
+  const lastCamEmitRef = useRef(0);
+  const camEmitTimerRef = useRef<number | null>(null);
+  const sizeRef = useRef(size);
 
   useEffect(() => {
     spotsRef.current = spots;
@@ -139,7 +154,36 @@ export function InscriptionsMap({
     highlightedRef.current = highlightedSpotKey;
     hoveredRef.current = hovered?.spot ?? null;
     onCameraChangeRef.current = onCameraChange;
+    sizeRef.current = size;
   });
+
+  const emitCameraChange = useCallback((immediate: boolean) => {
+    const cb = onCameraChangeRef.current;
+    if (!cb) return;
+    const { w, h } = sizeRef.current;
+    if (w <= 0 || h <= 0) return;
+    const now = performance.now();
+    if (immediate || now - lastCamEmitRef.current >= 150) {
+      if (camEmitTimerRef.current !== null) {
+        window.clearTimeout(camEmitTimerRef.current);
+        camEmitTimerRef.current = null;
+      }
+      lastCamEmitRef.current = now;
+      cb(cameraRef.current, w, h);
+      return;
+    }
+    if (camEmitTimerRef.current === null) {
+      const wait = Math.max(16, 150 - (now - lastCamEmitRef.current));
+      camEmitTimerRef.current = window.setTimeout(() => {
+        camEmitTimerRef.current = null;
+        lastCamEmitRef.current = performance.now();
+        const curSize = sizeRef.current;
+        if (curSize.w > 0 && curSize.h > 0) {
+          onCameraChangeRef.current?.(cameraRef.current, curSize.w, curSize.h);
+        }
+      }, wait);
+    }
+  }, []);
 
   // Pre-build Path2D objects once per outline load for fast panning and zooming.
   const paths = useMemo(() => {
@@ -228,10 +272,11 @@ export function InscriptionsMap({
         if (t >= 1) {
           cameraRef.current = target;
           targetCameraRef.current = null;
+          emitCameraChange(true);
         } else {
           animating = true;
+          emitCameraChange(false);
         }
-        onCameraChangeRef.current?.(cameraRef.current, size.w, size.h);
       }
 
       if (!dirtyRef.current && !animating) return;
@@ -252,26 +297,72 @@ export function InscriptionsMap({
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Sea background.
-      ctx.fillStyle = palette.sea;
-      ctx.fillRect(0, 0, size.w, size.h);
+      // Sea, land, coastline, and lakes cached on an offscreen overscan canvas.
+      // Panning within the margin blits the cached pixels instead of re-rasterizing 1,000+ rings.
+      const margin = mode === "full" ? 200 : 0;
+      const cacheW = size.w + margin * 2;
+      const cacheH = size.h + margin * 2;
+      let cache = baseCacheRef.current;
+      const needsRebuild =
+        !cache ||
+        cache.w !== size.w ||
+        cache.h !== size.h ||
+        cache.margin !== margin ||
+        cache.dpr !== dpr ||
+        cache.paths !== paths ||
+        cache.palette !== palette ||
+        Math.abs(cache.zoom - cam.zoom) > 1e-9 ||
+        Math.abs((cache.cx - cam.cx) * cam.zoom) > margin ||
+        Math.abs((cache.cy - cam.cy) * cam.zoom) > margin;
 
-      // Land and lakes using prebuilt Path2D.
-      if (paths) {
-        ctx.save();
-        ctx.translate(size.w / 2, size.h / 2);
-        ctx.scale(cam.zoom, cam.zoom);
-        ctx.translate(-cam.cx, -cam.cy);
+      if (needsRebuild) {
+        const off = cache?.canvas ?? document.createElement("canvas");
+        const offW = Math.round(cacheW * dpr);
+        const offH = Math.round(cacheH * dpr);
+        if (off.width !== offW || off.height !== offH) {
+          off.width = offW;
+          off.height = offH;
+        }
+        const octx = off.getContext("2d");
+        if (octx) {
+          octx.save();
+          octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          octx.fillStyle = palette.sea;
+          octx.fillRect(0, 0, cacheW, cacheH);
+          if (paths) {
+            octx.translate(cacheW / 2, cacheH / 2);
+            octx.scale(cam.zoom, cam.zoom);
+            octx.translate(-cam.cx, -cam.cy);
+            octx.fillStyle = palette.land;
+            octx.fill(paths.land, "evenodd");
+            octx.strokeStyle = palette.coast;
+            octx.lineWidth = Math.max(0.6, 1 / cam.zoom);
+            octx.stroke(paths.land);
+            octx.fillStyle = palette.lake;
+            octx.fill(paths.lakes, "evenodd");
+          }
+          octx.restore();
+        }
+        cache = {
+          canvas: off,
+          w: size.w,
+          h: size.h,
+          margin,
+          cx: cam.cx,
+          cy: cam.cy,
+          zoom: cam.zoom,
+          dpr,
+          paths,
+          palette,
+        };
+        baseCacheRef.current = cache;
+      }
 
-        ctx.fillStyle = palette.land;
-        ctx.fill(paths.land, "evenodd");
-        ctx.strokeStyle = palette.coast;
-        ctx.lineWidth = Math.max(0.6, 1 / cam.zoom);
-        ctx.stroke(paths.land);
-
-        ctx.fillStyle = palette.lake;
-        ctx.fill(paths.lakes, "evenodd");
-        ctx.restore();
+      const activeCache = cache;
+      if (activeCache) {
+        const dx = (activeCache.cx - cam.cx) * cam.zoom;
+        const dy = (activeCache.cy - cam.cy) * cam.zoom;
+        ctx.drawImage(activeCache.canvas, dx - margin, dy - margin, cacheW, cacheH);
       }
 
       const curSpots = spotsRef.current;
@@ -386,7 +477,7 @@ export function InscriptionsMap({
         rafRef.current = requestAnimationFrame((ts) => drawFrameRef.current(ts));
       }
     },
-    [mode, palette, paths, size.h, size.w],
+    [emitCameraChange, mode, palette, paths, size.h, size.w],
   );
 
   useEffect(() => {
@@ -403,6 +494,7 @@ export function InscriptionsMap({
   useEffect(() => {
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (camEmitTimerRef.current !== null) window.clearTimeout(camEmitTimerRef.current);
     };
   }, []);
 
@@ -412,7 +504,7 @@ export function InscriptionsMap({
         initializedRef.current = true;
         targetCameraRef.current = null;
         cameraRef.current = next;
-        onCameraChangeRef.current?.(next, size.w, size.h);
+        emitCameraChange(true);
         scheduleDraw();
         return;
       }
@@ -421,7 +513,7 @@ export function InscriptionsMap({
       animStartRef.current = performance.now();
       scheduleDraw();
     },
-    [mode, scheduleDraw, size.h, size.w],
+    [emitCameraChange, mode, scheduleDraw],
   );
 
   // Fit camera on initial size or whenever fitTrigger increments.
@@ -510,12 +602,12 @@ export function InscriptionsMap({
         cy: before.y - (sy - size.h / 2) / nextZoom,
         zoom: nextZoom,
       };
-      onCameraChangeRef.current?.(cameraRef.current, size.w, size.h);
+      emitCameraChange(false);
       scheduleDraw();
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [maxZoom, mode, onUserInteract, scheduleDraw, size.h, size.w]);
+  }, [emitCameraChange, maxZoom, mode, onUserInteract, scheduleDraw, size.h, size.w]);
 
   // Pointer drag, pinch zoom, double-tap, and click.
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
@@ -598,14 +690,14 @@ export function InscriptionsMap({
         cy: pinchRef.current.mapPt.y - (midY - size.h / 2) / nextZoom,
         zoom: nextZoom,
       };
-      onCameraChangeRef.current?.(cameraRef.current, size.w, size.h);
+      emitCameraChange(false);
       scheduleDraw();
       return;
     }
 
-    if (Math.hypot(dx, dy) > 2) {
+    if (!dragMovedRef.current && Math.hypot(dx, dy) > 2) {
       dragMovedRef.current = true;
-      setHovered(null);
+      if (hoveredRef.current !== null) setHovered(null);
       onUserInteract?.();
     }
     const cam = cameraRef.current;
@@ -614,7 +706,7 @@ export function InscriptionsMap({
       cy: cam.cy - dy / cam.zoom,
       zoom: cam.zoom,
     };
-    onCameraChangeRef.current?.(cameraRef.current, size.w, size.h);
+    emitCameraChange(false);
     scheduleDraw();
   };
 
@@ -623,7 +715,11 @@ export function InscriptionsMap({
     if (!pointersRef.current.has(e.pointerId)) return;
     pointersRef.current.delete(e.pointerId);
     if (pointersRef.current.size < 2) pinchRef.current = null;
-    if (dragMovedRef.current || pointersRef.current.size > 0) return;
+    if (dragMovedRef.current) {
+      emitCameraChange(true);
+      return;
+    }
+    if (pointersRef.current.size > 0) return;
 
     const rect = e.currentTarget.getBoundingClientRect();
     const sx = e.clientX - rect.left;
