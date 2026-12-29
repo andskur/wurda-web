@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type FormEvent } from "react";
+import { Fragment, lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { CarvedOnSection } from "../components/CarvedOnSection";
@@ -14,6 +14,8 @@ import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { InscriptionThumb } from "../components/InscriptionThumb";
 import { EntrySkeleton } from "../components/PageSkeleton";
 import { WordBrowseView } from "../components/WordBrowseView";
+
+const LazyWordMapCard = lazy(() => import("../components/WordMapCard"));
 import { useDraft } from "../context/DraftContext";
 import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
@@ -697,6 +699,17 @@ export function EntryView() {
             current.found.attestations.length > 0 && (
               <section className="card attested-in-card" aria-label="Attested in">
               <h2 className="section-heading">Attested in</h2>
+              <Suspense fallback={null}>
+                <LazyWordMapCard
+                  entryId={current.found.id}
+                  inscriptionIds={Array.from(
+                    new Set(current.found.attestations.map((att) => att.inscription_id)),
+                  )}
+                  totalInscriptions={
+                    new Set(current.found.attestations.map((att) => att.inscription_id)).size
+                  }
+                />
+              </Suspense>
               <div
                 className="attestation-list scroll-card-body wurda-scroll"
                 tabIndex={0}

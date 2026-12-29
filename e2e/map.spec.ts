@@ -295,4 +295,89 @@ test.describe("full-pack map checks", () => {
     expect(errors).toEqual([]);
   });
 
+  test("steinn, harjaz, and Old English word pages show small maps and Open the map link", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const errors = attachErrorCollector(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ colorScheme: "light" });
+
+    // steinn
+    await page.goto("/entry/non%2Fsteinn-1");
+    await expect(page.locator(".word-map-card")).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(1500);
+    await maybeShot(page, "steinn-light.png");
+    await page.getByRole("link", { name: "Open the map" }).click();
+    await expect(page).toHaveURL(/view=map.*word=non%2Fsteinn-1|word=non%2Fsteinn-1.*view=map/);
+    await expect(page.locator(".inscriptions-word-tag")).toBeVisible({ timeout: 30_000 });
+
+    // harjaz
+    await page.goto("/entry/gem-pro%2Fharjaz-1");
+    await expect(page.locator(".word-map-card")).toBeVisible({ timeout: 30_000 });
+
+    // Old English attested word: small map, Open the map, spot tap, and removable word tag in Map and List.
+    await page.goto("/entry/ang%2Ffisc-1");
+    await expect(page.getByLabel("Attested in")).toContainText("OE-F-3", { timeout: 30_000 });
+    await expect(page.locator(".word-map-card")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("link", { name: "Open the map" }).click();
+    await expect(page).toHaveURL(/view=map.*word=ang%2Ffisc-1|word=ang%2Ffisc-1.*view=map/);
+    await expect(page.locator(".inscriptions-word-tag")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".map-canvas")).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(900);
+
+    // Click the centered spot for this word and verify "All finds in view" returns.
+    const box = (await page.locator(".map-canvas").boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByRole("button", { name: "All finds in view" })).toBeVisible({
+      timeout: 10_000,
+    });
+    await page.getByRole("button", { name: "All finds in view" }).click();
+
+    // Switch to List while word tag is set, then remove the word tag.
+    await page.getByRole("button", { name: "List", exact: true }).click();
+    await expect(page.locator(".inscriptions-table")).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator(".inscriptions-word-tag")).toBeVisible();
+    await page.locator(".inscriptions-word-tag-remove").click();
+    await expect(page.locator(".inscriptions-word-tag")).toHaveCount(0);
+    await expect(page).not.toHaveURL(/word=/);
+
+    await assertNoHorizontalOverflow(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("U 344 and Greenland find show Where it was found; unknown provenance has no map", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const errors = attachErrorCollector(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ colorScheme: "light" });
+
+    await page.goto("/inscription/u-344");
+    const whereCard = page.locator(".where-found-card");
+    await expect(whereCard).toBeVisible({ timeout: 45_000 });
+    await whereCard.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(800);
+    await maybeShot(page, "u344-light.png");
+    const nearbyText = await whereCard.innerText();
+    expect(nearbyText).not.toMatch(/\b\d+\s*(km|m)\b/i);
+
+    // GR 10 (Herjolfsnes) uses a Wikidata town/site coordinate (origin 3).
+    await page.goto("/inscription/gr-10");
+    const grCard = page.locator(".where-found-card");
+    await expect(grCard).toBeVisible({ timeout: 30_000 });
+    await expect(grCard).toContainText("placed by town or site");
+
+    // Find an inscription without a point (dr-111 was excluded in points.json).
+    await page.goto("/inscription/dr-111");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("DR 111", {
+      timeout: 30_000,
+    });
+    await page.waitForTimeout(600);
+    await expect(page.locator(".where-found-card")).toHaveCount(0);
+
+    await assertNoHorizontalOverflow(page);
+    expect(errors).toEqual([]);
+  });
 });
