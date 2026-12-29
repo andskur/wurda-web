@@ -293,10 +293,11 @@ export function InscriptionsView() {
     return sorted;
   }, [nonAgeMatches, age, sort]);
 
-  // Key the row-height Fenwick tree by row IDs + attestation counts + length so newly loaded
-  // optional collections do not reset measured row heights or scrollTop for unchanged rows.
+  // Key the row-height Fenwick tree by row IDs only so newly loaded optional
+  // collections updating attests_count do not reset measured row heights or
+  // shift scrollTop for unchanged rows.
   const filteredSig = useMemo(
-    () => filtered.map((ins) => `${ins.id}:${ins.attests_count}`).join("|"),
+    () => filtered.map((ins) => ins.id).join("|"),
     [filtered],
   );
   const filteredCount = filtered.length;
@@ -333,6 +334,7 @@ export function InscriptionsView() {
     heights.fill(est);
     return new BinaryIndexedTree(heights);
   }, [filteredSig, filteredCount, widthBucket]);
+  const measuredRef = useRef<{ bit: BinaryIndexedTree; flags: Uint8Array } | null>(null);
 
   const [visibleRange, setVisibleRange] = useState<VisibleRange>({
     startIndex: 0,
@@ -411,6 +413,11 @@ export function InscriptionsView() {
     let changed = false;
     let aboveDelta = 0;
 
+    if (measuredRef.current?.bit !== bit) {
+      measuredRef.current = { bit, flags: new Uint8Array(bit.length) };
+    }
+    const flags = measuredRef.current.flags;
+
     for (const row of rows) {
       const raw = row.getAttribute("data-vindex");
       if (raw === null) continue;
@@ -418,12 +425,14 @@ export function InscriptionsView() {
       if (!Number.isInteger(idx) || idx < 0 || idx >= bit.length) continue;
       const h = row.getBoundingClientRect().height;
       if (h <= 0) continue;
+      const wasMeasured = flags[idx] === 1;
+      flags[idx] = 1;
       const prev = bit.get(idx);
       if (Math.abs(h - prev) <= 0.5) continue;
       const delta = bit.set(idx, h);
       if (delta !== 0) {
         changed = true;
-        if (!restoringPopRef.current && bit.prefixSum(idx) + prev <= el.scrollTop) {
+        if (!wasMeasured && !restoringPopRef.current && bit.prefixSum(idx) + prev <= el.scrollTop) {
           aboveDelta += delta;
         }
       }
