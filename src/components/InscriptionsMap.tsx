@@ -9,8 +9,9 @@ import {
 } from "react";
 
 import { layoutMapLabels, spotRadius, type MapSpot } from "../lib/mapCluster";
-import { decodeRing, type MapOutlineFile } from "../lib/mapData";
+import { decodeRing, outlineBounds, type MapOutlineFile } from "../lib/mapData";
 import {
+  clampCameraToBounds,
   fitBoundsToCamera,
   mapToScreen,
   screenToMap,
@@ -184,6 +185,8 @@ export function InscriptionsMap({
       }, wait);
     }
   }, []);
+
+  const mapOutlineBounds = useMemo(() => outlineBounds(outline), [outline]);
 
   // Pre-build Path2D objects once per outline load for fast panning and zooming.
   const paths = useMemo(() => {
@@ -371,13 +374,15 @@ export function InscriptionsMap({
       const hovKey = hoveredRef.current?.key ?? null;
       const pad = 24;
 
-      // Pass 1: earlier-age grey dots (single batched path, >= 3:1 contrast vs land and sea).
+      // Pass 1a: earlier/nearby exact grey dots (single batched path, >= 3:1 contrast vs land and sea).
       ctx.beginPath();
       ctx.fillStyle = palette.earlier;
       ctx.globalAlpha = 0.85;
       for (let i = 0; i < curSpots.length; i += 1) {
         const s = curSpots[i];
-        if (s.activeIds.length > 0 || s.earlierIds.length === 0) continue;
+        if (s.activeIds.length > 0 || s.earlierIds.length === 0 || s.allPlacedByHand || s.allPlacedBySite) {
+          continue;
+        }
         const sx = size.w / 2 + (s.x - cam.cx) * cam.zoom;
         const sy = size.h / 2 + (s.y - cam.cy) * cam.zoom;
         if (sx < -pad || sx > size.w + pad || sy < -pad || sy > size.h + pad) continue;
@@ -387,6 +392,57 @@ export function InscriptionsMap({
       }
       ctx.fill();
       ctx.globalAlpha = 1;
+
+      // Pass 1b: earlier/nearby hand-placed hollow circles (origin === 2).
+      ctx.beginPath();
+      ctx.strokeStyle = palette.earlier;
+      ctx.fillStyle = palette.land;
+      ctx.lineWidth = 1.6;
+      ctx.globalAlpha = 0.9;
+      let hasEarlierHollow = false;
+      for (let i = 0; i < curSpots.length; i += 1) {
+        const s = curSpots[i];
+        if (s.activeIds.length > 0 || s.earlierIds.length === 0 || !s.allPlacedByHand) continue;
+        const sx = size.w / 2 + (s.x - cam.cx) * cam.zoom;
+        const sy = size.h / 2 + (s.y - cam.cy) * cam.zoom;
+        if (sx < -pad || sx > size.w + pad || sy < -pad || sy > size.h + pad) continue;
+        const r = mode === "mini" ? 3.4 : 3.2;
+        ctx.moveTo(sx + r, sy);
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        hasEarlierHollow = true;
+      }
+      if (hasEarlierHollow) {
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // Pass 1c: earlier/nearby town/site-placed circles (origin === 3) with soft fill and dashed ring.
+      ctx.beginPath();
+      let hasEarlierSite = false;
+      for (let i = 0; i < curSpots.length; i += 1) {
+        const s = curSpots[i];
+        if (s.activeIds.length > 0 || s.earlierIds.length === 0 || !s.allPlacedBySite) continue;
+        const sx = size.w / 2 + (s.x - cam.cx) * cam.zoom;
+        const sy = size.h / 2 + (s.y - cam.cy) * cam.zoom;
+        if (sx < -pad || sx > size.w + pad || sy < -pad || sy > size.h + pad) continue;
+        const r = mode === "mini" ? 3.8 : 3.4;
+        ctx.moveTo(sx + r, sy);
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        hasEarlierSite = true;
+      }
+      if (hasEarlierSite) {
+        ctx.fillStyle = palette.earlier;
+        ctx.globalAlpha = 0.28;
+        ctx.fill();
+        ctx.strokeStyle = palette.earlier;
+        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = 0.9;
+        ctx.setLineDash([2.5, 2]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      }
 
       // Pass 2: active exact filled dots (single batched path).
       ctx.beginPath();
@@ -525,22 +581,32 @@ export function InscriptionsMap({
     };
   }, []);
 
+  const clampCam = useCallback(
+    (cam: CameraState): CameraState =>
+      clampCameraToBounds(cam, mapOutlineBounds, sizeRef.current.w, sizeRef.current.h, {
+        minZoom: MIN_ZOOM,
+        maxZoom,
+      }),
+    [mapOutlineBounds, maxZoom],
+  );
+
   const flyTo = useCallback(
     (next: CameraState) => {
+      const clamped = clampCam(next);
       if (!initializedRef.current || prefersReducedMotion() || mode === "mini") {
         initializedRef.current = true;
         targetCameraRef.current = null;
-        cameraRef.current = next;
+        cameraRef.current = clamped;
         emitCameraChange(true);
         scheduleDraw();
         return;
       }
       animFromRef.current = cameraRef.current;
-      targetCameraRef.current = next;
+      targetCameraRef.current = clamped;
       animStartRef.current = performance.now();
       scheduleDraw();
     },
-    [emitCameraChange, mode, scheduleDraw],
+    [clampCam, emitCameraChange, mode, scheduleDraw],
   );
 
   // Fit camera on initial size or whenever fitTrigger increments.
@@ -624,17 +690,17 @@ export function InscriptionsMap({
       const before = screenToMap(sx, sy, cam, size.w, size.h);
       const factor = Math.exp(-e.deltaY * 0.0018);
       const nextZoom = Math.max(MIN_ZOOM, Math.min(maxZoom, cam.zoom * factor));
-      cameraRef.current = {
+      cameraRef.current = clampCam({
         cx: before.x - (sx - size.w / 2) / nextZoom,
         cy: before.y - (sy - size.h / 2) / nextZoom,
         zoom: nextZoom,
-      };
+      });
       emitCameraChange(false);
       scheduleDraw();
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [emitCameraChange, maxZoom, mode, onUserInteract, scheduleDraw, size.h, size.w]);
+  }, [clampCam, emitCameraChange, maxZoom, mode, onUserInteract, scheduleDraw, size.h, size.w]);
 
   // Pointer drag, pinch zoom, double-tap, and click.
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
@@ -712,11 +778,11 @@ export function InscriptionsMap({
         MIN_ZOOM,
         Math.min(maxZoom, pinchRef.current.zoom * (dist / pinchRef.current.dist)),
       );
-      cameraRef.current = {
+      cameraRef.current = clampCam({
         cx: pinchRef.current.mapPt.x - (midX - size.w / 2) / nextZoom,
         cy: pinchRef.current.mapPt.y - (midY - size.h / 2) / nextZoom,
         zoom: nextZoom,
-      };
+      });
       emitCameraChange(false);
       scheduleDraw();
       return;
@@ -728,11 +794,11 @@ export function InscriptionsMap({
       onUserInteract?.();
     }
     const cam = cameraRef.current;
-    cameraRef.current = {
+    cameraRef.current = clampCam({
       cx: cam.cx - dx / cam.zoom,
       cy: cam.cy - dy / cam.zoom,
       zoom: cam.zoom,
-    };
+    });
     emitCameraChange(false);
     scheduleDraw();
   };
@@ -785,25 +851,25 @@ export function InscriptionsMap({
     if (e.key === "ArrowLeft") {
       e.preventDefault();
       onUserInteract?.();
-      cameraRef.current = { ...cameraRef.current, cx: cameraRef.current.cx - panStep };
+      cameraRef.current = clampCam({ ...cameraRef.current, cx: cameraRef.current.cx - panStep });
       onCameraChangeRef.current?.(cameraRef.current, size.w, size.h);
       scheduleDraw();
     } else if (e.key === "ArrowRight") {
       e.preventDefault();
       onUserInteract?.();
-      cameraRef.current = { ...cameraRef.current, cx: cameraRef.current.cx + panStep };
+      cameraRef.current = clampCam({ ...cameraRef.current, cx: cameraRef.current.cx + panStep });
       onCameraChangeRef.current?.(cameraRef.current, size.w, size.h);
       scheduleDraw();
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       onUserInteract?.();
-      cameraRef.current = { ...cameraRef.current, cy: cameraRef.current.cy - panStep };
+      cameraRef.current = clampCam({ ...cameraRef.current, cy: cameraRef.current.cy - panStep });
       onCameraChangeRef.current?.(cameraRef.current, size.w, size.h);
       scheduleDraw();
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
       onUserInteract?.();
-      cameraRef.current = { ...cameraRef.current, cy: cameraRef.current.cy + panStep };
+      cameraRef.current = clampCam({ ...cameraRef.current, cy: cameraRef.current.cy + panStep });
       onCameraChangeRef.current?.(cameraRef.current, size.w, size.h);
       scheduleDraw();
     } else if (e.key === "+" || e.key === "=") {

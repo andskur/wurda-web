@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useWurda } from "../context/WurdaContext";
 import { buildInscriptionsUrl } from "../lib/inscriptionsFilter";
 import { formatSummaryFindPlace, inscriptionHref } from "../lib/inscriptionsFormat";
-import { spotKeyForCoords, type MapSpot } from "../lib/mapCluster";
+import { groupIntoSpots, spotKeyForCoords, type MapSpot } from "../lib/mapCluster";
 import {
   formatPlaceLabel,
   loadMapOutline,
@@ -86,35 +86,18 @@ export default function WhereFoundMap({
     }
 
     const pointsById = new Map<string, ResolvedInscriptionPoint>();
-    const otherSpots = new Map<string, MapSpot>();
     const candidates = pool ?? [];
+    const others: InscriptionSummary[] = [];
 
     for (const ins of candidates) {
       if (ins.id === inscription.id) continue;
       const pt = resolveInscriptionPoint(ins, pointsData);
       if (!pt) continue;
       pointsById.set(ins.id, pt);
-      const key = spotKeyForCoords(pt.lat, pt.lon);
-      let s = otherSpots.get(key);
-      if (!s) {
-        s = {
-          key,
-          lat: pt.lat,
-          lon: pt.lon,
-          x: pt.x,
-          y: pt.y,
-          placeLabel: formatPlaceLabel({ find_place: ins.find_place }),
-          activeIds: [],
-          earlierIds: [],
-          hasPlacedByHand: false,
-          allPlacedByHand: false,
-          hasPlacedBySite: false,
-          allPlacedBySite: false,
-        };
-        otherSpots.set(key, s);
-      }
-      s.earlierIds.push(ins.id);
+      others.push(ins);
     }
+
+    const otherSpots = groupIntoSpots([], others, pointsById);
 
     const selfKey = spotKeyForCoords(selfPt.lat, selfPt.lon);
     const selfSpot: MapSpot = {
@@ -132,7 +115,7 @@ export default function WhereFoundMap({
       allPlacedBySite: selfPt.origin === 3,
     };
 
-    const allSpots = [...otherSpots.values(), selfSpot];
+    const allSpots = [...otherSpots, selfSpot];
     const nearbyItems = findNearbyInscriptions(inscription.id, selfPt, candidates, pointsById, 4);
     const bounds = {
       minX: selfPt.x - 160,
@@ -186,7 +169,7 @@ export default function WhereFoundMap({
           <div className="nearby-finds-wrap">
             <h3 className="nearby-finds-heading">Finds nearby</h3>
             <ul className="nearby-finds-list">
-              {nearby.map(({ inscription: near }) => {
+              {nearby.map(({ inscription: near, point: nearPt }) => {
                 const place = formatSummaryFindPlace(near.signum, near.find_place);
                 const hasThumb = Boolean(photoList?.withThumb.has(near.id));
                 const hasPhoto = Boolean(photoList?.withPhoto.has(near.id));
@@ -205,6 +188,12 @@ export default function WhereFoundMap({
                           {hasPhoto && <span className="sr-only">, has a photo</span>}
                         </div>
                         {place && <div className="map-find-meta">{place}</div>}
+                        {nearPt.origin === 2 && (
+                          <div className="map-find-approx">placed by village or parish</div>
+                        )}
+                        {nearPt.origin === 3 && (
+                          <div className="map-find-approx">placed by town or site</div>
+                        )}
                       </div>
                     </Link>
                   </li>
