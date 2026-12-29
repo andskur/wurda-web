@@ -3,6 +3,8 @@ dist/
 src/wasm/pkg/
 public/packs/
 public/photos/
+public/map/points.json
+public/map/meta.json
 .cache/
 playwright-report/
 test-results/

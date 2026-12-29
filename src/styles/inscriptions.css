@@ -29,6 +29,82 @@
   display: none;
 }
 
+.map-view-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-control);
+  background: var(--wurda-color-bg-surface);
+  gap: 2px;
+}
+
+.map-view-switch-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--wurda-color-text-secondary);
+  font-family: var(--wurda-font-family-ui);
+  font-size: 13px;
+  font-weight: var(--wurda-font-weight-medium);
+  cursor: pointer;
+}
+
+.map-view-switch-btn:hover {
+  color: var(--wurda-color-text-primary);
+}
+
+.map-view-switch-btn[aria-pressed="true"] {
+  background: var(--wurda-color-nav-active-bg);
+  color: var(--wurda-color-nav-active-fg);
+}
+
+.inscriptions-word-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 10px;
+  border-radius: var(--wurda-radius-pill);
+  border: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-surface);
+  color: var(--wurda-color-text-primary);
+  font-size: 13px;
+}
+
+.inscriptions-word-tag-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--wurda-color-text-secondary);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.inscriptions-word-tag-remove:hover {
+  background: var(--wurda-color-bg-hover);
+  color: var(--wurda-color-text-primary);
+}
+
+@media (max-width: 768px) {
+  .map-view-switch-btn {
+    min-height: 44px;
+  }
+
+  .inscriptions-word-tag-remove {
+    min-width: 32px;
+    min-height: 32px;
+  }
+}
+
 .inscriptions-title {
   margin: 0;
   font-family: var(--wurda-font-family-lemma);

@@ -17,7 +17,10 @@ import {
   countByRegion,
   parseAgeParam,
   parseRegionParam,
+  parseViewParam,
+  parseWordParam,
   type AgeId,
+  type InscriptionsViewMode,
   type RegionId,
 } from "../lib/inscriptionsFilter";
 import { normalizeRoutePath } from "../lib/navigation";
@@ -36,11 +39,15 @@ export interface InscriptionsContextValue {
   optionalDownloadSizeBytes: number | null;
   age: AgeId;
   region: RegionId;
+  viewMode: InscriptionsViewMode;
+  wordFilter: string | null;
   ageCounts: Record<AgeId, number>;
   regionCounts: Record<RegionId, number>;
   totalInscriptionsCount: number | null;
   selectAge: (nextAge: AgeId) => void;
   selectRegion: (nextRegion: RegionId) => void;
+  selectViewMode: (nextView: InscriptionsViewMode) => void;
+  selectWordFilter: (nextWord: string | null) => void;
 }
 
 const EMPTY_AGE_COUNTS: Record<AgeId, number> = {
@@ -73,11 +80,15 @@ const InscriptionsContext = createContext<InscriptionsContextValue>({
   optionalDownloadSizeBytes: null,
   age: "early",
   region: "all",
+  viewMode: "list",
+  wordFilter: null,
   ageCounts: EMPTY_AGE_COUNTS,
   regionCounts: EMPTY_REGION_COUNTS,
   totalInscriptionsCount: null,
   selectAge: () => {},
   selectRegion: () => {},
+  selectViewMode: () => {},
+  selectWordFilter: () => {},
 });
 
 function isInscriptionsListRoute(pathname: string): boolean {
@@ -120,6 +131,8 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [rememberedAge, setRememberedAge] = useState<AgeId | null>(null);
   const [rememberedRegion, setRememberedRegion] = useState<RegionId>("all");
+  const [rememberedView, setRememberedView] = useState<InscriptionsViewMode>("list");
+  const [rememberedWord, setRememberedWord] = useState<string | null>(null);
 
   // Without an explicit ?age= in the address bar, always open on Early runes and stay there
   // even when optional collections (Viking Age, Middle Ages) finish downloading.
@@ -128,9 +141,13 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const urlAge = onListRoute ? parseAgeParam(params.get("age")) : null;
   const urlRegion = onListRoute ? parseRegionParam(params.get("region")) : null;
+  const urlView = onListRoute ? parseViewParam(params.get("view")) : "list";
+  const urlWord = onListRoute ? parseWordParam(params.get("word")) : null;
 
   const age: AgeId = onListRoute ? (urlAge ?? defaultAge) : (rememberedAge ?? defaultAge);
   const rawRegion: RegionId = onListRoute ? (urlRegion ?? "all") : rememberedRegion;
+  const viewMode: InscriptionsViewMode = onListRoute ? urlView : rememberedView;
+  const wordFilter: string | null = onListRoute ? urlWord : rememberedWord;
 
   const [lastSyncedSearch, setLastSyncedSearch] = useState<string>("");
   const currentKey = onListRoute ? `${location.pathname}${location.search}` : "";
@@ -138,6 +155,8 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
     setLastSyncedSearch(currentKey);
     setRememberedAge(urlAge);
     setRememberedRegion(urlRegion ?? "all");
+    setRememberedView(urlView);
+    setRememberedWord(urlWord);
   }
 
   // Lazy-load the inscriptions list only when the user visits an inscriptions route.
@@ -297,13 +316,15 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
         const seq = ++loadSeqRef.current;
         setRememberedAge(nextAge);
         setRememberedRegion(nextRegion);
-        navigate(buildInscriptionsUrl(nextAge, nextRegion));
+        navigate(buildInscriptionsUrl(nextAge, nextRegion, { view: viewMode, word: wordFilter }));
         void loadOldNorse(oldNorseState.status === "error").then((ok) => {
           if (ok || loadSeqRef.current !== seq) return;
           if (isStillOnAgeUrl(nextAge)) {
             setRememberedAge("early");
             setRememberedRegion("all");
-            navigate("/inscriptions", { replace: true });
+            navigate(buildInscriptionsUrl("early", "all", { view: viewMode, word: wordFilter }), {
+              replace: true,
+            });
           }
         });
         return;
@@ -318,7 +339,7 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       }
       setRememberedAge(nextAge);
       setRememberedRegion(nextRegion);
-      navigate(buildInscriptionsUrl(nextAge, nextRegion));
+      navigate(buildInscriptionsUrl(nextAge, nextRegion, { view: viewMode, word: wordFilter }));
     },
     [
       optionalInscriptionsAvailable,
@@ -327,6 +348,8 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       loadOldNorse,
       data,
       region,
+      viewMode,
+      wordFilter,
       navigate,
     ],
   );
@@ -335,9 +358,25 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
     (nextRegion: RegionId) => {
       setRememberedAge(age);
       setRememberedRegion(nextRegion);
-      navigate(buildInscriptionsUrl(age, nextRegion));
+      navigate(buildInscriptionsUrl(age, nextRegion, { view: viewMode, word: wordFilter }));
     },
-    [age, navigate],
+    [age, viewMode, wordFilter, navigate],
+  );
+
+  const selectViewMode = useCallback(
+    (nextView: InscriptionsViewMode) => {
+      setRememberedView(nextView);
+      navigate(buildInscriptionsUrl(age, region, { view: nextView, word: wordFilter }));
+    },
+    [age, region, wordFilter, navigate],
+  );
+
+  const selectWordFilter = useCallback(
+    (nextWord: string | null) => {
+      setRememberedWord(nextWord);
+      navigate(buildInscriptionsUrl(age, region, { view: viewMode, word: nextWord }));
+    },
+    [age, region, viewMode, navigate],
   );
 
   const value = useMemo<InscriptionsContextValue>(
@@ -352,11 +391,15 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       optionalDownloadSizeBytes,
       age,
       region,
+      viewMode,
+      wordFilter,
       ageCounts,
       regionCounts,
       totalInscriptionsCount,
       selectAge,
       selectRegion,
+      selectViewMode,
+      selectWordFilter,
     }),
     [
       data,
@@ -369,11 +412,15 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       optionalDownloadSizeBytes,
       age,
       region,
+      viewMode,
+      wordFilter,
       ageCounts,
       regionCounts,
       totalInscriptionsCount,
       selectAge,
       selectRegion,
+      selectViewMode,
+      selectWordFilter,
     ],
   );
 

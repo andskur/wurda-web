@@ -1,0 +1,536 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+
+import type { AgeId, RegionId } from "../lib/inscriptionsFilter";
+import { formatDatingEn, formatSummaryFindPlace, inscriptionHref } from "../lib/inscriptionsFormat";
+import { groupIntoSpots, isEarlierAge, spotKeyForCoords } from "../lib/mapCluster";
+import {
+  loadMapOutline,
+  loadMapPoints,
+  resolveInscriptionPoint,
+  type MapOutlineFile,
+  type MapPointsFile,
+  type ResolvedInscriptionPoint,
+} from "../lib/mapData";
+import {
+  computeBounds,
+  DEFAULT_NORDIC_BOUNDS,
+  visibleMapBounds,
+  WHOLE_MAP_BOUNDS,
+  type CameraState,
+  type MapBounds,
+} from "../lib/mapProjection";
+import type { PhotoListSets } from "../lib/photos";
+import type { InscriptionSummary } from "../wasm/pkg/web/types";
+import { InscriptionsMap } from "./InscriptionsMap";
+import { InscriptionThumb } from "./InscriptionThumb";
+
+const PLAY_ORDER: readonly Exclude<AgeId, "all">[] = [
+  "early",
+  "anglo-saxon",
+  "viking",
+  "medieval",
+];
+
+const AGE_CHIPS: readonly { id: AgeId; label: string }[] = [
+  { id: "early", label: "Early runes" },
+  { id: "anglo-saxon", label: "Anglo-Saxon" },
+  { id: "viking", label: "Viking Age" },
+  { id: "medieval", label: "Middle Ages" },
+  { id: "all", label: "All ages" },
+];
+
+const ROW_HEIGHT = 64;
+const OVERSCAN = 10;
+
+export interface InscriptionsMapPaneProps {
+  /** All loaded inscriptions matching the non-age filters (used to draw earlier-age grey dots). */
+  allInscriptions: readonly InscriptionSummary[];
+  /** Inscriptions matching all active filters (age, region, search, object type, word, photo). */
+  filteredInscriptions: readonly InscriptionSummary[];
+  age: AgeId;
+  region: RegionId;
+  wordFilter: string | null;
+  wordFitKey?: string;
+  isAgeLoading: boolean;
+  optionalInscriptionsAvailable: boolean;
+  optionalInscriptionsLoaded: boolean;
+  optionalDownloadSizeBytes: number | null;
+  photoList: PhotoListSets | null;
+  onSelectAge: (nextAge: AgeId) => void;
+  onClearSearch?: () => void;
+}
+
+function isPhoneWidth(): boolean {
+  return typeof window !== "undefined" && window.innerWidth <= 768;
+}
+
+function formatRowMeta(ins: InscriptionSummary): string {
+  const place = formatSummaryFindPlace(ins.signum, ins.find_place);
+  const dating = formatDatingEn(ins.dating.text);
+  return [place || ins.object_type_en, dating].filter(Boolean).join(" · ");
+}
+
+function formatSizeMb(bytes: number | null): string | null {
+  if (!bytes || bytes <= 0) return null;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export default function InscriptionsMapPane({
+  allInscriptions,
+  filteredInscriptions,
+  age,
+  region,
+  wordFilter,
+  wordFitKey,
+  isAgeLoading,
+  optionalInscriptionsAvailable,
+  optionalInscriptionsLoaded,
+  optionalDownloadSizeBytes,
+  photoList,
+  onSelectAge,
+}: InscriptionsMapPaneProps) {
+  const [outline, setOutline] = useState<MapOutlineFile | null>(null);
+  const [pointsData, setPointsData] = useState<MapPointsFile | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [camera, setCamera] = useState<{ cam: CameraState; w: number; h: number } | null>(null);
+  const [selectedSpotKey, setSelectedSpotKey] = useState<string | null>(null);
+  const [highlightedSpotKey, setHighlightedSpotKey] = useState<string | null>(null);
+  const [showMissing, setShowMissing] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [listHeight, setListHeight] = useState(420);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const sheetToggleRef = useRef<HTMLButtonElement | null>(null);
+  const prevSheetOpenRef = useRef(false);
+
+  // Move focus into the phone bottom sheet when it opens.
+  useEffect(() => {
+    if (sheetOpen && !prevSheetOpenRef.current && isPhoneWidth()) {
+      sidebarRef.current?.focus();
+    }
+    prevSheetOpenRef.current = sheetOpen;
+  }, [sheetOpen]);
+
+  // Lazy load outline and points only when the map pane mounts.
+  useEffect(() => {
+    let active = true;
+    Promise.all([loadMapOutline(), loadMapPoints()])
+      .then(([ol, pts]) => {
+        if (!active) return;
+        if (!ol || !pts) {
+          setLoadError("The map data could not be loaded.");
+          return;
+        }
+        setOutline(ol);
+        setPointsData(pts);
+      })
+      .catch(() => {
+        if (active) setLoadError("The map data could not be loaded.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Resolve points once per inscription set or points file change.
+  const pointsById = useMemo(() => {
+    const map = new Map<string, ResolvedInscriptionPoint>();
+    if (!pointsData) return map;
+    for (const ins of allInscriptions) {
+      const pt = resolveInscriptionPoint(ins, pointsData);
+      if (pt) map.set(ins.id, pt);
+    }
+    return map;
+  }, [allInscriptions, pointsData]);
+
+  const inscriptionById = useMemo(() => {
+    const map = new Map<string, InscriptionSummary>();
+    for (const ins of allInscriptions) map.set(ins.id, ins);
+    return map;
+  }, [allInscriptions]);
+
+  // Earlier-age inscriptions stay as small grey dots when a single age is selected.
+  const earlierInscriptions = useMemo(() => {
+    if (age === "all") return [];
+    return allInscriptions.filter((ins) => isEarlierAge(ins, age));
+  }, [allInscriptions, age]);
+
+  const spots = useMemo(
+    () => groupIntoSpots(filteredInscriptions, earlierInscriptions, pointsById),
+    [earlierInscriptions, filteredInscriptions, pointsById],
+  );
+
+  const missingInscriptions = useMemo(
+    () => filteredInscriptions.filter((ins) => !pointsById.has(ins.id)),
+    [filteredInscriptions, pointsById],
+  );
+
+  // Fit bounds when age, region, or word filter (including loaded word IDs) changes.
+  // Search typing does NOT move the map.
+  const cameraScopeKey = `${age}|${region}|${wordFitKey ?? wordFilter ?? ""}`;
+  const [fitState, setFitState] = useState<{ key: string; trigger: number }>({
+    key: cameraScopeKey,
+    trigger: 0,
+  });
+  if (fitState.key !== cameraScopeKey) {
+    setFitState({ key: cameraScopeKey, trigger: fitState.trigger + 1 });
+    setSelectedSpotKey(null);
+    setShowMissing(false);
+    setScrollTop(0);
+  }
+  const fitTrigger = fitState.trigger;
+
+  const hasFiltered = filteredInscriptions.length > 0;
+  const fitBounds = useMemo<MapBounds>(() => {
+    const activePts: { x: number; y: number }[] = [];
+    for (const ins of filteredInscriptions) {
+      const pt = pointsById.get(ins.id);
+      if (pt) activePts.push({ x: pt.x, y: pt.y });
+    }
+    if (activePts.length === 0) {
+      return age === "all" && region === "all" ? WHOLE_MAP_BOUNDS : DEFAULT_NORDIC_BOUNDS;
+    }
+    return computeBounds(activePts) ?? DEFAULT_NORDIC_BOUNDS;
+    // Only recompute fitBounds when scope, empty status, or points load, not on search typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [age, region, wordFilter, pointsById, cameraScopeKey, hasFiltered]);
+
+  const handleCameraChange = useCallback((cam: CameraState, w: number, h: number) => {
+    setCamera({ cam, w, h });
+  }, []);
+
+  const stopPlay = useCallback(() => {
+    setPlaying(false);
+  }, []);
+
+  // Walk through ages once when Play is pressed, waiting while an age pack downloads.
+  useEffect(() => {
+    if (!playing || isAgeLoading) return;
+    const idx = age === "all" ? -1 : PLAY_ORDER.indexOf(age);
+    const nextIdx = idx + 1;
+    const timer = window.setTimeout(() => {
+      if (nextIdx >= PLAY_ORDER.length) {
+        setPlaying(false);
+        return;
+      }
+      onSelectAge(PLAY_ORDER[nextIdx]);
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [age, isAgeLoading, onSelectAge, playing]);
+
+  const handlePlayToggle = () => {
+    if (playing) {
+      setPlaying(false);
+      return;
+    }
+    if (age !== "early") {
+      onSelectAge("early");
+    }
+    setPlaying(true);
+  };
+
+  // Compute sidebar rows: missing list, tapped spot list, or all finds currently in view.
+  const activeSpot = useMemo(
+    () => (selectedSpotKey ? (spots.find((s) => s.key === selectedSpotKey) ?? null) : null),
+    [selectedSpotKey, spots],
+  );
+
+  const sidebarItems = useMemo(() => {
+    let base: InscriptionSummary[];
+    if (showMissing) {
+      base = [...missingInscriptions];
+    } else if (activeSpot) {
+      base = activeSpot.activeIds
+        .map((id) => inscriptionById.get(id))
+        .filter((x): x is InscriptionSummary => Boolean(x));
+    } else if (camera) {
+      const box = visibleMapBounds(camera.cam, camera.w, camera.h, 8);
+      base = filteredInscriptions.filter((ins) => {
+        const pt = pointsById.get(ins.id);
+        return pt && pt.x >= box.minX && pt.x <= box.maxX && pt.y >= box.minY && pt.y <= box.maxY;
+      });
+    } else {
+      base = filteredInscriptions.filter((ins) => pointsById.has(ins.id));
+    }
+
+    // Finds with a photo come first.
+    const withPhoto = photoList?.withPhoto;
+    if (withPhoto && withPhoto.size > 0) {
+      base = [...base].sort((a, b) => {
+        const ap = withPhoto.has(a.id) ? 0 : 1;
+        const bp = withPhoto.has(b.id) ? 0 : 1;
+        return ap - bp;
+      });
+    }
+    return base;
+  }, [activeSpot, camera, filteredInscriptions, inscriptionById, missingInscriptions, photoList, pointsById, showMissing]);
+
+  // Reset list scroll position when selection changes.
+  const listScopeKey = `${selectedSpotKey ?? ""}|${showMissing ? 1 : 0}|${cameraScopeKey}`;
+  const [prevListScopeKey, setPrevListScopeKey] = useState(listScopeKey);
+  if (prevListScopeKey !== listScopeKey) {
+    setPrevListScopeKey(listScopeKey);
+    setScrollTop(0);
+  }
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [listScopeKey]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.clientHeight > 0) setListHeight(el.clientHeight);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [outline, pointsData]);
+
+  const totalHeight = sidebarItems.length * ROW_HEIGHT;
+  const startIdx = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
+  const endIdx = Math.min(
+    sidebarItems.length - 1,
+    Math.ceil((scrollTop + listHeight) / ROW_HEIGHT) + OVERSCAN,
+  );
+  const visibleItems =
+    sidebarItems.length > 0 ? sidebarItems.slice(startIdx, endIdx + 1) : [];
+
+  const handleSelectSpot = useCallback((key: string | null) => {
+    setShowMissing(false);
+    setSelectedSpotKey(key);
+    if (key && isPhoneWidth()) {
+      setSheetOpen(true);
+    }
+  }, []);
+
+  const sizeLabel = formatSizeMb(optionalDownloadSizeBytes);
+  const headingText = showMissing
+    ? `${sidebarItems.length.toLocaleString("en-US")} without a point`
+    : activeSpot
+      ? `${activeSpot.placeLabel} (${sidebarItems.length.toLocaleString("en-US")})`
+      : `${sidebarItems.length.toLocaleString("en-US")} ${sidebarItems.length === 1 ? "find" : "finds"} in view`;
+
+  if (loadError) {
+    return <p className="entry-muted">{loadError}</p>;
+  }
+
+  if (!outline || !pointsData) {
+    return (
+      <p className="entry-muted" role="status">
+        Loading map…
+      </p>
+    );
+  }
+
+  return (
+    <div className="map-pane">
+      <div className="map-pane-grid">
+        <div className="map-stage">
+          <div className="map-stage-canvas">
+            <InscriptionsMap
+              mode="full"
+              outline={outline}
+              spots={spots}
+              fitBounds={fitBounds}
+              fitTrigger={fitTrigger}
+              selectedSpotKey={selectedSpotKey}
+              highlightedSpotKey={highlightedSpotKey}
+              focusSpotKey={sheetOpen && isPhoneWidth() ? selectedSpotKey : null}
+              focusBottomOffsetPx={sheetOpen && isPhoneWidth() ? Math.round(window.innerHeight * 0.25) : 0}
+              ariaLabel="Map of runic inscriptions. Use arrow keys to move, plus and minus to zoom, 0 for the whole map, Enter to select the nearest place, and Escape to clear."
+              onCameraChange={handleCameraChange}
+              onSelectSpot={handleSelectSpot}
+              onUserInteract={stopPlay}
+            />
+          </div>
+
+          <div className="map-age-bar" role="group" aria-label="Age timeline">
+            <button
+              type="button"
+              className="map-age-play"
+              aria-pressed={playing}
+              onClick={handlePlayToggle}
+            >
+              {playing ? "Stop" : "Play"}
+            </button>
+            {AGE_CHIPS.map((chip) => {
+              const needsDownload =
+                optionalInscriptionsAvailable &&
+                !optionalInscriptionsLoaded &&
+                (chip.id === "viking" || chip.id === "medieval" || chip.id === "all");
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  className="map-age-chip"
+                  aria-pressed={age === chip.id}
+                  onClick={() => {
+                    stopPlay();
+                    onSelectAge(chip.id);
+                  }}
+                >
+                  {chip.label}
+                  {needsDownload && sizeLabel ? ` (${sizeLabel})` : ""}
+                </button>
+              );
+            })}
+            {isAgeLoading && (
+              <span className="entry-muted" role="status">
+                Loading…
+              </span>
+            )}
+          </div>
+        </div>
+
+        <aside
+          ref={sidebarRef}
+          tabIndex={-1}
+          className={`map-sidebar${sheetOpen ? " map-sidebar-open" : ""}`}
+          aria-label="Finds on the map"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && sheetOpen) {
+              e.preventDefault();
+              setSheetOpen(false);
+              sheetToggleRef.current?.focus();
+            }
+          }}
+        >
+          <div className="map-sidebar-head">
+            <span className="map-sidebar-count" role="status" aria-live="polite">
+              {headingText}
+            </span>
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              {(activeSpot || showMissing) && (
+                <button
+                  type="button"
+                  className="map-sidebar-back"
+                  onClick={() => {
+                    setSelectedSpotKey(null);
+                    setShowMissing(false);
+                  }}
+                >
+                  All finds in view
+                </button>
+              )}
+              <button
+                ref={sheetToggleRef}
+                type="button"
+                className="map-sheet-toggle"
+                aria-expanded={sheetOpen}
+                onClick={() => setSheetOpen((open) => !open)}
+              >
+                {sheetOpen ? "Hide" : "List"}
+              </button>
+            </div>
+          </div>
+
+          <ul
+            ref={listRef}
+            className="map-sidebar-list wurda-scroll"
+            onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+          >
+            {startIdx > 0 && (
+              <li aria-hidden="true" style={{ height: startIdx * ROW_HEIGHT }} />
+            )}
+            {visibleItems.map((ins) => {
+              const pt = pointsById.get(ins.id);
+              const hasThumb = Boolean(photoList?.withThumb.has(ins.id));
+              const hasPhoto = Boolean(photoList?.withPhoto.has(ins.id));
+              const spotKey = pt ? spotKeyForCoords(pt.lat, pt.lon) : null;
+              return (
+                <li
+                  key={ins.id}
+                  style={{ minHeight: ROW_HEIGHT }}
+                  onMouseEnter={() => setHighlightedSpotKey(spotKey)}
+                  onMouseLeave={() => setHighlightedSpotKey(null)}
+                  onFocus={() => setHighlightedSpotKey(spotKey)}
+                  onBlur={() =>
+                    setHighlightedSpotKey((prev) => (prev === spotKey ? null : prev))
+                  }
+                >
+                  <Link to={inscriptionHref(ins.id)} className="map-find-row">
+                    <InscriptionThumb
+                      inscriptionId={ins.id}
+                      hasThumb={hasThumb}
+                      version={photoList?.version}
+                      size={48}
+                    />
+                    <div className="map-find-main">
+                      <div className="map-find-signum">
+                        {ins.signum}
+                        {hasPhoto && <span className="sr-only">, has a photo</span>}
+                      </div>
+                      <div className="map-find-meta">{formatRowMeta(ins)}</div>
+                      {pt?.origin === 2 && (
+                        <div className="map-find-approx">placed by village or parish</div>
+                      )}
+                      {pt?.origin === 3 && (
+                        <div className="map-find-approx">placed by town or site</div>
+                      )}
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+            {endIdx < sidebarItems.length - 1 && (
+              <li
+                aria-hidden="true"
+                style={{ height: Math.max(0, totalHeight - (endIdx + 1) * ROW_HEIGHT) }}
+              />
+            )}
+          </ul>
+
+          {missingInscriptions.length > 0 && !showMissing && (
+            <div className="map-missing-bar">
+              <span>
+                {missingInscriptions.length.toLocaleString("en-US")} more{" "}
+                {missingInscriptions.length === 1 ? "find has" : "finds have"} no point on this map.
+              </span>
+              <button
+                type="button"
+                className="map-missing-link"
+                onClick={() => {
+                  setSelectedSpotKey(null);
+                  setShowMissing(true);
+                  setSheetOpen(true);
+                }}
+              >
+                Show them
+              </button>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      <p className="map-credits">
+        Places:{" "}
+        <a
+          href="https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Rundata
+        </a>
+        ,{" "}
+        <a href="https://www.wikidata.org/" target="_blank" rel="noreferrer">
+          Wikidata
+        </a>
+        , and{" "}
+        <a href="https://zenodo.org/records/17531311" target="_blank" rel="noreferrer">
+          RuneS
+        </a>
+        . Land and lakes:{" "}
+        <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">
+          Natural Earth
+        </a>
+        .
+      </p>
+    </div>
+  );
+}

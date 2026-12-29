@@ -17,6 +17,8 @@ import {
   matchesRegion,
   parseAgeParam,
   parseRegionParam,
+  parseViewParam,
+  parseWordParam,
   regionForInscription,
 } from "../inscriptionsFilter";
 
@@ -144,6 +146,21 @@ describe("inscriptionsFilter", () => {
 
     expect(buildInscriptionsUrl("viking", "norway")).toBe("/inscriptions?age=viking&region=norway");
     expect(buildInscriptionsUrl("early", "all")).toBe("/inscriptions?age=early");
+    expect(buildInscriptionsUrl("viking", "all", { view: "map" })).toBe(
+      "/inscriptions?age=viking&view=map",
+    );
+    expect(buildInscriptionsUrl("all", "all", { view: "map", word: "non/steinn-1" })).toBe(
+      "/inscriptions?age=all&view=map&word=non%2Fsteinn-1",
+    );
+    expect(parseViewParam("map")).toBe("map");
+    expect(parseViewParam("MAP")).toBe("map");
+    expect(parseViewParam("list")).toBe("list");
+    expect(parseViewParam(null)).toBe("list");
+    expect(parseViewParam("other")).toBe("list");
+    expect(parseWordParam("non/steinn-1")).toBe("non/steinn-1");
+    expect(parseWordParam("gem-pro/harjaz")).toBe("gem-pro/harjaz");
+    expect(parseWordParam("bad")).toBeNull();
+    expect(parseWordParam(null)).toBeNull();
 
     expect(ageRequiresOptionalPack("early")).toBe(false);
     expect(ageRequiresOptionalPack("anglo-saxon")).toBe(false);
@@ -250,8 +267,20 @@ describe("inscriptionsFilter", () => {
       onlyAttesting: true,
       withPhoto: true,
     });
+    const wordKey = buildInscriptionsScopeKey({
+      age: "viking",
+      region: "denmark",
+      query: "jelling",
+      objectType: "Runestone",
+      sort: "dating",
+      onlyAttesting: true,
+      withPhoto: true,
+      wordFilter: "non/steinn-1",
+    });
     expect(offKey).not.toBe(onKey);
-    expect(onKey).toContain("|1|1");
+    expect(onKey).toContain("|1|1|");
+    expect(wordKey).not.toBe(onKey);
+    expect(wordKey).toContain("|non/steinn-1");
 
     expect(
       countActiveMobileFilters({
@@ -269,8 +298,9 @@ describe("inscriptionsFilter", () => {
         onlyAttesting: true,
         withPhoto: true,
         sort: "dating",
+        wordFilter: "non/steinn-1",
       }),
-    ).toBe(5);
+    ).toBe(6);
 
     expect(formatInscriptionsEmptyMessage(false)).toBe("No inscriptions match the current filters.");
     expect(formatInscriptionsEmptyMessage(true)).toBe("No inscription with a photo matches.");

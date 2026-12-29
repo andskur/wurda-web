@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { CopyButton } from "../components/CopyButton";
@@ -6,9 +6,11 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { InscriptionPhotoSection, useInscriptionPhotos } from "../components/InscriptionPhotos";
 import { InscriptionSkeleton } from "../components/PageSkeleton";
+import { useInscriptions } from "../context/InscriptionsContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
+import { usePhotoList } from "../lib/usePhotoList";
 import { displayLemma, entryHref, normalizeLemmaForDisplay } from "../lib/format";
 import {
   formatCoordinates,
@@ -27,6 +29,8 @@ import { buildEntryRequest } from "../lib/requests";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/inscription.css";
 import type { EntryDetail, InscriptionResult } from "../wasm/pkg/web/types";
+
+const LazyWhereFoundMap = lazy(() => import("../components/WhereFoundMap"));
 
 /** Readings longer than this get the full page width instead of half of it. */
 const LONG_READINGS_CHARS = 1500;
@@ -64,6 +68,8 @@ export function InscriptionView() {
   const navigate = useNavigate();
   const params = useParams();
   const { status, client, meta, inscriptionsRevision, deferredInscriptionsLoading } = useWurda();
+  const { data: inscriptionsList } = useInscriptions();
+  const photoList = usePhotoList();
   const { packs, loadLanguage } = useLanguage();
   const oldNorsePack = packs.non;
   const { setActiveTabTitle } = useTabs();
@@ -579,6 +585,14 @@ export function InscriptionView() {
           </div>
 
           {longReadings && readingsCard}
+
+          <Suspense fallback={null}>
+            <LazyWhereFoundMap
+              inscription={detail}
+              allInscriptions={inscriptionsList?.inscriptions ?? null}
+              photoList={photoList}
+            />
+          </Suspense>
 
           {(vikingAge || medieval) && detail.sections && detail.sections.length > 1 && (
             <section className="card" aria-label="Sections">

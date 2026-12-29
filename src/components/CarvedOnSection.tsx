@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -19,6 +19,8 @@ import { InscriptionAttribution } from "./InscriptionAttribution";
 import { InscriptionThumb } from "./InscriptionThumb";
 import { CarvedOnSkeleton } from "./PageSkeleton";
 import type { AttestsResult, CarvedOnSummary, InscriptionSourceInfo } from "../wasm/pkg/web/types";
+
+const LazyWordMapCard = lazy(() => import("./WordMapCard"));
 
 export interface CarvedOnSectionProps {
   entryId: string;
@@ -52,7 +54,7 @@ function formatPeriodLabel(period: string | null | undefined): string | null {
 }
 
 export function CarvedOnSection({ entryId, language, summary, sources }: CarvedOnSectionProps) {
-  const { status, client, inscriptionsRevision } = useWurda();
+  const { status, client, inscriptionsRevision, deferredInscriptionsLoading } = useWurda();
   const photoList = usePhotoList();
 
   const [expanded, setExpanded] = useState(false);
@@ -114,13 +116,14 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
   }, [inscriptionsRevision, status, client, entryId, language, summaryKey]);
 
   useEffect(() => {
-    if (!expanded || status !== "ready" || !client) return;
+    if (status !== "ready" || !client) return;
     let active = true;
     client
       .attestations(
         buildAttestsRequest({
           idOrLemma: entryId,
           language,
+          limit: 5000,
         }),
       )
       .then((env) => {
@@ -142,7 +145,7 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
     return () => {
       active = false;
     };
-  }, [expanded, status, client, entryId, language, queryKey]);
+  }, [status, client, entryId, language, queryKey]);
 
   useEffect(() => {
     if (!expanded || status !== "ready" || !client || !hasFilter) return;
@@ -155,6 +158,7 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
           country: country || undefined,
           region: appliedRegion || undefined,
           period: period || undefined,
+          limit: 5000,
         }),
       )
       .then((env) => {
@@ -234,6 +238,11 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
 
   const totalMatching = activeData ? filteredAttestations.length : totalCount;
 
+  const mapInscriptionIds = useMemo(() => {
+    const sourceList = expanded && hasFilter ? filteredAttestations : (allData?.attestations ?? []);
+    return Array.from(new Set(sourceList.map((att) => att.inscription_id)));
+  }, [allData, expanded, filteredAttestations, hasFilter]);
+
   return (
     <section className="card attested-in-card carved-on-card" aria-label="Carved on">
       <div className="carved-on-header">
@@ -255,6 +264,17 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
           {expanded ? "Hide full list" : "Browse and filter"}
         </button>
       </div>
+
+      {mapInscriptionIds.length > 0 && (
+        <Suspense fallback={null}>
+          <LazyWordMapCard
+            entryId={entryId}
+            inscriptionIds={mapInscriptionIds}
+            totalInscriptions={expanded && hasFilter ? totalMatching : totalCount}
+            loadingMore={deferredInscriptionsLoading}
+          />
+        </Suspense>
+      )}
 
       {displaySpellings.length > 0 || computed ? (
         <div className="carved-spellings-box" aria-label="Carved and computed spellings">
