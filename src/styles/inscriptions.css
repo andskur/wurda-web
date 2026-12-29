@@ -429,6 +429,34 @@
     width: 100%;
     min-width: 0;
   }
+
+  .inscriptions-mobile-filters-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .inscriptions-map-active .inscriptions-controls .inscriptions-filter-row {
+    display: none;
+  }
+
+  .inscriptions-map-active:not(.inscriptions-has-tags) .inscriptions-controls {
+    display: none;
+  }
+
+  .inscriptions-map-active.inscriptions-has-tags .inscriptions-controls {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .inscriptions-controls .inscriptions-count {
+    display: none;
+  }
 }
 
 @media (max-width: 600px) {
@@ -442,15 +470,6 @@
 
   .inscriptions-sub {
     display: none;
-  }
-
-  .inscriptions-mobile-filters-btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 12px;
-    font-size: 13px;
-    white-space: nowrap;
   }
 
   .inscriptions-mobile-count {
@@ -483,23 +502,6 @@
   .inscriptions-toggle,
   .inscriptions-empty-action {
     min-height: 44px;
-  }
-
-  .inscriptions-page:not(.inscriptions-filters-open) .inscriptions-controls {
-    display: none;
-  }
-
-  .inscriptions-page.inscriptions-filters-open,
-  .inscriptions-page.inscriptions-filters-open .inscriptions-list-card {
-    overflow: visible;
-    min-height: auto;
-  }
-
-  .inscriptions-page.inscriptions-filters-open .inscriptions-scroll-viewport {
-    min-height: 240px;
-    max-height: 60dvh;
-    flex: none;
-    overflow: auto;
   }
 }
 

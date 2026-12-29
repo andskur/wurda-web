@@ -11,22 +11,40 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
+  loadInscriptionsFacets,
+  type InscriptionsFacetsFile,
+} from "../lib/inscriptionsFacets";
+import {
   ageRequiresOptionalPack,
   buildInscriptionsUrl,
+  buildInscriptionsUrlFromFilters,
   countByAge,
   countByRegion,
-  parseAgeParam,
-  parseRegionParam,
-  parseViewParam,
-  parseWordParam,
+  evaluateInscriptionsFilters,
+  parseFiltersFromSearch,
+  prepareInscriptions,
+  toggleFacetSelection,
   type AgeId,
+  type FacetCountsResult,
+  type FacetGroupKey,
+  type InscriptionsFilterState,
   type InscriptionsViewMode,
   type RegionId,
 } from "../lib/inscriptionsFilter";
+import { displayLemma } from "../lib/format";
 import { normalizeRoutePath } from "../lib/navigation";
-import type { InscriptionsListResult } from "../wasm/pkg/web/types";
+import { isOptionalLanguage, languageForEntryId } from "../lib/pairings";
+import { buildAttestsRequest, buildEntryRequest } from "../lib/requests";
+import { usePhotoList } from "../lib/usePhotoList";
+import type { InscriptionsListResult, InscriptionSummary } from "../wasm/pkg/web/types";
 import { useLanguage } from "./LanguageContext";
 import { useWurda } from "./WurdaContext";
+
+export interface ActiveWordState {
+  id: string;
+  label: string;
+  ids: ReadonlySet<string> | null;
+}
 
 export interface InscriptionsContextValue {
   data: InscriptionsListResult | null;
@@ -37,17 +55,31 @@ export interface InscriptionsContextValue {
   optionalInscriptionsAvailable: boolean;
   optionalInscriptionsLoaded: boolean;
   optionalDownloadSizeBytes: number | null;
+  facets: InscriptionsFacetsFile | null;
+  facetsReady: boolean;
+  filters: InscriptionsFilterState;
   age: AgeId;
   region: RegionId;
   viewMode: InscriptionsViewMode;
   wordFilter: string | null;
+  activeWordFilter: ActiveWordState | null;
+  wordFilterLoading: boolean;
   ageCounts: Record<AgeId, number>;
   regionCounts: Record<RegionId, number>;
+  facetCounts: FacetCountsResult;
+  filteredInscriptions: InscriptionSummary[];
+  nonAgeMatches: InscriptionSummary[];
   totalInscriptionsCount: number | null;
+  openMenuId: string | null;
+  setOpenMenuId: (id: string | null) => void;
   selectAge: (nextAge: AgeId) => void;
   selectRegion: (nextRegion: RegionId) => void;
   selectViewMode: (nextView: InscriptionsViewMode) => void;
   selectWordFilter: (nextWord: string | null) => void;
+  toggleFilter: (group: FacetGroupKey, value: string) => void;
+  removeFilter: (group: FacetGroupKey, value: string) => void;
+  clearAllFilters: (includeSearchAndWord?: boolean) => void;
+  setSearchQuery: (nextQuery: string) => void;
 }
 
 const EMPTY_AGE_COUNTS: Record<AgeId, number> = {
@@ -69,6 +101,28 @@ const EMPTY_REGION_COUNTS: Record<RegionId, number> = {
   other: 0,
 };
 
+const EMPTY_FACET_COUNTS: FacetCountsResult = {
+  age: EMPTY_AGE_COUNTS,
+  region: {},
+  subregionsByMain: {},
+  object: {},
+  material: {},
+  runes: {},
+  more: {},
+};
+
+const EMPTY_FILTERS: InscriptionsFilterState = {
+  age: "early",
+  regions: [],
+  objects: [],
+  materials: [],
+  runes: [],
+  more: [],
+  q: "",
+  view: "list",
+  word: null,
+};
+
 const InscriptionsContext = createContext<InscriptionsContextValue>({
   data: null,
   loading: false,
@@ -78,17 +132,31 @@ const InscriptionsContext = createContext<InscriptionsContextValue>({
   optionalInscriptionsAvailable: false,
   optionalInscriptionsLoaded: false,
   optionalDownloadSizeBytes: null,
+  facets: null,
+  facetsReady: false,
+  filters: EMPTY_FILTERS,
   age: "early",
   region: "all",
   viewMode: "list",
   wordFilter: null,
+  activeWordFilter: null,
+  wordFilterLoading: false,
   ageCounts: EMPTY_AGE_COUNTS,
   regionCounts: EMPTY_REGION_COUNTS,
+  facetCounts: EMPTY_FACET_COUNTS,
+  filteredInscriptions: [],
+  nonAgeMatches: [],
   totalInscriptionsCount: null,
+  openMenuId: null,
+  setOpenMenuId: () => {},
   selectAge: () => {},
   selectRegion: () => {},
   selectViewMode: () => {},
   selectWordFilter: () => {},
+  toggleFilter: () => {},
+  removeFilter: () => {},
+  clearAllFilters: () => {},
+  setSearchQuery: () => {},
 });
 
 function isInscriptionsListRoute(pathname: string): boolean {
@@ -102,18 +170,29 @@ function isAnyInscriptionsRoute(pathname: string): boolean {
 
 function isStillOnAgeUrl(expectedAge: AgeId): boolean {
   if (!isInscriptionsListRoute(window.location.pathname)) return false;
-  const currentAge = parseAgeParam(new URLSearchParams(window.location.search).get("age"));
-  return currentAge === expectedAge;
+  return parseFiltersFromSearch(window.location.search).age === expectedAge;
+}
+
+function deriveLegacyRegion(regions: readonly string[]): RegionId {
+  if (regions.length !== 1) return "all";
+  const main = regions[0].split("/")[0];
+  if (main === "sweden" || main === "denmark" || main === "norway" || main === "germany") {
+    return main;
+  }
+  if (main === "britain-and-ireland") return "british-isles";
+  if (main === "north-atlantic") return "north-atlantic";
+  return "other";
 }
 
 export function InscriptionsProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { status, client, meta, inscriptionsRevision, deferredInscriptionsLoading } = useWurda();
-  const { oldNorsePack, oldNorseState, loadOldNorse } = useLanguage();
+  const { oldNorsePack, oldNorseState, loadOldNorse, loadLanguage, packs } = useLanguage();
 
   const onListRoute = isInscriptionsListRoute(location.pathname);
   const onAnyInscriptionsRoute = isAnyInscriptionsRoute(location.pathname);
+  const photoList = usePhotoList();
 
   const hasPack =
     (meta?.info.inscriptions_packs?.length ?? 0) > 0 || Boolean(meta?.info.inscriptions_pack);
@@ -129,37 +208,39 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
 
   const [data, setData] = useState<InscriptionsListResult | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
-  const [rememberedAge, setRememberedAge] = useState<AgeId | null>(null);
-  const [rememberedRegion, setRememberedRegion] = useState<RegionId>("all");
-  const [rememberedView, setRememberedView] = useState<InscriptionsViewMode>("list");
-  const [rememberedWord, setRememberedWord] = useState<string | null>(null);
-
-  // Without an explicit ?age= in the address bar, always open on Early runes and stay there
-  // even when optional collections (Viking Age, Middle Ages) finish downloading.
-  const defaultAge: AgeId = "early";
-
-  const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
-  const urlAge = onListRoute ? parseAgeParam(params.get("age")) : null;
-  const urlRegion = onListRoute ? parseRegionParam(params.get("region")) : null;
-  const urlView = onListRoute ? parseViewParam(params.get("view")) : "list";
-  const urlWord = onListRoute ? parseWordParam(params.get("word")) : null;
-
-  const age: AgeId = onListRoute ? (urlAge ?? defaultAge) : (rememberedAge ?? defaultAge);
-  const rawRegion: RegionId = onListRoute ? (urlRegion ?? "all") : rememberedRegion;
-  const viewMode: InscriptionsViewMode = onListRoute ? urlView : rememberedView;
-  const wordFilter: string | null = onListRoute ? urlWord : rememberedWord;
-
-  const [lastSyncedSearch, setLastSyncedSearch] = useState<string>("");
+  const [facetsState, setFacetsState] = useState<{
+    file: string;
+    data: InscriptionsFacetsFile | null;
+  } | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [wordState, setWordState] = useState<ActiveWordState | null>(null);
+  const urlFilters = useMemo(
+    () => (onListRoute ? parseFiltersFromSearch(location.search) : null),
+    [onListRoute, location.search],
+  );
+  const [rememberedFilters, setRememberedFilters] = useState<InscriptionsFilterState>(() =>
+    onListRoute && urlFilters ? urlFilters : EMPTY_FILTERS,
+  );
+  const [lastSyncedKey, setLastSyncedKey] = useState<string>(() =>
+    onListRoute ? `${location.pathname}${location.search}` : "",
+  );
   const currentKey = onListRoute ? `${location.pathname}${location.search}` : "";
-  if (onListRoute && lastSyncedSearch !== currentKey) {
-    setLastSyncedSearch(currentKey);
-    setRememberedAge(urlAge);
-    setRememberedRegion(urlRegion ?? "all");
-    setRememberedView(urlView);
-    setRememberedWord(urlWord);
+  if (onListRoute && urlFilters && lastSyncedKey !== currentKey) {
+    setLastSyncedKey(currentKey);
+    setRememberedFilters(urlFilters);
+  }
+  const filters: InscriptionsFilterState = rememberedFilters;
+
+  // Close any open filter menu when leaving /inscriptions.
+  const [prevOnList, setPrevOnList] = useState(onListRoute);
+  if (prevOnList !== onListRoute) {
+    setPrevOnList(onListRoute);
+    if (!onListRoute && openMenuId !== null) {
+      setOpenMenuId(null);
+    }
   }
 
-  // Lazy-load the inscriptions list only when the user visits an inscriptions route.
+  // Lazy-load the inscriptions list only when visiting an inscriptions route.
   useEffect(() => {
     if (!onAnyInscriptionsRoute) return;
     if (status !== "ready" || !client || !hasPack) return;
@@ -187,34 +268,87 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
     };
   }, [onAnyInscriptionsRoute, status, client, hasPack, loadedPackCount, inscriptionsRevision]);
 
-  const loadSeqRef = useRef(0);
-  const autoLoadAttemptedKeyRef = useRef<string>("");
+  // Lazy-load the compact facets file only on /inscriptions.
+  const facetsFile = meta?.packMeta.inscriptionsFacets ?? null;
+  useEffect(() => {
+    if (!onListRoute || !facetsFile) return;
+    let active = true;
+    loadInscriptionsFacets(facetsFile).then((loaded) => {
+      if (!active) return;
+      setFacetsState({ file: facetsFile, data: loaded });
+    });
+    return () => {
+      active = false;
+    };
+  }, [onListRoute, facetsFile]);
 
-  // If the user navigates directly to an optional age URL before Old Norse is loaded,
-  // start downloading Old Norse and its inscription packs without changing the app language.
+  const facets = facetsFile && facetsState?.file === facetsFile ? facetsState.data : null;
+  const facetsChecked = !facetsFile || facetsState?.file === facetsFile;
+
+  // Load attestations for ?word=<entryId> when present.
+  const wordFilter = filters.word;
+  const wordLang = wordFilter ? languageForEntryId(wordFilter) : null;
+  const wordOptLang = wordLang && isOptionalLanguage(wordLang) ? wordLang : null;
+  const wordLangLoaded = wordOptLang ? Boolean(packs[wordOptLang]?.loaded) : true;
+  useEffect(() => {
+    if (!onListRoute || !wordFilter || status !== "ready" || !client) return;
+    if (wordOptLang && !wordLangLoaded && packs[wordOptLang]?.state.status === "idle") {
+      void loadLanguage(wordOptLang);
+      return;
+    }
+    if (wordOptLang && !wordLangLoaded) return;
+    let active = true;
+    Promise.all([
+      client.entry(buildEntryRequest({ idOrLemma: wordFilter, language: wordLang ?? undefined, withRunes: false })),
+      client.attestations(buildAttestsRequest({ idOrLemma: wordFilter, language: wordLang ?? undefined, limit: 5000 })),
+    ])
+      .then(([entryEnv, attEnv]) => {
+        if (!active) return;
+        const label =
+          entryEnv.ok && "found" in entryEnv.result
+            ? displayLemma(entryEnv.result.found.lemma, entryEnv.result.found.label)
+            : wordFilter;
+        const ids = attEnv.ok
+          ? new Set(attEnv.result.attestations.map((a) => a.inscription_id))
+          : new Set<string>();
+        setWordState({ id: wordFilter, label, ids });
+      })
+      .catch(() => {
+        if (active) setWordState({ id: wordFilter, label: wordFilter, ids: new Set() });
+      });
+    return () => {
+      active = false;
+    };
+  }, [onListRoute, client, inscriptionsRevision, loadLanguage, packs, status, wordFilter, wordLang, wordOptLang, wordLangLoaded]);
+
+  const activeWordFilter = wordFilter && wordState?.id === wordFilter ? wordState : null;
+  const wordFilterLoading = Boolean(wordFilter && (!activeWordFilter || activeWordFilter.ids === null));
+
+  const loadSeqRef = useRef(0);
+  const autoLoadAttemptedKeyRef = useRef("");
+
+  // Auto-download Old Norse packs when landing directly on an optional age URL.
   useEffect(() => {
     if (!onListRoute || status !== "ready" || !hasPack) return;
     if (!optionalInscriptionsAvailable || optionalInscriptionsLoaded) {
       autoLoadAttemptedKeyRef.current = "";
       return;
     }
+    const urlAge = urlFilters?.age;
     if (!urlAge || !ageRequiresOptionalPack(urlAge)) return;
     if (oldNorseState.status !== "idle" && oldNorseState.status !== "error") return;
 
-    const attemptKey = `${location.key}|${urlAge}|${urlRegion ?? "all"}`;
+    const attemptKey = `${location.key}|${urlAge}`;
     if (autoLoadAttemptedKeyRef.current === attemptKey) return;
     autoLoadAttemptedKeyRef.current = attemptKey;
 
     const seq = ++loadSeqRef.current;
-    const expectedAge = urlAge;
-    const forceReload = oldNorseState.status === "error";
-
-    void loadOldNorse(forceReload).then((ok) => {
+    void loadOldNorse(oldNorseState.status === "error").then((ok) => {
       if (ok || loadSeqRef.current !== seq) return;
-      if (isStillOnAgeUrl(expectedAge)) {
-        setRememberedAge("early");
-        setRememberedRegion("all");
-        navigate("/inscriptions", { replace: true });
+      if (isStillOnAgeUrl(urlAge)) {
+        const fallback = { ...filters, age: "early" as AgeId, regions: [] };
+        setRememberedFilters(fallback);
+        navigate(buildInscriptionsUrlFromFilters(fallback), { replace: true });
       }
     });
   }, [
@@ -224,12 +358,23 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
     hasPack,
     optionalInscriptionsAvailable,
     optionalInscriptionsLoaded,
-    urlAge,
-    urlRegion,
+    urlFilters?.age,
     oldNorseState.status,
     loadOldNorse,
+    filters,
     navigate,
   ]);
+
+  const photoIds = photoList?.withPhoto ?? null;
+  const prepared = useMemo(
+    () => (data ? prepareInscriptions(data.inscriptions, facets, photoIds) : []),
+    [data, facets, photoIds],
+  );
+
+  const evaluation = useMemo(
+    () => evaluateInscriptionsFilters(prepared, filters, activeWordFilter?.ids ?? null),
+    [prepared, filters, activeWordFilter?.ids],
+  );
 
   const ageCounts = useMemo(
     () => (data ? countByAge(data.inscriptions) : EMPTY_AGE_COUNTS),
@@ -237,8 +382,8 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
   );
 
   const regionCounts = useMemo(
-    () => (data ? countByRegion(data.inscriptions, age) : EMPTY_REGION_COUNTS),
-    [data, age],
+    () => (data ? countByRegion(data.inscriptions, filters.age) : EMPTY_REGION_COUNTS),
+    [data, filters.age],
   );
 
   const totalInscriptionsCount = useMemo<number | null>(() => {
@@ -265,9 +410,7 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       }
     }
     const loaded = data?.inscriptions.length ?? null;
-    if (configured !== null && loaded !== null) {
-      return Math.max(configured, loaded);
-    }
+    if (configured !== null && loaded !== null) return Math.max(configured, loaded);
     return configured ?? loaded;
   }, [meta?.packMeta, data]);
 
@@ -275,34 +418,29 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
 
   const isAgeLoading = useMemo(() => {
     if (optionalInscriptionsAvailable && !optionalInscriptionsLoaded) {
-      if (ageRequiresOptionalPack(age) && oldNorseState.status === "loading") {
+      if (ageRequiresOptionalPack(filters.age) && oldNorseState.status === "loading") {
         return true;
       }
     }
-    if (deferredInscriptionsLoading && (age === "medieval" || age === "all")) {
+    if (deferredInscriptionsLoading && (filters.age === "medieval" || filters.age === "all")) {
       return true;
     }
     return false;
   }, [
     optionalInscriptionsAvailable,
     optionalInscriptionsLoaded,
-    age,
+    filters.age,
     oldNorseState.status,
     deferredInscriptionsLoading,
   ]);
 
-  const waitingOptionalForAge =
-    optionalInscriptionsAvailable && !optionalInscriptionsLoaded && ageRequiresOptionalPack(age);
-  const waitingDeferredForAge =
-    deferredInscriptionsLoading && (age === "medieval" || age === "all");
-  const region: RegionId =
-    data &&
-    !waitingOptionalForAge &&
-    !waitingDeferredForAge &&
-    rawRegion !== "all" &&
-    regionCounts[rawRegion] === 0
-      ? "all"
-      : rawRegion;
+  const updateFilters = useCallback(
+    (next: InscriptionsFilterState, replace = false) => {
+      setRememberedFilters(next);
+      navigate(buildInscriptionsUrlFromFilters(next), { replace });
+    },
+    [navigate],
+  );
 
   const selectAge = useCallback(
     (nextAge: AgeId) => {
@@ -312,72 +450,107 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
         ageRequiresOptionalPack(nextAge);
 
       if (needsOptional) {
-        const nextRegion: RegionId = "all";
         const seq = ++loadSeqRef.current;
-        setRememberedAge(nextAge);
-        setRememberedRegion(nextRegion);
-        navigate(buildInscriptionsUrl(nextAge, nextRegion, { view: viewMode, word: wordFilter }));
+        const next: InscriptionsFilterState = { ...filters, age: nextAge };
+        updateFilters(next);
         void loadOldNorse(oldNorseState.status === "error").then((ok) => {
           if (ok || loadSeqRef.current !== seq) return;
           if (isStillOnAgeUrl(nextAge)) {
-            setRememberedAge("early");
-            setRememberedRegion("all");
-            navigate(buildInscriptionsUrl("early", "all", { view: viewMode, word: wordFilter }), {
-              replace: true,
-            });
+            updateFilters({ ...next, age: "early" }, true);
           }
         });
         return;
       }
 
-      let nextRegion: RegionId = region;
-      if (data && nextRegion !== "all") {
-        const nextCounts = countByRegion(data.inscriptions, nextAge);
-        if (nextCounts[nextRegion] === 0) {
-          nextRegion = "all";
-        }
-      }
-      setRememberedAge(nextAge);
-      setRememberedRegion(nextRegion);
-      navigate(buildInscriptionsUrl(nextAge, nextRegion, { view: viewMode, word: wordFilter }));
+      updateFilters({ ...filters, age: nextAge });
     },
-    [
-      optionalInscriptionsAvailable,
-      optionalInscriptionsLoaded,
-      oldNorseState.status,
-      loadOldNorse,
-      data,
-      region,
-      viewMode,
-      wordFilter,
-      navigate,
-    ],
+    [optionalInscriptionsAvailable, optionalInscriptionsLoaded, oldNorseState.status, loadOldNorse, filters, updateFilters],
   );
 
   const selectRegion = useCallback(
     (nextRegion: RegionId) => {
-      setRememberedAge(age);
-      setRememberedRegion(nextRegion);
-      navigate(buildInscriptionsUrl(age, nextRegion, { view: viewMode, word: wordFilter }));
+      const url = buildInscriptionsUrl(filters.age, nextRegion, {
+        view: filters.view,
+        word: filters.word,
+      });
+      setRememberedFilters(parseFiltersFromSearch(url.split("?")[1] ?? ""));
+      navigate(url);
     },
-    [age, viewMode, wordFilter, navigate],
+    [filters.age, filters.view, filters.word, navigate],
   );
 
   const selectViewMode = useCallback(
     (nextView: InscriptionsViewMode) => {
-      setRememberedView(nextView);
-      navigate(buildInscriptionsUrl(age, region, { view: nextView, word: wordFilter }));
+      updateFilters({ ...filters, view: nextView });
     },
-    [age, region, wordFilter, navigate],
+    [filters, updateFilters],
   );
 
   const selectWordFilter = useCallback(
     (nextWord: string | null) => {
-      setRememberedWord(nextWord);
-      navigate(buildInscriptionsUrl(age, region, { view: viewMode, word: nextWord }));
+      updateFilters({ ...filters, word: nextWord });
     },
-    [age, region, viewMode, navigate],
+    [filters, updateFilters],
   );
+
+  const toggleFilter = useCallback(
+    (group: FacetGroupKey, value: string) => {
+      if (group === "region") {
+        updateFilters({ ...filters, regions: toggleFacetSelection("region", filters.regions, value) });
+      } else if (group === "object") {
+        updateFilters({ ...filters, objects: toggleFacetSelection("object", filters.objects, value) });
+      } else if (group === "material") {
+        updateFilters({ ...filters, materials: toggleFacetSelection("material", filters.materials, value) });
+      } else if (group === "runes") {
+        updateFilters({ ...filters, runes: toggleFacetSelection("runes", filters.runes, value) });
+      } else {
+        updateFilters({ ...filters, more: toggleFacetSelection("more", filters.more, value) });
+      }
+    },
+    [filters, updateFilters],
+  );
+
+  const removeFilter = useCallback(
+    (group: FacetGroupKey, value: string) => {
+      if (group === "region") {
+        updateFilters({ ...filters, regions: filters.regions.filter((v) => v !== value) });
+      } else if (group === "object") {
+        updateFilters({ ...filters, objects: filters.objects.filter((v) => v !== value) });
+      } else if (group === "material") {
+        updateFilters({ ...filters, materials: filters.materials.filter((v) => v !== value) });
+      } else if (group === "runes") {
+        updateFilters({ ...filters, runes: filters.runes.filter((v) => v !== value) });
+      } else {
+        updateFilters({ ...filters, more: filters.more.filter((v) => v !== value) });
+      }
+    },
+    [filters, updateFilters],
+  );
+
+  const clearAllFilters = useCallback(
+    (includeSearchAndWord = false) => {
+      updateFilters({
+        ...filters,
+        regions: [],
+        objects: [],
+        materials: [],
+        runes: [],
+        more: [],
+        ...(includeSearchAndWord ? { q: "", word: null } : {}),
+      });
+    },
+    [filters, updateFilters],
+  );
+
+  const setSearchQuery = useCallback(
+    (nextQuery: string) => {
+      updateFilters({ ...filters, q: nextQuery }, true);
+    },
+    [filters, updateFilters],
+  );
+
+  const region = deriveLegacyRegion(filters.regions);
+  const facetsReady = Boolean(facets) && facetsChecked;
 
   const value = useMemo<InscriptionsContextValue>(
     () => ({
@@ -389,17 +562,31 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       optionalInscriptionsAvailable,
       optionalInscriptionsLoaded,
       optionalDownloadSizeBytes,
-      age,
+      facets,
+      facetsReady,
+      filters,
+      age: filters.age,
       region,
-      viewMode,
-      wordFilter,
+      viewMode: filters.view,
+      wordFilter: filters.word,
+      activeWordFilter,
+      wordFilterLoading,
       ageCounts,
       regionCounts,
+      facetCounts: evaluation.counts,
+      filteredInscriptions: evaluation.filtered,
+      nonAgeMatches: evaluation.nonAgeMatches,
       totalInscriptionsCount,
+      openMenuId,
+      setOpenMenuId,
       selectAge,
       selectRegion,
       selectViewMode,
       selectWordFilter,
+      toggleFilter,
+      removeFilter,
+      clearAllFilters,
+      setSearchQuery,
     }),
     [
       data,
@@ -410,17 +597,25 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       optionalInscriptionsAvailable,
       optionalInscriptionsLoaded,
       optionalDownloadSizeBytes,
-      age,
+      facets,
+      facetsReady,
+      filters,
       region,
-      viewMode,
-      wordFilter,
+      activeWordFilter,
+      wordFilterLoading,
       ageCounts,
       regionCounts,
+      evaluation,
       totalInscriptionsCount,
+      openMenuId,
       selectAge,
       selectRegion,
       selectViewMode,
       selectWordFilter,
+      toggleFilter,
+      removeFilter,
+      clearAllFilters,
+      setSearchQuery,
     ],
   );
 

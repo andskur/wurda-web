@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import type { InscriptionSummary } from "../../wasm/pkg/web/types";
+import type { InscriptionsFacetsFile } from "../inscriptionsFacets";
 import {
   ageForCollection,
   ageRequiresOptionalPack,
   buildInscriptionsScopeKey,
   buildInscriptionsUrl,
+  buildInscriptionsUrlFromFilters,
   countActiveMobileFilters,
   countByAge,
   countByRegion,
+  countSelectedFilterTags,
+  evaluateInscriptionsFilters,
   formatInscriptionsCount,
   formatInscriptionsEmptyMessage,
   formatNarrowRowMeta,
@@ -16,10 +20,14 @@ import {
   matchesPhotoFilter,
   matchesRegion,
   parseAgeParam,
+  parseFiltersFromSearch,
   parseRegionParam,
+  parseRegionsParam,
   parseViewParam,
   parseWordParam,
+  prepareInscriptions,
   regionForInscription,
+  toggleRegionSelection,
 } from "../inscriptionsFilter";
 
 function makePlace(country: string | null) {
@@ -302,7 +310,7 @@ describe("inscriptionsFilter", () => {
       }),
     ).toBe(6);
 
-    expect(formatInscriptionsEmptyMessage(false)).toBe("No inscriptions match the current filters.");
+    expect(formatInscriptionsEmptyMessage(false)).toBe("No inscriptions match.");
     expect(formatInscriptionsEmptyMessage(true)).toBe("No inscription with a photo matches.");
 
     expect(formatNarrowRowMeta("Runestone", "Jelling, Denmark", "Viking Age")).toBe(
@@ -310,5 +318,153 @@ describe("inscriptionsFilter", () => {
     );
     expect(formatNarrowRowMeta(null, "Unknown find place", "Viking Age")).toBe("Viking Age");
     expect(formatNarrowRowMeta("Comb", "-", "")).toBe("Comb");
+  });
+
+  it("handles multi-select region parent/child toggling and legacy URL links", () => {
+    expect(toggleRegionSelection([], "sweden")).toEqual(["sweden"]);
+    expect(toggleRegionSelection(["sweden"], "sweden/uppland")).toEqual(["sweden/uppland"]);
+    expect(toggleRegionSelection(["sweden/uppland", "sweden/gotland"], "sweden")).toEqual(["sweden"]);
+    expect(toggleRegionSelection(["sweden/uppland"], "norway")).toEqual(["sweden/uppland", "norway"]);
+    expect(toggleRegionSelection(["sweden/uppland"], "sweden/uppland")).toEqual([]);
+
+    expect(parseRegionsParam("british-isles")).toEqual(["britain-and-ireland"]);
+    expect(parseRegionsParam("germany")).toEqual(["germany"]);
+    expect(parseRegionsParam("other")).toEqual(["elsewhere", "not-known"]);
+    expect(parseRegionsParam("all")).toEqual([]);
+    expect(parseRegionsParam("bogus,sweden/Uppland,sweden")).toEqual(["sweden/uppland"]);
+
+    const url = buildInscriptionsUrlFromFilters({
+      age: "all",
+      regions: ["sweden/uppland", "norway"],
+      objects: ["runestones"],
+      materials: ["gold", "silver"],
+      runes: ["younger-futhark", "short-twig"],
+      more: ["photo", "latin"],
+      q: "jelling",
+      view: "map",
+      word: "non/steinn-1",
+    });
+    const parsed = parseFiltersFromSearch(url.split("?")[1]);
+    expect(parsed).toEqual({
+      age: "all",
+      regions: ["sweden/uppland", "norway"],
+      objects: ["runestones"],
+      materials: ["gold", "silver"],
+      runes: ["younger-futhark", "short-twig"],
+      more: ["photo", "latin"],
+      q: "jelling",
+      view: "map",
+      word: "non/steinn-1",
+    });
+    expect(countSelectedFilterTags(parsed)).toBe(9);
+  });
+
+  it("applies OR within groups, AND across groups, AND within More, and computes disjunctive counts", () => {
+    const facets: InscriptionsFacetsFile = {
+      format: 1,
+      regions: ["sweden", "norway"],
+      subregions: ["", "Uppland", "Bergen"],
+      objects: ["runestones", "sticks", "coins"],
+      materials: ["stone", "gold", "silver"],
+      entries: {
+        "u-1": [0, 1, 0, 0, 1], // Sweden/Uppland, runestones, stone, translation
+        "u-2": [0, 1, 2, 1, 3], // Sweden/Uppland, coins, gold, translation+latin
+        "n-1": [1, 2, 1, 2, 5], // Norway/Bergen, sticks, silver, translation+lost
+      },
+    };
+    const list = [
+      makeIns({ id: "u-1", signum: "U 1", corpus: "viking-age", attests_count: 2 }),
+      makeIns({
+        id: "u-2",
+        signum: "U 2",
+        corpus: "viking-age",
+        attests_count: 0,
+        rune_variant: ["short-twig"],
+      }),
+      makeIns({
+        id: "n-1",
+        signum: "N 1",
+        corpus: "medieval",
+        attests_count: 1,
+        rune_variant: ["staveless"],
+      }),
+    ];
+    const photoIds = new Set(["u-1", "n-1"]);
+    const prepared = prepareInscriptions(list, facets, photoIds);
+
+    // Gold OR silver across all ages
+    const matRes = evaluateInscriptionsFilters(
+      prepared,
+      {
+        age: "all",
+        regions: [],
+        objects: [],
+        materials: ["gold", "silver"],
+        runes: [],
+        more: [],
+        q: "",
+        word: null,
+      },
+      null,
+    );
+    expect(matRes.filtered.map((x) => x.id)).toEqual(["u-2", "n-1"]);
+    // Material counts are disjunctive (skip own group): stone still shows 1!
+    expect(matRes.counts.material).toEqual({ stone: 1, gold: 1, silver: 1 });
+    // Region counts respect Material (gold|silver)
+    expect(matRes.counts.region).toEqual({ sweden: 1, norway: 1 });
+    expect(matRes.counts.subregionsByMain.sweden?.[0]).toEqual({
+      key: "sweden/uppland",
+      label: "Uppland",
+      count: 1,
+    });
+    // More counts are conjunctive over active filters
+    expect(matRes.counts.more.latin).toBe(1);
+    expect(matRes.counts.more.lost).toBe(1);
+    expect(matRes.counts.more.photo).toBe(1);
+
+    // More uses AND semantics
+    const moreRes = evaluateInscriptionsFilters(
+      prepared,
+      {
+        age: "all",
+        regions: [],
+        objects: [],
+        materials: [],
+        runes: [],
+        more: ["translation", "latin"],
+        q: "",
+        word: null,
+      },
+      null,
+    );
+    expect(moreRes.filtered.map((x) => x.id)).toEqual(["u-2"]);
+
+    // Short-twig rune filter matches only source-tagged finds
+    const runeRes = evaluateInscriptionsFilters(
+      prepared,
+      {
+        age: "all",
+        regions: [],
+        objects: [],
+        materials: [],
+        runes: ["short-twig"],
+        more: [],
+        q: "",
+        word: null,
+      },
+      null,
+    );
+    expect(runeRes.filtered.map((x) => x.id)).toEqual(["u-2"]);
+    expect(runeRes.counts.runes["short-twig"]).toBe(1);
+    expect(runeRes.counts.runes.staveless).toBe(1);
+
+    // Graceful fallback when facets file is missing
+    const fallbackPrepared = prepareInscriptions(
+      [makeIns({ id: "u-9", corpus: "viking-age", find_place: makePlace("SE") })],
+      null,
+      null,
+    );
+    expect(fallbackPrepared[0].region).toBe("sweden");
+    expect(fallbackPrepared[0].subregionKey).toBe("");
   });
 });

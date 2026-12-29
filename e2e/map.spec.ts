@@ -4,7 +4,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { selectHeaderRegion } from "./helpers/header";
+import { openFilterMenu, toggleDesktopFilter } from "./helpers/header";
 
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 const SHOTS_DIR = process.env.WURDA_MAP_SHOTS_DIR ?? "";
@@ -91,14 +91,14 @@ test("List / Map switch syncs with URL, back/forward, reload, and preserves filt
   await expect(listBtn).toHaveAttribute("aria-pressed", "true");
 
   // Set filter before switching to Map.
-  await page.getByLabel("Only those that attest a word").check();
+  await toggleDesktopFilter(page, "More", /^Attests a word\b/, true);
   await mapBtn.click();
   await expect(page).toHaveURL(/view=map/);
   await expect(mapBtn).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".map-canvas")).toBeVisible({ timeout: 20_000 });
   // Sort dropdown belongs to List only.
   await expect(page.getByLabel("Sort")).toHaveCount(0);
-  await expect(page.getByLabel("Only those that attest a word")).toBeChecked();
+  await expect(page.locator(".filter-tag", { hasText: "Attests a word" })).toBeVisible();
 
   // Reload keeps Map view.
   await page.reload();
@@ -241,30 +241,27 @@ test.describe("full-pack map checks", () => {
     expect(perf.fps).toBeGreaterThanOrEqual(30);
 
     // Search typing does not reset map or break view.
-    await page.getByLabel("Filter", { exact: true }).fill("Lund");
+    await page.getByLabel("Search inscriptions").fill("Lund");
     await page.waitForTimeout(200);
-    await page.getByLabel("Filter", { exact: true }).fill("");
+    await page.getByLabel("Search inscriptions").fill("");
 
-    // Shared filters: Region, Object type, With photo.
-    await selectHeaderRegion(page, "Denmark");
+    // Shared filters: Region, Object, More -> With photo.
+    await toggleDesktopFilter(page, "Region", /^Denmark\b/, true);
     await expect(page.locator(".map-sidebar-count")).toContainText(/finds in view/, {
       timeout: 20_000,
     });
-    const objectSelect = page.getByLabel("Object type");
-    const firstObjectVal = await objectSelect
-      .locator("option")
-      .nth(1)
-      .getAttribute("value");
-    if (firstObjectVal) {
-      await objectSelect.selectOption(firstObjectVal);
-      await expect(page.locator(".map-sidebar-count")).toBeVisible();
-      await objectSelect.selectOption("");
-    }
-    const withPhoto = page.getByLabel("With photo");
-    await withPhoto.check();
+    const { dialog: objDialog } = await openFilterMenu(page, "Object");
+    const runestonesBox = objDialog.getByLabel(/^Runestones\b/);
+    await runestonesBox.check();
+    await page.keyboard.press("Escape");
     await expect(page.locator(".map-sidebar-count")).toBeVisible();
-    await withPhoto.uncheck();
-    await selectHeaderRegion(page, "All regions");
+    await toggleDesktopFilter(page, "Object", /^Runestones\b/, false);
+
+    await toggleDesktopFilter(page, "More", /^With photo\b/, true);
+    await expect(page.locator(".map-sidebar-count")).toBeVisible();
+    await toggleDesktopFilter(page, "More", /^With photo\b/, false);
+
+    await toggleDesktopFilter(page, "Region", /^Denmark\b/, false);
     await expect(page.locator(".map-sidebar-count")).toContainText(/finds in view/, {
       timeout: 20_000,
     });
@@ -369,9 +366,9 @@ test.describe("full-pack map checks", () => {
     await expect(grCard).toBeVisible({ timeout: 30_000 });
     await expect(grCard).toContainText("placed by town or site");
 
-    // Find an inscription without a point (dr-111 was excluded in points.json).
-    await page.goto("/inscription/dr-111");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("DR 111", {
+    // Find an inscription without a point (dr-m1 is a coin without a find place).
+    await page.goto("/inscription/dr-m1");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("DR M1", {
       timeout: 30_000,
     });
     await page.waitForTimeout(600);

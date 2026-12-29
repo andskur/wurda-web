@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { Layout } from "./components/Layout";
-import { LicencesSkeleton } from "./components/PageSkeleton";
+import { InscriptionListSkeleton, LicencesSkeleton } from "./components/PageSkeleton";
 import { DraftProvider } from "./context/DraftContext";
 import { InscriptionsProvider } from "./context/InscriptionsContext";
 import { LanguageProvider } from "./context/LanguageContext";
@@ -13,7 +13,6 @@ import { AboutView } from "./views/AboutView";
 import { CompareView } from "./views/CompareView";
 import { DraftView } from "./views/DraftView";
 import { EntryView } from "./views/EntryView";
-import { InscriptionsView } from "./views/InscriptionsView";
 import { InscriptionView } from "./views/InscriptionView";
 import { MetreView } from "./views/MetreView";
 import { NameView } from "./views/NameView";
@@ -23,6 +22,9 @@ import { SavedView } from "./views/SavedView";
 import { SearchView } from "./views/SearchView";
 import { VerseView } from "./views/VerseView";
 
+const InscriptionsView = lazy(() =>
+  import("./views/InscriptionsView").then((m) => ({ default: m.InscriptionsView })),
+);
 const LicencesView = lazy(() =>
   import("./views/LicencesView").then((m) => ({ default: m.LicencesView })),
 );
@@ -41,7 +43,14 @@ export function App() {
                     <Route path="/" element={<SearchView />} />
                     <Route path="/entry" element={<EntryView />} />
                     <Route path="/entry/*" element={<EntryView />} />
-                    <Route path="/inscriptions" element={<InscriptionsView />} />
+                    <Route
+                      path="/inscriptions"
+                      element={
+                        <Suspense fallback={<InscriptionListSkeleton />}>
+                          <InscriptionsView />
+                        </Suspense>
+                      }
+                    />
                     <Route path="/inscription/*" element={<InscriptionView />} />
                     <Route path="/saved" element={<SavedView />} />
                     <Route path="/compare" element={<CompareView />} />

@@ -29,6 +29,8 @@ export interface HeaderDropdownProps {
   onSelect: (value: string) => void;
   className?: string;
   align?: "start" | "end";
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 function findNextEnabledIndex(
@@ -67,13 +69,23 @@ export function HeaderDropdown({
   onSelect,
   className,
   align = "start",
+  open: controlledOpen,
+  onOpenChange,
 }: HeaderDropdownProps) {
   const generatedId = useId();
   const baseId = id ?? generatedId;
   const listboxId = `${baseId}-listbox`;
   const headingId = `${baseId}-heading`;
 
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (controlledOpen === undefined) setInternalOpen(next);
+      onOpenChange?.(next);
+    },
+    [controlledOpen, onOpenChange],
+  );
   const [activeIndex, setActiveIndex] = useState<number>(-1);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -100,13 +112,16 @@ export function HeaderDropdown({
       setActiveIndex(nextIdx);
       setOpen(true);
     },
-    [options, selectedIndex],
+    [options, selectedIndex, setOpen],
   );
 
-  const closeMenu = useCallback((restoreFocus = false) => {
-    shouldRestoreFocusRef.current = restoreFocus;
-    setOpen(false);
-  }, []);
+  const closeMenu = useCallback(
+    (restoreFocus = false) => {
+      shouldRestoreFocusRef.current = restoreFocus;
+      setOpen(false);
+    },
+    [setOpen],
+  );
 
   // Move focus to the active option when the menu opens or activeIndex changes via keyboard.
   useEffect(() => {
