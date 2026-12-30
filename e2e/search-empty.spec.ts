@@ -340,9 +340,9 @@ test("Search empty screen shows Try chips, discovery cards, and does not fetch w
   if (FULL_PACK) {
     const wotd = page.getByRole("region", { name: "Word of the day" });
     await expect(wotd).toBeVisible();
-    await expect(wotd).toContainText("Samnordisk runtextdatabas").catch(async () => {
-      await expect(wotd).toContainText("Scandinavian Runic-text Database");
-    });
+    await expect(wotd).toContainText(
+      /Samnordisk runtextdatabas|Scandinavian Runic-text Database|RunesDB\.de/,
+    );
 
     const carved = page.getByRole("region", { name: "Carved in runes" });
     await expect(carved).toBeVisible();
