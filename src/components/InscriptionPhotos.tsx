@@ -11,8 +11,16 @@ import {
 } from "../lib/photos";
 import "../styles/inscription-photos.css";
 
-function PhotoFigure({ signum, photo }: { signum: string; photo: InscriptionPhoto }) {
-  const src = photoSrc(photo);
+function PhotoFigure({
+  signum,
+  photo,
+  version,
+}: {
+  signum: string;
+  photo: InscriptionPhoto;
+  version?: string;
+}) {
+  const src = photoSrc(photo, version);
   const sourceUrl = safeHttpsUrl(photo.source_url);
   const licenceUrl = safeHttpsUrl(photo.licence_url);
   const [failed, setFailed] = useState(false);
@@ -60,7 +68,15 @@ function PhotoFigure({ signum, photo }: { signum: string; photo: InscriptionPhot
 }
 
 /** Several photos, one at a time: swipe, scroll or use the arrows. */
-function PhotoCarousel({ signum, photos }: { signum: string; photos: InscriptionPhoto[] }) {
+function PhotoCarousel({
+  signum,
+  photos,
+  version,
+}: {
+  signum: string;
+  photos: InscriptionPhoto[];
+  version?: string;
+}) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [index, setIndex] = useState(0);
   const count = photos.length;
@@ -87,7 +103,12 @@ function PhotoCarousel({ signum, photos }: { signum: string; photos: Inscription
     >
       <div className="inscription-carousel-track" ref={trackRef} onScroll={onScroll}>
         {photos.map((photo) => (
-          <PhotoFigure key={photo.file ?? photo.remote_url} signum={signum} photo={photo} />
+          <PhotoFigure
+            key={photo.file ?? photo.remote_url}
+            signum={signum}
+            photo={photo}
+            version={version}
+          />
         ))}
       </div>
       <div className="inscription-carousel-controls">
@@ -108,9 +129,11 @@ function PhotoCarousel({ signum, photos }: { signum: string; photos: Inscription
 export function InscriptionPhotoSection({
   signum,
   entry,
+  version,
 }: {
   signum: string;
   entry: InscriptionPhotoEntry | null;
+  version?: string;
 }) {
   const linkUrl = entry?.link ? safeHttpsUrl(entry.link.url) : null;
   if (!entry || (entry.photos.length === 0 && !linkUrl)) return null;
@@ -118,9 +141,14 @@ export function InscriptionPhotoSection({
     <section className="card inscription-photo-card" aria-label="Photos">
       <h2 className="section-heading">Photos</h2>
       {entry.photos.length > 1 ? (
-        <PhotoCarousel key={entry.signum} signum={signum} photos={entry.photos} />
+        <PhotoCarousel
+          key={entry.signum}
+          signum={signum}
+          photos={entry.photos}
+          version={version}
+        />
       ) : entry.photos.length === 1 ? (
-        <PhotoFigure signum={signum} photo={entry.photos[0]} />
+        <PhotoFigure signum={signum} photo={entry.photos[0]} version={version} />
       ) : (
         <p className="inscription-photo-link">
           We have no openly licensed photo of this find.{" "}
@@ -139,18 +167,21 @@ const PHOTO_WAIT_MS = 800;
 export function useInscriptionPhotos(id: string | null): {
   ready: boolean;
   entry: InscriptionPhotoEntry | null;
+  version?: string;
 } {
-  const [loaded, setLoaded] = useState<{ id: string; entry: InscriptionPhotoEntry | null } | null>(
-    null,
-  );
+  const [loaded, setLoaded] = useState<{
+    id: string;
+    entry: InscriptionPhotoEntry | null;
+    version?: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!id) return;
     let active = true;
     const timer = window.setTimeout(() => setLoaded({ id, entry: null }), PHOTO_WAIT_MS);
-    void photoLoader.loadEntry(id).then((entry) => {
+    void Promise.all([photoLoader.loadMeta(), photoLoader.loadEntry(id)]).then(([meta, entry]) => {
       window.clearTimeout(timer);
-      if (active) setLoaded({ id, entry });
+      if (active) setLoaded({ id, entry, version: meta?.version });
     });
     return () => {
       active = false;
@@ -159,5 +190,5 @@ export function useInscriptionPhotos(id: string | null): {
   }, [id]);
 
   const current = loaded?.id === id ? loaded : null;
-  return { ready: current !== null, entry: current?.entry ?? null };
+  return { ready: current !== null, entry: current?.entry ?? null, version: current?.version };
 }

@@ -52,8 +52,10 @@ describe("photo helpers", () => {
     expect(photoShard("dr-207")).toBe("dr");
   });
 
-  it("refuses file names that could leave the photo folder", () => {
+  it("refuses file names that could leave the photo folder and versions local files", () => {
     expect(photoSrc(PHOTO)).toBe("/photos/dr-207-1.webp");
+    expect(photoSrc(PHOTO, "2026.12.28-2")).toBe("/photos/dr-207-1.webp?v=2026.12.28-2");
+    expect(photoSrc(PHOTO, "none")).toBe("/photos/dr-207-1.webp");
     expect(photoSrc({ ...PHOTO, file: "../packs/x.webp" })).toBeNull();
     expect(photoSrc({ ...PHOTO, file: "https://example.org/x.webp" })).toBeNull();
   });
@@ -61,6 +63,7 @@ describe("photo helpers", () => {
   it("loads uncopied pictures from Wikimedia only", () => {
     const url = "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/960px-X.jpg";
     expect(photoSrc({ ...PHOTO, file: null, remote_url: url })).toBe(url);
+    expect(photoSrc({ ...PHOTO, file: null, remote_url: url }, "2026.12.28-2")).toBe(url);
     expect(photoSrc({ ...PHOTO, file: null, remote_url: "https://example.org/x.jpg" })).toBeNull();
     expect(photoSrc({ ...PHOTO, file: null, remote_url: null })).toBeNull();
   });
@@ -90,6 +93,7 @@ describe("createPhotoLoader", () => {
     expect(await loader.loadEntry("dr-constructor")).toBeNull();
     expect(await loader.loadEntry("u-164")).toBeNull();
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl).toHaveBeenNthCalledWith(1, "/photos/index.json", { cache: "no-cache" });
   });
 
   it("returns nothing when the site was built without photos", async () => {
@@ -123,7 +127,7 @@ describe("createPhotoLoader", () => {
     expect(first?.withThumb.has("u-933")).toBe(false);
     expect(first?.withThumb.has("dr-207")).toBe(true);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(fetchImpl).toHaveBeenCalledWith("/photos/list.json");
+    expect(fetchImpl).toHaveBeenCalledWith("/photos/list.json", { cache: "no-cache" });
   });
 
   it("returns null for a missing photo list and retries after a network error", async () => {

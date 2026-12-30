@@ -58,8 +58,12 @@ export function thumbSrc(inscriptionId: string, version?: string): string | null
   return `/photos/thumbs/${inscriptionId}.webp${suffix}`;
 }
 
-export function photoSrc(photo: InscriptionPhoto): string | null {
-  if (photo.file !== null) return PHOTO_FILE.test(photo.file) ? `/photos/${photo.file}` : null;
+export function photoSrc(photo: InscriptionPhoto, version?: string): string | null {
+  if (photo.file !== null) {
+    if (!PHOTO_FILE.test(photo.file)) return null;
+    const suffix = version && version !== "none" ? `?v=${encodeURIComponent(version)}` : "";
+    return `/photos/${photo.file}${suffix}`;
+  }
   return photo.remote_url && REMOTE_PHOTO.test(photo.remote_url) ? photo.remote_url : null;
 }
 
@@ -80,8 +84,12 @@ export function photoAlt(signum: string, photo: InscriptionPhoto): string {
   return `Photo of ${signum}`;
 }
 
-async function fetchJson<T>(url: string, fetchImpl: typeof fetch): Promise<T | null> {
-  const res = await fetchImpl(url);
+async function fetchJson<T>(
+  url: string,
+  fetchImpl: typeof fetch,
+  init?: RequestInit,
+): Promise<T | null> {
+  const res = init ? await fetchImpl(url, init) : await fetchImpl(url);
   // A missing file can come back as the app's own HTML page with status 200.
   if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) return null;
   return (await res.json()) as T;
@@ -93,15 +101,17 @@ export function createPhotoLoader(fetchImpl: typeof fetch) {
   const shards = new Map<string, Promise<Shard | null>>();
 
   function loadMeta(): Promise<PhotoIndexMeta | null> {
-    meta ??= fetchJson<PhotoIndexMeta>("/photos/index.json", fetchImpl).catch(() => {
-      meta = null;
-      return null;
-    });
+    meta ??= fetchJson<PhotoIndexMeta>("/photos/index.json", fetchImpl, { cache: "no-cache" }).catch(
+      () => {
+        meta = null;
+        return null;
+      },
+    );
     return meta;
   }
 
   function loadList(): Promise<PhotoListSets | null> {
-    list ??= fetchJson<PhotoListIndex>("/photos/list.json", fetchImpl)
+    list ??= fetchJson<PhotoListIndex>("/photos/list.json", fetchImpl, { cache: "no-cache" })
       .then((raw) => {
         if (!raw || !Array.isArray(raw.with_photo) || !Array.isArray(raw.with_thumb)) {
           return null;

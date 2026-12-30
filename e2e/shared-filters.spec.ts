@@ -245,7 +245,7 @@ test.describe("shared inscriptions filters", () => {
     expect(errors, `Console/page errors: ${errors.join("; ")}`).toEqual([]);
   });
 
-  test("phone 390x664 map with filter tags keeps tags+count on one row and Play/age bar visible above finds in view", async ({
+  test("phone 390x664 map with filter tags keeps tags+count on one row and age bar visible above finds in view", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -264,24 +264,25 @@ test.describe("shared inscriptions filters", () => {
       const count = page.locator(".inscriptions-mobile-count");
       const ageBar = page.locator(".map-age-bar");
       const sidebar = page.locator(".map-sidebar");
-      const playBtn = ageBar.getByRole("button", { name: /^(Play|Stop)$/ });
+      const earlyBtn = ageBar.getByRole("button", { name: "Early runes" });
 
       await expect(tag).toBeVisible({ timeout: 30_000 });
       await expect(count).toBeVisible();
       await expect(ageBar).toBeVisible();
       await expect(sidebar).toBeVisible();
-      await expect(playBtn).toBeVisible();
+      await expect(earlyBtn).toBeVisible();
+      await expect(ageBar.getByRole("button", { name: /^(Play|Stop)$/ })).toHaveCount(0);
 
       const tagBox = await tag.boundingBox();
       const countBox = await count.boundingBox();
       const ageBarBox = await ageBar.boundingBox();
       const sidebarBox = await sidebar.boundingBox();
-      const playBox = await playBtn.boundingBox();
+      const chipBox = await earlyBtn.boundingBox();
       expect(tagBox).not.toBeNull();
       expect(countBox).not.toBeNull();
       expect(ageBarBox).not.toBeNull();
       expect(sidebarBox).not.toBeNull();
-      expect(playBox).not.toBeNull();
+      expect(chipBox).not.toBeNull();
 
       // Tag and count share one horizontal row (no extra stacked row on phone).
       const tagCenterY = tagBox!.y + tagBox!.height / 2;
@@ -292,19 +293,15 @@ test.describe("shared inscriptions filters", () => {
       expect(ageBarBox!.y + ageBarBox!.height).toBeLessThanOrEqual(sidebarBox!.y + 1);
       expect(ageBarBox!.y + ageBarBox!.height).toBeLessThanOrEqual(664);
 
-      // Play button is not occluded and responds to click.
-      const hitIsPlay = await page.evaluate(
+      // Age chip is not occluded by another element.
+      const hitIsChip = await page.evaluate(
         ({ x, y }) => {
           const el = document.elementFromPoint(x, y);
-          return Boolean(el && el.closest(".map-age-play"));
+          return Boolean(el && el.closest(".map-age-chip"));
         },
-        { x: playBox!.x + playBox!.width / 2, y: playBox!.y + playBox!.height / 2 },
+        { x: chipBox!.x + chipBox!.width / 2, y: chipBox!.y + chipBox!.height / 2 },
       );
-      expect(hitIsPlay).toBe(true);
-      await playBtn.click();
-      await expect(playBtn).toHaveAttribute("aria-pressed", "true");
-      await playBtn.click();
-      await expect(playBtn).toHaveAttribute("aria-pressed", "false");
+      expect(hitIsChip).toBe(true);
 
       // No horizontal page overflow.
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
