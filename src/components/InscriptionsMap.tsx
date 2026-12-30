@@ -81,7 +81,6 @@ export interface InscriptionsMapProps {
   focusBottomOffsetPx?: number;
   onCameraChange?: (camera: CameraState, width: number, height: number) => void;
   onSelectSpot?: (spotKey: string | null) => void;
-  onUserInteract?: () => void;
   onOpenFullMap?: () => void;
 }
 
@@ -104,7 +103,6 @@ export function InscriptionsMap({
   focusBottomOffsetPx = 0,
   onCameraChange,
   onSelectSpot,
-  onUserInteract,
   onOpenFullMap,
 }: InscriptionsMapProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -681,7 +679,6 @@ export function InscriptionsMap({
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      onUserInteract?.();
       targetCameraRef.current = null;
       const rect = el.getBoundingClientRect();
       const sx = e.clientX - rect.left;
@@ -700,7 +697,7 @@ export function InscriptionsMap({
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [clampCam, emitCameraChange, maxZoom, mode, onUserInteract, scheduleDraw, size.h, size.w]);
+  }, [clampCam, emitCameraChange, maxZoom, mode, scheduleDraw, size.h, size.w]);
 
   // Pointer drag, pinch zoom, double-tap, and click.
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
@@ -769,7 +766,6 @@ export function InscriptionsMap({
 
     if (pointersRef.current.size === 2 && pinchRef.current) {
       dragMovedRef.current = true;
-      onUserInteract?.();
       const pts = Array.from(pointersRef.current.values());
       const midX = (pts[0].x + pts[1].x) / 2 - rect.left;
       const midY = (pts[0].y + pts[1].y) / 2 - rect.top;
@@ -791,7 +787,6 @@ export function InscriptionsMap({
     if (!dragMovedRef.current && Math.hypot(dx, dy) > 2) {
       dragMovedRef.current = true;
       if (hoveredRef.current !== null) setHovered(null);
-      onUserInteract?.();
     }
     const cam = cameraRef.current;
     cameraRef.current = clampCam({
@@ -827,12 +822,10 @@ export function InscriptionsMap({
     lastTapRef.current = { time: now, x: sx, y: sy };
 
     if (isDouble) {
-      onUserInteract?.();
       zoomAt(sx, sy, 1.9);
       return;
     }
     if (hit) {
-      onUserInteract?.();
       onSelectSpot?.(hit.key);
     } else if (selectedRef.current) {
       onSelectSpot?.(null);
@@ -850,43 +843,35 @@ export function InscriptionsMap({
     const panStep = 64 / cameraRef.current.zoom;
     if (e.key === "ArrowLeft") {
       e.preventDefault();
-      onUserInteract?.();
       cameraRef.current = clampCam({ ...cameraRef.current, cx: cameraRef.current.cx - panStep });
       onCameraChangeRef.current?.(cameraRef.current, size.w, size.h);
       scheduleDraw();
     } else if (e.key === "ArrowRight") {
       e.preventDefault();
-      onUserInteract?.();
       cameraRef.current = clampCam({ ...cameraRef.current, cx: cameraRef.current.cx + panStep });
       onCameraChangeRef.current?.(cameraRef.current, size.w, size.h);
       scheduleDraw();
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      onUserInteract?.();
       cameraRef.current = clampCam({ ...cameraRef.current, cy: cameraRef.current.cy - panStep });
       onCameraChangeRef.current?.(cameraRef.current, size.w, size.h);
       scheduleDraw();
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      onUserInteract?.();
       cameraRef.current = clampCam({ ...cameraRef.current, cy: cameraRef.current.cy + panStep });
       onCameraChangeRef.current?.(cameraRef.current, size.w, size.h);
       scheduleDraw();
     } else if (e.key === "+" || e.key === "=") {
       e.preventDefault();
-      onUserInteract?.();
       zoomAt(size.w / 2, size.h / 2, 1.5);
     } else if (e.key === "-" || e.key === "_") {
       e.preventDefault();
-      onUserInteract?.();
       zoomAt(size.w / 2, size.h / 2, 1 / 1.5);
     } else if (e.key === "0") {
       e.preventDefault();
-      onUserInteract?.();
       flyTo(fitBoundsToCamera(WHOLE_MAP_BOUNDS, size.w, size.h, { paddingPx: 24, minZoom: MIN_ZOOM }));
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      onUserInteract?.();
       const cam = cameraRef.current;
       let best: MapSpot | null = null;
       let bestDist = Infinity;
@@ -933,10 +918,7 @@ export function InscriptionsMap({
             type="button"
             className="map-ctrl-btn"
             aria-label="Zoom in"
-            onClick={() => {
-              onUserInteract?.();
-              zoomAt(size.w / 2, size.h / 2, 1.6);
-            }}
+            onClick={() => zoomAt(size.w / 2, size.h / 2, 1.6)}
           >
             +
           </button>
@@ -944,10 +926,7 @@ export function InscriptionsMap({
             type="button"
             className="map-ctrl-btn"
             aria-label="Zoom out"
-            onClick={() => {
-              onUserInteract?.();
-              zoomAt(size.w / 2, size.h / 2, 1 / 1.6);
-            }}
+            onClick={() => zoomAt(size.w / 2, size.h / 2, 1 / 1.6)}
           >
             -
           </button>
@@ -955,10 +934,9 @@ export function InscriptionsMap({
             type="button"
             className="map-ctrl-btn map-ctrl-btn-wide"
             aria-label="Whole map"
-            onClick={() => {
-              onUserInteract?.();
-              flyTo(fitBoundsToCamera(WHOLE_MAP_BOUNDS, size.w, size.h, { paddingPx: 24, minZoom: MIN_ZOOM }));
-            }}
+            onClick={() =>
+              flyTo(fitBoundsToCamera(WHOLE_MAP_BOUNDS, size.w, size.h, { paddingPx: 24, minZoom: MIN_ZOOM }))
+            }
           >
             Whole map
           </button>

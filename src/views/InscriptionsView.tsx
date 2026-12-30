@@ -41,6 +41,7 @@ import {
   formatSummaryFindPlace,
   inscriptionHref,
 } from "../lib/inscriptionsFormat";
+import { loadMapMeta } from "../lib/mapData";
 import { usePhotoList } from "../lib/usePhotoList";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import {
@@ -160,23 +161,19 @@ export function InscriptionsView() {
   const [mapMeta, setMapMeta] = useState<MapMetaState>({ available: false, checked: false });
   const filtersBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  // Check only the tiny /map/meta.json file when visiting /inscriptions (never on /).
+  // Check only the tiny /map/meta.json file (with no-cache) when visiting /inscriptions (never on /).
   useEffect(() => {
     let active = true;
-    fetch("/map/meta.json")
-      .then(async (res) => {
-        if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) {
-          return { available: false, checked: true };
-        }
-        const json = (await res.json()) as { format_version?: number; count?: number };
-        return {
-          available: json.format_version === 1 && typeof json.count === "number" && json.count > 0,
+    loadMapMeta()
+      .then((meta) => {
+        if (!active) return;
+        setMapMeta({
+          available: Boolean(meta && meta.format_version === 1 && meta.count > 0),
           checked: true,
-        };
+        });
       })
-      .catch(() => ({ available: false, checked: true }))
-      .then((next) => {
-        if (active) setMapMeta(next);
+      .catch(() => {
+        if (active) setMapMeta({ available: false, checked: true });
       });
     return () => {
       active = false;

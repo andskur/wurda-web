@@ -442,7 +442,13 @@ export function InscriptionView() {
                 )}
               </header>
 
-              {hasPhotos && <InscriptionPhotoSection signum={detail.signum} entry={photos.entry} />}
+              {hasPhotos && (
+                <InscriptionPhotoSection
+                  signum={detail.signum}
+                  entry={photos.entry}
+                  version={photos.version}
+                />
+              )}
 
               {!objectBesidePhoto && objectCard}
             </div>
@@ -580,7 +586,13 @@ export function InscriptionView() {
 
               {objectBesidePhoto && objectCard}
 
-              {!hasPhotos && <InscriptionPhotoSection signum={detail.signum} entry={photos.entry} />}
+              {!hasPhotos && (
+                <InscriptionPhotoSection
+                  signum={detail.signum}
+                  entry={photos.entry}
+                  version={photos.version}
+                />
+              )}
             </div>
           </div>
 

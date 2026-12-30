@@ -42,6 +42,30 @@ describe("fetch-points", () => {
     expect(fs.readFileSync(path.join(out, "points.json"), "utf8")).toBe(payload);
   });
 
+  it("includes outline_sha256 in meta.json when outline.json is present", async () => {
+    const dir = makeTempDir();
+    const src = path.join(dir, "points.json");
+    const out = path.join(dir, "out");
+    fs.mkdirSync(out, { recursive: true });
+    const outlineBytes = Buffer.from(JSON.stringify({ format_version: 1, land: [] }));
+    fs.writeFileSync(path.join(out, "outline.json"), outlineBytes);
+    const payload = JSON.stringify({
+      format_version: 1,
+      version: "2026.12.30-1",
+      points: { "u-1": [59.33, 18.06, 0] },
+    });
+    fs.writeFileSync(src, payload);
+    await fetchPointsMain(["--from", src], { rootDir: dir, outDir: out });
+    const meta = JSON.parse(fs.readFileSync(path.join(out, "meta.json"), "utf8"));
+    const expectedHash = crypto.createHash("sha256").update(outlineBytes).digest("hex").slice(0, 12);
+    expect(meta).toEqual({
+      format_version: 1,
+      version: "2026.12.30-1",
+      count: 1,
+      outline_sha256: expectedHash,
+    });
+  });
+
   it("rejects deprecated origin 1 points", async () => {
     const dir = makeTempDir();
     const src = path.join(dir, "points.json");

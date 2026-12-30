@@ -29,13 +29,6 @@ import type { InscriptionSummary } from "../wasm/pkg/web/types";
 import { InscriptionsMap } from "./InscriptionsMap";
 import { InscriptionThumb } from "./InscriptionThumb";
 
-const PLAY_ORDER: readonly Exclude<AgeId, "all">[] = [
-  "early",
-  "anglo-saxon",
-  "viking",
-  "medieval",
-];
-
 const AGE_CHIPS: readonly { id: AgeId; label: string }[] = [
   { id: "early", label: "Early runes" },
   { id: "anglo-saxon", label: "Anglo-Saxon" },
@@ -104,11 +97,12 @@ export default function InscriptionsMapPane({
   const [highlightedSpotKey, setHighlightedSpotKey] = useState<string | null>(null);
   const [showMissing, setShowMissing] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const [scrollTop, setScrollTop] = useState(0);
   const [listHeight, setListHeight] = useState(420);
+  const [sheetOverlapPx, setSheetOverlapPx] = useState(0);
   const listRef = useRef<HTMLUListElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
+  const canvasWrapRef = useRef<HTMLDivElement | null>(null);
   const sheetToggleRef = useRef<HTMLButtonElement | null>(null);
   const prevSheetOpenRef = useRef(false);
 
@@ -208,36 +202,6 @@ export default function InscriptionsMapPane({
     setCamera({ cam, w, h });
   }, []);
 
-  const stopPlay = useCallback(() => {
-    setPlaying(false);
-  }, []);
-
-  // Walk through ages once when Play is pressed, waiting while an age pack downloads.
-  useEffect(() => {
-    if (!playing || isAgeLoading) return;
-    const idx = age === "all" ? -1 : PLAY_ORDER.indexOf(age);
-    const nextIdx = idx + 1;
-    const timer = window.setTimeout(() => {
-      if (nextIdx >= PLAY_ORDER.length) {
-        setPlaying(false);
-        return;
-      }
-      onSelectAge(PLAY_ORDER[nextIdx]);
-    }, 1800);
-    return () => window.clearTimeout(timer);
-  }, [age, isAgeLoading, onSelectAge, playing]);
-
-  const handlePlayToggle = () => {
-    if (playing) {
-      setPlaying(false);
-      return;
-    }
-    if (age !== "early") {
-      onSelectAge("early");
-    }
-    setPlaying(true);
-  };
-
   // Compute sidebar rows: missing list, tapped spot list, or all finds currently in view.
   const activeSpot = useMemo(
     () => (selectedSpotKey ? (spots.find((s) => s.key === selectedSpotKey) ?? null) : null),
@@ -296,7 +260,37 @@ export default function InscriptionsMapPane({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [outline, pointsData]);
+  }, [outline, pointsData, sheetOpen]);
+
+  // Measure the exact overlap between the open phone sheet and the map canvas.
+  useEffect(() => {
+    if (!sheetOpen || !isPhoneWidth()) {
+      return;
+    }
+    const measure = () => {
+      const canvasEl = canvasWrapRef.current;
+      const sidebarEl = sidebarRef.current;
+      if (!canvasEl || !sidebarEl) return;
+      const overlap = Math.max(
+        0,
+        Math.round(canvasEl.getBoundingClientRect().bottom - sidebarEl.getBoundingClientRect().top),
+      );
+      setSheetOverlapPx((prev) => (prev === overlap ? prev : overlap));
+    };
+    const raf = window.requestAnimationFrame(measure);
+    if (typeof ResizeObserver === "undefined") {
+      return () => window.cancelAnimationFrame(raf);
+    }
+    const ro = new ResizeObserver(measure);
+    if (canvasWrapRef.current) ro.observe(canvasWrapRef.current);
+    if (sidebarRef.current) ro.observe(sidebarRef.current);
+    window.addEventListener("resize", measure);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [outline, pointsData, selectedSpotKey, sheetOpen, sidebarItems.length]);
 
   const totalHeight = sidebarItems.length * ROW_HEIGHT;
   const startIdx = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
@@ -317,7 +311,7 @@ export default function InscriptionsMapPane({
 
   const sizeLabel = formatSizeMb(optionalDownloadSizeBytes);
   const headingText = showMissing
-    ? `${sidebarItems.length.toLocaleString("en-US")} without a point`
+    ? `Not on the map (${sidebarItems.length.toLocaleString("en-US")})`
     : activeSpot
       ? `${activeSpot.placeLabel} (${sidebarItems.length.toLocaleString("en-US")})`
       : `${sidebarItems.length.toLocaleString("en-US")} ${sidebarItems.length === 1 ? "find" : "finds"} in view`;
@@ -336,9 +330,9 @@ export default function InscriptionsMapPane({
 
   return (
     <div className="map-pane">
-      <div className="map-pane-grid">
+      <div className={`map-pane-grid${sheetOpen ? " map-pane-grid-sheet-open" : ""}`}>
         <div className="map-stage">
-          <div className="map-stage-canvas">
+          <div ref={canvasWrapRef} className="map-stage-canvas">
             <InscriptionsMap
               mode="full"
               outline={outline}
@@ -348,23 +342,14 @@ export default function InscriptionsMapPane({
               selectedSpotKey={selectedSpotKey}
               highlightedSpotKey={highlightedSpotKey}
               focusSpotKey={sheetOpen && isPhoneWidth() ? selectedSpotKey : null}
-              focusBottomOffsetPx={sheetOpen && isPhoneWidth() ? Math.round(window.innerHeight * 0.25) : 0}
+              focusBottomOffsetPx={sheetOpen && isPhoneWidth() ? sheetOverlapPx : 0}
               ariaLabel="Map of runic inscriptions. Use arrow keys to move, plus and minus to zoom, 0 for the whole map, Enter to select the nearest place, and Escape to clear."
               onCameraChange={handleCameraChange}
               onSelectSpot={handleSelectSpot}
-              onUserInteract={stopPlay}
             />
           </div>
 
           <div className="map-age-bar" role="group" aria-label="Age timeline">
-            <button
-              type="button"
-              className="map-age-play"
-              aria-pressed={playing}
-              onClick={handlePlayToggle}
-            >
-              {playing ? "Stop" : "Play"}
-            </button>
             {AGE_CHIPS.map((chip) => {
               const needsDownload =
                 optionalInscriptionsAvailable &&
@@ -376,10 +361,7 @@ export default function InscriptionsMapPane({
                   type="button"
                   className="map-age-chip"
                   aria-pressed={age === chip.id}
-                  onClick={() => {
-                    stopPlay();
-                    onSelectAge(chip.id);
-                  }}
+                  onClick={() => onSelectAge(chip.id)}
                 >
                   {chip.label}
                   {needsDownload && sizeLabel ? ` (${sizeLabel})` : ""}
@@ -490,27 +472,24 @@ export default function InscriptionsMapPane({
                 style={{ height: Math.max(0, totalHeight - (endIdx + 1) * ROW_HEIGHT) }}
               />
             )}
+            {!activeSpot && !showMissing && missingInscriptions.length > 0 && (
+              <li className="map-missing-note">
+                {missingInscriptions.length === 1
+                  ? "1 find is not on the map, because we don't know exactly where it was found."
+                  : `${missingInscriptions.length.toLocaleString("en-US")} finds are not on the map, because we don't know exactly where they were found.`}{" "}
+                <button
+                  type="button"
+                  className="map-missing-link"
+                  onClick={() => {
+                    setSelectedSpotKey(null);
+                    setShowMissing(true);
+                  }}
+                >
+                  See the list
+                </button>
+              </li>
+            )}
           </ul>
-
-          {missingInscriptions.length > 0 && !showMissing && (
-            <div className="map-missing-bar">
-              <span>
-                {missingInscriptions.length.toLocaleString("en-US")} more{" "}
-                {missingInscriptions.length === 1 ? "find has" : "finds have"} no point on this map.
-              </span>
-              <button
-                type="button"
-                className="map-missing-link"
-                onClick={() => {
-                  setSelectedSpotKey(null);
-                  setShowMissing(true);
-                  setSheetOpen(true);
-                }}
-              >
-                Show them
-              </button>
-            </div>
-          )}
         </aside>
       </div>
 

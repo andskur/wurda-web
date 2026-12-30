@@ -23,6 +23,7 @@ export interface MapMetaFile {
   format_version: number;
   version: string;
   count: number;
+  outline_sha256?: string;
 }
 
 export interface MapOutlineFile {
@@ -47,8 +48,12 @@ let cachedMeta: Promise<MapMetaFile | null> | null = null;
 let cachedPoints: Promise<MapPointsFile | null> | null = null;
 let cachedOutline: Promise<MapOutlineFile | null> | null = null;
 
-async function fetchJson<T>(url: string, fetchImpl: typeof fetch): Promise<T | null> {
-  const res = await fetchImpl(url);
+async function fetchJson<T>(
+  url: string,
+  fetchImpl: typeof fetch,
+  init?: RequestInit,
+): Promise<T | null> {
+  const res = init ? await fetchImpl(url, init) : await fetchImpl(url);
   if (!res.ok || !(res.headers.get("content-type") ?? "").includes("json")) {
     return null;
   }
@@ -56,9 +61,10 @@ async function fetchJson<T>(url: string, fetchImpl: typeof fetch): Promise<T | n
 }
 
 export function loadMapMeta(fetchImpl: typeof fetch = fetch): Promise<MapMetaFile | null> {
-  cachedMeta ??= fetchJson<MapMetaFile>("/map/meta.json", fetchImpl)
+  cachedMeta ??= fetchJson<MapMetaFile>("/map/meta.json", fetchImpl, { cache: "no-cache" })
     .then((meta) => {
       if (!meta || meta.format_version !== 1 || typeof meta.count !== "number") {
+        cachedMeta = null;
         return null;
       }
       return meta;
@@ -71,9 +77,20 @@ export function loadMapMeta(fetchImpl: typeof fetch = fetch): Promise<MapMetaFil
 }
 
 export function loadMapPoints(fetchImpl: typeof fetch = fetch): Promise<MapPointsFile | null> {
-  cachedPoints ??= fetchJson<MapPointsFile>("/map/points.json", fetchImpl)
+  cachedPoints ??= loadMapMeta(fetchImpl)
+    .then((meta) => {
+      if (!meta || meta.count <= 0) {
+        cachedPoints = null;
+        return null;
+      }
+      const url = meta.version
+        ? `/map/points.json?v=${encodeURIComponent(meta.version)}`
+        : "/map/points.json";
+      return fetchJson<MapPointsFile>(url, fetchImpl);
+    })
     .then((data) => {
       if (!data || data.format_version !== 1 || !data.points) {
+        cachedPoints = null;
         return null;
       }
       return data;
@@ -86,9 +103,15 @@ export function loadMapPoints(fetchImpl: typeof fetch = fetch): Promise<MapPoint
 }
 
 export function loadMapOutline(fetchImpl: typeof fetch = fetch): Promise<MapOutlineFile | null> {
-  cachedOutline ??= fetchJson<MapOutlineFile>("/map/outline.json", fetchImpl)
+  cachedOutline ??= loadMapMeta(fetchImpl)
+    .then((meta) => {
+      const ver = meta?.outline_sha256 || meta?.version || "";
+      const url = ver ? `/map/outline.json?v=${encodeURIComponent(ver)}` : "/map/outline.json";
+      return fetchJson<MapOutlineFile>(url, fetchImpl);
+    })
     .then((data) => {
       if (!data || data.format_version !== 1 || !Array.isArray(data.land)) {
+        cachedOutline = null;
         return null;
       }
       return data;

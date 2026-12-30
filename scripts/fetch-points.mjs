@@ -89,11 +89,13 @@ function installBytes(bytes, outDir, expected = null) {
   fs.rmSync(tmpDir, { recursive: true, force: true });
   fs.mkdirSync(tmpDir, { recursive: true });
   try {
+    const meta = { format_version: FORMAT_VERSION, version, count };
+    const outlinePath = path.join(outDir, "outline.json");
+    if (fs.existsSync(outlinePath)) {
+      meta.outline_sha256 = sha256(fs.readFileSync(outlinePath)).slice(0, 12);
+    }
     fs.writeFileSync(path.join(tmpDir, "points.json"), bytes);
-    fs.writeFileSync(
-      path.join(tmpDir, "meta.json"),
-      JSON.stringify({ format_version: FORMAT_VERSION, version, count }),
-    );
+    fs.writeFileSync(path.join(tmpDir, "meta.json"), JSON.stringify(meta));
     fs.mkdirSync(outDir, { recursive: true });
     fs.renameSync(path.join(tmpDir, "points.json"), path.join(outDir, "points.json"));
     fs.renameSync(path.join(tmpDir, "meta.json"), path.join(outDir, "meta.json"));

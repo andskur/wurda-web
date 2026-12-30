@@ -30,7 +30,7 @@ const FIXTURE_POINTS = {
 };
 
 async function serveFixtureMapData(page: Page) {
-  await page.route("**/map/meta.json", (route) =>
+  await page.route("**/map/meta.json*", (route) =>
     route.fulfill({
       json: {
         format_version: 1,
@@ -39,9 +39,52 @@ async function serveFixtureMapData(page: Page) {
       },
     }),
   );
-  await page.route("**/map/points.json", (route) =>
+  await page.route("**/map/points.json*", (route) =>
     route.fulfill({ json: FIXTURE_POINTS }),
   );
+}
+
+async function countVisibleRows(page: Page): Promise<{
+  listHeight: number;
+  visibleFullRows: number;
+  sheetHeight: number;
+}> {
+  return page.evaluate(() => {
+    const sheet = document.querySelector<HTMLElement>(".map-sidebar-open");
+    const list = document.querySelector<HTMLElement>(".map-sidebar-list");
+    if (!sheet || !list) return { listHeight: 0, visibleFullRows: 0, sheetHeight: 0 };
+    const lr = list.getBoundingClientRect();
+    let visible = 0;
+    for (const row of list.querySelectorAll<HTMLElement>(".map-find-row")) {
+      const r = row.getBoundingClientRect();
+      if (r.height >= 48 && r.top >= lr.top - 1 && r.bottom <= lr.bottom + 1) {
+        visible += 1;
+      }
+    }
+    return {
+      listHeight: Math.round(lr.height),
+      visibleFullRows: visible,
+      sheetHeight: Math.round(sheet.getBoundingClientRect().height),
+    };
+  });
+}
+
+async function findSpotOnCanvas(
+  page: Page,
+  targetPattern: RegExp,
+  stepPx = 14,
+): Promise<{ x: number; y: number } | null> {
+  const box = (await page.locator(".map-canvas").boundingBox())!;
+  for (let dy = 24; dy < box.height - 24; dy += stepPx) {
+    for (let dx = 24; dx < box.width - 68; dx += stepPx) {
+      await page.mouse.move(box.x + dx, box.y + dy);
+      const tip = await page.evaluate(() => document.querySelector(".map-tooltip")?.textContent ?? "");
+      if (tip && targetPattern.test(tip)) {
+        return { x: box.x + dx, y: box.y + dy };
+      }
+    }
+  }
+  return null;
 }
 
 function attachErrorCollector(page: Page): string[] {
@@ -151,14 +194,61 @@ test("Map controls, phone bottom sheet, and dark theme render without errors or 
   const darkAxe = await new AxeBuilder({ page }).analyze();
   expect(darkAxe.violations, "axe violations on phone map view (dark)").toEqual([]);
 
-  // Play and stop age timeline.
-  const playBtn = page.getByRole("button", { name: "Play" });
-  await playBtn.click();
-  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
-  await page.getByRole("button", { name: "Stop" }).click();
-  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+  // Play button is removed on all viewports.
+  await expect(page.getByRole("button", { name: /^(Play|Stop)$/ })).toHaveCount(0);
 
   await assertNoHorizontalOverflow(page);
+  expect(errors).toEqual([]);
+});
+
+test("reloads updated points.json when meta.json version changes despite max-age=600", async ({
+  page,
+}) => {
+  const errors = attachErrorCollector(page);
+  let activeVersion = "cache-v1";
+  const requestedPointsUrls: string[] = [];
+
+  await page.route("**/map/meta.json*", (route) =>
+    route.fulfill({
+      headers: { "content-type": "application/json", "cache-control": "public, max-age=600" },
+      body: JSON.stringify({
+        format_version: 1,
+        version: activeVersion,
+        count: activeVersion === "cache-v1" ? 1 : 2,
+      }),
+    }),
+  );
+  await page.route("**/map/points.json*", (route) => {
+    const url = new URL(route.request().url());
+    requestedPointsUrls.push(`${url.pathname}${url.search}`);
+    const points =
+      url.searchParams.get("v") === "cache-v2"
+        ? { "dr-207": [55.39594, 10.38831, 0], "dr-12": [56.1572, 10.2107, 0] }
+        : { "dr-207": [55.39594, 10.38831, 0] };
+    return route.fulfill({
+      headers: { "content-type": "application/json", "cache-control": "public, max-age=600" },
+      body: JSON.stringify({ format_version: 1, version: url.searchParams.get("v"), points }),
+    });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/inscriptions?age=early&view=map");
+  await expect(page.locator(".map-canvas")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".map-sidebar-count")).toContainText(/finds? in view/, {
+    timeout: 20_000,
+  });
+  const countV1Text = await page.locator(".map-sidebar-count").innerText();
+  const countV1 = Number.parseInt(countV1Text.replace(/,/g, ""), 10);
+
+  activeVersion = "cache-v2";
+  await page.reload();
+  await expect(page.locator(".map-canvas")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".map-sidebar-count")).toContainText(
+    `${(countV1 + 1).toLocaleString("en-US")} finds in view`,
+    { timeout: 20_000 },
+  );
+  expect(requestedPointsUrls).toContain("/map/points.json?v=cache-v1");
+  expect(requestedPointsUrls).toContain("/map/points.json?v=cache-v2");
   expect(errors).toEqual([]);
 });
 
@@ -197,7 +287,14 @@ test.describe("full-pack map checks", () => {
     });
     // Wait briefly for medieval deferred pack and canvas frame settle.
     await page.waitForTimeout(2500);
-    await expect(page.locator(".map-missing-bar")).toContainText(/no point on this map/);
+    await expect(page.getByRole("button", { name: /^(Play|Stop)$/ })).toHaveCount(0);
+    await expect(page.locator(".map-missing-bar")).toHaveCount(0);
+    await page.locator(".map-sidebar-list").evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(page.locator(".map-missing-note")).toContainText(
+      /finds are not on the map, because we don't know exactly where they were found\./,
+    );
     await assertNoHorizontalOverflow(page);
     await maybeShot(page, "big-map-light.png");
 
@@ -266,9 +363,12 @@ test.describe("full-pack map checks", () => {
       timeout: 20_000,
     });
 
-    // Open missing finds list and return.
-    await page.getByRole("button", { name: "Show them" }).click();
-    await expect(page.locator(".map-sidebar-count")).toContainText(/without a point/);
+    // Open missing finds list from end-of-list note and return.
+    await page.locator(".map-sidebar-list").evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await page.getByRole("button", { name: "See the list" }).click();
+    await expect(page.locator(".map-sidebar-count")).toContainText(/^Not on the map \(\d[\d,]*\)$/);
     await page.getByRole("button", { name: "All finds in view" }).click();
     await expect(page.locator(".map-sidebar-count")).toContainText(/finds in view/);
 
@@ -375,6 +475,121 @@ test.describe("full-pack map checks", () => {
     await expect(page.locator(".where-found-card")).toHaveCount(0);
 
     await assertNoHorizontalOverflow(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("phone 390x664 and 390x700 (light & dark): open list rows, spot taps, Eastern Europe, no Play", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const errors = attachErrorCollector(page);
+
+    for (const vp of [
+      { width: 390, height: 664, scheme: "light" as const },
+      { width: 390, height: 700, scheme: "dark" as const },
+    ]) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.emulateMedia({ colorScheme: vp.scheme });
+      await page.goto("/inscriptions?age=all&view=map");
+      await expect(page.locator(".map-canvas")).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator(".map-sidebar-count")).toContainText(/finds in view/, {
+        timeout: 30_000,
+      });
+      await expect(page.getByRole("button", { name: /^(Play|Stop)$/ })).toHaveCount(0);
+      await expect(page.locator(".map-missing-bar")).toHaveCount(0);
+
+      // Open "List" and measure actually visible rows (not just DOM presence).
+      const sidebar = page.getByRole("complementary", { name: "Finds on the map" });
+      await sidebar.getByRole("button", { name: "List" }).click();
+      await expect(page.locator(".map-sidebar-open")).toBeVisible();
+      await page.waitForTimeout(250);
+      const listStats = await countVisibleRows(page);
+      expect(listStats.listHeight).toBeGreaterThanOrEqual(120);
+      expect(listStats.visibleFullRows).toBeGreaterThanOrEqual(2);
+      expect(listStats.sheetHeight).toBeLessThanOrEqual(Math.round(vp.height * 0.45) + 2);
+      if (vp.width === 390 && vp.height === 700) {
+        await maybeShot(page, "phone-open-list-700.png");
+      }
+
+      // Scroll the list and jump to the "not on the map" list and back.
+      const scrolled = await page.locator(".map-sidebar-list").evaluate((el) => {
+        el.scrollTop = 200;
+        return el.scrollTop;
+      });
+      expect(scrolled).toBeGreaterThan(0);
+      await page.locator(".map-sidebar-list").evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      const seeListBtn = page.getByRole("button", { name: "See the list" });
+      await expect(seeListBtn).toBeVisible();
+      await expect(page.locator(".map-missing-note")).toContainText(
+        /finds are not on the map, because we don't know exactly where they were found\./,
+      );
+      await seeListBtn.click();
+      await expect(page.locator(".map-sidebar-count")).toContainText(/^Not on the map \(\d[\d,]*\)$/);
+      await page.getByRole("button", { name: "All finds in view" }).click();
+      await expect(page.locator(".map-sidebar-count")).toContainText(/finds in view/);
+      await sidebar.getByRole("button", { name: "Hide" }).click();
+      await expect(page.locator(".map-sidebar-open")).toHaveCount(0);
+      await assertNoHorizontalOverflow(page);
+    }
+
+    // Eastern Europe shows 13 finds (with Staraja Ladoga and Novgorod), and no "not on the map" note.
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/inscriptions?age=all&region=eastern-europe&view=map");
+    await expect(page.locator(".map-sidebar-count")).toContainText("13 finds in view", {
+      timeout: 30_000,
+    });
+    await page.waitForTimeout(500);
+    await page.getByRole("complementary", { name: "Finds on the map" }).getByRole("button", { name: "List" }).click();
+    await expect(page.locator(".map-sidebar-open")).toBeVisible();
+    await expect(page.locator(".map-missing-note")).toHaveCount(0);
+    const eeAllText = await page.locator(".map-sidebar-list").evaluate((el) => {
+      el.scrollTop = 0;
+      return el.textContent ?? "";
+    });
+    expect(eeAllText).toMatch(/Staraja Ladoga|Melnikova2001;196|NLT2004;5/);
+    expect(eeAllText).toMatch(/Novgorod|Melnikova2001;251/);
+    await maybeShot(page, "phone-eastern-europe-700.png");
+    await page.getByRole("complementary", { name: "Finds on the map" }).getByRole("button", { name: "Hide" }).click();
+
+    // Tap a 1-find spot (Novgorod) on phone and verify single row + note hidden + opens inscription.
+    const novgorodPt = await findSpotOnCanvas(page, /Novgorod.*1 find/i, 12);
+    if (novgorodPt) {
+      await page.mouse.click(novgorodPt.x, novgorodPt.y);
+      await expect(page.locator(".map-sidebar-open")).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator(".map-sidebar-count")).toContainText(/\(1\)/);
+      await expect(page.locator(".map-missing-note")).toHaveCount(0);
+      await page.waitForTimeout(350);
+      const oneStats = await countVisibleRows(page);
+      expect(oneStats.visibleFullRows).toBe(1);
+      expect(oneStats.sheetHeight).toBeLessThanOrEqual(Math.round(700 * 0.45) + 2);
+      await maybeShot(page, "phone-spot-1-find-700.png");
+      await page.locator(".map-find-row").first().click();
+      await expect(page).toHaveURL(/\/inscription\//);
+    }
+
+    // Tap a multi-find spot (Bergen, medieval Norway) on phone, verify >=2 visible rows + opens inscription.
+    await page.goto("/inscriptions?age=medieval&region=norway&view=map");
+    await expect(page.locator(".map-sidebar-count")).toContainText(/finds in view/, {
+      timeout: 30_000,
+    });
+    await page.waitForTimeout(600);
+    const multiPt = await findSpotOnCanvas(page, /finds/i, 16);
+    expect(multiPt, "Expected to locate a multi-find spot in medieval Norway").not.toBeNull();
+    await page.mouse.click(multiPt!.x, multiPt!.y);
+    await expect(page.locator(".map-sidebar-open")).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator(".map-missing-note")).toHaveCount(0);
+    await page.waitForTimeout(350);
+    const multiStats = await countVisibleRows(page);
+    expect(multiStats.listHeight).toBeGreaterThanOrEqual(120);
+    expect(multiStats.visibleFullRows).toBeGreaterThanOrEqual(2);
+    expect(multiStats.sheetHeight).toBeLessThanOrEqual(Math.round(700 * 0.45) + 2);
+    await maybeShot(page, "phone-spot-multi-find-700.png");
+    await page.locator(".map-find-row").first().click();
+    await expect(page).toHaveURL(/\/inscription\//);
+
     expect(errors).toEqual([]);
   });
 });
