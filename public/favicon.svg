@@ -1,11 +1,2 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Wurda">
-  <rect width="100" height="100" rx="22" fill="#1e1d1a"/>
-  <rect x="22" y="84" width="56" height="5" rx="2.5" fill="#9a3324"/>
-  <!-- Rune ᚹ (U+16B9) extracted from bundled Noto Sans Runic v2.002 -->
-  <path
-    d="M9.70 71.40 L9.70 0.00 L18.70 0.00 L40.40 19.40 L40.40 27.80 L18.70 48.60 L18.70 71.40 Z M18.70 37.80 L33.00 23.50 L18.70 10.00 Z"
-    transform="translate(26.5 11.5) scale(0.94)"
-    fill="#f6f4ef"
-    fill-rule="evenodd"
-  />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Wurda"><!-- Rune ᚹ (U+16B9) from the Gallehus horn (DR 12) --><rect width="128" height="128" rx="18" fill="#9a3324"/><path fill="#f6f4ef" fill-rule="evenodd" transform="translate(12.8 12.8) scale(0.9846)" d="M22.00 96.44L22.08 97.43L22.31 98.40L22.69 99.33L23.21 100.22L23.86 101.04L24.64 101.79L25.52 102.44L26.50 102.99L27.56 103.42L28.67 103.74L29.83 103.94L31.00 104.00L32.17 103.94L33.33 103.74L34.44 103.42L35.50 102.99L36.48 102.44L37.36 101.79L38.14 101.04L38.79 100.22L39.31 99.33L39.69 98.40L39.92 97.43L40.00 96.44L40.00 63.00L82.00 30.00L49.00 0.00L22.00 0.00ZM62.00 30.50L40.00 45.00L40.00 17.00Z"/></svg>
+
