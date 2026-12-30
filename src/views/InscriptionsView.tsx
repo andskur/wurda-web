@@ -246,6 +246,8 @@ export function InscriptionsView() {
   const trimmedQuery = query.trim();
   const totalTagCount = activeTags.length + (wordFilter ? 1 : 0);
   const hasVisibleMobileTags = totalTagCount > 0 || Boolean(trimmedQuery);
+  const hasCountLine = Boolean(data && !isAgeLoading && !wordFilterLoading);
+  const hasMobileFooterContent = hasVisibleMobileTags || hasCountLine;
   const hasAnyNonAgeFilter = Boolean(trimmedQuery || totalTagCount > 0);
   const withPhotoOnly = filters.more.includes("photo");
 
@@ -615,6 +617,7 @@ export function InscriptionsView() {
       className={[
         "inscriptions-page",
         hasVisibleMobileTags ? "inscriptions-has-tags" : "",
+        hasMobileFooterContent ? "inscriptions-has-footer" : "",
         effectiveViewMode === "map" ? "inscriptions-map-active" : "",
       ]
         .filter(Boolean)
@@ -703,68 +706,87 @@ export function InscriptionsView() {
           )}
         </div>
 
-        {(hasVisibleMobileTags || (data && !isAgeLoading && !wordFilterLoading)) && (
+        {hasMobileFooterContent && (
           <div className="inscriptions-filter-footer">
-            <div className="inscriptions-tags-row inscriptions-tags-scroll">
-              {trimmedQuery && (
-                <span className="filter-tag inscriptions-search-tag">
-                  <span>
-                    Search: <strong>{trimmedQuery}</strong>
+            {hasVisibleMobileTags && (
+              <div className="inscriptions-tags-row inscriptions-tags-scroll">
+                {trimmedQuery && (
+                  <span className="filter-tag inscriptions-search-tag">
+                    <span>
+                      Search: <strong>{trimmedQuery}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      className="filter-tag-btn"
+                      aria-label={`Clear search ${trimmedQuery}`}
+                      onClick={() => setSearchQuery("")}
+                    >
+                      ×
+                    </button>
                   </span>
-                  <button
-                    type="button"
-                    className="filter-tag-btn"
-                    aria-label={`Clear search ${trimmedQuery}`}
-                    onClick={() => setSearchQuery("")}
-                  >
-                    ×
-                  </button>
-                </span>
-              )}
-              {wordFilter && (
-                <span className="filter-tag inscriptions-word-tag">
-                  <span>
-                    Word: <strong>{activeWordFilter?.label ?? wordFilter}</strong>
+                )}
+                {wordFilter && (
+                  <span className="filter-tag inscriptions-word-tag">
+                    <span>
+                      Word: <strong>{activeWordFilter?.label ?? wordFilter}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      className="filter-tag-btn inscriptions-word-tag-remove"
+                      aria-label={`Remove word filter ${activeWordFilter?.label ?? wordFilter}`}
+                      onClick={() => selectWordFilter(null)}
+                    >
+                      ×
+                    </button>
                   </span>
+                )}
+                {activeTags.map((tag) => (
+                  <span key={`${tag.group}:${tag.value}`} className="filter-tag">
+                    <span>{tag.label}</span>
+                    <button
+                      type="button"
+                      className="filter-tag-btn"
+                      aria-label={`Remove ${tag.label}`}
+                      onClick={() => removeFilter(tag.group, tag.value)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+                {activeTags.length >= 2 && (
                   <button
                     type="button"
-                    className="filter-tag-btn inscriptions-word-tag-remove"
-                    aria-label={`Remove word filter ${activeWordFilter?.label ?? wordFilter}`}
-                    onClick={() => selectWordFilter(null)}
+                    className="filter-clear-link"
+                    onClick={() => clearAllFilters(false)}
                   >
-                    ×
+                    Clear all
                   </button>
+                )}
+              </div>
+            )}
+            {hasCountLine && (
+              <>
+                <span className="inscriptions-count" role="status" aria-live="polite">
+                  {countDisplay.summary}
+                  {countDisplay.showAllCount !== null && (
+                    <>
+                      {". "}
+                      <button
+                        type="button"
+                        className="inscriptions-show-all-btn"
+                        onClick={() => selectAge("all")}
+                      >
+                        Show all {countDisplay.showAllCount.toLocaleString("en-US")}
+                      </button>
+                    </>
+                  )}
                 </span>
-              )}
-              {activeTags.map((tag) => (
-                <span key={`${tag.group}:${tag.value}`} className="filter-tag">
-                  <span>{tag.label}</span>
-                  <button
-                    type="button"
-                    className="filter-tag-btn"
-                    aria-label={`Remove ${tag.label}`}
-                    onClick={() => removeFilter(tag.group, tag.value)}
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-              {activeTags.length >= 2 && (
-                <button
-                  type="button"
-                  className="filter-clear-link"
-                  onClick={() => clearAllFilters(false)}
-                >
-                  Clear all
-                </button>
-              )}
-            </div>
-            {data && !isAgeLoading && !wordFilterLoading && (
-              <span className="inscriptions-count" role="status" aria-live="polite">
-                {countDisplay.summary}
-                {countDisplay.showAllCount !== null && (
-                  <>
-                    {". "}
+                <div className="inscriptions-mobile-count">
+                  <span>
+                    {countDisplay.summary}
+                    {countDisplay.showAllCount !== null ? "." : ""}
+                  </span>
+                  {countDisplay.showAllCount !== null && (
                     <button
                       type="button"
                       className="inscriptions-show-all-btn"
@@ -772,9 +794,9 @@ export function InscriptionsView() {
                     >
                       Show all {countDisplay.showAllCount.toLocaleString("en-US")}
                     </button>
-                  </>
-                )}
-              </span>
+                  )}
+                </div>
+              </>
             )}
           </div>
         )}
@@ -799,24 +821,6 @@ export function InscriptionsView() {
             }}
           />
         </Suspense>
-      )}
-
-      {data && !isAgeLoading && !wordFilterLoading && (
-        <div className="inscriptions-mobile-count">
-          <span>
-            {countDisplay.summary}
-            {countDisplay.showAllCount !== null ? "." : ""}
-          </span>
-          {countDisplay.showAllCount !== null && (
-            <button
-              type="button"
-              className="inscriptions-show-all-btn"
-              onClick={() => selectAge("all")}
-            >
-              Show all {countDisplay.showAllCount.toLocaleString("en-US")}
-            </button>
-          )}
-        </div>
       )}
 
       {effectiveViewMode === "map" ? (

@@ -462,7 +462,11 @@
   }
 
   .map-stage-canvas {
-    min-height: 200px;
+    min-height: 120px;
+  }
+
+  .map-stage-canvas .map-canvas-wrap {
+    min-height: 120px;
   }
 
   .map-age-bar {

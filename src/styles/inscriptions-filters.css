@@ -424,14 +424,13 @@
   }
 
   .inscriptions-tags-scroll {
-    display: flex;
+    display: inline-flex;
     flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 8px;
-    padding-bottom: 2px;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    max-width: 100%;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    overflow: visible;
+    padding-bottom: 0;
   }
 
   .inscriptions-tags-scroll::-webkit-scrollbar {

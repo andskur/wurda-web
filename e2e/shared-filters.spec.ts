@@ -244,4 +244,72 @@ test.describe("shared inscriptions filters", () => {
 
     expect(errors, `Console/page errors: ${errors.join("; ")}`).toEqual([]);
   });
+
+  test("phone 390x664 map with filter tags keeps tags+count on one row and Play/age bar visible above finds in view", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 390, height: 664 });
+    for (const url of [
+      "/inscriptions?age=viking&region=norway&view=map",
+      "/inscriptions?age=viking&region=norway&material=stone&view=map",
+    ]) {
+      await page.goto(url);
+      const tag = page.locator(".filter-tag").first();
+      const count = page.locator(".inscriptions-mobile-count");
+      const ageBar = page.locator(".map-age-bar");
+      const sidebar = page.locator(".map-sidebar");
+      const playBtn = ageBar.getByRole("button", { name: /^(Play|Stop)$/ });
+
+      await expect(tag).toBeVisible({ timeout: 30_000 });
+      await expect(count).toBeVisible();
+      await expect(ageBar).toBeVisible();
+      await expect(sidebar).toBeVisible();
+      await expect(playBtn).toBeVisible();
+
+      const tagBox = await tag.boundingBox();
+      const countBox = await count.boundingBox();
+      const ageBarBox = await ageBar.boundingBox();
+      const sidebarBox = await sidebar.boundingBox();
+      const playBox = await playBtn.boundingBox();
+      expect(tagBox).not.toBeNull();
+      expect(countBox).not.toBeNull();
+      expect(ageBarBox).not.toBeNull();
+      expect(sidebarBox).not.toBeNull();
+      expect(playBox).not.toBeNull();
+
+      // Tag and count share one horizontal row (no extra stacked row on phone).
+      const tagCenterY = tagBox!.y + tagBox!.height / 2;
+      const countCenterY = countBox!.y + countBox!.height / 2;
+      expect(Math.abs(tagCenterY - countCenterY)).toBeLessThanOrEqual(16);
+
+      // Age timeline bar sits strictly above the "finds in view" sidebar and inside the viewport.
+      expect(ageBarBox!.y + ageBarBox!.height).toBeLessThanOrEqual(sidebarBox!.y + 1);
+      expect(ageBarBox!.y + ageBarBox!.height).toBeLessThanOrEqual(664);
+
+      // Play button is not occluded and responds to click.
+      const hitIsPlay = await page.evaluate(
+        ({ x, y }) => {
+          const el = document.elementFromPoint(x, y);
+          return Boolean(el && el.closest(".map-age-play"));
+        },
+        { x: playBox!.x + playBox!.width / 2, y: playBox!.y + playBox!.height / 2 },
+      );
+      expect(hitIsPlay).toBe(true);
+      await playBtn.click();
+      await expect(playBtn).toHaveAttribute("aria-pressed", "true");
+      await playBtn.click();
+      await expect(playBtn).toHaveAttribute("aria-pressed", "false");
+
+      // No horizontal page overflow.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    }
+
+    expect(errors, `Console/page errors: ${errors.join("; ")}`).toEqual([]);
+  });
 });
