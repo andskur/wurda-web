@@ -77,6 +77,7 @@ export interface PackMeta {
   inscriptions?: InscriptionsPackMeta | null;
   optionalPacks?: Record<string, OptionalPackMeta>;
   inscriptionsPacks?: InscriptionsPackMeta[];
+  inscriptionsFacets?: string;
   totalInscriptions?: number;
 }
 

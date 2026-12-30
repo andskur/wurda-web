@@ -243,17 +243,19 @@ test("inscription list shows thumbnails, empty tiles, and filters without loadin
   await expect(dr207Row).toContainText("has a photo");
 
   // Filter with "With photo" on and verify counts and empty state.
-  const withPhotoBox = page.getByLabel("With photo");
-  await withPhotoBox.check();
+  await page.locator(".inscriptions-filter-row-groups").getByRole("button", { name: /^More(?::|$)/ }).click();
+  const moreDialog = page.getByRole("dialog", { name: "More filter" });
+  await moreDialog.getByLabel(/^With photo\b/).check();
+  await page.keyboard.press("Escape");
   await expect(page.locator(".inscriptions-count[role='status']")).toContainText(
     /Showing \d+ of \d+ inscriptions/,
   );
 
-  await page.getByLabel("Filter", { exact: true }).fill("zzznomatch");
+  await page.getByLabel("Search inscriptions").fill("zzznomatch");
   await expect(page.getByText("No inscription with a photo matches.")).toBeVisible();
-  await page.getByRole("button", { name: "Turn off With photo" }).click();
-  await expect(withPhotoBox).not.toBeChecked();
-  await expect(page.getByText("No inscriptions match the current filters.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await expect(page.locator(".filter-tag")).toHaveCount(0);
+  await expect(page.getByLabel("Search inscriptions")).toHaveValue("");
 
   expect(shardRequests).toEqual([]);
   expect(wikimediaRequests).toEqual([]);
@@ -279,8 +281,10 @@ test("narrow inscription list shows 56px thumbnails and counts With photo on Fil
   await expect(thumb).toHaveAttribute("alt", "");
 
   await page.getByRole("button", { name: /^Filters/ }).click();
-  await page.getByLabel("With photo").check();
-  await page.getByRole("button", { name: "Hide filters" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await sheet.getByRole("button", { name: /^More/ }).click();
+  await sheet.getByLabel(/^With photo\b/).check();
+  await sheet.locator(".filter-sheet-apply").click();
   await expect(page.getByRole("button", { name: "Filters (1)" })).toBeVisible();
   await expect(page.locator("li.inscriptions-narrow-row")).toHaveCount(1);
   expect(shardRequests).toEqual([]);

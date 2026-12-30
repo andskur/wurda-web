@@ -211,6 +211,7 @@
 .inscriptions-count {
   font-size: 13px;
   color: var(--wurda-color-text-muted);
+  margin-left: auto;
 }
 
 .inscriptions-show-all-btn {
@@ -429,6 +430,67 @@
     width: 100%;
     min-width: 0;
   }
+
+  .inscriptions-mobile-filters-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .inscriptions-map-active .inscriptions-controls .inscriptions-filter-row {
+    display: none;
+  }
+
+  .inscriptions-map-active:not(.inscriptions-has-footer) .inscriptions-controls {
+    display: none;
+  }
+
+  .inscriptions-map-active.inscriptions-has-footer .inscriptions-controls {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .inscriptions-map-active .inscriptions-controls .inscriptions-count {
+    display: none;
+  }
+
+  .inscriptions-map-active .inscriptions-filter-footer {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+
+  .inscriptions-map-active .inscriptions-filter-footer::-webkit-scrollbar {
+    display: none;
+  }
+
+  .inscriptions-map-active .inscriptions-mobile-count {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--wurda-color-text-muted);
+    flex-shrink: 0;
+  }
+
+  .inscriptions-map-active .inscriptions-mobile-count .inscriptions-show-all-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 2px;
+    white-space: nowrap;
+  }
 }
 
 @media (max-width: 600px) {
@@ -444,20 +506,26 @@
     display: none;
   }
 
-  .inscriptions-mobile-filters-btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 12px;
-    font-size: 13px;
-    white-space: nowrap;
+  .inscriptions-filter-footer {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+
+  .inscriptions-filter-footer::-webkit-scrollbar {
+    display: none;
   }
 
   .inscriptions-mobile-count {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 0 4px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    gap: 4px;
     font-size: 12px;
     color: var(--wurda-color-text-muted);
     flex-shrink: 0;
@@ -468,6 +536,7 @@
     align-items: center;
     min-height: 44px;
     padding: 0 2px;
+    white-space: nowrap;
   }
 
   .inscriptions-controls .inscriptions-count {
@@ -485,21 +554,19 @@
     min-height: 44px;
   }
 
-  .inscriptions-page:not(.inscriptions-filters-open) .inscriptions-controls {
+  .inscriptions-page:not(.inscriptions-has-footer) .inscriptions-controls {
     display: none;
   }
 
-  .inscriptions-page.inscriptions-filters-open,
-  .inscriptions-page.inscriptions-filters-open .inscriptions-list-card {
-    overflow: visible;
-    min-height: auto;
+  .inscriptions-page.inscriptions-has-footer .inscriptions-controls {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    box-shadow: none;
   }
 
-  .inscriptions-page.inscriptions-filters-open .inscriptions-scroll-viewport {
-    min-height: 240px;
-    max-height: 60dvh;
-    flex: none;
-    overflow: auto;
+  .inscriptions-page.inscriptions-has-footer .inscriptions-controls .inscriptions-filter-row {
+    display: none;
   }
 }
 

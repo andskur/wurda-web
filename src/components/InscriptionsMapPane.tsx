@@ -2,7 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { AgeId, RegionId } from "../lib/inscriptionsFilter";
-import { formatDatingEn, formatSummaryFindPlace, inscriptionHref } from "../lib/inscriptionsFormat";
+import {
+  formatDatingEn,
+  formatSummaryFindPlace,
+  inscriptionHref,
+} from "../lib/inscriptionsFormat";
 import { groupIntoSpots, isEarlierAge, spotKeyForCoords } from "../lib/mapCluster";
 import {
   loadMapOutline,
@@ -50,6 +54,7 @@ export interface InscriptionsMapPaneProps {
   filteredInscriptions: readonly InscriptionSummary[];
   age: AgeId;
   region: RegionId;
+  filterScopeKey?: string;
   wordFilter: string | null;
   wordFitKey?: string;
   isAgeLoading: boolean;
@@ -81,6 +86,7 @@ export default function InscriptionsMapPane({
   filteredInscriptions,
   age,
   region,
+  filterScopeKey,
   wordFilter,
   wordFitKey,
   isAgeLoading,
@@ -168,9 +174,9 @@ export default function InscriptionsMapPane({
     [filteredInscriptions, pointsById],
   );
 
-  // Fit bounds when age, region, or word filter (including loaded word IDs) changes.
+  // Fit bounds when age, region, active facet filters, or word filter changes.
   // Search typing does NOT move the map.
-  const cameraScopeKey = `${age}|${region}|${wordFitKey ?? wordFilter ?? ""}`;
+  const cameraScopeKey = `${age}|${region}|${filterScopeKey ?? ""}|${wordFitKey ?? wordFilter ?? ""}`;
   const [fitState, setFitState] = useState<{ key: string; trigger: number }>({
     key: cameraScopeKey,
     trigger: 0,

@@ -60,6 +60,39 @@ export async function expectHeaderRegion(page: Page, regionName: string) {
   await expect(regionDropdownTrigger(page)).toContainText(regionName);
 }
 
+export type SharedFilterMenuLabel = "Region" | "Object" | "Material" | "Runes" | "More";
+
+export function filterMenuTrigger(page: Page, label: SharedFilterMenuLabel) {
+  return page.locator(".inscriptions-filter-row-groups").getByRole("button", {
+    name: new RegExp(`^${label}(?::|$)`),
+  });
+}
+
+export async function openFilterMenu(page: Page, label: SharedFilterMenuLabel) {
+  const trigger = filterMenuTrigger(page, label);
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: `${label} filter` });
+  await expect(dialog).toBeVisible();
+  return { trigger, dialog };
+}
+
+export async function toggleDesktopFilter(
+  page: Page,
+  label: SharedFilterMenuLabel,
+  optionName: string | RegExp,
+  checked = true,
+) {
+  const { dialog } = await openFilterMenu(page, label);
+  const input = dialog.getByLabel(optionName);
+  if (checked) {
+    await input.check();
+  } else {
+    await input.uncheck();
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+}
+
 export async function openHeaderPage(
   page: Page,
   area: "Dictionary" | "Inscriptions" | "Runes" | "Saved" | "About",

@@ -4,10 +4,11 @@ import { expect, test } from "@playwright/test";
 import {
   ageDropdownTrigger,
   expectHeaderAge,
-  expectHeaderRegion,
-  regionDropdownTrigger,
+  filterMenuTrigger,
+  openFilterMenu,
   selectHeaderAge,
   selectHeaderRegion,
+  toggleDesktopFilter,
 } from "./helpers/header";
 
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
@@ -15,7 +16,7 @@ const RUNDATA_TEXT =
   "Based on the Scandinavian Runic-text Database, Uppsala University (ODbL), https://www.uu.se/institution/nordiska-sprak/forskning/projekt/samnordisk-runtextdatabas";
 
 async function waitForPackReady(page: import("@playwright/test").Page) {
-  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/);
+  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
   await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
 }
 
@@ -182,7 +183,7 @@ test("browses, filters, and opens inscriptions from the Inscriptions menu item",
   }
 
   // Filter "Vimose" finds DR 207 and clicking it opens its page.
-  await page.getByLabel("Filter", { exact: true }).fill("Vimose");
+  await page.getByLabel("Search inscriptions").fill("Vimose");
   await expect(rows).toHaveCount(FULL_PACK ? 7 : 1);
   const dr207Link = rows.getByRole("link", { name: "DR 207", exact: true });
   await expect(dr207Link).toHaveCount(1);
@@ -337,16 +338,15 @@ test("separates word labels, rune labels, carved line, and reconstructed table f
   }
 });
 
-test("Age and Region dropdowns sync URL, Back, inscription detail, and 390px mobile sheet", async ({
+test("Age and Region filters sync URL, Back, inscription detail, and 390px mobile button", async ({
   page,
 }) => {
   await page.goto("/inscriptions");
   await waitForInscriptionsListReady(page);
 
   await expect(ageDropdownTrigger(page)).toBeVisible();
-  await expect(regionDropdownTrigger(page)).toBeVisible();
+  await expect(filterMenuTrigger(page, "Region")).toBeVisible();
   await expectHeaderAge(page, "Early runes");
-  await expectHeaderRegion(page, "All regions");
 
   // Keyboard open + Escape restores focus on Age dropdown.
   await ageDropdownTrigger(page).focus();
@@ -355,26 +355,27 @@ test("Age and Region dropdowns sync URL, Back, inscription detail, and 390px mob
   await page.keyboard.press("Escape");
   await expect(ageDropdownTrigger(page)).toBeFocused();
 
-  // Select Denmark in Region dropdown and verify URL + Back navigation.
-  await selectHeaderRegion(page, "Denmark");
+  // Select Denmark in Region filter popover and verify URL + Back navigation.
+  await toggleDesktopFilter(page, "Region", /^Denmark\b/, true);
   await expect(page).toHaveURL(/\/inscriptions\?age=early&region=denmark/);
+  await expect(page.locator(".filter-tag").first()).toContainText("Denmark");
   await page.goBack();
   await expect(page).toHaveURL(/\/inscriptions\/?$/);
-  await expectHeaderRegion(page, "All regions");
+  await expect(page.locator(".filter-tag")).toHaveCount(0);
 
-  // Inscription detail page keeps Age & Region dropdowns and selecting opens the list with that choice.
+  // Inscription detail page keeps Age & Region controls (legacy dropdowns when facets are not loaded) and selecting opens the list with that choice.
   await page.goto("/inscription/dr-207");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("DR 207", { timeout: 15_000 });
   await selectHeaderRegion(page, "Sweden");
   await expect(page).toHaveURL(/\/inscriptions\?age=early&region=sweden/);
-  await expectHeaderRegion(page, "Sweden");
+  await expect(page.locator(".filter-tag").first()).toContainText("Sweden");
 
-  // Mobile 390px: dropdown opens as bottom sheet, targets >= 44px, zero sideways scroll.
+  // Mobile 390px: Age dropdown + Filters button targets >= 44px, zero sideways scroll.
   await page.setViewportSize({ width: 390, height: 844 });
   const ageBox = await ageDropdownTrigger(page).boundingBox();
-  const regionBox = await regionDropdownTrigger(page).boundingBox();
+  const filtersBox = await page.getByRole("button", { name: /^Filters/ }).boundingBox();
   expect(ageBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-  expect(regionBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(filtersBox?.height ?? 0).toBeGreaterThanOrEqual(44);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -390,11 +391,10 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
   await waitForInscriptionsListReady(page);
   await expectHeaderAge(page, "Early runes");
 
-  // British Isles and North Atlantic have 0 records in Early runes and must be disabled.
-  await regionDropdownTrigger(page).click();
-  const earlyRegionBox = page.getByRole("listbox", { name: "Region" });
-  await expect(earlyRegionBox.getByRole("option", { name: /^British Isles/i })).toBeDisabled();
-  await expect(earlyRegionBox.getByRole("option", { name: /^North Atlantic/i })).toBeDisabled();
+  // Britain and Ireland and North Atlantic have 0 records in Early runes and must be disabled.
+  const { dialog: earlyRegionDialog } = await openFilterMenu(page, "Region");
+  await expect(earlyRegionDialog.getByLabel(/^Britain and Ireland\b/i)).toBeDisabled();
+  await expect(earlyRegionDialog.getByLabel(/^North Atlantic\b/i)).toBeDisabled();
   await page.keyboard.press("Escape");
 
   // Trigger optional pack download by selecting All ages.
@@ -424,10 +424,12 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
         ["Sweden", "75", false],
         ["Denmark", "126", false],
         ["Norway", "66", false],
-        ["British Isles", "0", true],
+        ["Britain and Ireland", "0", true],
         ["North Atlantic", "0", true],
         ["Germany and neighbours", "159", false],
-        ["Elsewhere or not known", "7", false],
+        ["Eastern Europe", "0", true],
+        ["Elsewhere", "0", true],
+        ["Not known", "7", false],
       ],
     },
     {
@@ -436,10 +438,12 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
         ["Sweden", "2,799", false],
         ["Denmark", "197", false],
         ["Norway", "129", false],
-        ["British Isles", "84", false],
+        ["Britain and Ireland", "84", false],
         ["North Atlantic", "4", false],
         ["Germany and neighbours", "40", false],
-        ["Elsewhere or not known", "147", false],
+        ["Eastern Europe", "12", false],
+        ["Elsewhere", "3", false],
+        ["Not known", "132", false],
       ],
     },
     {
@@ -448,36 +452,43 @@ test("full-pack Age and Region counts match released packs and disable zero-coun
         ["Sweden", "829", false],
         ["Denmark", "243", false],
         ["Norway", "1,455", false],
-        ["British Isles", "63", false],
+        ["Britain and Ireland", "63", false],
         ["North Atlantic", "153", false],
         ["Germany and neighbours", "17", false],
-        ["Elsewhere or not known", "4", false],
+        ["Eastern Europe", "1", false],
+        ["Elsewhere", "1", false],
+        ["Not known", "2", false],
       ],
     },
   ];
 
   for (const group of expectedByAge) {
     await selectHeaderAge(page, group.age);
-    await regionDropdownTrigger(page).click();
-    const listbox = page.getByRole("listbox", { name: "Region" });
+    const { dialog } = await openFilterMenu(page, "Region");
     for (const [label, countText, shouldDisable] of group.regions) {
-      const opt = listbox.getByRole("option", { name: new RegExp(`^${label}\\b`, "i") });
-      await expect(opt, `${group.age} / ${label}`).toContainText(countText);
+      const row = dialog.locator("label.filter-option", {
+        has: page.locator(".filter-option-label", { hasText: new RegExp(`^${label}$`, "i") }),
+      });
+      await expect(row, `${group.age} / ${label}`).toContainText(countText);
+      const input = row.locator("input[type='checkbox']");
       if (shouldDisable) {
-        await expect(opt, `${group.age} / ${label} disabled`).toBeDisabled();
+        await expect(input, `${group.age} / ${label} disabled`).toBeDisabled();
       } else {
-        await expect(opt, `${group.age} / ${label} enabled`).toBeEnabled();
+        await expect(input, `${group.age} / ${label} enabled`).toBeEnabled();
       }
     }
     await page.keyboard.press("Escape");
   }
 });
 
-test("zero-count region URL normalizes to All regions", async ({ page }) => {
+test("zero-count region URL stays selected and shows empty state with Clear all", async ({ page }) => {
   await page.goto("/inscriptions?age=early&region=north-atlantic");
   await waitForInscriptionsListReady(page);
   await expectHeaderAge(page, "Early runes");
-  await expectHeaderRegion(page, "All regions");
+  await expect(page.locator(".filter-tag").first()).toContainText("North Atlantic");
+  await expect(page.getByText("No inscriptions match.")).toBeVisible();
+  await page.locator(".inscriptions-empty-state").getByRole("button", { name: "Clear all" }).click();
+  await expect(page.locator(".filter-tag")).toHaveCount(0);
   await expect(page.getByLabel("Inscriptions list").locator("tbody tr").first()).toBeVisible();
 });
 
@@ -616,11 +627,11 @@ test("All words and Inscriptions stay fixed-height, virtualize rows, scroll by k
 
     // Changing filter after End resets scrollTop to 0 and keeps it there.
     await page.keyboard.press("End");
-    await page.getByLabel("Filter", { exact: true }).fill("DR ");
+    await page.getByLabel("Search inscriptions").fill("DR ");
     await expect
       .poll(async () => vp.evaluate((el) => el.scrollTop))
       .toBe(0);
-    await page.getByLabel("Filter", { exact: true }).fill("");
+    await page.getByLabel("Search inscriptions").fill("");
 
     // Back from an inscription restores the same visible row in the virtualized list.
     await vp.evaluate((el) => el.scrollTo({ top: 4000, behavior: "instant" }));
@@ -779,14 +790,14 @@ test("inscriptions count names the full total before optional packs load and Sho
   expect(optionalRequests).toEqual([]);
 
   // With a filter active, the line keeps showing how many of the chosen ones match.
-  await page.getByLabel("Filter", { exact: true }).fill("Vimose");
+  await page.getByLabel("Search inscriptions").fill("Vimose");
   await expect(statusLine).toContainText(
     FULL_PACK
       ? "Showing 7 of 433 inscriptions (Early runes). Show all 6,690"
       : `Show all ${totalFormatted}`,
   );
   await expect(statusLine).toContainText(/Showing \d+ of \d+ inscriptions \(Early runes\)/);
-  await page.getByLabel("Filter", { exact: true }).fill("");
+  await page.getByLabel("Search inscriptions").fill("");
   expect(optionalRequests).toEqual([]);
 
   // Mobile viewport shows the same count and Show all button with >= 44px touch target.

@@ -11,6 +11,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
+import {
+  buildInscriptionsFacets,
+  loadLatinIds,
+  loadObjectGroupsTable,
+} from "./inscriptionFacets.mjs";
 import { walkWordIndex } from "./word-index-walk.mjs";
 
 const require = createRequire(import.meta.url);
@@ -262,8 +267,91 @@ if (packMeta.optionalPacks && typeof packMeta.optionalPacks === "object") {
 updatedMeta.totalInscriptions = totalInscriptions;
 console.log(`Counted ${totalInscriptions} total inscriptions across all pinned packs.`);
 
+function collectInscriptionsFacets() {
+  const allEntries = [
+    ...(Array.isArray(updatedMeta.inscriptionsPacks) && updatedMeta.inscriptionsPacks.length > 0
+      ? updatedMeta.inscriptionsPacks
+      : updatedMeta.inscriptions?.file
+        ? [updatedMeta.inscriptions]
+        : []),
+    ...Object.values(updatedMeta.optionalPacks ?? {}).flatMap((opt) => [
+      ...(opt.inscriptionsPacks ?? []),
+      ...(opt.deferredInscriptionsPacks ?? []),
+    ]),
+  ];
+  const seenFiles = new Set();
+  const records = [];
+  const versions = [];
+
+  for (const entry of allEntries) {
+    if (!entry?.file || seenFiles.has(entry.file)) continue;
+    seenFiles.add(entry.file);
+    const packPath = path.join(packsDir, entry.file);
+    if (!fs.existsSync(packPath)) continue;
+    const core = Wurda.withInscriptionsPacks([lexBytes], [new Uint8Array(fs.readFileSync(packPath))]);
+    try {
+      const infoEnv = core.info();
+      const packInfo = infoEnv.ok
+        ? infoEnv.result.inscriptions_packs?.[0] ?? infoEnv.result.inscriptions_pack
+        : null;
+      if (packInfo?.data_version) versions.push(packInfo.data_version);
+      const listEnv = core.inscriptions();
+      if (!listEnv.ok) {
+        throw new Error(`inscriptions() failed for ${entry.file}: ${listEnv.error.message}`);
+      }
+      for (const summary of listEnv.result.inscriptions) {
+        const fullEnv = core.inscription(summary.id);
+        if (!fullEnv.ok) {
+          throw new Error(`inscription("${summary.id}") failed for ${entry.file}: ${fullEnv.error.message}`);
+        }
+        records.push({
+          ...fullEnv.result,
+          corpus: fullEnv.result.corpus ?? entry.corpus ?? summary.corpus ?? null,
+        });
+      }
+    } finally {
+      core.free();
+    }
+  }
+
+  if (records.length === 0) return null;
+
+  const objectGroupsTable = loadObjectGroupsTable(rootDir);
+  const latinIds = loadLatinIds(rootDir);
+  const { payload, stats, unmappedObjectTypes } = buildInscriptionsFacets(records, {
+    objectGroupsTable,
+    latinIds,
+  });
+  if (unmappedObjectTypes.length > 0) {
+    console.warn(
+      `Warning: ${unmappedObjectTypes.length} unmapped object_type_en value(s) placed in "other": ${unmappedObjectTypes.join(", ")}`,
+    );
+  }
+
+  const isFixture = /^fixture\.wpk$/i.test(packMeta.file);
+  const json = JSON.stringify(payload);
+  const hash = zlib.crc32 ? zlib.crc32(json).toString(16).padStart(8, "0") : String(records.length);
+  const outName = isFixture
+    ? "inscriptions-facets-fixture.json"
+    : `inscriptions-facets-${safeSlug(versions.length ? hash : "all")}.json`;
+  const outPath = path.join(packsDir, outName);
+  writeAtomic(outPath, json);
+  const rawBytes = Buffer.byteLength(json, "utf8");
+  const gzBytes = zlib.gzipSync(json).length;
+  console.log(
+    `Wrote public/packs/${outName}: ${stats.count} inscriptions (${(rawBytes / 1024).toFixed(1)} KB raw, ${(gzBytes / 1024).toFixed(1)} KB gzip)`,
+  );
+  return outName;
+}
+
+const facetsFile = collectInscriptionsFacets();
+if (facetsFile) {
+  updatedMeta.inscriptionsFacets = facetsFile;
+  keepFiles.add(facetsFile);
+}
+
 for (const name of fs.readdirSync(packsDir)) {
-  if (/^word-index.*\.json$/i.test(name) && !keepFiles.has(name)) {
+  if ((/^word-index.*\.json$/i.test(name) || /^inscriptions-facets.*\.json$/i.test(name)) && !keepFiles.has(name)) {
     fs.unlinkSync(path.join(packsDir, name));
   }
 }

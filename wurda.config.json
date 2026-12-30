@@ -122,10 +122,10 @@
   },
   "pointsRelease": {
     "repo": "andskur/wurda-inscriptions",
-    "tag": "points-2026.12.29-1",
-    "baseUrl": "https://github.com/andskur/wurda-inscriptions/releases/download/points-2026.12.29-1",
+    "tag": "points-2026.12.30-1",
+    "baseUrl": "https://github.com/andskur/wurda-inscriptions/releases/download/points-2026.12.30-1",
     "file": "points.json",
-    "bytes": 179529,
-    "sha256": "e050ce12c5f191034764aee5b5948915288303da6a85fb06d9e9664a7fd7fb9e"
+    "bytes": 191756,
+    "sha256": "f4af07e9817c8f71b074f5fb89e1540a1f59a89287fcd6b16b8987eb6843072f"
   }
 }

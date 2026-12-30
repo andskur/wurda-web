@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useDraft } from "../context/DraftContext";
@@ -31,6 +31,8 @@ import { ErrorBanner } from "./ErrorBanner";
 import { HeaderDropdown, type DropdownOption } from "./HeaderDropdown";
 import { TabStrip } from "./TabStrip";
 
+const LazyInscriptionsFilterRow = lazy(() => import("./InscriptionsFilterRow"));
+
 function formatLanguageMeta(
   wordCount: number | null,
   sizeBytes: number | null,
@@ -60,10 +62,16 @@ export function Layout({ children }: { children: ReactNode }) {
     optionalDownloadSizeBytes,
     age: inscriptionsAge,
     region: inscriptionsRegion,
+    facetsReady,
+    filters: inscriptionsFilters,
+    facetCounts,
+    openMenuId,
+    setOpenMenuId,
     ageCounts,
     regionCounts,
     selectAge,
     selectRegion,
+    toggleFilter,
   } = useInscriptions();
   const { storageWarning, newTab } = useTabs();
   const { totalCount } = useSaved();
@@ -375,20 +383,38 @@ export function Layout({ children }: { children: ReactNode }) {
                       options={ageOptions}
                       value={inscriptionsAge}
                       onSelect={(val) => selectAge(val as AgeId)}
+                      open={openMenuId === "age"}
+                      onOpenChange={(next) => setOpenMenuId(next ? "age" : openMenuId === "age" ? null : openMenuId)}
                     />
                   </div>
-                  <div className="subnav-dropdown-slot">
-                    <HeaderDropdown
-                      id="header-region-dropdown"
-                      label="Region"
-                      ariaLabel={`Region: ${currentRegionDef.label}`}
-                      triggerText={currentRegionDef.label}
-                      options={regionOptions}
-                      value={inscriptionsRegion}
-                      onSelect={(val) => selectRegion(val as RegionId)}
-                      align="end"
-                    />
-                  </div>
+                  {facetsReady ? (
+                    <Suspense fallback={null}>
+                      <LazyInscriptionsFilterRow
+                        filters={inscriptionsFilters}
+                        counts={facetCounts}
+                        openMenuId={openMenuId}
+                        onOpenMenuChange={setOpenMenuId}
+                        onToggle={toggleFilter}
+                      />
+                    </Suspense>
+                  ) : (
+                    <div className="subnav-dropdown-slot">
+                      <HeaderDropdown
+                        id="header-region-dropdown"
+                        label="Region"
+                        ariaLabel={`Region: ${currentRegionDef.label}`}
+                        triggerText={currentRegionDef.label}
+                        options={regionOptions}
+                        value={inscriptionsRegion}
+                        onSelect={(val) => selectRegion(val as RegionId)}
+                        align="end"
+                        open={openMenuId === "region-legacy"}
+                        onOpenChange={(next) =>
+                          setOpenMenuId(next ? "region-legacy" : openMenuId === "region-legacy" ? null : openMenuId)
+                        }
+                      />
+                    </div>
+                  )}
                 </>
               )}
 

@@ -1,0 +1,456 @@
+.inscriptions-filter-row-groups {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.filter-group {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.filter-trigger {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-nav-pill);
+  background: var(--wurda-color-bg-card);
+  color: var(--wurda-color-text-primary);
+  font-family: var(--wurda-font-family-ui);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 210px;
+}
+
+.filter-trigger:hover {
+  background: var(--wurda-color-bg-hover);
+}
+
+.filter-trigger.is-open {
+  border-color: var(--wurda-color-accent);
+  background: var(--wurda-color-bg-hover);
+}
+
+.filter-trigger.is-active {
+  border-color: var(--wurda-color-accent);
+  color: var(--wurda-color-accent);
+}
+
+.filter-trigger-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-trigger-chevron {
+  flex-shrink: 0;
+  color: currentColor;
+  opacity: 0.7;
+  transition: transform 140ms ease;
+}
+
+.filter-trigger.is-open .filter-trigger-chevron {
+  transform: rotate(180deg);
+}
+
+.filter-popover {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 60;
+  width: 296px;
+  max-width: calc(100vw - 24px);
+  max-height: min(460px, 70vh);
+  overflow-y: auto;
+  background: var(--wurda-color-bg-card);
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-card);
+  padding: 6px;
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--wurda-color-rune-panel-bg) 28%, transparent);
+}
+
+.filter-popover.is-align-end {
+  left: auto;
+  right: 0;
+}
+
+.filter-popover-hint {
+  margin: 4px 8px 6px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--wurda-color-text-muted);
+  line-height: 1.35;
+}
+
+.filter-region-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.filter-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-family: var(--wurda-font-family-ui);
+  font-size: 14px;
+  color: var(--wurda-color-text-primary);
+  cursor: pointer;
+}
+
+.filter-option:hover:not(.is-zero) {
+  background: var(--wurda-color-bg-hover);
+}
+
+.filter-option:focus-within {
+  outline: 2px solid var(--wurda-color-accent);
+  outline-offset: -2px;
+}
+
+.filter-option.is-indented {
+  padding-left: 32px;
+}
+
+.filter-option.is-zero {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.filter-option input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--wurda-color-accent);
+  cursor: inherit;
+}
+
+.filter-option-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.filter-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-option-hint {
+  font-size: 11px;
+  color: var(--wurda-color-text-muted);
+}
+
+.filter-option-count {
+  flex-shrink: 0;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--wurda-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-disclosure {
+  appearance: none;
+  flex-shrink: 0;
+  width: 34px;
+  height: 36px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--wurda-color-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.filter-disclosure:hover {
+  background: var(--wurda-color-bg-hover);
+  color: var(--wurda-color-text-primary);
+}
+
+/* Active filter tags row */
+.inscriptions-tags-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 2px 6px 2px 10px;
+  border-radius: var(--wurda-radius-pill);
+  border: 1px solid var(--wurda-color-accent);
+  background: var(--wurda-color-bg-card);
+  color: var(--wurda-color-accent);
+  font-family: var(--wurda-font-family-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.filter-tag-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.filter-tag-btn:hover {
+  background: color-mix(in srgb, var(--wurda-color-accent) 14%, transparent);
+}
+
+.filter-clear-link {
+  appearance: none;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--wurda-color-accent);
+  font-family: var(--wurda-font-family-ui);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.filter-clear-link:hover {
+  color: var(--wurda-color-text-primary);
+}
+
+/* Mobile phone filter sheet */
+.filter-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: var(--wurda-color-bg-card);
+  color: var(--wurda-color-text-primary);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--wurda-font-family-ui);
+}
+
+.filter-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--wurda-color-border);
+  flex-shrink: 0;
+}
+
+.filter-sheet-title {
+  margin: 0;
+  font-family: var(--wurda-font-family-lemma);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.filter-sheet-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.filter-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.filter-sheet-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--wurda-color-border);
+}
+
+.filter-sheet-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.filter-sheet-field-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--wurda-color-text-secondary);
+}
+
+.filter-sheet-controls .inscriptions-input,
+.filter-sheet-controls .inscriptions-select {
+  width: 100%;
+  min-height: 44px;
+}
+
+.filter-sheet-section {
+  border-bottom: 1px solid var(--wurda-color-border);
+}
+
+.filter-sheet-acc {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  gap: 12px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--wurda-font-family-ui);
+  font-size: 16px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.filter-sheet-acc-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--wurda-color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-sheet-acc-chevron {
+  flex-shrink: 0;
+  color: var(--wurda-color-text-secondary);
+}
+
+.filter-sheet-options {
+  padding: 0 8px 12px;
+}
+
+.filter-sheet .filter-option {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+
+.filter-sheet .filter-option.is-indented {
+  padding-left: 36px;
+}
+
+.filter-sheet .filter-disclosure {
+  width: 44px;
+  height: 44px;
+}
+
+.filter-sheet-footer {
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--wurda-color-border);
+  flex-shrink: 0;
+}
+
+.filter-sheet-apply {
+  appearance: none;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--wurda-color-nav-active-bg);
+  color: var(--wurda-color-nav-active-fg);
+  font-family: var(--wurda-font-family-ui);
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.filter-sheet-close {
+  appearance: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: var(--wurda-radius-nav-pill);
+  background: var(--wurda-color-bg-surface);
+  color: var(--wurda-color-text-primary);
+  font-family: var(--wurda-font-family-ui);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.filter-sheet-header .filter-clear-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+}
+
+@media (max-width: 720px) {
+  .inscriptions-filter-row-groups {
+    display: none;
+  }
+
+  .inscriptions-tags-scroll {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    overflow: visible;
+    padding-bottom: 0;
+  }
+
+  .inscriptions-tags-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filter-tag {
+    min-height: 36px;
+    flex-shrink: 0;
+  }
+
+  .filter-tag-btn {
+    min-width: 32px;
+    min-height: 32px;
+  }
+
+  .filter-clear-link {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+}
