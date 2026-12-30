@@ -124,7 +124,7 @@ a:hover {
 
 .brand {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   color: var(--wurda-color-text-primary);
   flex-shrink: 0;
@@ -136,11 +136,10 @@ a:hover {
   text-decoration: none;
 }
 
-.brand-runes {
-  font-family: var(--wurda-font-family-runic);
+.brand-rune {
+  display: block;
   color: var(--wurda-color-accent);
-  font-size: 20px;
-  letter-spacing: 0.04em;
+  flex-shrink: 0;
 }
 
 .brand-name {
@@ -618,9 +617,7 @@ a:hover {
   }
 
   .header-row-1-inner {
-    min-height: 52px;
-    padding-top: 4px;
-    padding-bottom: 4px;
+    min-height: 54px;
     gap: 12px;
   }
 
@@ -628,7 +625,6 @@ a:hover {
     min-width: 0;
   }
 
-  .brand-runes,
   .brand-name {
     font-size: 18px;
   }

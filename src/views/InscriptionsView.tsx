@@ -443,9 +443,9 @@ export function InscriptionsView() {
     if (restoredPopKeyRef.current === popId) return;
 
     const saved = readSavedScroll(location.key) ?? readSavedScroll(fallbackScrollKey);
+    restoredPopKeyRef.current = popId;
     if (!saved || saved.scopeKey !== scopeKey) return;
 
-    restoredPopKeyRef.current = popId;
     restoringPopRef.current = true;
     const maxTop = Math.max(0, el.scrollHeight - el.clientHeight);
     let targetTop = Math.min(maxTop, Math.max(0, saved.scrollTop));
