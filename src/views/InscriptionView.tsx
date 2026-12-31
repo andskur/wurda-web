@@ -1,6 +1,12 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import {
+  BindruneNoteCard,
+  BindruneRuns,
+  LinkedRuneSegment,
+  type ActiveBindruneSelection,
+} from "../components/BindruneText";
 import { CopyButton } from "../components/CopyButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
@@ -25,10 +31,15 @@ import {
   isContinentalRecord,
   splitByLinkedSpans,
 } from "../lib/inscriptionsFormat";
-import { buildEntryRequest } from "../lib/requests";
+import { lazy, Suspense } from "react";
+import { hasBindrune } from "../lib/bindrunes";
+import { bindrunesScriptForInscription } from "../lib/pairings";
+import { buildBindrunesRequest, buildEntryRequest } from "../lib/requests";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/inscription.css";
-import type { EntryDetail, InscriptionResult } from "../wasm/pkg/web/types";
+import type { BindruneCombination, EntryDetail, InscriptionResult } from "../wasm/pkg/web/types";
+
+const bindrunesCache = new Map<string, BindruneCombination[]>();
 
 const LazyWhereFoundMap = lazy(() => import("../components/WhereFoundMap"));
 
@@ -83,6 +94,16 @@ export function InscriptionView() {
   }
 
   const [state, setState] = useState<InscriptionState | null>(null);
+  const [activeBindrune, setActiveBindrune] = useState<{
+    key: string;
+    selection: ActiveBindruneSelection;
+  } | null>(null);
+  const [bindruneCombos, setBindruneCombos] = useState<{
+    script: string;
+    combinations: BindruneCombination[];
+  } | null>(null);
+  const bindruneNoteId = useId();
+  const bindruneTriggerRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const loadedPackCount =
     meta?.info.inscriptions_packs?.length ?? (meta?.info.inscriptions_pack ? 1 : 0);
   const canTryLoadViking =
@@ -185,6 +206,62 @@ export function InscriptionView() {
   const detailLanguage = (detail as (InscriptionResult & { language?: string | null }) | null)
     ?.language;
   const isStaveless = Boolean(detail?.rune_variant?.includes("staveless"));
+  const bindrunesScript = detail ? bindrunesScriptForInscription(detail) : null;
+  const detailHasBindrunes = Boolean(
+    detail &&
+      (hasBindrune(detail.runes) ||
+        detail.sections?.some((s) => s.lines.some((l) => hasBindrune(l.runes)))),
+  );
+
+  const activeBindruneSelection = activeBindrune?.key === target ? activeBindrune.selection : null;
+  const resolvedBindruneCombos =
+    detailHasBindrunes && bindrunesScript
+      ? (bindrunesCache.get(bindrunesScript) ??
+        (bindruneCombos?.script === bindrunesScript ? bindruneCombos.combinations : null))
+      : null;
+
+  useEffect(() => {
+    if (!detailHasBindrunes || !bindrunesScript || status !== "ready" || !client) {
+      return;
+    }
+    if (bindrunesCache.has(bindrunesScript)) {
+      return;
+    }
+    let active = true;
+    void client
+      .bindrunes(buildBindrunesRequest(bindrunesScript))
+      .then((env) => {
+        if (!active) return;
+        if (env.ok) {
+          bindrunesCache.set(bindrunesScript, env.result.combinations);
+          setBindruneCombos({ script: bindrunesScript, combinations: env.result.combinations });
+        }
+      })
+      .catch(() => {
+        // Leave combos null so note shows the fallback message cleanly.
+      });
+    return () => {
+      active = false;
+    };
+  }, [detailHasBindrunes, bindrunesScript, status, client]);
+
+  function handleSelectBindrune(selection: ActiveBindruneSelection) {
+    setActiveBindrune((prev) =>
+      prev?.key === target && prev.selection.id === selection.id
+        ? null
+        : { key: target, selection },
+    );
+  }
+
+  function handleCloseBindruneNote() {
+    setActiveBindrune((prev) => {
+      if (prev?.key === target) {
+        const btn = bindruneTriggerRefs.current.get(prev.selection.id);
+        if (btn) window.requestAnimationFrame(() => btn.focus());
+      }
+      return null;
+    });
+  }
 
   const linkedRows = detail
     ? detail.tokens.flatMap((tok) =>
@@ -467,7 +544,20 @@ export function InscriptionView() {
                         <div key={`${line.sectionLabel}-${line.index}`} className="inscription-line-block">
                           {line.runes && (
                             <div className="inscription-runes-row">
-                              <div className="inscription-runes-large">{line.runes}</div>
+                              <div className="inscription-runes-large">
+                                {isStaveless ? (
+                                  line.runes
+                                ) : (
+                                  <BindruneRuns
+                                    text={line.runes}
+                                    keyPrefix={`rich-${line.sectionLabel}-${line.index}`}
+                                    activeId={activeBindruneSelection?.id ?? null}
+                                    noteId={bindruneNoteId}
+                                    onSelect={handleSelectBindrune}
+                                    triggerRefs={bindruneTriggerRefs}
+                                  />
+                                )}
+                              </div>
                               <CopyButton
                                 label="Copy runes"
                                 ariaLabel="Copy line runes"
@@ -514,18 +604,44 @@ export function InscriptionView() {
                         >
                           {linkedRuneSegments.map((seg, idx) =>
                             seg.data ? (
-                              <Link
-                                key={`rune-${idx}`}
-                                to={entryHref(seg.data.links[0].entry)}
-                                className="inscription-token-link"
-                                title={seg.data.links
-                                  .map((l) => current?.entryLabels[l.entry] ?? l.entry)
-                                  .join(", ")}
-                              >
-                                {seg.text}
-                              </Link>
-                            ) : (
+                              isStaveless ? (
+                                <Link
+                                  key={`rune-${idx}`}
+                                  to={entryHref(seg.data.links[0].entry)}
+                                  className="inscription-token-link"
+                                  title={seg.data.links
+                                    .map((l) => current?.entryLabels[l.entry] ?? l.entry)
+                                    .join(", ")}
+                                >
+                                  {seg.text}
+                                </Link>
+                              ) : (
+                                <LinkedRuneSegment
+                                  key={`rune-${idx}`}
+                                  text={seg.text}
+                                  to={entryHref(seg.data.links[0].entry)}
+                                  title={seg.data.links
+                                    .map((l) => current?.entryLabels[l.entry] ?? l.entry)
+                                    .join(", ")}
+                                  keyPrefix={`lr-${idx}`}
+                                  activeId={activeBindruneSelection?.id ?? null}
+                                  noteId={bindruneNoteId}
+                                  onSelect={handleSelectBindrune}
+                                  triggerRefs={bindruneTriggerRefs}
+                                />
+                              )
+                            ) : isStaveless ? (
                               <span key={`rune-${idx}`}>{seg.text}</span>
+                            ) : (
+                              <BindruneRuns
+                                key={`rune-${idx}`}
+                                text={seg.text}
+                                keyPrefix={`ur-${idx}`}
+                                activeId={activeBindruneSelection?.id ?? null}
+                                noteId={bindruneNoteId}
+                                onSelect={handleSelectBindrune}
+                                triggerRefs={bindruneTriggerRefs}
+                              />
                             ),
                           )}
                         </div>
@@ -568,6 +684,14 @@ export function InscriptionView() {
                       />
                     </div>
                   </>
+                )}
+                {activeBindruneSelection && (
+                  <BindruneNoteCard
+                    id={bindruneNoteId}
+                    raw={activeBindruneSelection.raw}
+                    combinations={resolvedBindruneCombos}
+                    onClose={handleCloseBindruneNote}
+                  />
                 )}
                 {detail.runes_note && (
                   <p className="inscription-certainty-note">{detail.runes_note}</p>
@@ -617,7 +741,18 @@ export function InscriptionView() {
                       <div key={`${section.label}-${line.index}`} className="inscription-section-line">
                         {line.runes && (
                           <div className={isStaveless ? "runes runes-staveless" : "runes"}>
-                            {line.runes}
+                            {isStaveless ? (
+                              line.runes
+                            ) : (
+                              <BindruneRuns
+                                text={line.runes}
+                                keyPrefix={`sec-${section.label}-${line.index}`}
+                                activeId={activeBindruneSelection?.id ?? null}
+                                noteId={bindruneNoteId}
+                                onSelect={handleSelectBindrune}
+                                triggerRefs={bindruneTriggerRefs}
+                              />
+                            )}
                           </div>
                         )}
                         <div className="lemma">{line.text}</div>

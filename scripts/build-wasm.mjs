@@ -80,6 +80,10 @@ fs.writeFileSync(path.join(nodeDir, "package.json"), JSON.stringify({ type: "com
 
 const wasmOptFlags = [
   "-O1",
+  "--low-memory-unused",
+  "--strip-debug",
+  "--strip-producers",
+  "--strip-dwarf",
   "--enable-bulk-memory",
   "--enable-nontrapping-float-to-int",
   "--enable-sign-ext",

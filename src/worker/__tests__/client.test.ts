@@ -270,6 +270,34 @@ describe("WurdaClient", () => {
     const [metresEnv, metreEnv] = await Promise.all([pMetres, pMetre]);
     expect(metresEnv.ok).toBe(true);
     expect(metreEnv.ok).toBe(true);
+
+    const pBind = client.bindrunes({ script: "elder-futhark" });
+    const reqBind = worker.sent[3];
+    if (reqBind.type !== "call") throw new Error("expected call message");
+    expect(reqBind.method).toBe("bindrunes");
+    worker.emit({
+      type: "result",
+      id: reqBind.id,
+      envelope: {
+        format: 1,
+        wurda: "0.16.0",
+        command: "bindrunes",
+        ok: true,
+        result: {
+          script: "elder-futhark",
+          combinations: [],
+          source: {
+            database: "Samnordisk runtextdatabas (Rundata)",
+            institution: "Uppsala University",
+            licence: "ODbL 1.0",
+            note: "Own counts.",
+          },
+        },
+        error: null,
+      },
+    });
+    const bindEnv = await pBind;
+    expect(bindEnv.ok).toBe(true);
     client.dispose();
   });
 

@@ -567,7 +567,7 @@ export function evaluateInscriptionsFilters(
   >,
   wordIds: ReadonlySet<string> | null,
 ): FilterEvaluationResult {
-  const qNorm = state.q.trim().toLowerCase();
+  const qNorm = state.q.replace(/\u200D/g, "").trim().toLowerCase();
   const hasWord = Boolean(state.word);
   const regionSet = state.regions.length > 0 ? new Set(state.regions) : null;
   const objectSet = state.objects.length > 0 ? new Set(state.objects) : null;

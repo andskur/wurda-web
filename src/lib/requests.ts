@@ -2,6 +2,7 @@ import type {
   AlliterateRequest,
   AnalyseRequest,
   AttestsRequest,
+  BindrunesRequest,
   CompareRequest,
   Direction,
   EntryRequest,
@@ -102,6 +103,7 @@ export function buildWriteRequest(input: {
   direction?: Direction | null;
   maxAlternatives?: number;
   trace?: boolean;
+  bindrunes?: boolean;
 }): WriteRequest {
   const req: WriteRequest = { text_or_id: input.textOrId.trim() };
   const slot = cleanOpt(input.slot);
@@ -112,7 +114,12 @@ export function buildWriteRequest(input: {
   if (input.direction !== undefined && input.direction !== null) req.direction = input.direction;
   if (input.maxAlternatives !== undefined) req.max_alternatives = input.maxAlternatives;
   if (input.trace !== undefined) req.trace = input.trace;
+  if (input.bindrunes !== undefined) req.bindrunes = input.bindrunes;
   return req;
+}
+
+export function buildBindrunesRequest(script: string): BindrunesRequest {
+  return { script: script.trim() };
 }
 
 export function buildReadRequest(input: {

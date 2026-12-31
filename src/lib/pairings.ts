@@ -503,3 +503,38 @@ export function formatDictionarySource(source: string): string {
 export function basisNoun(pairing: string, kind: string): string {
   return pairing === GOTHIC_PAIRING && kind === "inscriptions" ? "manuscripts" : kind;
 }
+
+const BINDRUNE_SUPPORTED_SCRIPTS = new Set([
+  "elder-futhark",
+  "younger-futhark.long-branch",
+  "younger-futhark.short-twig",
+  "medieval-runes",
+]);
+
+/** Whether automatic bindrune joining is offered for the given pairing ID. */
+export function supportsBindrunesPairing(pairingId: string | null | undefined): boolean {
+  if (!pairingId) return false;
+  const dot = pairingId.indexOf(".");
+  if (dot < 0) return false;
+  return BINDRUNE_SUPPORTED_SCRIPTS.has(pairingId.slice(dot + 1));
+}
+
+/** Script key for looking up bindrune combinations on an inscription find, or null when unsupported. */
+export function bindrunesScriptForInscription(detail: {
+  corpus?: string | null;
+  rune_variant?: readonly string[] | null;
+}): string | null {
+  if (detail.rune_variant?.includes("staveless")) return null;
+  switch (detail.corpus) {
+    case "scandinavia":
+    case "continental":
+      return "elder-futhark";
+    case "viking-age":
+      return "younger-futhark";
+    case "medieval":
+    case "gotland-medieval":
+      return "medieval-runes";
+    default:
+      return null;
+  }
+}

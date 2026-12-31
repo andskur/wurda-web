@@ -369,3 +369,119 @@
     height: auto;
   }
 }
+
+/* Bindrune triggers and accessible note card */
+.bindrune-trigger {
+  appearance: none;
+  display: inline;
+  padding: 0 2px;
+  margin: 0;
+  border: none;
+  border-bottom: 1.5px dotted currentColor;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.bindrune-trigger:hover,
+.bindrune-trigger-active {
+  background: var(--wurda-color-label-reconstructed-bg);
+  color: var(--wurda-color-label-reconstructed-fg);
+  border-bottom-style: solid;
+}
+
+.bindrune-trigger:focus-visible {
+  outline: 2px solid var(--wurda-color-focus);
+  outline-offset: 2px;
+}
+
+.inscription-token-link-group {
+  display: inline;
+  background: var(--wurda-color-label-reconstructed-bg);
+  color: var(--wurda-color-label-reconstructed-fg);
+  padding: 0 3px;
+  border-radius: 4px;
+}
+
+.inscription-token-link-part {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.bindrune-trigger-linked {
+  color: inherit;
+  border-bottom-color: currentColor;
+}
+
+.bindrune-note-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: 10px;
+  background: var(--wurda-color-bg-card);
+  color: var(--wurda-color-text-primary);
+}
+
+.bindrune-note-glyph {
+  font-family: var(--wurda-font-family-runic);
+  font-size: 36px;
+  line-height: 1.1;
+  min-width: 36px;
+  text-align: center;
+  color: var(--wurda-color-text-primary);
+  flex-shrink: 0;
+}
+
+.bindrune-note-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.bindrune-note-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--wurda-color-text-primary);
+}
+
+.bindrune-note-body {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--wurda-color-text-secondary);
+}
+
+.bindrune-note-close {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: 6px;
+  background: var(--wurda-color-bg-surface);
+  color: var(--wurda-color-text-secondary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.bindrune-note-close:hover {
+  border-color: var(--wurda-color-text-primary);
+  color: var(--wurda-color-text-primary);
+}
+
+@media (max-width: 600px) {
+  .bindrune-note-close {
+    width: 44px;
+    height: 44px;
+  }
+}
