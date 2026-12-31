@@ -63,12 +63,12 @@ test("Bindrunes toggle on Write works, syncs URL, hides on unsupported scripts, 
   const runeInput = page.locator("textarea, input[type='text']").first();
   await runeInput.fill("ᛆᚱ");
   await page.getByRole("button", { name: "Read", exact: true }).click();
-  await expect(page.locator(".reading-list, .runes-page")).toContainText("ar", { timeout: 15_000 });
+  await expect(page.locator("main")).toContainText("Transliteration: ar", { timeout: 15_000 });
   const plainText = await page.locator("main").innerText();
 
   await runeInput.fill("ᛆ\u200Dᚱ");
   await page.getByRole("button", { name: "Read", exact: true }).click();
-  await expect(page.locator("main")).toContainText("ar", { timeout: 15_000 });
+  await expect(page.locator("main")).toContainText("Transliteration: ar", { timeout: 15_000 });
   const joinedText = await page.locator("main").innerText();
   expect(joinedText).toBe(plainText);
 });

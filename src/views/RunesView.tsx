@@ -839,7 +839,9 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                         className={`runes-switch${bindrunes ? " runes-switch-on" : ""}`}
                         onClick={handleToggleBindrunes}
                       >
-                        <span className="runes-switch-thumb" aria-hidden="true" />
+                        <span className="runes-switch-track" aria-hidden="true">
+                          <span className="runes-switch-thumb" />
+                        </span>
                       </button>
                     </div>
                     <p className="runes-bindrunes-hint">
@@ -905,7 +907,9 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                         className={`runes-switch${bindrunes ? " runes-switch-on" : ""}`}
                         onClick={handleToggleBindrunes}
                       >
-                        <span className="runes-switch-thumb" aria-hidden="true" />
+                        <span className="runes-switch-track" aria-hidden="true">
+                          <span className="runes-switch-thumb" />
+                        </span>
                       </button>
                     </div>
                     <p className="runes-bindrunes-hint">

@@ -433,8 +433,8 @@
 .runes-bindrunes-block {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 0;
+  gap: 2px;
+  padding: 6px 0 10px;
   margin: 4px 0 8px;
   border-top: 1px solid var(--wurda-color-border);
   border-bottom: 1px solid var(--wurda-color-border);
@@ -462,6 +462,25 @@
 
 .runes-switch {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.runes-switch:focus-visible {
+  outline: 2px solid var(--wurda-color-focus);
+  outline-offset: 2px;
+}
+
+.runes-switch-track {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -471,17 +490,10 @@
   border: 1px solid var(--wurda-color-border);
   border-radius: 999px;
   background: var(--wurda-color-bg-surface);
-  cursor: pointer;
-  flex-shrink: 0;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.runes-switch:focus-visible {
-  outline: 2px solid var(--wurda-color-focus);
-  outline-offset: 2px;
-}
-
-.runes-switch-on {
+.runes-switch-on .runes-switch-track {
   background: var(--wurda-color-accent);
   border-color: var(--wurda-color-accent);
 }
