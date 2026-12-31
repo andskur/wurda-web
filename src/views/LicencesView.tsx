@@ -54,7 +54,7 @@ export function LicencesView() {
       <PhotoSources />
 
       <section className="card" aria-label="Bundled fonts">
-        <h2 className="section-heading">Bundled fonts ({notices.fonts.license})</h2>
+        <h2 className="section-heading">Bundled fonts</h2>
         <ul className="licences-list">
           {notices.fonts.entries.map((font) => (
             <li key={font.name} className="licences-item">
@@ -62,12 +62,16 @@ export function LicencesView() {
                 <a href={font.url} target="_blank" rel="noreferrer" className="licences-name">
                   {font.name} ({font.version})
                 </a>
-                <span className="licences-tag">{notices.fonts.license}</span>
+                <span className="licences-tag">{font.license}</span>
               </div>
               <p className="licences-note">{font.copyright}</p>
             </li>
           ))}
         </ul>
+        <details className="licences-details">
+          <summary>Read MIT License text (Wurda Runes)</summary>
+          <pre className="licences-pre">{notices.fonts.mitText}</pre>
+        </details>
         <details className="licences-details">
           <summary>Read {notices.fonts.license} text</summary>
           <pre className="licences-pre">{notices.fonts.text}</pre>

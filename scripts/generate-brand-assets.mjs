@@ -83,6 +83,8 @@ const inlineFontsCss = [
   fontFaceCss("Inter", "Inter-SemiBold.woff2", 600),
   fontFaceCss("Source Serif 4", "SourceSerif4-Regular.woff2", 400),
   fontFaceCss("Source Serif 4", "SourceSerif4-Semibold.woff2", 600),
+  fontFaceCss("Wurda Runes", "WurdaRunes-Regular.woff2", 400),
+  fontFaceCss("Wurda Runes", "WurdaRunes-Bold.woff2", 700),
   fontFaceCss("Noto Sans Runic", "NotoSansRunic-Regular.woff2", 400),
 ].join("\n");
 
