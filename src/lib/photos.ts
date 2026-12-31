@@ -97,16 +97,21 @@ async function fetchJson<T>(
 
 export function createPhotoLoader(fetchImpl: typeof fetch) {
   let meta: Promise<PhotoIndexMeta | null> | null = null;
+  let metaValue: PhotoIndexMeta | null | undefined = undefined;
   let list: Promise<PhotoListSets | null> | null = null;
   const shards = new Map<string, Promise<Shard | null>>();
+  const shardValues = new Map<string, Shard | null>();
 
   function loadMeta(): Promise<PhotoIndexMeta | null> {
-    meta ??= fetchJson<PhotoIndexMeta>("/photos/index.json", fetchImpl, { cache: "no-cache" }).catch(
-      () => {
+    meta ??= fetchJson<PhotoIndexMeta>("/photos/index.json", fetchImpl, { cache: "no-cache" })
+      .then((resolved) => {
+        metaValue = resolved;
+        return resolved;
+      })
+      .catch(() => {
         meta = null;
         return null;
-      },
-    );
+      });
     return meta;
   }
 
@@ -138,17 +143,37 @@ export function createPhotoLoader(fetchImpl: typeof fetch) {
       shard = fetchJson<Shard>(
         `/photos/index-${name}.json?v=${encodeURIComponent(index.version)}`,
         fetchImpl,
-      ).catch(() => {
-        shards.delete(name);
-        return null;
-      });
+      )
+        .then((resolved) => {
+          shardValues.set(name, resolved);
+          return resolved;
+        })
+        .catch(() => {
+          shards.delete(name);
+          return null;
+        });
       shards.set(name, shard);
     }
     const entries = await shard;
     return entries && Object.hasOwn(entries, inscriptionId) ? entries[inscriptionId] : null;
   }
 
-  return { loadMeta, loadList, loadEntry };
+  function peekEntry(
+    inscriptionId: string,
+  ): { entry: InscriptionPhotoEntry | null; version?: string } | null {
+    if (metaValue === undefined) return null;
+    if (metaValue === null) return { entry: null };
+    const name = photoShard(inscriptionId);
+    if (!metaValue.shards.includes(name)) return { entry: null, version: metaValue.version };
+    if (!shardValues.has(name)) return null;
+    const entries = shardValues.get(name) ?? null;
+    return {
+      entry: entries && Object.hasOwn(entries, inscriptionId) ? entries[inscriptionId] : null,
+      version: metaValue.version,
+    };
+  }
+
+  return { loadMeta, loadList, loadEntry, peekEntry };
 }
 
 export const photoLoader = createPhotoLoader((...args) => fetch(...args));

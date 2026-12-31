@@ -41,7 +41,8 @@ import {
   formatSummaryFindPlace,
   inscriptionHref,
 } from "../lib/inscriptionsFormat";
-import { loadMapMeta } from "../lib/mapData";
+import { getHistoryKey } from "../lib/historyScroll";
+import { loadMapMeta, peekMapMeta } from "../lib/mapData";
 import { usePhotoList } from "../lib/usePhotoList";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import {
@@ -158,7 +159,16 @@ export function InscriptionsView() {
     setSearchQuery,
   } = useInscriptions();
 
-  const [mapMeta, setMapMeta] = useState<MapMetaState>({ available: false, checked: false });
+  const [mapMeta, setMapMeta] = useState<MapMetaState>(() => {
+    const cached = peekMapMeta();
+    if (cached === undefined) {
+      return { available: false, checked: false };
+    }
+    return {
+      available: Boolean(cached && cached.format_version === 1 && cached.count > 0),
+      checked: true,
+    };
+  });
   const filtersBtnRef = useRef<HTMLButtonElement | null>(null);
 
   // Check only the tiny /map/meta.json file (with no-cache) when visiting /inscriptions (never on /).
@@ -328,6 +338,7 @@ export function InscriptionsView() {
     [bit, filtered.length],
   );
 
+  const locationKey = getHistoryKey(location.key) || location.key;
   const saveScrollState = (anchorId: string | null = null, anchorTop = 0) => {
     const el = viewportRef.current;
     const scrollTop = el?.scrollTop ?? 0;
@@ -349,7 +360,7 @@ export function InscriptionsView() {
       anchorId: resolvedId,
       anchorTop: resolvedTop,
     };
-    writeSavedScroll(location.key, payload);
+    writeSavedScroll(locationKey, payload);
     writeSavedScroll(fallbackScrollKey, payload);
   };
   const saveScrollStateRef = useRef(saveScrollState);
@@ -438,10 +449,10 @@ export function InscriptionsView() {
       restoredPopKeyRef.current = null;
       return;
     }
-    const popId = `${location.key}|${scopeKey}`;
+    const popId = `${locationKey}|${scopeKey}`;
     if (restoredPopKeyRef.current === popId) return;
 
-    const saved = readSavedScroll(location.key) ?? readSavedScroll(fallbackScrollKey);
+    const saved = readSavedScroll(locationKey) ?? readSavedScroll(fallbackScrollKey);
     restoredPopKeyRef.current = popId;
     if (!saved || saved.scopeKey !== scopeKey) return;
 
@@ -459,37 +470,167 @@ export function InscriptionsView() {
         );
       }
     }
+    let lastAppliedTop = el.scrollTop;
+    let inWrite = false;
+    const writeScrollTop = (nextTop: number) => {
+      inWrite = true;
+      el.scrollTop = nextTop;
+      lastAppliedTop = el.scrollTop;
+      inWrite = false;
+    };
     updateVisibleRange(targetTop);
-    el.scrollTop = targetTop;
+    writeScrollTop(targetTop);
 
-    const rafId = window.requestAnimationFrame(() => {
-      const c = viewportRef.current;
-      if (saved.anchorId && c) {
-        const idx = indexById.get(saved.anchorId);
-        if (idx !== undefined) {
-          const rowEl = c.querySelector<HTMLElement>(`[data-vindex="${idx}"]`);
-          if (rowEl) {
-            const drift =
-              rowEl.getBoundingClientRect().top -
-              c.getBoundingClientRect().top -
-              saved.anchorTop;
-            if (Math.abs(drift) > 1) {
-              c.scrollTop = Math.max(0, c.scrollTop + drift);
-            }
-          }
-        }
+    const MAX_ALIGN_FRAMES = 60;
+    let cancelled = false;
+    let rafId = 0;
+    let frames = 0;
+    let stableFrames = 0;
+    let clampedFrames = 0;
+    let resizeObserver: ResizeObserver | null = null;
+    let mutationObserver: MutationObserver | null = null;
+
+    const onUserScroll = () => {
+      if (!inWrite && Math.abs(el.scrollTop - lastAppliedTop) > 2) {
+        finish();
       }
-      restoringPopRef.current = false;
-    });
+    };
 
-    return () => {
-      window.cancelAnimationFrame(rafId);
+    const finish = () => {
+      if (cancelled) return;
+      cancelled = true;
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      resizeObserver?.disconnect();
+      resizeObserver = null;
+      mutationObserver?.disconnect();
+      mutationObserver = null;
+      el.removeEventListener("scroll", onUserScroll);
+      el.removeEventListener("wheel", finish);
+      el.removeEventListener("touchstart", finish);
+      el.removeEventListener("pointerdown", finish);
+      el.removeEventListener("keydown", finish);
+      window.removeEventListener("wheel", finish);
+      window.removeEventListener("touchstart", finish);
+      window.removeEventListener("pointerdown", finish);
+      window.removeEventListener("keydown", finish);
       restoringPopRef.current = false;
     };
+
+    const align = () => {
+      if (cancelled) return;
+      frames += 1;
+      if (frames > MAX_ALIGN_FRAMES) {
+        finish();
+        return;
+      }
+      const c = viewportRef.current;
+      if (!c) {
+        finish();
+        return;
+      }
+      const curMaxTop = Math.max(0, c.scrollHeight - c.clientHeight);
+      if (!saved.anchorId) {
+        const clamped = Math.min(curMaxTop, Math.max(0, saved.scrollTop));
+        writeScrollTop(clamped);
+        if (Math.abs(c.scrollTop - saved.scrollTop) <= 1 || Math.abs(c.scrollTop - curMaxTop) <= 1) {
+          stableFrames += 1;
+          if (stableFrames >= 2) {
+            finish();
+            return;
+          }
+        } else {
+          stableFrames = 0;
+        }
+        scheduleAlign();
+        return;
+      }
+
+      const idx = indexById.get(saved.anchorId);
+      if (idx === undefined) {
+        finish();
+        return;
+      }
+      const rowEl = c.querySelector<HTMLElement>(`[data-vindex="${idx}"]`);
+      if (rowEl) {
+        const drift =
+          rowEl.getBoundingClientRect().top -
+          c.getBoundingClientRect().top -
+          saved.anchorTop;
+        if (Math.abs(drift) > 0.5) {
+          const desired = Math.max(0, c.scrollTop + drift);
+          const nextTop = Math.min(curMaxTop, desired);
+          writeScrollTop(nextTop);
+          updateVisibleRange(nextTop);
+          if (desired >= curMaxTop - 0.5 && Math.abs(c.scrollTop - curMaxTop) <= 1) {
+            clampedFrames += 1;
+            if (clampedFrames >= 2) {
+              finish();
+              return;
+            }
+          } else {
+            clampedFrames = 0;
+          }
+          stableFrames = 0;
+          scheduleAlign();
+          return;
+        }
+        clampedFrames = 0;
+        stableFrames += 1;
+        if (stableFrames >= 2) {
+          finish();
+          return;
+        }
+      } else {
+        const theadHeight =
+          c.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+        const estTop = Math.min(
+          Math.max(0, bit.total() + theadHeight - c.clientHeight),
+          Math.max(0, bit.prefixSum(idx) + theadHeight - saved.anchorTop),
+        );
+        writeScrollTop(estTop);
+        updateVisibleRange(estTop);
+        stableFrames = 0;
+      }
+      scheduleAlign();
+    };
+
+    const scheduleAlign = () => {
+      if (cancelled || rafId !== 0) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        align();
+      });
+    };
+
+    el.addEventListener("scroll", onUserScroll, { passive: true });
+    el.addEventListener("wheel", finish, { passive: true });
+    el.addEventListener("touchstart", finish, { passive: true });
+    el.addEventListener("pointerdown", finish, { passive: true });
+    el.addEventListener("keydown", finish, { passive: true });
+    window.addEventListener("wheel", finish, { passive: true });
+    window.addEventListener("touchstart", finish, { passive: true });
+    window.addEventListener("pointerdown", finish, { passive: true });
+    window.addEventListener("keydown", finish, { passive: true });
+
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(scheduleAlign);
+      resizeObserver.observe(el);
+      if (el.firstElementChild) resizeObserver.observe(el.firstElementChild);
+    }
+    if (typeof MutationObserver !== "undefined") {
+      mutationObserver = new MutationObserver(scheduleAlign);
+      mutationObserver.observe(el, { childList: true, subtree: true });
+    }
+
+    scheduleAlign();
+    return finish;
   }, [
     filtered.length,
     navigationType,
-    location.key,
+    locationKey,
     scopeKey,
     fallbackScrollKey,
     indexById,

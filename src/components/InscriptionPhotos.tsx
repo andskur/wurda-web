@@ -169,6 +169,7 @@ export function useInscriptionPhotos(id: string | null): {
   entry: InscriptionPhotoEntry | null;
   version?: string;
 } {
+  const peeked = id ? photoLoader.peekEntry(id) : null;
   const [loaded, setLoaded] = useState<{
     id: string;
     entry: InscriptionPhotoEntry | null;
@@ -176,7 +177,7 @@ export function useInscriptionPhotos(id: string | null): {
   } | null>(null);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || photoLoader.peekEntry(id)) return;
     let active = true;
     const timer = window.setTimeout(() => setLoaded({ id, entry: null }), PHOTO_WAIT_MS);
     void Promise.all([photoLoader.loadMeta(), photoLoader.loadEntry(id)]).then(([meta, entry]) => {
@@ -189,6 +190,7 @@ export function useInscriptionPhotos(id: string | null): {
     };
   }, [id]);
 
+  if (peeked) return { ready: true, ...peeked };
   const current = loaded?.id === id ? loaded : null;
   return { ready: current !== null, entry: current?.entry ?? null, version: current?.version };
 }

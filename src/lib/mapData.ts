@@ -45,8 +45,13 @@ export interface ResolvedInscriptionPoint {
 }
 
 let cachedMeta: Promise<MapMetaFile | null> | null = null;
+let cachedMetaValue: MapMetaFile | null | undefined = undefined;
 let cachedPoints: Promise<MapPointsFile | null> | null = null;
 let cachedOutline: Promise<MapOutlineFile | null> | null = null;
+
+export function peekMapMeta(): MapMetaFile | null | undefined {
+  return cachedMetaValue;
+}
 
 async function fetchJson<T>(
   url: string,
@@ -65,8 +70,10 @@ export function loadMapMeta(fetchImpl: typeof fetch = fetch): Promise<MapMetaFil
     .then((meta) => {
       if (!meta || meta.format_version !== 1 || typeof meta.count !== "number") {
         cachedMeta = null;
+        cachedMetaValue = null;
         return null;
       }
+      cachedMetaValue = meta;
       return meta;
     })
     .catch(() => {
@@ -125,6 +132,7 @@ export function loadMapOutline(fetchImpl: typeof fetch = fetch): Promise<MapOutl
 
 export function resetMapDataForTests(): void {
   cachedMeta = null;
+  cachedMetaValue = undefined;
   cachedPoints = null;
   cachedOutline = null;
 }
