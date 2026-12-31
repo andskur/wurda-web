@@ -79,6 +79,10 @@ export interface InscriptionsMapProps {
   /** Extra bottom inset (px) when shifting camera to keep a tapped spot above a phone sheet. */
   focusSpotKey?: string | null;
   focusBottomOffsetPx?: number;
+  /** Optional camera to apply immediately on first layout instead of fitting `fitBounds`. */
+  initialCamera?: CameraState | null;
+  /** Skip the initial auto-pan for `focusSpotKey` when restoring a saved camera. */
+  skipInitialFocusPan?: boolean;
   onCameraChange?: (camera: CameraState, width: number, height: number) => void;
   onSelectSpot?: (spotKey: string | null) => void;
   onOpenFullMap?: () => void;
@@ -101,6 +105,8 @@ export function InscriptionsMap({
   paddingPx = 36,
   focusSpotKey = null,
   focusBottomOffsetPx = 0,
+  initialCamera = null,
+  skipInitialFocusPan = false,
   onCameraChange,
   onSelectSpot,
   onOpenFullMap,
@@ -125,6 +131,8 @@ export function InscriptionsMap({
   const dirtyRef = useRef(true);
   const lastFitTriggerRef = useRef<number>(-1);
   const lastFocusRef = useRef<string | null>(null);
+  const initialCameraRef = useRef<CameraState | null>(initialCamera);
+  const skipInitialFocusRef = useRef<boolean>(skipInitialFocusPan);
 
   const spotsRef = useRef(spots);
   const selectedRef = useRef(selectedSpotKey);
@@ -607,10 +615,29 @@ export function InscriptionsMap({
     [clampCam, emitCameraChange, mode, scheduleDraw],
   );
 
-  // Fit camera on initial size or whenever fitTrigger increments.
+  // Fit camera on initial size (or apply restored initialCamera) and whenever fitTrigger increments.
   useEffect(() => {
     if (size.w <= 0 || size.h <= 0) return;
-    if (!initializedRef.current || lastFitTriggerRef.current !== fitTrigger) {
+    if (!initializedRef.current) {
+      lastFitTriggerRef.current = fitTrigger;
+      const restored = initialCameraRef.current;
+      initialCameraRef.current = null;
+      if (restored) {
+        initializedRef.current = true;
+        targetCameraRef.current = null;
+        cameraRef.current = clampCam(restored);
+        emitCameraChange(true);
+        scheduleDraw();
+        return;
+      }
+      const next = fitBoundsToCamera(fitBounds, size.w, size.h, {
+        paddingPx,
+        minSpan,
+        maxZoom,
+        minZoom: MIN_ZOOM,
+      });
+      flyTo(next);
+    } else if (lastFitTriggerRef.current !== fitTrigger) {
       lastFitTriggerRef.current = fitTrigger;
       const next = fitBoundsToCamera(fitBounds, size.w, size.h, {
         paddingPx,
@@ -622,15 +649,21 @@ export function InscriptionsMap({
     } else {
       scheduleDraw();
     }
-  }, [fitBounds, fitTrigger, flyTo, maxZoom, minSpan, paddingPx, scheduleDraw, size.h, size.w]);
+  }, [clampCam, emitCameraChange, fitBounds, fitTrigger, flyTo, maxZoom, minSpan, paddingPx, scheduleDraw, size.h, size.w]);
 
   // Keep a tapped spot visible above a phone bottom sheet.
   useEffect(() => {
     if (!focusSpotKey || focusBottomOffsetPx <= 0 || size.w <= 0 || size.h <= 0) {
       lastFocusRef.current = null;
+      skipInitialFocusRef.current = false;
       return;
     }
     const token = `${focusSpotKey}|${focusBottomOffsetPx}`;
+    if (skipInitialFocusRef.current) {
+      skipInitialFocusRef.current = false;
+      lastFocusRef.current = token;
+      return;
+    }
     if (lastFocusRef.current === token) return;
     const spot = spotsRef.current.find((s) => s.key === focusSpotKey);
     if (!spot) return;

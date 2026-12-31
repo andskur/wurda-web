@@ -12,6 +12,13 @@ import {
 import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 
 import {
+  readHistoryScroll,
+  restoreWindowScroll,
+  scrollToHashTarget,
+  setManualScrollRestoration,
+  writeHistoryScroll,
+} from "../lib/historyScroll";
+import {
   getOrCreateWindowId,
   getStorageWarning,
   readWindowTabs,
@@ -87,6 +94,9 @@ export function TabsProvider({ children }: { children: ReactNode }) {
   const [announcement, setAnnouncement] = useState("");
   const scrollPositionsRef = useRef<Map<string, number>>(new Map());
   const restoreCancelRef = useRef<(() => void) | null>(null);
+  const isRestoringScrollRef = useRef(false);
+  const lastHistoryKeyRef = useRef<string>(location.key);
+  const lastPathnameRef = useRef<string>(location.pathname);
   const skipLocationSyncRef = useRef<string | null>(null);
   const initializedRef = useRef(false);
   const stateRef = useRef(state);
@@ -121,8 +131,94 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("pagehide", flush);
   }, [windowInfo.windowId]);
 
-  // On initial mount, ensure the URL reflects the active tab (for reload/reopen)
-  // and tag the initial history entry with its tab ID.
+  const startScrollRestore = useCallback((targetY: number) => {
+    restoreCancelRef.current?.();
+    restoreCancelRef.current = null;
+    isRestoringScrollRef.current = true;
+    let finishedSync = false;
+    let cancelFn: (() => void) | null = null;
+    const cancel = restoreWindowScroll(targetY, {
+      onDone: () => {
+        finishedSync = true;
+        isRestoringScrollRef.current = false;
+        if (cancelFn && restoreCancelRef.current === cancelFn) {
+          restoreCancelRef.current = null;
+        }
+      },
+    });
+    cancelFn = cancel;
+    if (!finishedSync) {
+      restoreCancelRef.current = cancel;
+    }
+  }, []);
+
+  const startHashScroll = useCallback((hash: string) => {
+    restoreCancelRef.current?.();
+    restoreCancelRef.current = null;
+    isRestoringScrollRef.current = true;
+    let finishedSync = false;
+    let cancelFn: (() => void) | null = null;
+    const cancel = scrollToHashTarget(hash, () => {
+      finishedSync = true;
+      isRestoringScrollRef.current = false;
+      if (cancelFn && restoreCancelRef.current === cancelFn) {
+        restoreCancelRef.current = null;
+      }
+    });
+    cancelFn = cancel;
+    if (!finishedSync) {
+      restoreCancelRef.current = cancel;
+    }
+  }, []);
+
+  const restoreScrollForTab = useCallback(
+    (tabId: string, preferredY?: number | null) => {
+      const saved = preferredY ?? scrollPositionsRef.current.get(tabId) ?? 0;
+      startScrollRestore(saved);
+    },
+    [startScrollRestore],
+  );
+
+  // Set manual scroll restoration and continuously persist window scroll per history step.
+  useEffect(() => {
+    setManualScrollRestoration();
+    let rafId = 0;
+    const saveCurrent = () => {
+      if (isRestoringScrollRef.current) return;
+      const liveKey = (window.history.state as { key?: string } | null)?.key ?? "default";
+      if (liveKey !== lastHistoryKeyRef.current) return;
+      writeHistoryScroll(lastHistoryKeyRef.current, window.scrollY);
+    };
+    const onScroll = () => {
+      if (isRestoringScrollRef.current || rafId !== 0) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        saveCurrent();
+      });
+    };
+    const onPointerOrClick = () => {
+      saveCurrent();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("pointerdown", onPointerOrClick, { capture: true, passive: true });
+    document.addEventListener("click", onPointerOrClick, { capture: true, passive: true });
+    window.addEventListener("pagehide", saveCurrent);
+    window.addEventListener("beforeunload", saveCurrent);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("pointerdown", onPointerOrClick, { capture: true });
+      document.removeEventListener("click", onPointerOrClick, { capture: true });
+      window.removeEventListener("pagehide", saveCurrent);
+      window.removeEventListener("beforeunload", saveCurrent);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      restoreCancelRef.current?.();
+      restoreCancelRef.current = null;
+      isRestoringScrollRef.current = false;
+    };
+  }, []);
+
+  // On initial mount, ensure the URL reflects the active tab (for reload/reopen),
+  // tag the initial history entry with its tab ID, and restore scroll on reload/POP.
   useEffect(() => {
     if (initializedRef.current) return;
     initializedRef.current = true;
@@ -131,72 +227,33 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     if (currentPath !== active.path) {
       skipLocationSyncRef.current = active.path;
       navigate(active.path, { replace: true, state: histState });
-    } else {
-      const existing = (window.history.state ?? {}) as Record<string, unknown>;
-      const usr = (existing.usr ?? {}) as Record<string, unknown>;
-      window.history.replaceState({ ...existing, usr: { ...usr, ...histState } }, "");
-    }
-  }, [currentPath, navigate]);
-
-  const restoreScrollForTab = useCallback((tabId: string) => {
-    restoreCancelRef.current?.();
-    restoreCancelRef.current = null;
-    const saved = scrollPositionsRef.current.get(tabId) ?? 0;
-
-    let rafId = 0;
-    let cancelled = false;
-    const start = performance.now();
-
-    const cleanup = () => {
-      if (cancelled) return;
-      cancelled = true;
-      cancelAnimationFrame(rafId);
-      window.removeEventListener("wheel", cleanup);
-      window.removeEventListener("touchstart", cleanup);
-      window.removeEventListener("pointerdown", cleanup);
-      window.removeEventListener("keydown", cleanup);
-      if (restoreCancelRef.current === cleanup) {
-        restoreCancelRef.current = null;
-      }
-    };
-
-    if (saved <= 0) {
-      rafId = requestAnimationFrame(() => {
-        window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
-        cleanup();
-      });
-      restoreCancelRef.current = cleanup;
       return;
     }
+    const existing = (window.history.state ?? {}) as Record<string, unknown>;
+    const usr = (existing.usr ?? {}) as Record<string, unknown>;
+    window.history.replaceState({ ...existing, usr: { ...usr, ...histState } }, "");
 
-    window.addEventListener("wheel", cleanup, { passive: true });
-    window.addEventListener("touchstart", cleanup, { passive: true });
-    window.addEventListener("pointerdown", cleanup, { passive: true });
-    window.addEventListener("keydown", cleanup, { passive: true });
-    restoreCancelRef.current = cleanup;
-
-    const attempt = () => {
-      if (cancelled) return;
-      window.scrollTo({ top: saved, left: 0, behavior: "instant" as ScrollBehavior });
-      if (Math.abs(window.scrollY - saved) <= 2 || performance.now() - start >= 1000) {
-        cleanup();
+    if (navType === "POP") {
+      const saved = readHistoryScroll(location.key);
+      if (saved !== null && saved > 0) {
+        startScrollRestore(saved);
         return;
       }
-      rafId = requestAnimationFrame(attempt);
-    };
-
-    rafId = requestAnimationFrame(attempt);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      restoreCancelRef.current?.();
-    };
-  }, []);
+    }
+    if (location.hash) {
+      startHashScroll(location.hash);
+    }
+  }, [currentPath, location.hash, location.key, navType, navigate, startHashScroll, startScrollRestore]);
 
   // Keep tab state synchronized with router navigation and Back/Forward (POP).
   useEffect(() => {
     if (!initializedRef.current) return;
+
+    const prevKey = lastHistoryKeyRef.current;
+    const prevPathname = lastPathnameRef.current;
+    const keyChanged = prevKey !== location.key;
+    lastHistoryKeyRef.current = location.key;
+    lastPathnameRef.current = location.pathname;
 
     if (navType === "POP") {
       skipLocationSyncRef.current = null;
@@ -222,7 +279,7 @@ export function TabsProvider({ children }: { children: ReactNode }) {
         );
         stateRef.current = switched;
         setState(switched);
-        restoreScrollForTab(targetTabId);
+        restoreScrollForTab(targetTabId, readHistoryScroll(location.key));
         return;
       }
     }
@@ -237,7 +294,32 @@ export function TabsProvider({ children }: { children: ReactNode }) {
         window.history.replaceState({ ...existing, usr: { ...usr, wurdaTabId: activeId } }, "");
       }
     }
-  }, [currentPath, location.state, navType, restoreScrollForTab]);
+
+    if (!keyChanged) return;
+
+    if (navType === "POP") {
+      const saved = readHistoryScroll(location.key);
+      startScrollRestore(saved ?? 0);
+    } else if (navType === "PUSH") {
+      if (location.hash) {
+        startHashScroll(location.hash);
+      } else if (prevPathname !== location.pathname) {
+        startScrollRestore(0);
+      }
+    } else if (navType === "REPLACE" && location.hash) {
+      startHashScroll(location.hash);
+    }
+  }, [
+    currentPath,
+    location.hash,
+    location.key,
+    location.pathname,
+    location.state,
+    navType,
+    restoreScrollForTab,
+    startHashScroll,
+    startScrollRestore,
+  ]);
 
   const selectTab = useCallback(
     (tabId: string) => {
