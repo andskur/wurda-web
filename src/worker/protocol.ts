@@ -5,6 +5,8 @@ import type {
   AnalyseResult,
   AttestsRequest,
   AttestsResult,
+  BindrunesRequest,
+  BindrunesResult,
   CompareRequest,
   CompareResult,
   EntryRequest,
@@ -138,6 +140,7 @@ export interface WorkerMethodMap {
   buildName: { arg: { first: string; second: string; female?: boolean }; env: Envelope<NameResult, "name"> };
   nameElements: { arg: undefined; env: Envelope<NameElementsResult, "name_elements"> };
   write: { arg: WriteRequest; env: Envelope<WriteResult, "write"> };
+  bindrunes: { arg: BindrunesRequest | string; env: Envelope<BindrunesResult, "bindrunes"> };
   read: { arg: ReadRequest; env: Envelope<ReadResult, "read"> };
   transliterate: { arg: TranslitRequest; env: Envelope<TranslitResult, "translit"> };
   alliterate: { arg: AlliterateRequest; env: Envelope<AlliterateResult, "alliterate"> };

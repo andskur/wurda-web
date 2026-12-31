@@ -1210,6 +1210,8 @@ function dispatch(w: Wurda, method: WorkerMethod, arg: unknown): unknown {
       return w.nameElements();
     case "write":
       return w.write(arg as Parameters<Wurda["write"]>[0]);
+    case "bindrunes":
+      return w.bindrunes(arg as Parameters<Wurda["bindrunes"]>[0]);
     case "read":
       return w.read(arg as Parameters<Wurda["read"]>[0]);
     case "transliterate":

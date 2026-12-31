@@ -12,6 +12,7 @@ import {
   buildAlliterateRequest,
   buildAnalyseRequest,
   buildAttestsRequest,
+  buildBindrunesRequest,
   buildEntryRequest,
   buildEtymologyRequest,
   buildParadigmRequest,
@@ -74,6 +75,7 @@ describe("request builders", () => {
         direction: "ltr",
         maxAlternatives: 4,
         trace: true,
+        bindrunes: true,
       }),
     ).toEqual({
       text_or_id: "hundaz",
@@ -82,7 +84,9 @@ describe("request builders", () => {
       direction: "ltr",
       max_alternatives: 4,
       trace: true,
+      bindrunes: true,
     });
+    expect(buildBindrunesRequest(" medieval-runes ")).toEqual({ script: "medieval-runes" });
     expect(buildReadRequest({ runes: " ᚺᛁᛚᛞᛁᛉ ", maxCandidates: 10 })).toEqual({
       runes: "ᚺᛁᛚᛞᛁᛉ",
       max_candidates: 10,

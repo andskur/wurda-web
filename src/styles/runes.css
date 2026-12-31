@@ -428,3 +428,88 @@
     min-height: 44px;
   }
 }
+
+/* Bindrunes toggle block on the Write tab */
+.runes-bindrunes-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0 10px;
+  margin: 4px 0 8px;
+  border-top: 1px solid var(--wurda-color-border);
+  border-bottom: 1px solid var(--wurda-color-border);
+}
+
+.runes-bindrunes-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.runes-bindrunes-label {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--wurda-color-text-primary);
+}
+
+.runes-bindrunes-hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--wurda-color-text-secondary);
+}
+
+.runes-switch {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 46px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.runes-switch:focus-visible {
+  outline: 2px solid var(--wurda-color-focus);
+  outline-offset: 2px;
+}
+
+.runes-switch-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 46px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--wurda-color-border);
+  border-radius: 999px;
+  background: var(--wurda-color-bg-surface);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.runes-switch-on .runes-switch-track {
+  background: var(--wurda-color-accent);
+  border-color: var(--wurda-color-accent);
+}
+
+.runes-switch-thumb {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--wurda-color-bg-card);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transform: translateX(0);
+  transition: transform 0.15s ease;
+}
+
+.runes-switch-on .runes-switch-thumb {
+  background: var(--wurda-color-on-accent);
+  transform: translateX(18px);
+}

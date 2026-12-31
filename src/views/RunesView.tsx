@@ -37,6 +37,7 @@ import {
   scriptForPairing,
   scriptLangForPairing,
   scriptLangForScript,
+  supportsBindrunesPairing,
   type YoungerFutharkVariant,
 } from "../lib/pairings";
 import { formatPlaces } from "../lib/verses";
@@ -135,12 +136,16 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
   const { status, client, meta } = useWurda();
   const { languageChoice, yfVariant, setYfVariant, packs } = useLanguage();
   const oldNorsePack = packs.non;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialWrite = searchParams.get("write") ?? "";
   const initialPairing = searchParams.get("pairing") ?? "";
+  const initialBindrunesParam = searchParams.get("bindrunes");
   const writeInputRef = useRef<HTMLInputElement | null>(null);
   const [gothicPairing, setGothicPairing] = useState<string>(() =>
     initialPairing === GOTHIC_RUNES_PAIRING ? GOTHIC_RUNES_PAIRING : GOTHIC_PAIRING,
+  );
+  const [bindrunes, setBindrunes] = useState<boolean>(
+    () => initialBindrunesParam === "1" || initialBindrunesParam === "true",
   );
 
   const scripts = meta?.scripts ?? [];
@@ -172,6 +177,8 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
   const activeScriptClass = scriptClassForPairing(activePairing);
   const activeScriptLang = scriptLangForPairing(activePairing);
   const activeStaveless = activeScriptClass.includes("runes-staveless");
+  const canUseBindrunes = supportsBindrunesPairing(activePairing);
+  const effectiveBindrunes = canUseBindrunes && bindrunes;
   const activeScriptDesc = SCRIPT_DESCRIPTIONS[activeScriptId] ?? null;
 
   const [writeInput, setWriteInput] = useState(initialWrite);
@@ -254,6 +261,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
           direction,
           maxAlternatives: maxAlts,
           trace: showTrace,
+          bindrunes: effectiveBindrunes || undefined,
         }),
       )
       .then((env) => {
@@ -288,6 +296,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
     direction,
     maxAlts,
     showTrace,
+    effectiveBindrunes,
   ]);
 
   // Run initial ?write=...&pairing=... query once per arrival on /runes.
@@ -295,6 +304,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
     if (section !== "write" || !initialWrite || status !== "ready" || !client) return;
     if (!initialReady) return;
     const reqPairing = initialPairing || activePairing;
+    const reqBindrunes = supportsBindrunesPairing(reqPairing) && bindrunes;
     const arrivalKey = `${initialWrite}|${initialPairing}`;
     if (initialWriteHandledKeyRef.current === arrivalKey) return;
     initialWriteHandledKeyRef.current = arrivalKey;
@@ -309,6 +319,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
           direction: "ltr",
           maxAlternatives: 4,
           trace: true,
+          bindrunes: reqBindrunes || undefined,
         }),
       )
       .then((env) => {
@@ -332,7 +343,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
     return () => {
       active = false;
     };
-  }, [section, initialWrite, initialPairing, activePairing, initialReady, status, client]);
+  }, [section, initialWrite, initialPairing, activePairing, initialReady, status, client, bindrunes]);
 
   // Load worked Write example matching the active language and pairing.
   useEffect(() => {
@@ -355,6 +366,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
             direction: "ltr",
             maxAlternatives: 4,
             trace: false,
+            bindrunes: effectiveBindrunes || undefined,
           }),
         );
         if (!wEnv.ok) return null;
@@ -369,7 +381,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
     return () => {
       active = false;
     };
-  }, [section, status, client, activeLang, activePairing, activeLangReady]);
+  }, [section, status, client, activeLang, activePairing, activeLangReady, effectiveBindrunes]);
 
   // Load Elder Futhark rune names for the Read palette and Alphabets table.
   useEffect(() => {
@@ -438,9 +450,42 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
     };
   }, [currentWriteRes, writeInput, client, status, oldNorsePack.loaded]);
 
-  async function runWrite(target: string, overridePairing?: string) {
+  function syncWriteUrl(next: { write?: string; pairing?: string; bindrunes?: boolean }) {
+    const params = new URLSearchParams(searchParams);
+    if (next.write !== undefined) {
+      if (next.write.trim()) {
+        params.set("write", next.write.trim());
+      } else {
+        params.delete("write");
+      }
+    }
+    if (next.pairing !== undefined) {
+      if (next.pairing && next.write?.trim()) {
+        params.set("pairing", next.pairing);
+      } else if (!next.write?.trim()) {
+        params.delete("pairing");
+      }
+    }
+    if (next.bindrunes !== undefined) {
+      if (next.bindrunes) {
+        params.set("bindrunes", "1");
+      } else {
+        params.delete("bindrunes");
+      }
+    }
+    const writeVal = params.get("write") ?? "";
+    const pairingVal = params.get("pairing") ?? "";
+    if (writeVal) {
+      initialWriteHandledKeyRef.current = `${writeVal}|${pairingVal}`;
+    }
+    setSearchParams(params, { replace: true });
+  }
+
+  async function runWrite(target: string, overridePairing?: string, overrideBindrunes?: boolean) {
     if (!client || !target.trim()) return;
     const pairingToUse = overridePairing ?? activePairing;
+    const useBindrunes =
+      supportsBindrunesPairing(pairingToUse) && (overrideBindrunes ?? bindrunes);
     try {
       const env = await client.write(
         buildWriteRequest({
@@ -450,6 +495,7 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
           direction,
           maxAlternatives: maxAlts,
           trace: showTrace,
+          bindrunes: useBindrunes || undefined,
         }),
       );
       if (env.ok) {
@@ -468,14 +514,30 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
     }
   }
 
+  function handleToggleBindrunes() {
+    const next = !bindrunes;
+    setBindrunes(next);
+    const trimmed = writeInput.trim();
+    syncWriteUrl({
+      write: trimmed || undefined,
+      pairing: trimmed ? activePairing : undefined,
+      bindrunes: next && canUseBindrunes,
+    });
+    if (trimmed) {
+      void runWrite(writeInput, activePairing, next);
+    }
+  }
+
   async function handleWrite(e: FormEvent) {
     e.preventDefault();
     if (!writeInput.trim()) {
       setWriteRes(null);
       setWriteErr(null);
       setRSuggestionHits([]);
+      syncWriteUrl({ write: "", pairing: "", bindrunes: effectiveBindrunes });
       return;
     }
+    syncWriteUrl({ write: writeInput, pairing: activePairing, bindrunes: effectiveBindrunes });
     await runWrite(writeInput);
   }
 
@@ -760,6 +822,33 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                     Copied text uses standard short-twig Unicode characters.
                   </p>
                 )}
+                {effectiveBindrunes && !activeStaveless && (
+                  <p className="entry-copy-note">
+                    Other programs show the runes one by one unless they use our font.
+                  </p>
+                )}
+                {canUseBindrunes && (
+                  <div className="runes-bindrunes-block">
+                    <div className="runes-bindrunes-row">
+                      <span className="runes-bindrunes-label">Bindrunes</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={bindrunes}
+                        aria-label="Bindrunes"
+                        className={`runes-switch${bindrunes ? " runes-switch-on" : ""}`}
+                        onClick={handleToggleBindrunes}
+                      >
+                        <span className="runes-switch-track" aria-hidden="true">
+                          <span className="runes-switch-thumb" />
+                        </span>
+                      </button>
+                    </div>
+                    <p className="runes-bindrunes-hint">
+                      Joins only pairs that occur in finds of that time.
+                    </p>
+                  </div>
+                )}
 
                 <div className="runes-example-foot">
                   <span className="runes-muted">
@@ -800,6 +889,33 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                   <p className="entry-copy-note" style={{ marginTop: "6px" }}>
                     Copied text uses standard short-twig Unicode characters.
                   </p>
+                )}
+                {effectiveBindrunes && !activeStaveless && (
+                  <p className="entry-copy-note" style={{ marginTop: "6px" }}>
+                    Other programs show the runes one by one unless they use our font.
+                  </p>
+                )}
+                {canUseBindrunes && (
+                  <div className="runes-bindrunes-block">
+                    <div className="runes-bindrunes-row">
+                      <span className="runes-bindrunes-label">Bindrunes</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={bindrunes}
+                        aria-label="Bindrunes"
+                        className={`runes-switch${bindrunes ? " runes-switch-on" : ""}`}
+                        onClick={handleToggleBindrunes}
+                      >
+                        <span className="runes-switch-track" aria-hidden="true">
+                          <span className="runes-switch-thumb" />
+                        </span>
+                      </button>
+                    </div>
+                    <p className="runes-bindrunes-hint">
+                      Joins only pairs that occur in finds of that time.
+                    </p>
+                  </div>
                 )}
                 <div className="runes-meta-line">
                   <LabelPill label={currentWriteRes.label} /> · {currentWriteRes.pairing.id} · basis:{" "}

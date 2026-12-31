@@ -226,6 +226,7 @@ export class WurdaClient {
     this.call("buildName", { first, second, female });
   nameElements = () => this.call("nameElements");
   write = (req: WorkerMethodMap["write"]["arg"]) => this.call("write", req);
+  bindrunes = (req: WorkerMethodMap["bindrunes"]["arg"]) => this.call("bindrunes", req);
   read = (req: WorkerMethodMap["read"]["arg"]) => this.call("read", req);
   transliterate = (req: WorkerMethodMap["transliterate"]["arg"]) => this.call("transliterate", req);
   alliterate = (req: WorkerMethodMap["alliterate"]["arg"]) => this.call("alliterate", req);
