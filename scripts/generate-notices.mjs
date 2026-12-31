@@ -205,7 +205,7 @@ function collectNpmPackages() {
       url = shaMatch
         ? `https://github.com/andskur/wurda-design/tree/${shaMatch[1]}`
         : "https://github.com/andskur/wurda-design";
-      license = "No code licence file (bundled fonts under OFL-1.1)";
+      license = "MIT (code and Wurda Runes); bundled third-party fonts under OFL-1.1";
       const fontNoticePath = path.join(pkgDir, "FONT-NOTICES.md");
       texts = fs.existsSync(fontNoticePath)
         ? [
@@ -274,6 +274,8 @@ function buildNoticesData(wurdaDir) {
 
   const fontNoticePath = path.join(rootDir, "node_modules/@wurda/design/FONT-NOTICES.md");
   const fontNoticeRaw = normalizeText(fs.readFileSync(fontNoticePath, "utf8"));
+  const mitMatch = fontNoticeRaw.match(/## MIT License[^\n]*\n+```text\n([\s\S]*?)\n```/);
+  const mitText = mitMatch ? mitMatch[1].trim() : "";
   const oflMatch = fontNoticeRaw.match(/(SIL OPEN FONT LICENSE[\s\S]*)/);
   const oflText = oflMatch
     ? oflMatch[1].replace(/```[\s\S]*$/, "").trim()
@@ -397,37 +399,50 @@ function buildNoticesData(wurdaDir) {
       license: "SIL Open Font License 1.1",
       entries: [
         {
+          name: "Wurda Runes",
+          version: "1.0",
+          license: "MIT License",
+          copyright: "Copyright (c) Wurda contributors",
+          url: "https://github.com/andskur/wurda-design",
+        },
+        {
           name: "Inter",
           version: "v4.1",
+          license: "SIL Open Font License 1.1",
           copyright: "Copyright 2016 The Inter Project Authors",
           url: "https://github.com/rsms/inter",
         },
         {
           name: "Source Serif 4",
           version: "4.005R",
+          license: "SIL Open Font License 1.1",
           copyright: "Copyright 2014-2025 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'",
           url: "https://github.com/adobe-fonts/source-serif",
         },
         {
           name: "Noto Sans Runic",
           version: "v2.002",
+          license: "SIL Open Font License 1.1",
           copyright: "Copyright 2022 The Noto Project Authors",
           url: "https://github.com/notofonts/runic",
         },
         {
           name: "Noto Sans Gothic",
           version: "v2.001",
+          license: "SIL Open Font License 1.1",
           copyright: "Copyright 2022 The Noto Project Authors",
           url: "https://github.com/notofonts/gothic",
         },
         {
           name: "BabelStone Runic Staveless",
           version: "v3.002",
+          license: "SIL Open Font License 1.1",
           copyright:
             "Copyright (c) 2018, Andrew West (www.babelstone.co.uk), with Reserved Font Name BabelStone.",
           url: "http://www.babelstone.co.uk/Fonts/",
         },
       ],
+      mitText,
       text: oflText,
     },
   };
@@ -454,12 +469,20 @@ function renderMarkdown(data) {
   lines.push("## Bundled Fonts");
   lines.push("");
   lines.push(
-    "This application bundles the following font families locally via `@wurda/design` and `public/fonts/` (sourced unmodified from their upstream releases), each licensed under the SIL Open Font License, Version 1.1:",
+    "This application bundles the following font families locally via `@wurda/design` and `public/fonts/`. Wurda Runes is licensed under the MIT License; the other bundled font families are sourced unmodified from their upstream releases under the SIL Open Font License, Version 1.1:",
   );
   lines.push("");
   for (const f of data.fonts.entries) {
-    lines.push(`- **${f.name}** (\`${f.version}\`, ${f.url}): ${f.copyright}`);
+    lines.push(`- **${f.name}** (\`${f.version}\`, ${f.license}, ${f.url}): ${f.copyright}`);
   }
+  lines.push("");
+  lines.push("### MIT License (Wurda Runes)");
+  lines.push("");
+  lines.push("```text");
+  lines.push(data.fonts.mitText);
+  lines.push("```");
+  lines.push("");
+  lines.push("### SIL Open Font License, Version 1.1");
   lines.push("");
   lines.push("```text");
   lines.push(data.fonts.text);

@@ -245,7 +245,7 @@
 }
 
 .draft-preview-runes {
-  font-size: var(--wurda-font-size-runes-lg, 1.85rem);
+  font-size: 1.85rem;
   line-height: 1.45;
   color: var(--wurda-color-rune-panel-fg);
   word-break: break-word;
