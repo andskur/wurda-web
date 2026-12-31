@@ -1,241 +1,185 @@
 const WINDOW_SCROLL_KEY = "wurda.history.scroll.v1";
-const MAX_ENTRIES = 120;
 const INPUT_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
 const memoryScroll = new Map<string, number>();
+let loaded = false;
+let dirty = false;
+let flushTimer = 0;
+let createdKey = "";
 
-function hasStorage(): boolean {
-  return typeof window !== "undefined" && typeof window.sessionStorage !== "undefined";
-}
+const isValidKey = (k: unknown): k is string => typeof k === "string" && k !== "" && k !== "default";
+const store = () => (typeof window !== "undefined" ? window.sessionStorage : undefined);
 
-function loadScrollStore(): void {
-  if (!hasStorage() || memoryScroll.size > 0) return;
+function loadStore(): void {
+  const s = store();
+  if (!s || loaded) return;
+  loaded = true;
   try {
-    const raw = window.sessionStorage.getItem(WINDOW_SCROLL_KEY);
-    if (!raw) return;
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return;
-    for (const entry of parsed) {
-      if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string") {
-        memoryScroll.set(entry[0], entry[1] as number);
-      }
+    for (const [k, v] of JSON.parse(s.getItem(WINDOW_SCROLL_KEY) ?? "[]") as unknown[][]) {
+      if (isValidKey(k)) memoryScroll.set(k, v as number);
     }
-  } catch {
-    // Ignore malformed or blocked storage.
-  }
+  } catch { /* ignore */ }
 }
 
-function bindUserCancel(handler: () => void): () => void {
-  for (const ev of INPUT_EVENTS) window.addEventListener(ev, handler, { passive: true });
-  return () => {
-    for (const ev of INPUT_EVENTS) window.removeEventListener(ev, handler);
-  };
-}
-
-export function setManualScrollRestoration(): void {
-  if (typeof window === "undefined" || !("scrollRestoration" in window.history)) return;
+export function flushHistoryScroll(): void {
+  clearTimeout(flushTimer);
+  flushTimer = 0;
+  if (!dirty) return;
+  dirty = false;
   try {
-    window.history.scrollRestoration = "manual";
-  } catch {
-    // Ignore read-only history implementations.
+    store()?.setItem(WINDOW_SCROLL_KEY, JSON.stringify([...memoryScroll]));
+  } catch { /* ignore */ }
+}
+
+const bindCancel = (fn: () => void) => {
+  for (const ev of INPUT_EVENTS) window.addEventListener(ev, fn, { passive: true });
+  return () => { for (const ev of INPUT_EVENTS) window.removeEventListener(ev, fn); };
+};
+
+export function getHistoryKey(locationKey: string): string {
+  if (isValidKey(locationKey)) return locationKey;
+  const k = typeof window !== "undefined" ? (window.history.state as { key?: unknown } | null)?.key : "";
+  return isValidKey(k) ? k : "";
+}
+
+export function ensureHistoryKey() {
+  if (typeof window === "undefined") return { key: "", isFresh: true };
+  const st = (window.history.state ?? {}) as Record<string, unknown>;
+  const fresh = !isValidKey(st.key);
+  const key = fresh ? `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}` : (st.key as string);
+  if (fresh) {
+    createdKey = key;
+    window.history.replaceState({ ...st, key }, "");
   }
+  return { key, isFresh: fresh || key === createdKey };
 }
 
 export function readHistoryScroll(historyKey: string): number | null {
-  if (!historyKey) return null;
-  loadScrollStore();
-  const value = memoryScroll.get(historyKey);
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+  if (!isValidKey(historyKey)) return null;
+  loadStore();
+  const v = memoryScroll.get(historyKey);
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
 }
 
 export function writeHistoryScroll(historyKey: string, scrollY: number): void {
-  if (!historyKey || !Number.isFinite(scrollY)) return;
-  loadScrollStore();
-  if (memoryScroll.has(historyKey)) memoryScroll.delete(historyKey);
+  if (!isValidKey(historyKey) || !Number.isFinite(scrollY)) return;
+  loadStore();
+  memoryScroll.delete(historyKey);
   memoryScroll.set(historyKey, Math.max(0, Math.round(scrollY)));
-  while (memoryScroll.size > MAX_ENTRIES) {
-    const oldest = memoryScroll.keys().next().value;
-    if (oldest === undefined) break;
-    memoryScroll.delete(oldest);
-  }
-  if (!hasStorage()) return;
-  try {
-    window.sessionStorage.setItem(WINDOW_SCROLL_KEY, JSON.stringify(Array.from(memoryScroll.entries())));
-  } catch {
-    // Ignore quota or privacy-mode errors.
+  while (memoryScroll.size > 120) memoryScroll.delete(memoryScroll.keys().next().value!);
+  dirty = true;
+  if (!flushTimer && store()) {
+    flushTimer = window.setTimeout(flushHistoryScroll, 250);
   }
 }
 
 export function resetHistoryScrollForTests(): void {
+  clearTimeout(flushTimer);
+  flushTimer = 0;
+  dirty = loaded = false;
+  createdKey = "";
   memoryScroll.clear();
-  if (hasStorage()) {
-    try {
-      window.sessionStorage.removeItem(WINDOW_SCROLL_KEY);
-    } catch {
-      // Ignore storage errors.
-    }
-  }
+  try { store()?.removeItem(WINDOW_SCROLL_KEY); } catch { /* ignore */ }
 }
 
 let releaseAnchorHold: (() => void) | null = null;
 
 function holdOverflowAnchorNone(): void {
-  if (typeof document === "undefined" || !document.documentElement?.style || releaseAnchorHold) {
-    return;
-  }
-  const rootStyle = document.documentElement.style;
-  const prev = rootStyle.overflowAnchor;
-  rootStyle.overflowAnchor = "none";
-  let unbind = () => {};
+  const style = document.documentElement?.style;
+  if (!style || releaseAnchorHold) return;
+  const prev = style.overflowAnchor;
+  style.overflowAnchor = "none";
   const release = () => {
-    rootStyle.overflowAnchor = prev;
+    clearTimeout(timer);
+    style.overflowAnchor = prev;
     unbind();
-    if (releaseAnchorHold === release) releaseAnchorHold = null;
+    releaseAnchorHold = null;
   };
-  unbind = bindUserCancel(release);
+  const unbind = bindCancel(release);
+  const timer = window.setTimeout(release, 2500);
   releaseAnchorHold = release;
 }
 
-/**
- * Scroll the window to `targetY` immediately and keep correcting as late content
- * expands the page (via ResizeObserver and MutationObserver, with no fixed wait
- * timer). Stops as soon as `targetY` is reached or on any user input event.
- */
-export function restoreWindowScroll(
-  targetY: number,
-  options?: { onDone?: () => void },
+function watchDom(
+  tick: (stop: () => void) => void,
+  onDone?: () => void,
+  onScroll?: (stop: () => void) => void,
+  maxMs = 6000,
 ): () => void {
-  if (typeof window === "undefined") {
-    options?.onDone?.();
-    return () => {};
-  }
-
-  const clampedTarget = Math.max(0, targetY);
-  if (clampedTarget > 0) holdOverflowAnchorNone();
-  else releaseAnchorHold?.();
-
-  let cancelled = false;
+  let done = false;
   let rafId = 0;
-  let resizeObserver: ResizeObserver | null = null;
-  let mutationObserver: MutationObserver | null = null;
-  let unbind = () => {};
-
+  let ro: ResizeObserver | null = null;
+  let mo: MutationObserver | null = null;
+  const scrollCb = onScroll ? () => onScroll(stop) : null;
   const stop = () => {
-    if (cancelled) return;
-    cancelled = true;
-    if (rafId !== 0) {
-      window.cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
-    resizeObserver?.disconnect();
-    resizeObserver = null;
-    mutationObserver?.disconnect();
-    mutationObserver = null;
+    if (done) return;
+    done = true;
+    clearTimeout(hardTimer);
+    cancelAnimationFrame(rafId);
+    ro?.disconnect();
+    mo?.disconnect();
+    if (scrollCb) window.removeEventListener("scroll", scrollCb);
     unbind();
-    options?.onDone?.();
+    onDone?.();
   };
-
-  unbind = bindUserCancel(stop);
-
-  if (clampedTarget <= 0) {
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
-    rafId = window.requestAnimationFrame(() => {
-      rafId = 0;
-      if (!cancelled) window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
-      stop();
-    });
-    return stop;
-  }
-
-  const tryScroll = () => {
-    if (cancelled) return;
-    window.scrollTo({ top: clampedTarget, left: 0, behavior: "instant" as ScrollBehavior });
-    if (Math.abs(window.scrollY - clampedTarget) <= 1.5) stop();
+  const schedule = () => {
+    if (!done && !rafId) rafId = requestAnimationFrame(() => { rafId = 0; if (!done) tick(stop); });
   };
-
-  const scheduleAttempt = () => {
-    if (cancelled || rafId !== 0) return;
-    rafId = window.requestAnimationFrame(() => {
-      rafId = 0;
-      tryScroll();
-    });
-  };
-
-  tryScroll();
-  if (cancelled) return stop;
-
-  if (typeof ResizeObserver !== "undefined") {
-    resizeObserver = new ResizeObserver(scheduleAttempt);
-    if (document.documentElement) resizeObserver.observe(document.documentElement);
-    if (document.body) resizeObserver.observe(document.body);
+  const unbind = bindCancel(stop);
+  const hardTimer = window.setTimeout(stop, maxMs);
+  if (scrollCb) window.addEventListener("scroll", scrollCb, { passive: true });
+  tick(stop);
+  if (!done) {
+    if (onScroll && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(schedule);
+      ro.observe(document.documentElement);
+      ro.observe(document.body);
+    }
+    mo = new MutationObserver(schedule);
+    mo.observe(document.body, { childList: true, subtree: true });
+    if (onScroll) schedule();
   }
-  if (typeof MutationObserver !== "undefined" && document.body) {
-    mutationObserver = new MutationObserver(scheduleAttempt);
-    mutationObserver.observe(document.body, { childList: true, subtree: true });
-  }
-
-  scheduleAttempt();
   return stop;
 }
 
-/**
- * Scroll to a hash anchor once it appears in the document. Stops immediately on
- * user input.
- */
-export function scrollToHashTarget(hash: string, onDone?: () => void): () => void {
-  if (typeof window === "undefined" || !hash || hash === "#") {
-    onDone?.();
-    return () => {};
+export function restoreScroll(target: number | string, onDone?: () => void): () => void {
+  if (typeof target === "string") {
+    if (!target || target === "#") { onDone?.(); return () => {}; }
+    let id = target.slice(1);
+    try { id = decodeURIComponent(id); } catch { /* keep raw */ }
+    return watchDom((stop) => {
+      const el = document.getElementById(id);
+      if (el) { el.scrollIntoView({ behavior: "instant" as ScrollBehavior, block: "start" }); stop(); }
+    }, onDone, undefined, 3000);
   }
-  const rawId = hash.startsWith("#") ? hash.slice(1) : hash;
-  let id = rawId;
-  try {
-    id = decodeURIComponent(rawId);
-  } catch {
-    id = rawId;
-  }
+  const yTarget = Math.max(0, target);
+  if (yTarget > 0) holdOverflowAnchorNone();
+  else releaseAnchorHold?.();
 
-  let cancelled = false;
-  let rafId = 0;
-  let mutationObserver: MutationObserver | null = null;
-  let unbind = () => {};
-
-  const stop = () => {
-    if (cancelled) return;
-    cancelled = true;
-    if (rafId !== 0) {
-      window.cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
-    mutationObserver?.disconnect();
-    mutationObserver = null;
-    unbind();
-    onDone?.();
+  let lastH = 0, idleTimer = 0, lastY = window.scrollY, writing = false;
+  const setY = (y: number) => {
+    writing = true;
+    window.scrollTo({ top: y, left: 0, behavior: "instant" as ScrollBehavior });
+    lastY = window.scrollY;
+    writing = false;
   };
-
-  const tryLocate = () => {
-    if (cancelled) return;
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: "instant" as ScrollBehavior, block: "start" });
-      stop();
-    }
-  };
-
-  unbind = bindUserCancel(stop);
-  tryLocate();
-  if (cancelled) return stop;
-
-  if (typeof MutationObserver !== "undefined" && document.body) {
-    mutationObserver = new MutationObserver(() => {
-      if (cancelled || rafId !== 0) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = 0;
-        tryLocate();
-      });
-    });
-    mutationObserver.observe(document.body, { childList: true, subtree: true });
+  if (!yTarget) {
+    setY(0);
+    const raf = requestAnimationFrame(() => { setY(0); onDone?.(); });
+    return () => cancelAnimationFrame(raf);
   }
-
-  return stop;
+  return watchDom(
+    (stop) => {
+      setY(yTarget);
+      if (Math.abs(window.scrollY - yTarget) <= 1.5) return stop();
+      const h = document.documentElement.scrollHeight;
+      if (h > lastH || !idleTimer) {
+        lastH = h;
+        clearTimeout(idleTimer);
+        idleTimer = window.setTimeout(stop, 1500);
+      }
+    },
+    () => { clearTimeout(idleTimer); onDone?.(); },
+    (stop) => { if (!writing && Math.abs(window.scrollY - lastY) > 2) stop(); },
+  );
 }

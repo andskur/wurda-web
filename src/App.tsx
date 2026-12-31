@@ -2,14 +2,13 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { Layout } from "./components/Layout";
-import { InscriptionListSkeleton, LicencesSkeleton } from "./components/PageSkeleton";
+import { AboutSkeleton, InscriptionListSkeleton, LicencesSkeleton } from "./components/PageSkeleton";
 import { DraftProvider } from "./context/DraftContext";
 import { InscriptionsProvider } from "./context/InscriptionsContext";
 import { LanguageProvider } from "./context/LanguageContext";
 import { SavedProvider } from "./context/SavedContext";
 import { TabsProvider } from "./context/TabsContext";
 import { WurdaProvider } from "./context/WurdaContext";
-import { AboutView } from "./views/AboutView";
 import { CompareView } from "./views/CompareView";
 import { DraftView } from "./views/DraftView";
 import { EntryView } from "./views/EntryView";
@@ -22,6 +21,9 @@ import { SavedView } from "./views/SavedView";
 import { SearchView } from "./views/SearchView";
 import { VerseView } from "./views/VerseView";
 
+const AboutView = lazy(() =>
+  import("./views/AboutView").then((m) => ({ default: m.AboutView })),
+);
 const InscriptionsView = lazy(() =>
   import("./views/InscriptionsView").then((m) => ({ default: m.InscriptionsView })),
 );
@@ -61,7 +63,14 @@ export function App() {
                     <Route path="/runes/alphabets" element={<RunesView section="alphabets" />} />
                     <Route path="/verse" element={<VerseView />} />
                     <Route path="/metre" element={<MetreView />} />
-                    <Route path="/about" element={<AboutView />} />
+                    <Route
+                      path="/about"
+                      element={
+                        <Suspense fallback={<AboutSkeleton />}>
+                          <AboutView />
+                        </Suspense>
+                      }
+                    />
                     <Route
                       path="/licences"
                       element={

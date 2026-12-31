@@ -41,6 +41,7 @@ import {
   formatSummaryFindPlace,
   inscriptionHref,
 } from "../lib/inscriptionsFormat";
+import { getHistoryKey } from "../lib/historyScroll";
 import { loadMapMeta, peekMapMeta } from "../lib/mapData";
 import { usePhotoList } from "../lib/usePhotoList";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
@@ -337,6 +338,7 @@ export function InscriptionsView() {
     [bit, filtered.length],
   );
 
+  const locationKey = getHistoryKey(location.key) || location.key;
   const saveScrollState = (anchorId: string | null = null, anchorTop = 0) => {
     const el = viewportRef.current;
     const scrollTop = el?.scrollTop ?? 0;
@@ -358,7 +360,7 @@ export function InscriptionsView() {
       anchorId: resolvedId,
       anchorTop: resolvedTop,
     };
-    writeSavedScroll(location.key, payload);
+    writeSavedScroll(locationKey, payload);
     writeSavedScroll(fallbackScrollKey, payload);
   };
   const saveScrollStateRef = useRef(saveScrollState);
@@ -447,10 +449,10 @@ export function InscriptionsView() {
       restoredPopKeyRef.current = null;
       return;
     }
-    const popId = `${location.key}|${scopeKey}`;
+    const popId = `${locationKey}|${scopeKey}`;
     if (restoredPopKeyRef.current === popId) return;
 
-    const saved = readSavedScroll(location.key) ?? readSavedScroll(fallbackScrollKey);
+    const saved = readSavedScroll(locationKey) ?? readSavedScroll(fallbackScrollKey);
     restoredPopKeyRef.current = popId;
     if (!saved || saved.scopeKey !== scopeKey) return;
 
@@ -468,14 +470,31 @@ export function InscriptionsView() {
         );
       }
     }
+    let lastAppliedTop = el.scrollTop;
+    let inWrite = false;
+    const writeScrollTop = (nextTop: number) => {
+      inWrite = true;
+      el.scrollTop = nextTop;
+      lastAppliedTop = el.scrollTop;
+      inWrite = false;
+    };
     updateVisibleRange(targetTop);
-    el.scrollTop = targetTop;
+    writeScrollTop(targetTop);
 
+    const MAX_ALIGN_FRAMES = 60;
     let cancelled = false;
     let rafId = 0;
+    let frames = 0;
     let stableFrames = 0;
+    let clampedFrames = 0;
     let resizeObserver: ResizeObserver | null = null;
     let mutationObserver: MutationObserver | null = null;
+
+    const onUserScroll = () => {
+      if (!inWrite && Math.abs(el.scrollTop - lastAppliedTop) > 2) {
+        finish();
+      }
+    };
 
     const finish = () => {
       if (cancelled) return;
@@ -488,6 +507,7 @@ export function InscriptionsView() {
       resizeObserver = null;
       mutationObserver?.disconnect();
       mutationObserver = null;
+      el.removeEventListener("scroll", onUserScroll);
       el.removeEventListener("wheel", finish);
       el.removeEventListener("touchstart", finish);
       el.removeEventListener("pointerdown", finish);
@@ -501,14 +521,21 @@ export function InscriptionsView() {
 
     const align = () => {
       if (cancelled) return;
+      frames += 1;
+      if (frames > MAX_ALIGN_FRAMES) {
+        finish();
+        return;
+      }
       const c = viewportRef.current;
       if (!c) {
         finish();
         return;
       }
+      const curMaxTop = Math.max(0, c.scrollHeight - c.clientHeight);
       if (!saved.anchorId) {
-        c.scrollTop = Math.min(Math.max(0, c.scrollHeight - c.clientHeight), Math.max(0, saved.scrollTop));
-        if (Math.abs(c.scrollTop - saved.scrollTop) <= 1) {
+        const clamped = Math.min(curMaxTop, Math.max(0, saved.scrollTop));
+        writeScrollTop(clamped);
+        if (Math.abs(c.scrollTop - saved.scrollTop) <= 1 || Math.abs(c.scrollTop - curMaxTop) <= 1) {
           stableFrames += 1;
           if (stableFrames >= 2) {
             finish();
@@ -533,13 +560,24 @@ export function InscriptionsView() {
           c.getBoundingClientRect().top -
           saved.anchorTop;
         if (Math.abs(drift) > 0.5) {
-          const nextTop = Math.max(0, c.scrollTop + drift);
-          c.scrollTop = nextTop;
+          const desired = Math.max(0, c.scrollTop + drift);
+          const nextTop = Math.min(curMaxTop, desired);
+          writeScrollTop(nextTop);
           updateVisibleRange(nextTop);
+          if (desired >= curMaxTop - 0.5 && Math.abs(c.scrollTop - curMaxTop) <= 1) {
+            clampedFrames += 1;
+            if (clampedFrames >= 2) {
+              finish();
+              return;
+            }
+          } else {
+            clampedFrames = 0;
+          }
           stableFrames = 0;
           scheduleAlign();
           return;
         }
+        clampedFrames = 0;
         stableFrames += 1;
         if (stableFrames >= 2) {
           finish();
@@ -552,7 +590,7 @@ export function InscriptionsView() {
           Math.max(0, bit.total() + theadHeight - c.clientHeight),
           Math.max(0, bit.prefixSum(idx) + theadHeight - saved.anchorTop),
         );
-        c.scrollTop = estTop;
+        writeScrollTop(estTop);
         updateVisibleRange(estTop);
         stableFrames = 0;
       }
@@ -567,6 +605,7 @@ export function InscriptionsView() {
       });
     };
 
+    el.addEventListener("scroll", onUserScroll, { passive: true });
     el.addEventListener("wheel", finish, { passive: true });
     el.addEventListener("touchstart", finish, { passive: true });
     el.addEventListener("pointerdown", finish, { passive: true });
@@ -591,7 +630,7 @@ export function InscriptionsView() {
   }, [
     filtered.length,
     navigationType,
-    location.key,
+    locationKey,
     scopeKey,
     fallbackScrollKey,
     indexById,

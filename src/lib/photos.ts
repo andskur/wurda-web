@@ -115,10 +115,6 @@ export function createPhotoLoader(fetchImpl: typeof fetch) {
     return meta;
   }
 
-  function peekMeta(): PhotoIndexMeta | null | undefined {
-    return metaValue;
-  }
-
   function loadList(): Promise<PhotoListSets | null> {
     list ??= fetchJson<PhotoListIndex>("/photos/list.json", fetchImpl, { cache: "no-cache" })
       .then((raw) => {
@@ -164,23 +160,20 @@ export function createPhotoLoader(fetchImpl: typeof fetch) {
 
   function peekEntry(
     inscriptionId: string,
-  ): { hit: true; entry: InscriptionPhotoEntry | null; version?: string } | { hit: false } {
-    if (metaValue === undefined) return { hit: false };
-    if (metaValue === null) return { hit: true, entry: null };
+  ): { entry: InscriptionPhotoEntry | null; version?: string } | null {
+    if (metaValue === undefined) return null;
+    if (metaValue === null) return { entry: null };
     const name = photoShard(inscriptionId);
-    if (!metaValue.shards.includes(name)) {
-      return { hit: true, entry: null, version: metaValue.version };
-    }
-    if (!shardValues.has(name)) return { hit: false };
+    if (!metaValue.shards.includes(name)) return { entry: null, version: metaValue.version };
+    if (!shardValues.has(name)) return null;
     const entries = shardValues.get(name) ?? null;
     return {
-      hit: true,
       entry: entries && Object.hasOwn(entries, inscriptionId) ? entries[inscriptionId] : null,
       version: metaValue.version,
     };
   }
 
-  return { loadMeta, loadList, loadEntry, peekMeta, peekEntry };
+  return { loadMeta, loadList, loadEntry, peekEntry };
 }
 
 export const photoLoader = createPhotoLoader((...args) => fetch(...args));

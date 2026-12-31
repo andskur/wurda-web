@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigationType } from "react-router-dom";
 
 import { readHistoryMapState, writeHistoryMapState } from "../lib/historyMapState";
+import { getHistoryKey } from "../lib/historyScroll";
 
 import type { AgeId, RegionId } from "../lib/inscriptionsFilter";
 import {
@@ -93,11 +94,12 @@ export default function InscriptionsMapPane({
 }: InscriptionsMapPaneProps) {
   const location = useLocation();
   const navigationType = useNavigationType();
+  const historyKey = getHistoryKey(location.key);
   const cameraScopeKey = `${age}|${region}|${filterScopeKey ?? ""}|${wordFitKey ?? wordFilter ?? ""}`;
 
-  const [restoredState] = useState(() => {
-    if (navigationType !== "POP") return null;
-    const saved = readHistoryMapState(location.key);
+  const [initialRestored] = useState(() => {
+    if (navigationType !== "POP" || !historyKey) return null;
+    const saved = readHistoryMapState(historyKey);
     if (!saved || saved.cameraScopeKey !== cameraScopeKey) return null;
     return saved;
   });
@@ -107,28 +109,85 @@ export default function InscriptionsMapPane({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [camera, setCamera] = useState<{ cam: CameraState; w: number; h: number } | null>(null);
   const [selectedSpotKey, setSelectedSpotKey] = useState<string | null>(
-    restoredState?.selectedSpotKey ?? null,
+    initialRestored?.selectedSpotKey ?? null,
   );
   const [highlightedSpotKey, setHighlightedSpotKey] = useState<string | null>(null);
-  const [showMissing, setShowMissing] = useState<boolean>(restoredState?.showMissing ?? false);
-  const [sheetOpen, setSheetOpen] = useState<boolean>(restoredState?.sheetOpen ?? false);
-  const [scrollTop, setScrollTop] = useState<number>(restoredState?.listScrollTop ?? 0);
+  const [showMissing, setShowMissing] = useState<boolean>(initialRestored?.showMissing ?? false);
+  const [sheetOpen, setSheetOpen] = useState<boolean>(initialRestored?.sheetOpen ?? false);
+  const [scrollTop, setScrollTop] = useState<number>(initialRestored?.listScrollTop ?? 0);
   const [listHeight, setListHeight] = useState(420);
   const [sheetOverlapPx, setSheetOverlapPx] = useState(0);
+  const [restoreCamera, setRestoreCamera] = useState<{ camera: CameraState; nonce: number } | null>(
+    initialRestored?.camera ? { camera: initialRestored.camera, nonce: 1 } : null,
+  );
+  const [syncedHistoryKey, setSyncedHistoryKey] = useState<string>(historyKey);
+  const [fitState, setFitState] = useState<{ key: string; trigger: number }>({
+    key: cameraScopeKey,
+    trigger: 0,
+  });
+  const initialListScopeKey = `${initialRestored?.selectedSpotKey ?? ""}|${initialRestored?.showMissing ? 1 : 0}|${cameraScopeKey}`;
+  const [prevListScopeKey, setPrevListScopeKey] = useState(initialListScopeKey);
   const listRef = useRef<HTMLUListElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const canvasWrapRef = useRef<HTMLDivElement | null>(null);
   const sheetToggleRef = useRef<HTMLButtonElement | null>(null);
-  const prevSheetOpenRef = useRef<boolean>(restoredState?.sheetOpen ?? false);
+  const prevSheetOpenRef = useRef<boolean>(initialRestored?.sheetOpen ?? false);
   const pendingListScrollTopRef = useRef<number | null>(
-    restoredState && restoredState.listScrollTop > 0 ? restoredState.listScrollTop : null,
+    initialRestored && initialRestored.listScrollTop > 0 ? initialRestored.listScrollTop : null,
   );
-  const latestCameraRef = useRef<CameraState | null>(restoredState?.camera ?? null);
-  const latestListScrollTopRef = useRef<number>(restoredState?.listScrollTop ?? 0);
-  const historyKeyRef = useRef<string>(location.key);
-  useEffect(() => {
-    historyKeyRef.current = location.key;
-  }, [location.key]);
+  const latestCameraRef = useRef<CameraState | null>(initialRestored?.camera ?? null);
+  const latestListScrollTopRef = useRef<number>(initialRestored?.listScrollTop ?? 0);
+  const activePersistKeyRef = useRef<string>(historyKey);
+  const prevCameraScopeEffectRef = useRef(cameraScopeKey);
+  const prevListScopeEffectRef = useRef(initialListScopeKey);
+
+  // React to history key changes (including Back/Forward between filter states while mounted).
+  if (syncedHistoryKey !== historyKey) {
+    setSyncedHistoryKey(historyKey);
+    const saved =
+      navigationType === "POP" && historyKey ? readHistoryMapState(historyKey) : null;
+    if (saved && saved.cameraScopeKey === cameraScopeKey) {
+      setFitState({ key: cameraScopeKey, trigger: fitState.trigger });
+      setSelectedSpotKey(saved.selectedSpotKey);
+      setShowMissing(saved.showMissing);
+      setSheetOpen(saved.sheetOpen);
+      setScrollTop(saved.listScrollTop);
+      setPrevListScopeKey(
+        `${saved.selectedSpotKey ?? ""}|${saved.showMissing ? 1 : 0}|${cameraScopeKey}`,
+      );
+      if (saved.camera) {
+        setRestoreCamera({ camera: saved.camera, nonce: (restoreCamera?.nonce ?? 0) + 1 });
+      }
+    } else if (fitState.key !== cameraScopeKey) {
+      setFitState({ key: cameraScopeKey, trigger: fitState.trigger + 1 });
+      setSelectedSpotKey(null);
+      setShowMissing(false);
+      setScrollTop(0);
+    }
+  } else if (fitState.key !== cameraScopeKey) {
+    setFitState({ key: cameraScopeKey, trigger: fitState.trigger + 1 });
+    setSelectedSpotKey(null);
+    setShowMissing(false);
+    setScrollTop(0);
+  }
+
+  useLayoutEffect(() => {
+    if (activePersistKeyRef.current === historyKey) return;
+    const saved =
+      navigationType === "POP" && historyKey ? readHistoryMapState(historyKey) : null;
+    if (saved && saved.cameraScopeKey === cameraScopeKey) {
+      prevCameraScopeEffectRef.current = cameraScopeKey;
+      prevListScopeEffectRef.current = `${saved.selectedSpotKey ?? ""}|${saved.showMissing ? 1 : 0}|${cameraScopeKey}`;
+      latestListScrollTopRef.current = saved.listScrollTop;
+      pendingListScrollTopRef.current = saved.listScrollTop > 0 ? saved.listScrollTop : null;
+      if (saved.camera) {
+        latestCameraRef.current = saved.camera;
+      }
+    } else if (prevCameraScopeEffectRef.current !== cameraScopeKey) {
+      latestCameraRef.current = null;
+    }
+    activePersistKeyRef.current = historyKey;
+  }, [cameraScopeKey, historyKey, navigationType]);
 
   // Move focus into the phone bottom sheet when it opens.
   useEffect(() => {
@@ -192,19 +251,7 @@ export default function InscriptionsMapPane({
     [filteredInscriptions, pointsById],
   );
 
-  // Fit bounds when age, region, active facet filters, or word filter changes.
-  // Search typing does NOT move the map.
-  const [fitState, setFitState] = useState<{ key: string; trigger: number }>({
-    key: cameraScopeKey,
-    trigger: 0,
-  });
-  if (fitState.key !== cameraScopeKey) {
-    setFitState({ key: cameraScopeKey, trigger: fitState.trigger + 1 });
-    setSelectedSpotKey(null);
-    setShowMissing(false);
-    setScrollTop(0);
-  }
-  const prevCameraScopeEffectRef = useRef(cameraScopeKey);
+  // Sync scroll tracking refs when cameraScopeKey changes (not during a POP restore).
   useEffect(() => {
     if (prevCameraScopeEffectRef.current === cameraScopeKey) return;
     prevCameraScopeEffectRef.current = cameraScopeKey;
@@ -236,7 +283,8 @@ export default function InscriptionsMapPane({
       sheetOpen: boolean;
       listScrollTop: number;
     }>) => {
-      writeHistoryMapState(historyKeyRef.current, {
+      if (!activePersistKeyRef.current || activePersistKeyRef.current !== historyKey) return;
+      writeHistoryMapState(activePersistKeyRef.current, {
         cameraScopeKey,
         camera: overrides?.camera !== undefined ? overrides.camera : latestCameraRef.current,
         selectedSpotKey:
@@ -249,14 +297,15 @@ export default function InscriptionsMapPane({
             : latestListScrollTopRef.current,
       });
     },
-    [cameraScopeKey, selectedSpotKey, sheetOpen, showMissing],
+    [cameraScopeKey, historyKey, selectedSpotKey, sheetOpen, showMissing],
   );
 
   const handleCameraChange = useCallback(
     (cam: CameraState, w: number, h: number) => {
-      latestCameraRef.current = cam;
       setCamera({ cam, w, h });
-      writeHistoryMapState(historyKeyRef.current, {
+      if (!activePersistKeyRef.current || activePersistKeyRef.current !== historyKey) return;
+      latestCameraRef.current = cam;
+      writeHistoryMapState(activePersistKeyRef.current, {
         cameraScopeKey,
         camera: cam,
         selectedSpotKey,
@@ -265,7 +314,7 @@ export default function InscriptionsMapPane({
         listScrollTop: latestListScrollTopRef.current,
       });
     },
-    [cameraScopeKey, selectedSpotKey, sheetOpen, showMissing],
+    [cameraScopeKey, historyKey, selectedSpotKey, sheetOpen, showMissing],
   );
 
   useEffect(() => {
@@ -310,12 +359,10 @@ export default function InscriptionsMapPane({
 
   // Reset list scroll position only when selection actually changes after mount.
   const listScopeKey = `${selectedSpotKey ?? ""}|${showMissing ? 1 : 0}|${cameraScopeKey}`;
-  const [prevListScopeKey, setPrevListScopeKey] = useState(listScopeKey);
   if (prevListScopeKey !== listScopeKey) {
     setPrevListScopeKey(listScopeKey);
     setScrollTop(0);
   }
-  const prevListScopeEffectRef = useRef(listScopeKey);
   useEffect(() => {
     if (prevListScopeEffectRef.current === listScopeKey) return;
     prevListScopeEffectRef.current = listScopeKey;
@@ -460,8 +507,8 @@ export default function InscriptionsMapPane({
               highlightedSpotKey={highlightedSpotKey}
               focusSpotKey={sheetOpen && isPhoneWidth() ? selectedSpotKey : null}
               focusBottomOffsetPx={sheetOpen && isPhoneWidth() ? sheetOverlapPx : 0}
-              initialCamera={restoredState?.camera ?? null}
-              skipInitialFocusPan={Boolean(restoredState?.camera)}
+              restoreCamera={restoreCamera}
+              skipInitialFocusPan={Boolean(restoreCamera)}
               ariaLabel="Map of runic inscriptions. Use arrow keys to move, plus and minus to zoom, 0 for the whole map, Enter to select the nearest place, and Escape to clear."
               onCameraChange={handleCameraChange}
               onSelectSpot={handleSelectSpot}

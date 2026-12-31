@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  flushHistoryMapState,
   readHistoryMapState,
   resetHistoryMapStateForTests,
   writeHistoryMapState,
 } from "../historyMapState";
 import {
+  ensureHistoryKey,
+  flushHistoryScroll,
+  getHistoryKey,
   readHistoryScroll,
   resetHistoryScrollForTests,
   writeHistoryScroll,
@@ -37,13 +41,39 @@ function createMemoryStorage(): Storage {
 
 describe("historyScroll storage", () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     const sessionStorage = createMemoryStorage();
-    vi.stubGlobal("window", { sessionStorage, history: { scrollRestoration: "auto" } });
+    const historyState: { state: Record<string, unknown> | null; scrollRestoration: string } = {
+      state: null,
+      scrollRestoration: "auto",
+    };
+    const mockWindow = {
+      sessionStorage,
+      history: {
+        get state() {
+          return historyState.state;
+        },
+        get scrollRestoration() {
+          return historyState.scrollRestoration;
+        },
+        set scrollRestoration(value: string) {
+          historyState.scrollRestoration = value;
+        },
+        replaceState(data: Record<string, unknown>) {
+          historyState.state = data;
+        },
+      },
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      addEventListener: vi.fn(),
+    };
+    vi.stubGlobal("window", mockWindow);
     resetHistoryScrollForTests();
     resetHistoryMapStateForTests();
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -107,5 +137,67 @@ describe("historyScroll storage", () => {
       sheetOpen: false,
       listScrollTop: 0,
     });
+  });
+
+  it("ignores the shared React Router default key", () => {
+    writeHistoryScroll("default", 999);
+    expect(readHistoryScroll("default")).toBeNull();
+    writeHistoryMapState("default", {
+      cameraScopeKey: "all|all||",
+      camera: { cx: 10, cy: 20, zoom: 2 },
+      selectedSpotKey: null,
+      showMissing: false,
+      sheetOpen: false,
+      listScrollTop: 120,
+    });
+    expect(readHistoryMapState("default")).toBeNull();
+  });
+
+  it("assigns a unique history key on fresh load and keeps it on reload", () => {
+    const first = ensureHistoryKey();
+    expect(first.isFresh).toBe(true);
+    expect(first.key).not.toBe("");
+    expect(first.key).not.toBe("default");
+    expect(getHistoryKey("default")).toBe(first.key);
+
+    // Same module lifetime (React StrictMode double-invoke) stays fresh.
+    const strict = ensureHistoryKey();
+    expect(strict.isFresh).toBe(true);
+    expect(strict.key).toBe(first.key);
+
+    // Simulate reload: history.state keeps the key across a fresh module load.
+    resetHistoryScrollForTests();
+    window.history.replaceState({ key: "reloaded-key-1" }, "");
+    const reload = ensureHistoryKey();
+    expect(reload.isFresh).toBe(false);
+    expect(reload.key).toBe("reloaded-key-1");
+  });
+
+  it("debounces sessionStorage writes and supports immediate flush", () => {
+    const setItem = vi.spyOn(window.sessionStorage, "setItem");
+    writeHistoryScroll("k-1", 100);
+    writeHistoryScroll("k-1", 200);
+    writeHistoryScroll("k-2", 300);
+    expect(setItem).toHaveBeenCalledTimes(0);
+
+    vi.advanceTimersByTime(250);
+    expect(setItem).toHaveBeenCalledTimes(1);
+
+    writeHistoryScroll("k-3", 400);
+    expect(setItem).toHaveBeenCalledTimes(1);
+    flushHistoryScroll();
+    expect(setItem).toHaveBeenCalledTimes(2);
+
+    writeHistoryMapState("m-1", {
+      cameraScopeKey: "all|all||",
+      camera: { cx: 1, cy: 2, zoom: 3 },
+      selectedSpotKey: null,
+      showMissing: false,
+      sheetOpen: false,
+      listScrollTop: 0,
+    });
+    expect(setItem).toHaveBeenCalledTimes(2);
+    flushHistoryMapState();
+    expect(setItem).toHaveBeenCalledTimes(3);
   });
 });

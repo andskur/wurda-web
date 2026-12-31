@@ -174,14 +174,10 @@ export function useInscriptionPhotos(id: string | null): {
     id: string;
     entry: InscriptionPhotoEntry | null;
     version?: string;
-  } | null>(() =>
-    id && peeked?.hit ? { id, entry: peeked.entry, version: peeked.version } : null,
-  );
+  } | null>(null);
 
   useEffect(() => {
-    if (!id) return;
-    const cached = photoLoader.peekEntry(id);
-    if (cached.hit) return;
+    if (!id || photoLoader.peekEntry(id)) return;
     let active = true;
     const timer = window.setTimeout(() => setLoaded({ id, entry: null }), PHOTO_WAIT_MS);
     void Promise.all([photoLoader.loadMeta(), photoLoader.loadEntry(id)]).then(([meta, entry]) => {
@@ -194,9 +190,7 @@ export function useInscriptionPhotos(id: string | null): {
     };
   }, [id]);
 
-  if (id && peeked?.hit) {
-    return { ready: true, entry: peeked.entry, version: peeked.version };
-  }
+  if (peeked) return { ready: true, ...peeked };
   const current = loaded?.id === id ? loaded : null;
   return { ready: current !== null, entry: current?.entry ?? null, version: current?.version };
 }
