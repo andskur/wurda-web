@@ -1,35 +1,23 @@
-import type { CameraState } from "./mapProjection";
-
 const WINDOW_SCROLL_KEY = "wurda.history.scroll.v1";
-const MAP_STATE_KEY = "wurda.history.map.v1";
 const MAX_ENTRIES = 120;
-
-export interface SavedMapPaneState {
-  cameraScopeKey: string;
-  camera: CameraState | null;
-  selectedSpotKey: string | null;
-  showMissing: boolean;
-  sheetOpen: boolean;
-  listScrollTop: number;
-}
+const INPUT_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
 const memoryScroll = new Map<string, number>();
-const memoryMapState = new Map<string, SavedMapPaneState>();
 
-function canUseSessionStorage(): boolean {
+function hasStorage(): boolean {
   return typeof window !== "undefined" && typeof window.sessionStorage !== "undefined";
 }
 
-function loadStore<T>(storageKey: string, target: Map<string, T>): void {
-  if (!canUseSessionStorage() || target.size > 0) return;
+function loadScrollStore(): void {
+  if (!hasStorage() || memoryScroll.size > 0) return;
   try {
-    const raw = window.sessionStorage.getItem(storageKey);
+    const raw = window.sessionStorage.getItem(WINDOW_SCROLL_KEY);
     if (!raw) return;
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return;
     for (const entry of parsed) {
       if (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string") {
-        target.set(entry[0], entry[1] as T);
+        memoryScroll.set(entry[0], entry[1] as number);
       }
     }
   } catch {
@@ -37,26 +25,11 @@ function loadStore<T>(storageKey: string, target: Map<string, T>): void {
   }
 }
 
-function persistStore<T>(storageKey: string, source: Map<string, T>): void {
-  if (!canUseSessionStorage()) return;
-  try {
-    window.sessionStorage.setItem(storageKey, JSON.stringify(Array.from(source.entries())));
-  } catch {
-    // Ignore quota or privacy-mode errors.
-  }
-}
-
-function setBounded<T>(source: Map<string, T>, key: string, value: T): void {
-  if (!key) return;
-  if (source.has(key)) {
-    source.delete(key);
-  }
-  source.set(key, value);
-  while (source.size > MAX_ENTRIES) {
-    const oldest = source.keys().next().value;
-    if (oldest === undefined) break;
-    source.delete(oldest);
-  }
+function bindUserCancel(handler: () => void): () => void {
+  for (const ev of INPUT_EVENTS) window.addEventListener(ev, handler, { passive: true });
+  return () => {
+    for (const ev of INPUT_EVENTS) window.removeEventListener(ev, handler);
+  };
 }
 
 export function setManualScrollRestoration(): void {
@@ -70,66 +43,34 @@ export function setManualScrollRestoration(): void {
 
 export function readHistoryScroll(historyKey: string): number | null {
   if (!historyKey) return null;
-  loadStore(WINDOW_SCROLL_KEY, memoryScroll);
+  loadScrollStore();
   const value = memoryScroll.get(historyKey);
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
-  return value;
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 export function writeHistoryScroll(historyKey: string, scrollY: number): void {
   if (!historyKey || !Number.isFinite(scrollY)) return;
-  loadStore(WINDOW_SCROLL_KEY, memoryScroll);
-  setBounded(memoryScroll, historyKey, Math.max(0, Math.round(scrollY)));
-  persistStore(WINDOW_SCROLL_KEY, memoryScroll);
-}
-
-export function readHistoryMapState(historyKey: string): SavedMapPaneState | null {
-  if (!historyKey) return null;
-  loadStore(MAP_STATE_KEY, memoryMapState);
-  const value = memoryMapState.get(historyKey);
-  if (!value || typeof value.cameraScopeKey !== "string") return null;
-  const cam = value.camera;
-  const validCam =
-    cam &&
-    typeof cam.cx === "number" &&
-    typeof cam.cy === "number" &&
-    typeof cam.zoom === "number" &&
-    Number.isFinite(cam.cx) &&
-    Number.isFinite(cam.cy) &&
-    Number.isFinite(cam.zoom) &&
-    cam.zoom > 0
-      ? cam
-      : null;
-  return {
-    cameraScopeKey: value.cameraScopeKey,
-    camera: validCam,
-    selectedSpotKey: typeof value.selectedSpotKey === "string" ? value.selectedSpotKey : null,
-    showMissing: Boolean(value.showMissing),
-    sheetOpen: Boolean(value.sheetOpen),
-    listScrollTop:
-      typeof value.listScrollTop === "number" && Number.isFinite(value.listScrollTop)
-        ? Math.max(0, value.listScrollTop)
-        : 0,
-  };
-}
-
-export function writeHistoryMapState(historyKey: string, state: SavedMapPaneState): void {
-  if (!historyKey || !state.cameraScopeKey) return;
-  loadStore(MAP_STATE_KEY, memoryMapState);
-  setBounded(memoryMapState, historyKey, {
-    ...state,
-    listScrollTop: Math.max(0, state.listScrollTop),
-  });
-  persistStore(MAP_STATE_KEY, memoryMapState);
+  loadScrollStore();
+  if (memoryScroll.has(historyKey)) memoryScroll.delete(historyKey);
+  memoryScroll.set(historyKey, Math.max(0, Math.round(scrollY)));
+  while (memoryScroll.size > MAX_ENTRIES) {
+    const oldest = memoryScroll.keys().next().value;
+    if (oldest === undefined) break;
+    memoryScroll.delete(oldest);
+  }
+  if (!hasStorage()) return;
+  try {
+    window.sessionStorage.setItem(WINDOW_SCROLL_KEY, JSON.stringify(Array.from(memoryScroll.entries())));
+  } catch {
+    // Ignore quota or privacy-mode errors.
+  }
 }
 
 export function resetHistoryScrollForTests(): void {
   memoryScroll.clear();
-  memoryMapState.clear();
-  if (canUseSessionStorage()) {
+  if (hasStorage()) {
     try {
       window.sessionStorage.removeItem(WINDOW_SCROLL_KEY);
-      window.sessionStorage.removeItem(MAP_STATE_KEY);
     } catch {
       // Ignore storage errors.
     }
@@ -139,27 +80,20 @@ export function resetHistoryScrollForTests(): void {
 let releaseAnchorHold: (() => void) | null = null;
 
 function holdOverflowAnchorNone(): void {
-  if (typeof document === "undefined" || !document.documentElement?.style) return;
-  if (releaseAnchorHold) return;
+  if (typeof document === "undefined" || !document.documentElement?.style || releaseAnchorHold) {
+    return;
+  }
   const rootStyle = document.documentElement.style;
   const prev = rootStyle.overflowAnchor;
   rootStyle.overflowAnchor = "none";
-
+  let unbind = () => {};
   const release = () => {
     rootStyle.overflowAnchor = prev;
-    window.removeEventListener("wheel", release);
-    window.removeEventListener("touchstart", release);
-    window.removeEventListener("pointerdown", release);
-    window.removeEventListener("keydown", release);
-    if (releaseAnchorHold === release) {
-      releaseAnchorHold = null;
-    }
+    unbind();
+    if (releaseAnchorHold === release) releaseAnchorHold = null;
   };
+  unbind = bindUserCancel(release);
   releaseAnchorHold = release;
-  window.addEventListener("wheel", release, { passive: true });
-  window.addEventListener("touchstart", release, { passive: true });
-  window.addEventListener("pointerdown", release, { passive: true });
-  window.addEventListener("keydown", release, { passive: true });
 }
 
 /**
@@ -177,15 +111,14 @@ export function restoreWindowScroll(
   }
 
   const clampedTarget = Math.max(0, targetY);
-  if (clampedTarget > 0) {
-    holdOverflowAnchorNone();
-  } else {
-    releaseAnchorHold?.();
-  }
+  if (clampedTarget > 0) holdOverflowAnchorNone();
+  else releaseAnchorHold?.();
+
   let cancelled = false;
   let rafId = 0;
   let resizeObserver: ResizeObserver | null = null;
   let mutationObserver: MutationObserver | null = null;
+  let unbind = () => {};
 
   const stop = () => {
     if (cancelled) return;
@@ -198,35 +131,26 @@ export function restoreWindowScroll(
     resizeObserver = null;
     mutationObserver?.disconnect();
     mutationObserver = null;
-    window.removeEventListener("wheel", stop);
-    window.removeEventListener("touchstart", stop);
-    window.removeEventListener("pointerdown", stop);
-    window.removeEventListener("keydown", stop);
+    unbind();
     options?.onDone?.();
   };
+
+  unbind = bindUserCancel(stop);
 
   if (clampedTarget <= 0) {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
     rafId = window.requestAnimationFrame(() => {
       rafId = 0;
-      if (!cancelled) {
-        window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
-      }
+      if (!cancelled) window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
       stop();
     });
-    window.addEventListener("wheel", stop, { passive: true });
-    window.addEventListener("touchstart", stop, { passive: true });
-    window.addEventListener("pointerdown", stop, { passive: true });
-    window.addEventListener("keydown", stop, { passive: true });
     return stop;
   }
 
   const tryScroll = () => {
     if (cancelled) return;
     window.scrollTo({ top: clampedTarget, left: 0, behavior: "instant" as ScrollBehavior });
-    if (Math.abs(window.scrollY - clampedTarget) <= 1.5) {
-      stop();
-    }
+    if (Math.abs(window.scrollY - clampedTarget) <= 1.5) stop();
   };
 
   const scheduleAttempt = () => {
@@ -237,12 +161,6 @@ export function restoreWindowScroll(
     });
   };
 
-  window.addEventListener("wheel", stop, { passive: true });
-  window.addEventListener("touchstart", stop, { passive: true });
-  window.addEventListener("pointerdown", stop, { passive: true });
-  window.addEventListener("keydown", stop, { passive: true });
-
-  // Attempt immediately before observing further growth.
   tryScroll();
   if (cancelled) return stop;
 
@@ -253,10 +171,7 @@ export function restoreWindowScroll(
   }
   if (typeof MutationObserver !== "undefined" && document.body) {
     mutationObserver = new MutationObserver(scheduleAttempt);
-    mutationObserver.observe(document.body, {
-      childList: true,
-      subtree: true,
-    });
+    mutationObserver.observe(document.body, { childList: true, subtree: true });
   }
 
   scheduleAttempt();
@@ -283,6 +198,7 @@ export function scrollToHashTarget(hash: string, onDone?: () => void): () => voi
   let cancelled = false;
   let rafId = 0;
   let mutationObserver: MutationObserver | null = null;
+  let unbind = () => {};
 
   const stop = () => {
     if (cancelled) return;
@@ -293,10 +209,7 @@ export function scrollToHashTarget(hash: string, onDone?: () => void): () => voi
     }
     mutationObserver?.disconnect();
     mutationObserver = null;
-    window.removeEventListener("wheel", stop);
-    window.removeEventListener("touchstart", stop);
-    window.removeEventListener("pointerdown", stop);
-    window.removeEventListener("keydown", stop);
+    unbind();
     onDone?.();
   };
 
@@ -309,11 +222,7 @@ export function scrollToHashTarget(hash: string, onDone?: () => void): () => voi
     }
   };
 
-  window.addEventListener("wheel", stop, { passive: true });
-  window.addEventListener("touchstart", stop, { passive: true });
-  window.addEventListener("pointerdown", stop, { passive: true });
-  window.addEventListener("keydown", stop, { passive: true });
-
+  unbind = bindUserCancel(stop);
   tryLocate();
   if (cancelled) return stop;
 

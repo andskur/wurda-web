@@ -2,9 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   readHistoryMapState,
+  resetHistoryMapStateForTests,
+  writeHistoryMapState,
+} from "../historyMapState";
+import {
   readHistoryScroll,
   resetHistoryScrollForTests,
-  writeHistoryMapState,
   writeHistoryScroll,
 } from "../historyScroll";
 
@@ -37,6 +40,7 @@ describe("historyScroll storage", () => {
     const sessionStorage = createMemoryStorage();
     vi.stubGlobal("window", { sessionStorage, history: { scrollRestoration: "auto" } });
     resetHistoryScrollForTests();
+    resetHistoryMapStateForTests();
   });
 
   afterEach(() => {

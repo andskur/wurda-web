@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigationType } from "react-router-dom";
 
-import { readHistoryMapState, writeHistoryMapState } from "../lib/historyScroll";
+import { readHistoryMapState, writeHistoryMapState } from "../lib/historyMapState";
 
 import type { AgeId, RegionId } from "../lib/inscriptionsFilter";
 import {
