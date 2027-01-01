@@ -8,7 +8,6 @@ import {
   formatEntryPageTitle,
   formatInscriptionPageTitle,
 } from "../../src/lib/pageTitle";
-import { languageLabel } from "../../src/lib/pairings";
 import type {
   EntryDetail,
   InfoResult,
@@ -19,7 +18,9 @@ import type {
 import {
   applyHeadMeta,
   formatInscriptionDescription,
+  formatInscriptionOgImageAlt,
   formatWordDescription,
+  formatWordOgImageAlt,
 } from "./meta";
 import {
   renderInscriptionPageBody,
@@ -157,9 +158,7 @@ function runWorker(): void {
       const description = formatWordDescription(detail);
       const canonicalUrl = `${siteBase}/entry/${id}`;
       const ogImage = ogEntrySet.has(id) ? `${siteBase}/og/entry/${id}.png` : undefined;
-      const ogImageAlt = ogImage
-        ? `${displayLemma(detail.lemma, detail.label)} (${languageLabel(detail.language)}, ${detail.label.kind})`
-        : undefined;
+      const ogImageAlt = ogImage ? formatWordOgImageAlt(detail) : undefined;
 
       const headHtml = applyHeadMeta(data.templateHtml, {
         title,
@@ -215,9 +214,7 @@ function runWorker(): void {
       const ogImage = ogInscriptionSet.has(id)
         ? `${siteBase}/og/inscription/${id}.png`
         : undefined;
-      const ogImageAlt = ogImage
-        ? `${detail.signum}${detail.object.object_type_en ? `, ${detail.object.object_type_en}` : ""}`
-        : undefined;
+      const ogImageAlt = ogImage ? formatInscriptionOgImageAlt(detail) : undefined;
 
       const headHtml = applyHeadMeta(data.templateHtml, {
         title,

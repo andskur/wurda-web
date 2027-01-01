@@ -8,7 +8,9 @@ import {
   escapeHtmlWithBreaks,
   extractReleaseDate,
   formatInscriptionDescription,
+  formatInscriptionOgImageAlt,
   formatWordDescription,
+  formatWordOgImageAlt,
   hasOwnMeaning,
   truncateAtWordBoundary,
 } from "../staticPages/meta";
@@ -576,5 +578,37 @@ describe("sitemaps and fixed routes", () => {
     expect(xml).toContain("<lastmod>2026-12-26</lastmod>");
     const indexXml = buildSitemapIndexXml([{ loc: "https://app.wurda.net/sitemap-ang-1.xml" }]);
     expect(indexXml).toContain("<sitemapindex");
+  });
+
+  it("formats OG preview image alt text for words and inscriptions", () => {
+    const wordAlt = formatWordOgImageAlt(mkEntry());
+    expect(wordAlt).toBe("*wulfaz (ᚹᚢᛚᚠᚨᛉ): wolf. Proto-Germanic, reconstructed.");
+    const attestedAlt = formatWordOgImageAlt(
+      mkEntry({
+        id: "gem-pro/harjaz-1",
+        lemma: "harjaz",
+        label: { kind: "attested", inscriptions: [], checked_against: null },
+        senses: [
+          {
+            id: "s1",
+            tags: [],
+            glosses: [
+              {
+                lang: "en",
+                text: "army, host",
+                source: { kind: "wiktionary" },
+                review: { status: "unreviewed", by: null, date: null },
+              },
+            ],
+          },
+        ],
+        runes: { ...mkEntry().runes!, text: "ᚺᚨᚱᛃᚨᛉ" },
+      }),
+    );
+    expect(attestedAlt).toBe("harjaz (ᚺᚨᚱᛃᚨᛉ): army, host. Proto-Germanic, attested.");
+
+    const insAlt = formatInscriptionOgImageAlt(mkInscription());
+    expect(insAlt).toContain("DR 207");
+    expect(insAlt).toContain("Transliteration:");
   });
 });
