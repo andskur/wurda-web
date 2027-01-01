@@ -1,0 +1,73 @@
+.inscription-thumb {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background-color: var(--wurda-color-bg-surface);
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.inscription-thumb-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.inscription-thumb-default {
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.inscription-thumb-default[data-default-kind="stone"] {
+  background-image: url("/default-thumbs/stone-light.svg");
+}
+
+.inscription-thumb-default[data-default-kind="wood"] {
+  background-image: url("/default-thumbs/wood-light.svg");
+}
+
+.inscription-thumb-default[data-default-kind="metal"] {
+  background-image: url("/default-thumbs/metal-light.svg");
+}
+
+.inscription-thumb-default[data-default-kind="other"] {
+  background-image: url("/default-thumbs/other-light.svg");
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .inscription-thumb-default[data-default-kind="stone"] {
+    background-image: url("/default-thumbs/stone-dark.svg");
+  }
+
+  :root:not([data-theme="light"]) .inscription-thumb-default[data-default-kind="wood"] {
+    background-image: url("/default-thumbs/wood-dark.svg");
+  }
+
+  :root:not([data-theme="light"]) .inscription-thumb-default[data-default-kind="metal"] {
+    background-image: url("/default-thumbs/metal-dark.svg");
+  }
+
+  :root:not([data-theme="light"]) .inscription-thumb-default[data-default-kind="other"] {
+    background-image: url("/default-thumbs/other-dark.svg");
+  }
+}
+
+:root[data-theme="dark"] .inscription-thumb-default[data-default-kind="stone"] {
+  background-image: url("/default-thumbs/stone-dark.svg");
+}
+
+:root[data-theme="dark"] .inscription-thumb-default[data-default-kind="wood"] {
+  background-image: url("/default-thumbs/wood-dark.svg");
+}
+
+:root[data-theme="dark"] .inscription-thumb-default[data-default-kind="metal"] {
+  background-image: url("/default-thumbs/metal-dark.svg");
+}
+
+:root[data-theme="dark"] .inscription-thumb-default[data-default-kind="other"] {
+  background-image: url("/default-thumbs/other-dark.svg");
+}

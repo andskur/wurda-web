@@ -16,7 +16,7 @@ import { useInscriptions } from "../context/InscriptionsContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
-import { usePhotoList } from "../lib/usePhotoList";
+import { usePhotoListState } from "../lib/usePhotoList";
 import { displayLemma, entryHref, normalizeLemmaForDisplay } from "../lib/format";
 import {
   formatCoordinates,
@@ -81,7 +81,7 @@ export function InscriptionView() {
   const params = useParams();
   const { status, client, meta, inscriptionsRevision, deferredInscriptionsLoading } = useWurda();
   const { data: inscriptionsList } = useInscriptions();
-  const photoList = usePhotoList();
+  const { photoList, ready: photoListReady } = usePhotoListState();
   const { packs, loadLanguage } = useLanguage();
   const oldNorsePack = packs.non;
   const { setActiveTabTitle } = useTabs();
@@ -751,6 +751,7 @@ export function InscriptionView() {
               inscription={detail}
               allInscriptions={inscriptionsList?.inscriptions ?? null}
               photoList={photoList}
+              photoListReady={photoListReady}
             />
           </Suspense>
 
