@@ -64,7 +64,7 @@ export interface WorkerOutput {
 }
 
 function injectBody(html: string, bodyHtml: string): string {
-  return html.replace('<div id="root"></div>', `<div id="root">${bodyHtml}</div>`);
+  return html.replace('<div id="root"></div>', () => `<div id="root">${bodyHtml}</div>`);
 }
 
 function runWorker(): void {
@@ -161,11 +161,13 @@ function runWorker(): void {
         ? `${displayLemma(detail.lemma, detail.label)} (${languageLabel(detail.language)}, ${detail.label.kind})`
         : undefined;
 
+      const entryHasMeaning = hasOwnMeaning(detail);
       const headHtml = applyHeadMeta(data.templateHtml, {
         title,
         description,
         canonicalUrl,
         ogUrl: canonicalUrl,
+        noindex: !entryHasMeaning,
         ogImage,
         ogImageAlt,
       });
@@ -176,7 +178,7 @@ function runWorker(): void {
       entries.push({
         id,
         lang,
-        hasOwnMeaning: hasOwnMeaning(detail),
+        hasOwnMeaning: entryHasMeaning,
         labelKind: detail.label.kind,
         withoutRunesFallback,
       });

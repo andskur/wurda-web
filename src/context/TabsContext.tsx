@@ -85,7 +85,11 @@ export function TabsProvider({ children }: { children: ReactNode }) {
       // existing tab for the same entry (whether encoded with %2F or plain /).
       if (!isNewWindow || currentPath !== "/") {
         const currentKey = canonicalTabPath(currentPath);
-        const matchingTab = restored.tabs.find((t) => canonicalTabPath(t.path) === currentKey);
+        const activeTab = restored.tabs.find((t) => t.id === restored.activeTabId);
+        const matchingTab =
+          activeTab && canonicalTabPath(activeTab.path) === currentKey
+            ? activeTab
+            : restored.tabs.find((t) => canonicalTabPath(t.path) === currentKey);
         const targetId = matchingTab ? matchingTab.id : restored.activeTabId;
         return updateTabPath(
           { tabs: restored.tabs, activeTabId: targetId },

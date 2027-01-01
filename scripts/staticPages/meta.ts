@@ -178,9 +178,9 @@ function replaceOrInsertMeta(
   replacement: string,
 ): string {
   if (pattern.test(html)) {
-    return html.replace(pattern, replacement);
+    return html.replace(pattern, () => replacement);
   }
-  return html.replace("</head>", `    ${replacement}\n  </head>`);
+  return html.replace("</head>", () => `    ${replacement}\n  </head>`);
 }
 
 export function minifyHeadTemplate(templateHtml: string): string {
@@ -199,7 +199,7 @@ export function minifyHeadTemplate(templateHtml: string): string {
       return `<head>${compact}</head>`;
     })
     .replace(/>\s+<body/i, "><body")
-    .replace(/<body([^>]*)>\s+/i, "<body$1>")
+    .replace(/<body([^>]*)>\s+/i, (_, attrs: string) => `<body${attrs}>`)
     .replace(/\s+<\/body>\s+<\/html>\s*/i, "</body></html>");
 }
 
@@ -208,7 +208,10 @@ export function applyHeadMeta(templateHtml: string, opts: HeadMetaOptions): stri
   const escapedTitle = escapeAttr(opts.title);
   const escapedDesc = escapeAttr(opts.description);
 
-  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(opts.title)}</title>`);
+  html = html.replace(
+    /<title>[\s\S]*?<\/title>/i,
+    () => `<title>${escapeHtml(opts.title)}</title>`,
+  );
 
   html = replaceOrInsertMeta(
     html,
