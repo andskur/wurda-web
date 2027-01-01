@@ -637,4 +637,85 @@ describe("sitemaps and fixed routes", () => {
     expect(bodyInjected.match(/<head>/g)).toHaveLength(1);
     expect(bodyInjected.match(/<title>/g)).toHaveLength(1);
   });
+
+  it("excludes Old Frisian origin notes from descriptions and OG alt while keeping them in the body", () => {
+    const withGerman = mkEntry({
+      id: "ofs/achte-1",
+      language: "ofs",
+      lemma: "achte",
+      pos: "noun",
+      gender: "f",
+      class: null,
+      label: { kind: "attested", inscriptions: [], checked_against: null },
+      senses: [
+        {
+          id: "s1",
+          tags: [],
+          glosses: [
+            {
+              lang: "de",
+              text: "die acht",
+              source: { kind: "work", work: "richthofen-1840", locator: "p. 588" },
+              review: { status: "unreviewed", by: null, date: null },
+            },
+          ],
+        },
+        {
+          id: "s2",
+          tags: [],
+          glosses: [
+            {
+              lang: "en",
+              text: "Proto-West Germanic *ą̄htu “persecution”",
+              source: { kind: "wiktionary", page: "Reconstruction:Proto-West Germanic/ą̄htu" },
+              review: { status: "unreviewed", by: null, date: null },
+            },
+          ],
+        },
+      ],
+    });
+    const descDe = formatWordDescription(withGerman);
+    expect(descDe).toContain("German: die acht");
+    expect(descDe).not.toContain("Proto-West Germanic");
+    const altDe = formatWordOgImageAlt(withGerman);
+    expect(altDe).toContain("German: die acht");
+    expect(altDe).not.toContain("Proto-West Germanic");
+
+    const onlyOrigin = mkEntry({
+      id: "ofs/a-6",
+      language: "ofs",
+      lemma: "ā",
+      pos: "noun",
+      gender: "f",
+      class: null,
+      label: { kind: "attested", inscriptions: [], checked_against: null },
+      senses: [
+        {
+          id: "s1",
+          tags: [],
+          glosses: [
+            {
+              lang: "en",
+              text: "Proto-West Germanic *ahu “river; water”",
+              source: { kind: "wiktionary", page: "Reconstruction:Proto-West Germanic/ahu" },
+              review: { status: "unreviewed", by: null, date: null },
+            },
+          ],
+        },
+      ],
+    });
+    const descOnly = formatWordDescription(onlyOrigin);
+    expect(descOnly).toContain("Old Frisian noun");
+    expect(descOnly).not.toContain("Proto-West Germanic");
+    const altOnly = formatWordOgImageAlt(onlyOrigin);
+    expect(altOnly).not.toContain("Proto-West Germanic");
+
+    const bodyHtml = renderWordPageBody(onlyOrigin, {
+      validEntryIds: new Set(["ofs/a-6"]),
+      validInscriptionIds: new Set(),
+      packByLang: new Map(),
+      inscriptionSourceByCorpus: new Map(),
+    });
+    expect(bodyHtml).toContain("Proto-West Germanic *ahu");
+  });
 });

@@ -9,7 +9,7 @@ import {
   allFeaturedSignums,
 } from "../../src/lib/featured";
 import { displayLemma, formatPosLine } from "../../src/lib/format";
-import { glossText } from "../../src/lib/glosses";
+import { glossText, ownGlossItems } from "../../src/lib/glosses";
 import {
   formatDatingWithYears,
   formatDetailFindPlace,
@@ -307,14 +307,11 @@ function renderWordCardHtml(
   const posLine = formatPosLine(entry.pos, entry.gender, entry.class, entry.lemma);
   const glosses: string[] = [];
   const seenGloss = new Set<string>();
-  for (const s of entry.senses) {
-    for (const g of s.glosses) {
-      const t = glossText(g).replace(/\s+/g, " ").trim();
-      if (!t || seenGloss.has(t)) continue;
-      seenGloss.add(t);
-      glosses.push(t);
-      if (glosses.length >= 3) break;
-    }
+  for (const g of ownGlossItems(entry)) {
+    const t = glossText(g).replace(/\s+/g, " ").trim();
+    if (!t || seenGloss.has(t)) continue;
+    seenGloss.add(t);
+    glosses.push(t);
     if (glosses.length >= 3) break;
   }
   const glossLine = truncateAtWordBoundary(glosses.join("; "), 96);

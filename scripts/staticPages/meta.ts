@@ -1,5 +1,5 @@
 import { displayLemma, formatPosLine } from "../../src/lib/format";
-import { glossText } from "../../src/lib/glosses";
+import { glossText, ownGlossItems } from "../../src/lib/glosses";
 import {
   formatDatingWithYears,
   formatDetailFindPlace,
@@ -115,13 +115,11 @@ export function formatWordDescription(
 
   const meaningsList: string[] = [];
   const seen = new Set<string>();
-  for (const sense of entry.senses) {
-    for (const gloss of sense.glosses) {
-      const text = glossText(gloss).replace(/\s+/g, " ").trim();
-      if (!text || seen.has(text)) continue;
-      seen.add(text);
-      meaningsList.push(text);
-    }
+  for (const gloss of ownGlossItems(entry)) {
+    const text = glossText(gloss).replace(/\s+/g, " ").trim();
+    if (!text || seen.has(text)) continue;
+    seen.add(text);
+    meaningsList.push(text);
   }
   const meanings = meaningsList.join("; ");
 
@@ -168,8 +166,7 @@ export function formatWordOgImageAlt(
   entry: Pick<EntryDetail, "lemma" | "label" | "language" | "senses" | "runes">,
 ): string {
   const headword = displayLemma(entry.lemma, entry.label);
-  const firstGloss = entry.senses
-    .flatMap((s) => s.glosses)
+  const firstGloss = ownGlossItems(entry)
     .map((g) => glossText(g).replace(/\s+/g, " ").trim())
     .find(Boolean);
   const runesText = entry.runes?.text?.trim() ?? "";

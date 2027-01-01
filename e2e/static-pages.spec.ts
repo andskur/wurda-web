@@ -235,3 +235,34 @@ test("back position works when visit starts directly on a plain / word page", as
     })
     .toBeLessThanOrEqual(4);
 });
+
+test("words whose runes fail with unmapped_input still load without the rune panel", async ({
+  page,
+}) => {
+  test.skip(!FULL_PACK, "Uses full-pack entries ang/amber-1 and non/goer-v-a-1");
+
+  for (const route of ["/entry/ang/amber-1", "/entry/non/goer-v-a-1"]) {
+    const errors: string[] = [];
+    const onConsole = (msg: import("@playwright/test").ConsoleMessage) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    };
+    const onPageError = (err: Error) => errors.push(String(err));
+    page.on("console", onConsole);
+    page.on("pageerror", onPageError);
+
+    try {
+      const resp = await page.goto(route);
+      expect(resp?.status(), route).toBe(200);
+      await expect(page.locator("[data-prerender='true']")).toHaveCount(0, { timeout: 25_000 });
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByRole("button", { name: /^(Save|Saved)$/ })).toBeVisible();
+      await expect(page.locator(".entry-rune-panel")).toHaveCount(0);
+      await expect(page.locator("body")).not.toContainText("unmapped_input");
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      expect(errors, route).toEqual([]);
+    } finally {
+      page.off("console", onConsole);
+      page.off("pageerror", onPageError);
+    }
+  }
+});

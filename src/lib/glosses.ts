@@ -17,9 +17,34 @@ export function glossText(gloss: Pick<GlossItem, "lang" | "text">): string {
   return name ? `${name}: ${gloss.text}` : gloss.text;
 }
 
+const ORIGIN_NOTE_RE = /^Proto-[A-Za-z-]+(?:\s+[A-Za-z-]+)*\s+\*[^“"]+(?:[“"]|$)/;
+
+/** Returns true when a gloss is an etymological origin note rather than the word's own meaning. */
+export function isOriginNoteGloss(text: string): boolean {
+  return ORIGIN_NOTE_RE.test(text.trim());
+}
+
+/**
+ * Gloss items representing the word's own meaning: non-origin-note English glosses
+ * first, otherwise non-origin-note non-English glosses (for example, German).
+ */
+export function ownGlossItems(entry: Pick<EntryDetail, "senses">): GlossItem[] {
+  const usable = entry.senses
+    .flatMap((s) => s.glosses)
+    .filter((g) => g.text.trim().length > 0 && !isOriginNoteGloss(g.text));
+  const english = usable.filter((g) => glossLanguageName(g) === null);
+  return english.length > 0 ? english : usable;
+}
+
 /** The first English meaning of an entry, or its first meaning when none is English. */
 export function primaryGloss(entry: Pick<EntryDetail, "senses">): string {
   const all = entry.senses.flatMap((s) => s.glosses);
   const best = all.find((g) => glossLanguageName(g) === null) ?? all[0];
+  return best ? glossText(best) : "";
+}
+
+/** The first own meaning (skipping origin notes), or empty string when none exists. */
+export function primaryMeaningGloss(entry: Pick<EntryDetail, "senses">): string {
+  const best = ownGlossItems(entry)[0];
   return best ? glossText(best) : "";
 }
