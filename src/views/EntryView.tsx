@@ -69,6 +69,7 @@ import {
   buildParadigmRequest,
   buildWriteRequest,
 } from "../lib/requests";
+import { clearInitialPrerender, getInitialPrerender, handlePrerenderLinkClick } from "../lib/prerender";
 import { formatPageTitle, formatEntryPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/entry.css";
 import type {
@@ -324,13 +325,25 @@ export function EntryView() {
   }, [variantKey, foundId, activePairing, status, client]);
 
   const etymKey = foundId ? `${foundId}\0${depth}` : "";
+  const prerenderHtml =
+    targetId && !current && status !== "error" && waitingPack?.state.status !== "error"
+      ? getInitialPrerender("entry", targetId)
+      : null;
+
+  useEffect(() => {
+    if (current || status === "error") {
+      clearInitialPrerender();
+    }
+  }, [current, status]);
 
   usePageTitle(
     !targetId
       ? formatPageTitle("All words")
       : current?.found
         ? formatEntryPageTitle(current.found)
-        : formatPageTitle(targetId),
+        : prerenderHtml
+          ? null
+          : formatPageTitle(targetId),
   );
 
   useEffect(() => {
@@ -405,6 +418,17 @@ export function EntryView() {
     dictionary,
     senses: (current?.found?.senses ?? []).filter((s) => isSenseFromWork(s, dictionary.work)),
   })).filter((section) => section.senses.length > 0);
+
+  if (prerenderHtml) {
+    return (
+      <div
+        className="entry-page"
+        data-prerender="true"
+        onClick={(e) => handlePrerenderLinkClick(e, navigate)}
+        dangerouslySetInnerHTML={{ __html: prerenderHtml }}
+      />
+    );
+  }
 
   return (
     <div className="entry-page">

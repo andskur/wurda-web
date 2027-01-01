@@ -18,10 +18,10 @@ test("Proto-Germanic Word of the day stays the same gem-pro word before and afte
   const wotd = page.getByRole("region", { name: "Word of the day" });
   await expect(wotd).toBeVisible({ timeout: 20_000 });
   const beforeHref = await wotd.locator(".search-wotd-lemma").getAttribute("href");
-  expect(beforeHref).toMatch(/^\/entry\/gem-pro%2F/);
+  expect(beforeHref).toMatch(/^\/entry\/gem-pro\//);
 
   await selectHeaderLanguage(page, "Old Norse");
-  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/non%2F"]').first()).toBeVisible({
+  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/non/"]').first()).toBeVisible({
     timeout: 30_000,
   });
 
@@ -40,7 +40,7 @@ test("Old Norse shows Word of the day and Carved in runes with only non/ links a
   }
 
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/gem-pro%2F"]').first()).toBeVisible({
+  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/gem-pro/"]').first()).toBeVisible({
     timeout: 20_000,
   });
 
@@ -53,7 +53,7 @@ test("Old Norse shows Word of the day and Carved in runes with only non/ links a
   );
   expect(wotdHrefs.length).toBeGreaterThan(0);
   for (const href of wotdHrefs) {
-    expect(href).toMatch(/^\/entry\/non%2F/);
+    expect(href).toMatch(/^\/entry\/non\//);
   }
   await expect(wotd.locator(".search-wotd-translit mark.inscription-highlight")).toBeVisible();
   await expect(wotd.locator(".search-wotd-runic-line mark")).toHaveCount(0);
@@ -66,7 +66,7 @@ test("Old Norse shows Word of the day and Carved in runes with only non/ links a
   );
   expect(carvedHrefs.length).toBeGreaterThan(0);
   for (const href of carvedHrefs) {
-    expect(href).toMatch(/^\/entry\/non%2F/);
+    expect(href).toMatch(/^\/entry\/non\//);
   }
 });
 
@@ -75,12 +75,12 @@ test("Old Norse hides Word of the day and Carved in runes when Viking Age pack c
 }) => {
   await page.route(/\/packs\/.*viking-age.*\.wpk$/, (route) => route.abort("failed"));
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/gem-pro%2F"]').first()).toBeVisible({
+  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/gem-pro/"]').first()).toBeVisible({
     timeout: 20_000,
   });
 
   await selectHeaderLanguage(page, "Old Norse");
-  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/non%2F"]').first()).toBeVisible({
+  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/non/"]').first()).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByRole("region", { name: "Word of the day" })).toHaveCount(0);
@@ -95,7 +95,7 @@ test("Attested only needs finds that link to words of the chosen language", asyn
 
   // The finds in the Elder Futhark are open, but none of them links to an Old Norse word.
   await selectHeaderLanguage(page, "Old Norse");
-  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/non%2F"]').first()).toBeVisible({
+  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/non/"]').first()).toBeVisible({
     timeout: 30_000,
   });
   await expect(box).toBeDisabled();
@@ -106,7 +106,7 @@ test("Attested only needs finds that link to words of the chosen language", asyn
 
 test("no gem-pro card is visible while Old Norse downloads", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('.search-discover a[href^="/entry/gem-pro%2F"]').first()).toBeVisible({
+  await expect(page.locator('.search-discover a[href^="/entry/gem-pro/"]').first()).toBeVisible({
     timeout: 20_000,
   });
 
@@ -123,13 +123,13 @@ test("no gem-pro card is visible while Old Norse downloads", async ({ page }) =>
   await expect(page.locator(".download-toast")).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".page-skeleton")).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".search-discover")).toHaveCount(0);
-  await expect(page.locator('.search-discover a[href^="/entry/gem-pro%2F"]')).toHaveCount(0);
+  await expect(page.locator('.search-discover a[href^="/entry/gem-pro/"]')).toHaveCount(0);
 
   releaseNon();
-  await expect(page.locator('.search-discover a[href^="/entry/non%2F"]').first()).toBeVisible({
+  await expect(page.locator('.search-discover a[href^="/entry/non/"]').first()).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.locator('.search-discover a[href^="/entry/gem-pro%2F"]')).toHaveCount(0);
+  await expect(page.locator('.search-discover a[href^="/entry/gem-pro/"]')).toHaveCount(0);
 });
 
 const PGMC_WORD_INDEX_RE = /\/packs\/word-index-(?:fixture\.json|\d)/i;
@@ -165,14 +165,14 @@ test("Entry lists all Proto-Germanic words after switching to Old Norse and back
   await expect(title).toHaveText(FULL_PACK ? "All 32,249 words" : /^All \d[\d,]* words$/, {
     timeout: 30_000,
   });
-  await expect(page.locator('.word-row-lemma[href^="/entry/non%2F"]').first()).toBeVisible();
+  await expect(page.locator('.word-row-lemma[href^="/entry/non/"]').first()).toBeVisible();
 
   await selectHeaderLanguage(page, "Proto-Germanic");
   await expect(page.getByText(/The word list does not match/)).toHaveCount(0);
   await expect(title).toHaveText(FULL_PACK ? "All 5,764 words" : /^All \d[\d,]* words$/, {
     timeout: 20_000,
   });
-  await expect(page.locator('.word-row-lemma[href^="/entry/gem-pro%2F"]').first()).toBeVisible();
+  await expect(page.locator('.word-row-lemma[href^="/entry/gem-pro/"]').first()).toBeVisible();
   expect(pgmcIndexRequests.length).toBe(1);
 });
 
@@ -183,7 +183,7 @@ test("Entry lists all Proto-Germanic words after reloading with Old Norse stored
   await page.goto("/");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 20_000 });
   await selectHeaderLanguage(page, "Old Norse");
-  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/non%2F"]').first()).toBeVisible({
+  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/non/"]').first()).toBeVisible({
     timeout: 30_000,
   });
 
@@ -202,7 +202,7 @@ test("Entry lists all Proto-Germanic words after reloading with Old Norse stored
     FULL_PACK ? "All 5,764 words" : /^All \d[\d,]* words$/,
     { timeout: 20_000 },
   );
-  await expect(page.locator('.word-row-lemma[href^="/entry/gem-pro%2F"]').first()).toBeVisible();
+  await expect(page.locator('.word-row-lemma[href^="/entry/gem-pro/"]').first()).toBeVisible();
 });
 
 test("Proto-Germanic and Gothic switch cleanly there and back on Search and Entry", async ({
@@ -220,7 +220,7 @@ test("Proto-Germanic and Gothic switch cleanly there and back on Search and Entr
   const wotd = page.getByRole("region", { name: "Word of the day" });
   await expect(wotd).toBeVisible({ timeout: 20_000 });
   const beforeHref = await wotd.locator(".search-wotd-lemma").getAttribute("href");
-  expect(beforeHref).toMatch(/^\/entry\/gem-pro%2F/);
+  expect(beforeHref).toMatch(/^\/entry\/gem-pro\//);
 
   let releaseGot: () => void = () => {};
   const holdGot = new Promise<void>((resolve) => {
@@ -237,7 +237,7 @@ test("Proto-Germanic and Gothic switch cleanly there and back on Search and Entr
   await expect(page.locator(".search-discover")).toHaveCount(0);
   releaseGot();
 
-  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/got%2F"]').first()).toBeVisible({
+  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/got/"]').first()).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByRole("region", { name: "Word of the day" })).toHaveCount(0);
@@ -258,7 +258,7 @@ test("Proto-Germanic and Gothic switch cleanly there and back on Search and Entr
   expect(pgmcIndexRequests.length).toBe(1);
 
   await selectHeaderLanguage(page, "Gothic");
-  await expect(page.locator('.word-row-lemma[href^="/entry/got%2F"]').first()).toBeVisible({
+  await expect(page.locator('.word-row-lemma[href^="/entry/got/"]').first()).toBeVisible({
     timeout: 30_000,
   });
 
@@ -267,7 +267,7 @@ test("Proto-Germanic and Gothic switch cleanly there and back on Search and Entr
   await expect(title).toHaveText(FULL_PACK ? "All 5,764 words" : /^All \d[\d,]* words$/, {
     timeout: 20_000,
   });
-  await expect(page.locator('.word-row-lemma[href^="/entry/gem-pro%2F"]').first()).toBeVisible();
+  await expect(page.locator('.word-row-lemma[href^="/entry/gem-pro/"]').first()).toBeVisible();
   expect(pgmcIndexRequests.length).toBe(1);
 });
 
@@ -286,7 +286,7 @@ test("Proto-Germanic and Old English switch cleanly there and back on Search and
   const wotd = page.getByRole("region", { name: "Word of the day" });
   await expect(wotd).toBeVisible({ timeout: 20_000 });
   const beforeHref = await wotd.locator(".search-wotd-lemma").getAttribute("href");
-  expect(beforeHref).toMatch(/^\/entry\/gem-pro%2F/);
+  expect(beforeHref).toMatch(/^\/entry\/gem-pro\//);
 
   let releaseAng: () => void = () => {};
   const holdAng = new Promise<void>((resolve) => {
@@ -303,7 +303,7 @@ test("Proto-Germanic and Old English switch cleanly there and back on Search and
   await expect(page.locator(".search-discover")).toHaveCount(0);
   releaseAng();
 
-  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/ang%2F"]').first()).toBeVisible({
+  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/ang/"]').first()).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByRole("region", { name: "Word of the day" })).toHaveCount(0);
@@ -324,7 +324,7 @@ test("Proto-Germanic and Old English switch cleanly there and back on Search and
   expect(pgmcIndexRequests.length).toBe(1);
 
   await selectHeaderLanguage(page, "Old English");
-  await expect(page.locator('.word-row-lemma[href^="/entry/ang%2F"]').first()).toBeVisible({
+  await expect(page.locator('.word-row-lemma[href^="/entry/ang/"]').first()).toBeVisible({
     timeout: 30_000,
   });
 
@@ -333,7 +333,7 @@ test("Proto-Germanic and Old English switch cleanly there and back on Search and
   await expect(title).toHaveText(FULL_PACK ? "All 5,764 words" : /^All \d[\d,]* words$/, {
     timeout: 20_000,
   });
-  await expect(page.locator('.word-row-lemma[href^="/entry/gem-pro%2F"]').first()).toBeVisible();
+  await expect(page.locator('.word-row-lemma[href^="/entry/gem-pro/"]').first()).toBeVisible();
   expect(pgmcIndexRequests.length).toBe(1);
 });
 
@@ -352,7 +352,7 @@ test("Proto-Germanic and Old Frisian switch cleanly there and back on Search and
   const wotd = page.getByRole("region", { name: "Word of the day" });
   await expect(wotd).toBeVisible({ timeout: 20_000 });
   const beforeHref = await wotd.locator(".search-wotd-lemma").getAttribute("href");
-  expect(beforeHref).toMatch(/^\/entry\/gem-pro%2F/);
+  expect(beforeHref).toMatch(/^\/entry\/gem-pro\//);
 
   let releaseOfs: () => void = () => {};
   const holdOfs = new Promise<void>((resolve) => {
@@ -367,7 +367,7 @@ test("Proto-Germanic and Old Frisian switch cleanly there and back on Search and
   await expect(page.locator(".search-discover")).toHaveCount(0);
   releaseOfs();
 
-  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/ofs%2F"]').first()).toBeVisible({
+  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/ofs/"]').first()).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByRole("region", { name: "Word of the day" })).toHaveCount(0);
@@ -388,7 +388,7 @@ test("Proto-Germanic and Old Frisian switch cleanly there and back on Search and
   expect(pgmcIndexRequests.length).toBe(1);
 
   await selectHeaderLanguage(page, "Old Frisian");
-  await expect(page.locator('.word-row-lemma[href^="/entry/ofs%2F"]').first()).toBeVisible({
+  await expect(page.locator('.word-row-lemma[href^="/entry/ofs/"]').first()).toBeVisible({
     timeout: 30_000,
   });
 
@@ -397,6 +397,6 @@ test("Proto-Germanic and Old Frisian switch cleanly there and back on Search and
   await expect(title).toHaveText(FULL_PACK ? "All 5,764 words" : /^All \d[\d,]* words$/, {
     timeout: 20_000,
   });
-  await expect(page.locator('.word-row-lemma[href^="/entry/gem-pro%2F"]').first()).toBeVisible();
+  await expect(page.locator('.word-row-lemma[href^="/entry/gem-pro/"]').first()).toBeVisible();
   expect(pgmcIndexRequests.length).toBe(1);
 });

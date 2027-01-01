@@ -89,13 +89,13 @@ test("tab strip opens, switches, closes, persists across reload, and isolates tw
   await waitForPackReady(page);
   await expect(page.getByRole("tab")).toHaveCount(2);
 
-  // Direct link in a fresh window opens in the active tab.
+  // Direct link in a fresh window focuses the existing tab for that word instead of duplicating it.
   const page3 = await context.newPage();
   await page3.goto("/entry/gem-pro%2Fswerda-1");
   await waitForPackReady(page3);
   await expect(page3).toHaveURL(/\/entry\/gem-pro%2Fswerda-1$/);
-  await expect(page3.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true");
-  await expect(page3.getByRole("tab").nth(1)).toContainText("swerdą");
+  await expect(page3.getByRole("tab", { selected: true })).toContainText("swerdą");
+  await expect(page3.getByRole("tab").filter({ hasText: "swerdą" })).toHaveCount(1);
   await page3.close();
   await page2.close();
 });

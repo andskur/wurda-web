@@ -126,7 +126,9 @@ test.describe("scrolling list heights and single-line credits", () => {
   }) => {
     for (const id of ["gem-pro/harjaz-1", "gem-pro/wulfaz-1", "gem-pro/dagaz-1"]) {
       await page.goto(`/entry/${encodeURIComponent(id)}`);
-      await expect(page.locator(".entry-headword")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole("button", { name: /^(Save|Saved)$/ })).toBeVisible({
+        timeout: 20_000,
+      });
     }
 
     const viewports = [

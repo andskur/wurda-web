@@ -103,7 +103,7 @@ export function formatSlotChips(slot: string): string[] {
 }
 
 export function entryHref(idOrLemma: string): string {
-  return `/entry/${encodeURIComponent(idOrLemma)}`;
+  return `/entry/${idOrLemma.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 export function scriptFontClass(lang: string): string {

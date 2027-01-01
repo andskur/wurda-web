@@ -9,7 +9,7 @@ import { NameSkeleton } from "../components/PageSkeleton";
 import { useLanguage } from "../context/LanguageContext";
 import { languageLabel } from "../lib/pairings";
 import { useWurda } from "../context/WurdaContext";
-import { normalizeLemmaForDisplay } from "../lib/format";
+import { entryHref, normalizeLemmaForDisplay } from "../lib/format";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/name.css";
@@ -354,7 +354,7 @@ export function NameView() {
               {result.wiktionary_entry_id && (
                 <div className="name-meta">
                   Known Wiktionary entry:{" "}
-                  <Link to={`/entry/${encodeURIComponent(result.wiktionary_entry_id)}`}>
+                  <Link to={entryHref(result.wiktionary_entry_id)}>
                     {result.wiktionary_entry_id}
                   </Link>
                 </div>
@@ -431,7 +431,7 @@ export function NameView() {
                     {normalizeLemmaForDisplay(isFirst ? `${part.form}-` : `-${part.form}`)}
                   </div>
                   <div className="name-element-lemma">
-                    <Link to={`/entry/${encodeURIComponent(part.entry_id)}`}>
+                    <Link to={entryHref(part.entry_id)}>
                       *{normalizeLemmaForDisplay(part.lemma)}
                     </Link>
                     {part.gloss_preview ? ` "${part.gloss_preview}"` : ""}

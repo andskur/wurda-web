@@ -14,6 +14,7 @@ async function waitForPackReady(page: Page) {
     await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 15_000 });
     await expect(page.locator("footer")).toContainText(/CC BY-SA/i);
   }
+  await expect(page.locator("[data-prerender='true']")).toHaveCount(0, { timeout: 15_000 });
   await page.evaluate(async () => {
     await document.fonts.ready;
   });

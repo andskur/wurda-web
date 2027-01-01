@@ -7,7 +7,7 @@ test("held-back Old Norse download shows outline, single bottom toast, and no PG
   page,
 }) => {
   await page.goto("/");
-  await expect(page.locator('.search-discover a[href^="/entry/gem-pro%2F"]').first()).toBeVisible({
+  await expect(page.locator('.search-discover a[href^="/entry/gem-pro/"]').first()).toBeVisible({
     timeout: 20_000,
   });
 
@@ -27,10 +27,10 @@ test("held-back Old Norse download shows outline, single bottom toast, and no PG
   await expect(toasts.first()).toContainText(/Old Norse/i);
   await expect(page.locator(".page-skeleton")).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".search-discover")).toHaveCount(0);
-  await expect(page.locator('.search-discover a[href^="/entry/gem-pro%2F"]')).toHaveCount(0);
+  await expect(page.locator('.search-discover a[href^="/entry/gem-pro/"]')).toHaveCount(0);
 
   releaseNon();
-  await expect(page.locator('.search-discover a[href^="/entry/non%2F"]').first()).toBeVisible({
+  await expect(page.locator('.search-discover a[href^="/entry/non/"]').first()).toBeVisible({
     timeout: 30_000,
   });
   await expect(toasts).toHaveCount(0);
@@ -98,7 +98,7 @@ test("refused Old Norse download reverts language dropdown and offers Try again"
 
   blockNon = false;
   await toast.getByRole("button", { name: "Try again" }).click();
-  await expect(page.locator('.search-discover a[href^="/entry/non%2F"]').first()).toBeVisible({
+  await expect(page.locator('.search-discover a[href^="/entry/non/"]').first()).toBeVisible({
     timeout: 30_000,
   });
   await expectHeaderLanguage(page, "Old Norse");
@@ -269,12 +269,20 @@ for (const storedLang of ["gem-pro", "non", "got"] as const) {
       await expect(page.locator("main")).not.toContainText("Add one more word");
     }
 
+    // Prerendered word and inscription pages keep their static text visible instead of showing a skeleton.
+    for (const route of ["/entry/gem-pro%2Fharjaz-1", "/inscription/dr-207"]) {
+      await page.goto(route);
+      await expect(page.locator('[data-prerender="true"]'), `prerender on ${route}`).toBeVisible({
+        timeout: 5_000,
+      });
+      await expect(page.locator(".page-skeleton")).toHaveCount(0);
+    }
+
     // Remaining routes needing packs all show a page skeleton outline.
     for (const route of [
       "/entry",
-      "/entry/gem-pro%2Fharjaz-1",
+      "/entry/harjaz",
       "/inscriptions",
-      "/inscription/dr-207",
       "/runes",
       "/runes/read",
       "/runes/alphabets",

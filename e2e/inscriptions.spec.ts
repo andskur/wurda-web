@@ -111,9 +111,9 @@ test("shows attested badges, attested-only toggle, entry Attested in section, an
   const panelLinks = insTextPanel.locator("a.inscription-token-link");
   await expect(panelLinks).toHaveCount(2);
   await expect(panelLinks.nth(0)).toHaveText("ᚺᚨᚱᛃᚨ");
-  await expect(panelLinks.nth(0)).toHaveAttribute("href", "/entry/gem-pro%2Fharjaz-1");
+  await expect(panelLinks.nth(0)).toHaveAttribute("href", "/entry/gem-pro/harjaz-1");
   await expect(panelLinks.nth(1)).toHaveText("harja");
-  await expect(panelLinks.nth(1)).toHaveAttribute("href", "/entry/gem-pro%2Fharjaz-1");
+  await expect(panelLinks.nth(1)).toHaveAttribute("href", "/entry/gem-pro/harjaz-1");
   await expect(page.getByLabel("Object and context")).toContainText("comb");
   await expect(page.getByLabel("Object and context")).toContainText("bone");
   await expect(page.getByLabel("Object and context")).toContainText(
@@ -127,7 +127,7 @@ test("shows attested badges, attested-only toggle, entry Attested in section, an
   await expect(linked).toContainText("direct");
   await expect(linked).toContainText(RUNDATA_TEXT);
   await linked.getByRole("link", { name: "harjaz" }).click();
-  await expect(page).toHaveURL(/\/entry\/gem-pro%2Fharjaz-1/);
+  await expect(page).toHaveURL(/\/entry\/gem-pro\/harjaz-1/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("harjaz");
 
   // 5. Direct navigation via signum-with-dash URL works.
@@ -521,7 +521,7 @@ test("failed optional download after navigating away does not hijack Dictionary 
   // Release the held abort and confirm the word page is not replaced by /inscriptions.
   releaseAbort!();
   await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
-  await expect(page).toHaveURL(/\/entry\/gem-pro%2Fharjaz-1/);
+  await expect(page).toHaveURL(/\/entry\/gem-pro\/harjaz-1/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("harjaz");
 });
 

@@ -255,7 +255,7 @@ test("Dismiss hides the Old Norse error banner and picking Old Norse again retri
   // Unblock and pick Old Norse again from the dropdown -> retries and loads cleanly.
   block = false;
   await selectHeaderLanguage(page, "Old Norse");
-  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/non%2F"]').first()).toBeVisible({
+  await expect(page.getByRole("region", { name: "By meaning" }).locator('a[href^="/entry/non/"]').first()).toBeVisible({
     timeout: 30_000,
   });
   await expectHeaderLanguage(page, "Old Norse");

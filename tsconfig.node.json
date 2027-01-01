@@ -13,5 +13,5 @@
     "isolatedModules": true,
     "types": ["node"]
   },
-  "include": ["e2e", "scripts/validateDeployPacks.ts", "scripts/__tests__/validateDeployPacks.test.ts", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
+  "include": ["e2e", "scripts/validateDeployPacks.ts", "scripts/staticPages", "scripts/__tests__/validateDeployPacks.test.ts", "scripts/__tests__/staticPages.test.ts", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
 }
