@@ -268,15 +268,22 @@ export async function generateStaticSite(options: {
   }
 
   const packMeta = JSON.parse(fs.readFileSync(metaPath, "utf8")) as PackMetaJson;
+  const requirePackFile = (file: string, label: string) => {
+    const full = path.join(packsDir, file);
+    if (!fs.existsSync(full)) {
+      throw new Error(`Missing ${label} listed in pack-meta.json: ${file}`);
+    }
+    return full;
+  };
   const lexFiles: string[] = [];
   const seenLex = new Set<string>();
-  const addLex = (file: string | undefined) => {
-    if (file && !seenLex.has(file) && fs.existsSync(path.join(packsDir, file))) {
-      seenLex.add(file);
-      lexFiles.push(file);
-    }
+  const addLex = (file: string | undefined, label: string) => {
+    if (!file || seenLex.has(file)) return;
+    requirePackFile(file, label);
+    seenLex.add(file);
+    lexFiles.push(file);
   };
-  addLex(packMeta.file);
+  addLex(packMeta.file, "lexicon pack");
 
   const insEntries: PackFileEntry[] = [
     ...(Array.isArray(packMeta.inscriptionsPacks) && packMeta.inscriptionsPacks.length > 0
@@ -288,22 +295,19 @@ export async function generateStaticSite(options: {
 
   const indexFiles: string[] = [];
   const seenIndex = new Set<string>();
-  const addIndex = (file: string | undefined) => {
-    if (file && !seenIndex.has(file)) {
-      const full = path.join(packsDir, file);
-      if (fs.existsSync(full)) {
-        seenIndex.add(file);
-        indexFiles.push(file);
-      }
-    }
+  const addIndex = (file: string | undefined, label: string) => {
+    if (!file || seenIndex.has(file)) return;
+    requirePackFile(file, label);
+    seenIndex.add(file);
+    indexFiles.push(file);
   };
-  addIndex(packMeta.wordIndex);
+  addIndex(packMeta.wordIndex, "word index");
 
   if (packMeta.optionalPacks && typeof packMeta.optionalPacks === "object") {
-    for (const opt of Object.values(packMeta.optionalPacks)) {
+    for (const [key, opt] of Object.entries(packMeta.optionalPacks)) {
       if (!opt) continue;
-      addLex(opt.file);
-      addIndex(opt.wordIndex);
+      addLex(opt.file, `optional lexicon pack (${key})`);
+      addIndex(opt.wordIndex, `optional word index (${key})`);
       if (Array.isArray(opt.inscriptionsPacks)) {
         insEntries.push(...opt.inscriptionsPacks);
       }
@@ -316,10 +320,10 @@ export async function generateStaticSite(options: {
   const insFiles: string[] = [];
   const seenInsFile = new Set<string>();
   for (const entry of insEntries) {
-    if (entry?.file && !seenInsFile.has(entry.file) && fs.existsSync(path.join(packsDir, entry.file))) {
-      seenInsFile.add(entry.file);
-      insFiles.push(entry.file);
-    }
+    if (!entry?.file || seenInsFile.has(entry.file)) continue;
+    requirePackFile(entry.file, "inscriptions pack");
+    seenInsFile.add(entry.file);
+    insFiles.push(entry.file);
   }
 
   // Gather all entry IDs from every word index file.

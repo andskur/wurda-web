@@ -145,7 +145,12 @@ function isRunesDbSource(src: InscriptionSourceInfo): boolean {
 
 function compactInscriptionSourceText(src: InscriptionSourceInfo): string {
   if (isRundataSource(src)) {
-    return "Scandinavian Runic-text Database, Uppsala University (ODbL)";
+    const licence = src.licence
+      ? src.licence.includes("ODbL")
+        ? "ODbL"
+        : src.licence
+      : "ODbL";
+    return `Scandinavian Runic-text Database, Uppsala University (${licence})`;
   }
   if (isRunesDbSource(src)) {
     const licence = src.licence || "CC BY-SA 4.0";
@@ -158,13 +163,33 @@ function compactInscriptionSourceText(src: InscriptionSourceInfo): string {
 
 function compactPackSourceText(src: PackSourceSummary): string {
   const idOrName = `${src.id} ${src.name}`.toLowerCase();
-  if (idOrName.includes("wiktionary")) return `Wiktionary contributors (${src.licence || "CC BY-SA 4.0"})`;
-  if (idOrName.includes("zoega") || idOrName.includes("zoëga")) return "Zoëga 1910 (public domain)";
-  if (idOrName.includes("clark-hall") || idOrName.includes("clark hall")) return "Clark Hall 1916 (public domain)";
-  if (idOrName.includes("richthofen")) return "Richthofen 1840 (public domain)";
-  if (idOrName.includes("pipping")) return "Pipping 1905–1907 (public domain)";
+  if (idOrName.includes("wiktionary")) {
+    return `Wiktionary contributors (${src.licence || "CC BY-SA 4.0"})`;
+  }
+  if (idOrName.includes("zoega") || idOrName.includes("zoëga")) {
+    return `Zoëga 1910 (${src.licence || "public domain"})`;
+  }
+  if (idOrName.includes("clark-hall") || idOrName.includes("clark hall")) {
+    return `Clark Hall 1916 (${src.licence || "public domain"})`;
+  }
+  if (idOrName.includes("richthofen")) {
+    return `Richthofen 1840 (${src.licence || "public domain"})`;
+  }
+  if (idOrName.includes("pipping")) {
+    return `Pipping 1905–1907 (${src.licence || "public domain"})`;
+  }
   const name = src.name || src.id;
   return src.licence ? `${name} (${src.licence})` : name;
+}
+
+function packSourceLicence(
+  packInfo: PackSummary | undefined,
+  matcher: string,
+  fallback: string,
+): string {
+  const needle = matcher.toLowerCase();
+  const hit = packInfo?.sources.find((s) => `${s.id} ${s.name}`.toLowerCase().includes(needle));
+  return hit?.licence || fallback;
 }
 
 function buildEntryFooterCredits(
@@ -195,11 +220,21 @@ function buildEntryFooterCredits(
     }
   }
 
-  if (usedWiktionary) add("Wiktionary contributors (CC BY-SA 4.0)");
-  if (usedWorks.has("zoega-1910")) add("Zoëga 1910 (public domain)");
-  if (usedWorks.has("clark-hall-1916")) add("Clark Hall 1916 (public domain)");
-  if (usedWorks.has("richthofen-1840")) add("Richthofen 1840 (public domain)");
-  if (usedWorks.has("pipping-1905")) add("Pipping 1905–1907 (public domain)");
+  if (usedWiktionary) {
+    add(`Wiktionary contributors (${packSourceLicence(packInfo, "wiktionary", "CC BY-SA 4.0")})`);
+  }
+  if (usedWorks.has("zoega-1910")) {
+    add(`Zoëga 1910 (${packSourceLicence(packInfo, "zoega", "public domain")})`);
+  }
+  if (usedWorks.has("clark-hall-1916")) {
+    add(`Clark Hall 1916 (${packSourceLicence(packInfo, "clark-hall", "public domain")})`);
+  }
+  if (usedWorks.has("richthofen-1840")) {
+    add(`Richthofen 1840 (${packSourceLicence(packInfo, "richthofen", "public domain")})`);
+  }
+  if (usedWorks.has("pipping-1905")) {
+    add(`Pipping 1905–1907 (${packSourceLicence(packInfo, "pipping", "public domain")})`);
+  }
 
   if (credits.length === 0 && packInfo) {
     if (packInfo.sources.length > 0) {
@@ -212,7 +247,9 @@ function buildEntryFooterCredits(
     add(compactInscriptionSourceText(src));
   }
   if (credits.length === 0) {
-    add(`Wiktionary contributors (CC BY-SA 4.0) · ${languageLabel(entry.language)}`);
+    add(
+      `Wiktionary contributors (${packSourceLicence(packInfo, "wiktionary", "CC BY-SA 4.0")}) · ${languageLabel(entry.language)}`,
+    );
   }
   return credits.map(escapeHtml).join(" · ");
 }

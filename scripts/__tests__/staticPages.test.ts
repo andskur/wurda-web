@@ -611,4 +611,30 @@ describe("sitemaps and fixed routes", () => {
     expect(insAlt).toContain("DR 207");
     expect(insAlt).toContain("Transliteration:");
   });
+
+  it("preserves literal dollar replacement patterns in title, description, and body", () => {
+    const template =
+      '<!doctype html><html><head><title>Old</title><meta name="description" content="Old" /><meta property="og:title" content="Old" /><meta property="og:description" content="Old" /><meta name="twitter:title" content="Old" /><meta name="twitter:description" content="Old" /><link rel="canonical" href="https://app.wurda.net/" /></head><body><div id="root"></div></body></html>';
+    const tricky = "Price $& and $` and $' and $$ literal";
+    const head = applyHeadMeta(template, {
+      title: tricky,
+      description: tricky,
+      canonicalUrl: "https://app.wurda.net/entry/gem-pro/test-1",
+      ogUrl: "https://app.wurda.net/entry/gem-pro/test-1",
+      noindex: true,
+    });
+    const escapedTricky = escapeHtml(tricky);
+    expect(head).toContain(`<title>${escapedTricky}</title>`);
+    expect(head).toContain(`<meta name="description" content="${escapedTricky}" />`);
+    expect(head).toContain(`<meta property="og:title" content="${escapedTricky}" />`);
+    expect(head).toContain(`<meta name="robots" content="noindex" />`);
+    expect(head).not.toContain('content="Old"');
+    const bodyInjected = head.replace(
+      '<div id="root"></div>',
+      () => `<div id="root"><p>${escapedTricky}</p></div>`,
+    );
+    expect(bodyInjected).toContain(`<div id="root"><p>${escapedTricky}</p></div>`);
+    expect(bodyInjected.match(/<head>/g)).toHaveLength(1);
+    expect(bodyInjected.match(/<title>/g)).toHaveLength(1);
+  });
 });
