@@ -10,8 +10,9 @@ export interface ActiveBindruneSelection {
 }
 
 /**
- * Renders rune text where each bindrune (2+ runes joined by U+200D) is a
- * keyboard- and screen-reader-accessible button that toggles the bindrune note.
+ * Renders rune text where each bindrune (2+ runes joined by U+200D) is an inline
+ * keyboard- and screen-reader-accessible span[role="button"] so browsers never
+ * insert a line break inside a word around the bindrune.
  */
 export function BindruneRuns({
   text,
@@ -27,7 +28,7 @@ export function BindruneRuns({
   activeId: string | null;
   noteId: string;
   onSelect: (selection: ActiveBindruneSelection) => void;
-  triggerRefs?: RefObject<Map<string, HTMLButtonElement>>;
+  triggerRefs?: RefObject<Map<string, HTMLElement>>;
   linkedClass?: boolean;
 }) {
   const runs = splitBindruneRuns(text);
@@ -47,7 +48,7 @@ export function BindruneRuns({
           .filter(Boolean)
           .join(" ");
         return (
-          <button
+          <span
             key={id}
             ref={(el) => {
               if (!triggerRefs) return;
@@ -57,15 +58,22 @@ export function BindruneRuns({
                 triggerRefs.current.delete(id);
               }
             }}
-            type="button"
+            role="button"
+            tabIndex={0}
             className={classes}
             aria-expanded={isActive}
             aria-controls={isActive ? noteId : undefined}
             aria-label={`Bindrune ${run.text}`}
             onClick={() => onSelect({ id, raw: run.text })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelect({ id, raw: run.text });
+              }
+            }}
           >
             {run.text}
-          </button>
+          </span>
         );
       })}
     </>
@@ -75,7 +83,8 @@ export function BindruneRuns({
 /**
  * Renders a linked rune token segment without nesting interactive elements.
  * If the token has no bindrune, renders a single `<Link className="inscription-token-link">`.
- * If it contains bindrunes, renders sibling `<Link>` and `<button>` chunks inside a group span.
+ * If it contains bindrunes, renders sibling `<Link>` and inline `<span role="button">`
+ * chunks inside a group span so browsers never break lines inside a word.
  */
 export function LinkedRuneSegment({
   text,
@@ -94,7 +103,7 @@ export function LinkedRuneSegment({
   activeId: string | null;
   noteId: string;
   onSelect: (selection: ActiveBindruneSelection) => void;
-  triggerRefs?: RefObject<Map<string, HTMLButtonElement>>;
+  triggerRefs?: RefObject<Map<string, HTMLElement>>;
 }) {
   const runs = splitBindruneRuns(text);
   const hasBindrune = runs.some((r) => r.kind === "bindrune");
@@ -130,7 +139,7 @@ export function LinkedRuneSegment({
           .filter(Boolean)
           .join(" ");
         return (
-          <button
+          <span
             key={id}
             ref={(el) => {
               if (!triggerRefs) return;
@@ -140,15 +149,22 @@ export function LinkedRuneSegment({
                 triggerRefs.current.delete(id);
               }
             }}
-            type="button"
+            role="button"
+            tabIndex={0}
             className={classes}
             aria-expanded={isActive}
             aria-controls={isActive ? noteId : undefined}
             aria-label={`Bindrune ${run.text}`}
             onClick={() => onSelect({ id, raw: run.text })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelect({ id, raw: run.text });
+              }
+            }}
           >
             {run.text}
-          </button>
+          </span>
         );
       })}
     </span>
