@@ -372,7 +372,6 @@
 
 /* Bindrune triggers and accessible note card */
 .bindrune-trigger {
-  appearance: none;
   display: inline;
   padding: 0 2px;
   margin: 0;
