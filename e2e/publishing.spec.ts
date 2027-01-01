@@ -3,25 +3,49 @@ import { expect, test } from "@playwright/test";
 const FULL_PACK = process.env.WURDA_FULL_PACK === "1";
 
 test("deep links and reloads work under GitHub Pages routing semantics", async ({ page }) => {
-  // Entry deep link: Pages serves 404.html (HTTP 404), browser renders the entry
+  // Entry deep link with %2F: GitHub Pages serves entry/gem-pro/wulfaz-1.html with HTTP 200
   const entryRes = await page.goto("/entry/gem-pro%2Fwulfaz-1");
-  expect(entryRes?.status()).toBe(404);
+  expect(entryRes?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfaz", {
     timeout: 15_000,
   });
   const entryReload = await page.reload();
-  expect(entryReload?.status()).toBe(404);
+  expect(entryReload?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfaz", {
     timeout: 15_000,
   });
 
-  // Inscription deep link: Pages serves 404.html (HTTP 404), browser renders DR 207
+  // Entry deep link with plain /: also HTTP 200 on first load and reload
+  const entrySlashRes = await page.goto("/entry/gem-pro/wulfaz-1");
+  expect(entrySlashRes?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfaz", {
+    timeout: 15_000,
+  });
+  const entrySlashReload = await page.reload();
+  expect(entrySlashReload?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfaz", {
+    timeout: 15_000,
+  });
+
+  // Inscription deep link: GitHub Pages serves inscription/dr-207.html with HTTP 200
   const insRes = await page.goto("/inscription/dr-207");
-  expect(insRes?.status()).toBe(404);
+  expect(insRes?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("DR 207", { timeout: 15_000 });
   const insReload = await page.reload();
-  expect(insReload?.status()).toBe(404);
+  expect(insReload?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("DR 207", { timeout: 15_000 });
+
+  // Bare word and signum with space have no static file; Pages serves 404.html and the app opens them
+  const bareRes = await page.goto("/entry/wulfaz");
+  expect(bareRes?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("wulfaz", {
+    timeout: 15_000,
+  });
+  const signumSpaceRes = await page.goto("/inscription/DR%20207");
+  expect(signumSpaceRes?.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("DR 207", {
+    timeout: 15_000,
+  });
 
   // Fixed route with query string: Pages 301-redirects /compare -> /compare/ preserving ?words=
   await page.goto("/compare?words=harjaz,wulfaz");

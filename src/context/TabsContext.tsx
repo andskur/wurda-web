@@ -29,7 +29,9 @@ import {
 } from "../lib/storage";
 import {
   activateTab as activateTabState,
+  addOrReuseTab,
   addTab,
+  canonicalTabPath,
   closeTab as closeTabState,
   createInitialTabsState,
   getActiveTab,
@@ -79,11 +81,19 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     const restored = readWindowTabs(windowId, isNewWindow);
     if (restored) {
       // On reload or in-window navigation, the address bar is authoritative even at "/".
-      // A direct non-root link in a new window also loads in the active tab.
+      // A direct non-root link in a new window also loads in the active tab, reusing an
+      // existing tab for the same entry (whether encoded with %2F or plain /).
       if (!isNewWindow || currentPath !== "/") {
+        const currentKey = canonicalTabPath(currentPath);
+        const activeTab = restored.tabs.find((t) => t.id === restored.activeTabId);
+        const matchingTab =
+          activeTab && canonicalTabPath(activeTab.path) === currentKey
+            ? activeTab
+            : restored.tabs.find((t) => canonicalTabPath(t.path) === currentKey);
+        const targetId = matchingTab ? matchingTab.id : restored.activeTabId;
         return updateTabPath(
-          { tabs: restored.tabs, activeTabId: restored.activeTabId },
-          restored.activeTabId,
+          { tabs: restored.tabs, activeTabId: targetId },
+          targetId,
           currentPath,
         );
       }
@@ -186,7 +196,7 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     initializedRef.current = true;
     const active = getActiveTab(stateRef.current);
     const histState: HistoryTabState = { wurdaTabId: active.id };
-    if (currentPath !== active.path) {
+    if (canonicalTabPath(currentPath) !== canonicalTabPath(active.path)) {
       skipLocationSyncRef.current = active.path;
       navigate(active.path, { replace: true, state: histState });
       return;
@@ -306,10 +316,15 @@ export function TabsProvider({ children }: { children: ReactNode }) {
   }, [activateAndNavigate]);
 
   const openInNewTab = useCallback((path: string, title?: string) => {
-    const { state: next, tab } = addTab(stateRef.current, path, { activate: false, title });
+    const { state: next, tab, reused } = addOrReuseTab(stateRef.current, path, {
+      activate: false,
+      title,
+    });
     stateRef.current = next;
     setState(next);
-    setAnnouncement(`Opened ${tab.title} in a new tab`);
+    setAnnouncement(
+      reused ? `${tab.title} is already open in a tab` : `Opened ${tab.title} in a new tab`,
+    );
   }, []);
 
   const openOrFocusTab = useCallback(

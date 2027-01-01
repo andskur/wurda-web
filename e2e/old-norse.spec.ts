@@ -56,7 +56,7 @@ test.describe("Old Norse full-pack checks", () => {
 
         // Family tree descendant link for Old Norse ulfr inside *wulfaz.
         const treeLink = page.locator(".desc-list a", { hasText: "ulfr" }).first();
-        await expect(treeLink).toHaveAttribute("href", "/entry/non%2Fulfr-1");
+        await expect(treeLink).toHaveAttribute("href", "/entry/non/ulfr-1");
         await treeLink.click();
         await expect(page.getByRole("heading", { level: 1 })).toContainText("ulfr");
 

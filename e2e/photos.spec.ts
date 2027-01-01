@@ -167,7 +167,8 @@ test("inscription pages show an outline while they load", async ({ page, context
     await held;
     await route.continue();
   });
-  await page.goto("/inscription/dr-207");
+  // Unprerendered inscription deep link (signum with space) shows skeleton outline while packs load.
+  await page.goto("/inscription/DR%20207");
   await expect(page.locator(".inscription-skeleton")).toBeVisible();
   release();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("DR 207");

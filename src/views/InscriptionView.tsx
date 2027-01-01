@@ -35,7 +35,8 @@ import { lazy, Suspense } from "react";
 import { hasBindrune } from "../lib/bindrunes";
 import { bindrunesScriptForInscription } from "../lib/pairings";
 import { buildBindrunesRequest, buildEntryRequest } from "../lib/requests";
-import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
+import { clearInitialPrerender, getInitialPrerender, handlePrerenderLinkClick } from "../lib/prerender";
+import { formatInscriptionPageTitle, formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/inscription.css";
 import type { BindruneCombination, EntryDetail, InscriptionResult } from "../wasm/pkg/web/types";
 
@@ -112,13 +113,29 @@ export function InscriptionView() {
       meta?.packMeta.optionalPacks?.non?.inscriptionsPacks?.length ||
         meta?.packMeta.optionalPacks?.non?.deferredInscriptionsPacks?.length,
     );
-  const loadedSignum = state?.key === target ? state.detail?.signum : null;
+  const current = state?.key === target ? state : null;
+  const photos = useInscriptionPhotos(current?.detail?.id ?? null);
+  // The layout depends on whether there is a photo, so wait for that answer (it is capped).
+  const detail = photos.ready ? (current?.detail ?? null) : null;
+  const prerenderHtml =
+    target && !detail && !current?.error && status !== "error"
+      ? getInitialPrerender("inscription", target)
+      : null;
+
+  useEffect(() => {
+    if (detail || current?.error || status === "error") {
+      clearInitialPrerender();
+    }
+  }, [detail, current?.error, status]);
+
   usePageTitle(
-    loadedSignum
-      ? formatPageTitle(loadedSignum)
-      : target
-        ? formatPageTitle(target.toUpperCase())
-        : formatPageTitle("Inscription"),
+    current?.detail
+      ? formatInscriptionPageTitle(current.detail)
+      : prerenderHtml
+        ? null
+        : target
+          ? formatPageTitle(target.toUpperCase())
+          : formatPageTitle("Inscription"),
   );
 
   useEffect(() => {
@@ -195,10 +212,6 @@ export function InscriptionView() {
     deferredInscriptionsLoading,
   ]);
 
-  const current = state?.key === target ? state : null;
-  const photos = useInscriptionPhotos(current?.detail?.id ?? null);
-  // The layout depends on whether there is a photo, so wait for that answer (it is capped).
-  const detail = photos.ready ? (current?.detail ?? null) : null;
   const hasPhotos = Boolean(photos.entry && photos.entry.photos.length > 0);
   const continental = detail ? isContinentalRecord(detail) : false;
   const vikingAge = detail?.corpus === "viking-age";
@@ -428,6 +441,17 @@ export function InscriptionView() {
       )}
     </section>
   );
+
+  if (prerenderHtml) {
+    return (
+      <div
+        className="inscription-page"
+        data-prerender="true"
+        onClick={(e) => handlePrerenderLinkClick(e, navigate)}
+        dangerouslySetInnerHTML={{ __html: prerenderHtml }}
+      />
+    );
+  }
 
   return (
     <div className="inscription-page">

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import type { EntryDetail } from "../../wasm/pkg/web/types";
-import { DEFAULT_PAGE_TITLE, formatEntryPageTitle, formatPageTitle } from "../usePageTitle";
+import type { EntryDetail, InscriptionResult } from "../../wasm/pkg/web/types";
+import {
+  DEFAULT_PAGE_TITLE,
+  formatEntryPageTitle,
+  formatInscriptionPageTitle,
+  formatPageTitle,
+} from "../usePageTitle";
 
 function makeEntry(lemma: string, gloss: string, attested = false): EntryDetail {
   return {
@@ -46,5 +51,32 @@ describe("page title helpers", () => {
       "*harjaz, army · Wurda",
     );
     expect(formatEntryPageTitle(makeEntry("wulfaz", ""))).toBe("*wulfaz · Wurda");
+  });
+
+  it("formats inscription titles with signum, object, and place", () => {
+    const mk = (obj: string | null, place: string | null, unknown = false) =>
+      ({
+        id: "dr-207",
+        signum: "DR 207",
+        object: {
+          object_type_en: obj,
+          find_place: {
+            place,
+            parish: null,
+            district: null,
+            municipality: null,
+            country: null,
+            unknown_provenance: unknown,
+          },
+        },
+      }) as unknown as InscriptionResult;
+
+    expect(formatInscriptionPageTitle(mk("comb", "Vimose"))).toBe(
+      "DR 207, comb from Vimose · Wurda",
+    );
+    expect(formatInscriptionPageTitle(mk("comb", null))).toBe("DR 207, comb · Wurda");
+    expect(formatInscriptionPageTitle(mk("comb", "Vimose", true))).toBe("DR 207, comb · Wurda");
+    expect(formatInscriptionPageTitle(mk(null, "Vimose"))).toBe("DR 207, Vimose · Wurda");
+    expect(formatInscriptionPageTitle(mk(null, null))).toBe("DR 207 · Wurda");
   });
 });

@@ -316,6 +316,7 @@ jobs:
         if: steps.green.outputs.hit != 'true'
         run: |
           WURDA_FIXTURE_BUILD=1 npm run build
+          node scripts/verify-static-pages.mjs
           npm run e2e
 
       - name: Record green marker
@@ -420,6 +421,10 @@ jobs:
       - name: Build deploy site
         if: steps.green.outputs.hit != 'true'
         run: WURDA_DEPLOY_BUILD=1 npm run build
+
+      - name: Verify generated static pages
+        if: steps.green.outputs.hit != 'true' && matrix.shard == 1
+        run: node scripts/verify-static-pages.mjs
 
       - name: Run full-pack E2E suite shard ${{ matrix.shard }}/3 against deploy build
         if: steps.green.outputs.hit != 'true'

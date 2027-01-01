@@ -147,7 +147,8 @@ describe("format helpers", () => {
     expect(formatPosLine("verb", null, null)).toBe("verb");
     expect(formatSlotChips("nom.pl")).toEqual(["nom", "pl"]);
     expect(formatSlotChips("Case=Nom|Number=Sing")).toEqual(["nom", "sing"]);
-    expect(entryHref("gem-pro/wulfaz-1")).toBe("/entry/gem-pro%2Fwulfaz-1");
+    expect(entryHref("gem-pro/wulfaz-1")).toBe("/entry/gem-pro/wulfaz-1");
+    expect(entryHref("swerdą")).toBe("/entry/swerd%C4%85");
     expect(scriptFontClass("got")).toBe("gothic");
     expect(scriptFontClass("gmq-pro")).toBe("runes");
     expect(scriptFontClass("ang")).toBe("lemma");

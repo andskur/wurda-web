@@ -82,7 +82,7 @@ test("a Gothic entry shows both scripts, and verses when the pack has them", asy
   await page.getByRole("button", { name: "Show full tree" }).click();
   await expect(page.locator(".desc-list a.gothic").first()).toHaveAttribute(
     "href",
-    "/entry/got%2Fwulfs-1",
+    "/entry/got/wulfs-1",
   );
 });
 

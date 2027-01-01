@@ -92,27 +92,13 @@ export async function runViewportAudit(
   const consoleErrors: string[] = [];
   const badResponses: string[] = [];
   const pageErrors: string[] = [];
-  const isDynamicSpaDoc = (rawUrl: string) => {
-    try {
-      const p = new URL(rawUrl).pathname;
-      return p.startsWith("/entry/") || p.startsWith("/inscription/");
-    } catch {
-      return false;
-    }
-  };
   page.on("response", (res) => {
     if (res.status() < 400) return;
-    if (res.status() === 404 && res.request().resourceType() === "document" && isDynamicSpaDoc(res.url())) {
-      return;
-    }
     badResponses.push(`${res.status()} ${res.url()}`);
   });
   page.on("console", (msg) => {
     if (msg.type() !== "error") return;
     const url = msg.location().url ?? "";
-    if (msg.text().includes("404 (Not Found)") && isDynamicSpaDoc(url)) {
-      return;
-    }
     consoleErrors.push(`${msg.text()} (${url})`);
   });
   page.on("pageerror", (err) => {

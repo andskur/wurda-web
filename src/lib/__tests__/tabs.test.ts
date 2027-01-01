@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   activateTab,
+  addOrReuseTab,
   addTab,
+  canonicalTabPath,
   closeTab,
   createInitialTabsState,
   getActiveTab,
@@ -18,6 +20,7 @@ describe("tabs", () => {
     expect(titleFromPath("/?attested=1")).toBe("Attested");
     expect(titleFromPath("/entry")).toBe("All words");
     expect(titleFromPath("/entry/gem-pro%2Fharjaz-1")).toBe("harjaz");
+    expect(titleFromPath("/entry/gem-pro/harjaz-1")).toBe("harjaz");
     expect(titleFromPath("/inscription/dr-207")).toBe("DR-207");
     expect(titleFromPath("/compare")).toBe("Compare");
     expect(titleFromPath("/compare/")).toBe("Compare");
@@ -53,6 +56,20 @@ describe("tabs", () => {
     const s3 = openOrFocusRouteTab(s2, "/compare").state;
     expect(s3.tabs).toHaveLength(2);
     expect(getActiveTab(s3).path).toBe("/compare");
+  });
+
+  it("treats %2F and plain / entry paths as the same tab", () => {
+    expect(canonicalTabPath("/entry/gem-pro%2Fharjaz-1")).toBe("/entry/gem-pro/harjaz-1");
+    expect(canonicalTabPath("/entry/gem-pro%2fharjaz-1/")).toBe("/entry/gem-pro/harjaz-1");
+    const s0 = createInitialTabsState("/entry/gem-pro%2Fharjaz-1");
+    const reused = addOrReuseTab(s0, "/entry/gem-pro/harjaz-1", { activate: true });
+    expect(reused.reused).toBe(true);
+    expect(reused.state.tabs).toHaveLength(1);
+    expect(reused.tab.id).toBe(s0.tabs[0].id);
+
+    const focused = openOrFocusRouteTab(s0, "/entry/gem-pro/harjaz-1");
+    expect(focused.state.tabs).toHaveLength(1);
+    expect(focused.state.activeTabId).toBe(s0.tabs[0].id);
   });
 
   it("closes active tab to neighbor and replaces the last tab with empty search", () => {

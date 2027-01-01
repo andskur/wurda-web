@@ -26,6 +26,18 @@ function stripTrailingSlash(pathname: string): string {
   return clean || "/";
 }
 
+export function canonicalTabPath(path: string): string {
+  const normalized = normalizeTabPath(path);
+  const qIndex = normalized.indexOf("?");
+  const rawPathname = qIndex === -1 ? normalized : normalized.slice(0, qIndex);
+  const rawSearch = qIndex === -1 ? "" : normalized.slice(qIndex);
+  const pathname = stripTrailingSlash(rawPathname);
+  const canonicalPathname = pathname.startsWith("/entry/")
+    ? pathname.replace(/%2[fF]/g, "/")
+    : pathname;
+  return `${canonicalPathname}${rawSearch}`;
+}
+
 export function titleFromPath(path: string): string {
   const [rawPathname, rawSearch = ""] = path.split("?");
   const pathname = stripTrailingSlash(rawPathname);
@@ -91,13 +103,34 @@ export function addTab(
   };
 }
 
+export function addOrReuseTab(
+  state: TabsState,
+  path: string,
+  options: { activate?: boolean; title?: string } = {},
+): { state: TabsState; tab: StoredTab; reused: boolean } {
+  const targetKey = canonicalTabPath(path);
+  const existing = state.tabs.find((t) => canonicalTabPath(t.path) === targetKey);
+  if (existing) {
+    const activate = options.activate ?? true;
+    return {
+      tab: existing,
+      reused: true,
+      state: activate && state.activeTabId !== existing.id
+        ? { ...state, activeTabId: existing.id }
+        : state,
+    };
+  }
+  const { state: next, tab } = addTab(state, path, options);
+  return { state: next, tab, reused: false };
+}
+
 export function openOrFocusRouteTab(
   state: TabsState,
   pathname: string,
   defaultPath = pathname,
 ): { state: TabsState; tab: StoredTab } {
-  const normalizedTarget = stripTrailingSlash(pathname);
-  const existing = state.tabs.find((t) => stripTrailingSlash(t.path.split("?")[0]) === normalizedTarget);
+  const normalizedTarget = canonicalTabPath(pathname);
+  const existing = state.tabs.find((t) => canonicalTabPath(t.path.split("?")[0]) === normalizedTarget);
   if (existing) {
     return {
       tab: existing,

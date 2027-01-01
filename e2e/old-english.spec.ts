@@ -70,7 +70,7 @@ test("Old English and Proto-Germanic entries link to each other", async ({ page 
   });
   await page.getByLabel("Related entries").getByRole("link", { name: /wulf\b/ }).first().click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("wulf", { timeout: 15_000 });
-  await expect(page).toHaveURL(/ang%2Fwulf-1/);
+  await expect(page).toHaveURL(/ang\/wulf-1/);
 });
 
 test("Runes writes the futhorc and lists its signs", async ({ page }) => {
