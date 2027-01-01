@@ -451,6 +451,8 @@
 
 .bindrune-note-body {
   margin: 2px 0 0;
+  /* The note quotes runes: Inter has none, so they come from the runic font. */
+  font-family: Inter, var(--wurda-font-family-runic), var(--wurda-font-family-ui);
   font-size: 13px;
   line-height: 1.4;
   color: var(--wurda-color-text-secondary);
