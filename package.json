@@ -13,6 +13,7 @@
     "fixture-pack": "node scripts/build-fixture-pack.mjs && node scripts/build-index.mjs",
     "build-index": "node scripts/build-index.mjs",
     "generate-notices": "node scripts/generate-notices.mjs",
+    "generate-og-previews": "node scripts/generate-og-previews.mjs",
     "check-notices": "node scripts/generate-notices.mjs --check",
     "setup": "npm run check-prereqs && npm run wasm && npm run fetch-pack && npm run build-index",
     "dev": "vite",

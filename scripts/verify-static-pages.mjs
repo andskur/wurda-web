@@ -307,8 +307,66 @@ try {
     fail(`Found ${labelMismatches} label mismatch(es). Sample:\n  ${labelMismatchSample.join("\n  ")}`);
   }
 
+  // 8. Verify OG preview images under dist/og/ (count < 300, total size < 15 MB, every image referenced)
+  const ogRoot = path.join(distDir, "og");
+  let ogCount = 0;
+  let ogBytes = 0;
+  const ogFiles = [];
+  if (fs.existsSync(ogRoot)) {
+    const walkOg = (cur, relPrefix) => {
+      for (const ent of fs.readdirSync(cur, { withFileTypes: true })) {
+        const full = path.join(cur, ent.name);
+        const rel = relPrefix ? `${relPrefix}/${ent.name}` : ent.name;
+        if (ent.isDirectory()) {
+          walkOg(full, rel);
+        } else if (ent.isFile() && ent.name.endsWith(".png")) {
+          ogCount += 1;
+          ogBytes += fs.statSync(full).size;
+          ogFiles.push(rel);
+        }
+      }
+    };
+    walkOg(ogRoot, "");
+    if (ogCount >= 300) {
+      fail(`OG preview image count ${ogCount} must be under 300`);
+    }
+    const maxOgBytes = 15 * 1024 * 1024;
+    if (ogBytes >= maxOgBytes) {
+      fail(`OG preview images total ${(ogBytes / (1024 * 1024)).toFixed(2)} MB (must be under 15 MB)`);
+    }
+    const isFixturePack =
+      process.env.WURDA_FIXTURE_BUILD === "1" ||
+      Boolean(packMeta.version?.includes("fixture")) ||
+      Boolean(packMeta.file?.includes("fixture"));
+    let checkedOgPages = 0;
+    for (const rel of ogFiles) {
+      const htmlPath = path.join(distDir, rel.replace(/\.png$/, ".html"));
+      if (isFixturePack && !fs.existsSync(htmlPath)) {
+        continue;
+      }
+      assertExists(htmlPath, `static page for OG image ${rel}`);
+      const pageHtml = fs.readFileSync(htmlPath, "utf8");
+      const expectedImgUrl = `${siteUrl}/og/${rel}`;
+      if (!pageHtml.includes(`<meta property="og:image" content="${expectedImgUrl}"`)) {
+        fail(`Page for ${rel} missing og:image ${expectedImgUrl}`);
+      }
+      if (!pageHtml.includes(`<meta name="twitter:image" content="${expectedImgUrl}"`)) {
+        fail(`Page for ${rel} missing twitter:image ${expectedImgUrl}`);
+      }
+      if (!/<meta property="og:image:alt" content="[^"]+"/i.test(pageHtml)) {
+        fail(`Page for ${rel} missing og:image:alt`);
+      }
+      checkedOgPages += 1;
+    }
+    if (ogCount > 0 && checkedOgPages === 0) {
+      fail("Found OG preview images in dist/og/ but none matched a generated static page");
+    }
+  }
+
+  const ogSummary =
+    ogCount > 0 ? `, ${ogCount} OG previews (${(ogBytes / (1024 * 1024)).toFixed(2)} MB)` : "";
   console.log(
-    `Verified ${checkedPages} static pages (${Array.from(actualByLang.entries()).map(([l, c]) => `${l}=${c}`).join(", ")}, inscriptions=${insHtmlFiles.length}), ${childLocs.length} sitemap(s) (${totalSitemapUrls} URLs), ${checkedLinks} internal links, 0 broken links, 0 label mismatches, 0 inline styles.`,
+    `Verified ${checkedPages} static pages (${Array.from(actualByLang.entries()).map(([l, c]) => `${l}=${c}`).join(", ")}, inscriptions=${insHtmlFiles.length}), ${childLocs.length} sitemap(s) (${totalSitemapUrls} URLs), ${checkedLinks} internal links, 0 broken links, 0 label mismatches, 0 inline styles${ogSummary}.`,
   );
 } finally {
   core.free();

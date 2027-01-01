@@ -1,7 +1,9 @@
-import { formatPosLine } from "../../src/lib/format";
+import { displayLemma, formatPosLine } from "../../src/lib/format";
 import { glossText } from "../../src/lib/glosses";
 import {
   formatDatingWithYears,
+  formatDetailFindPlace,
+  formatObjectTypeEn,
   formatReadingLabel,
 } from "../../src/lib/inscriptionsFormat";
 import {
@@ -160,6 +162,44 @@ export function formatInscriptionDescription(
 
   const result = joinWithBudget(head, middle, tail, MAX_DESCRIPTION_LENGTH);
   return result || "Runic inscription record on Wurda.";
+}
+
+export function formatWordOgImageAlt(
+  entry: Pick<EntryDetail, "lemma" | "label" | "language" | "senses" | "runes">,
+): string {
+  const headword = displayLemma(entry.lemma, entry.label);
+  const firstGloss = entry.senses
+    .flatMap((s) => s.glosses)
+    .map((g) => glossText(g).replace(/\s+/g, " ").trim())
+    .find(Boolean);
+  const runesText = entry.runes?.text?.trim() ?? "";
+  const runePart = runesText
+    ? entry.language === "ofs"
+      ? ` (runes, convention: ${runesText})`
+      : isGothicPairing(entry.runes?.pairing.id ?? "")
+        ? ` (Gothic: ${runesText})`
+        : ` (${runesText})`
+    : "";
+  const meaningPart = firstGloss ? `: ${truncateAtWordBoundary(firstGloss, 60)}` : "";
+  const lang = languageLabel(entry.language);
+  return `${headword}${runePart}${meaningPart}. ${lang}, ${entry.label.kind}.`;
+}
+
+export function formatInscriptionOgImageAlt(
+  detail: Pick<InscriptionResult, "signum" | "object" | "transliteration" | "dating">,
+): string {
+  const obj = formatObjectTypeEn(detail.object)?.trim() ?? "";
+  const fp = detail.object.find_place;
+  const place = fp.unknown_provenance
+    ? ""
+    : (formatDetailFindPlace(detail.signum, fp)[0]?.trim() ?? "");
+  const where = obj && place ? `${obj} from ${place}` : obj || place;
+  const header = where ? `${detail.signum}, ${where}` : detail.signum;
+  const translit = detail.transliteration.replace(/\s+/g, " ").trim();
+  const translitPart = translit ? `. Transliteration: ${truncateAtWordBoundary(translit, 60)}` : "";
+  const datingRaw = formatDatingWithYears(detail.dating).replace(/\s+/g, " ").trim();
+  const datingPart = datingRaw && datingRaw.toLowerCase() !== "undated" ? `. Dated: ${datingRaw}` : "";
+  return `${header}${translitPart}${datingPart}.`;
 }
 
 export interface HeadMetaOptions {
