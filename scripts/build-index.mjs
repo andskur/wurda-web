@@ -12,6 +12,10 @@ import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
 import {
+  buildInscriptionsThumbs,
+  loadDefaultThumbnailRules,
+} from "./defaultThumbnails.mjs";
+import {
   buildInscriptionsFacets,
   loadLatinIds,
   loadObjectGroupsTable,
@@ -267,7 +271,7 @@ if (packMeta.optionalPacks && typeof packMeta.optionalPacks === "object") {
 updatedMeta.totalInscriptions = totalInscriptions;
 console.log(`Counted ${totalInscriptions} total inscriptions across all pinned packs.`);
 
-function collectInscriptionsFacets() {
+function collectInscriptionRecords() {
   const allEntries = [
     ...(Array.isArray(updatedMeta.inscriptionsPacks) && updatedMeta.inscriptionsPacks.length > 0
       ? updatedMeta.inscriptionsPacks
@@ -314,8 +318,10 @@ function collectInscriptionsFacets() {
     }
   }
 
-  if (records.length === 0) return null;
+  return { records, versions };
+}
 
+function writeInscriptionsFacets(records, versions) {
   const objectGroupsTable = loadObjectGroupsTable(rootDir);
   const latinIds = loadLatinIds(rootDir);
   const { payload, stats, unmappedObjectTypes } = buildInscriptionsFacets(records, {
@@ -344,14 +350,57 @@ function collectInscriptionsFacets() {
   return outName;
 }
 
-const facetsFile = collectInscriptionsFacets();
-if (facetsFile) {
+function writeInscriptionsThumbs(records, versions) {
+  const defaultThumbRules = loadDefaultThumbnailRules(rootDir);
+  const { payload, stats, unknownMaterials, unknownStoneObjects } = buildInscriptionsThumbs(
+    records,
+    defaultThumbRules,
+  );
+  if (unknownMaterials.length > 0) {
+    console.warn(
+      `Warning: ${unknownMaterials.length} unknown default-thumbnail material(s) placed in "other": ${unknownMaterials.join(", ")}`,
+    );
+  }
+  if (unknownStoneObjects.length > 0) {
+    console.warn(
+      `Warning: ${unknownStoneObjects.length} unknown default-thumbnail stone object(s) placed in "other": ${unknownStoneObjects.join(", ")}`,
+    );
+  }
+
+  const isFixture = /^fixture\.wpk$/i.test(packMeta.file);
+  const json = JSON.stringify(payload);
+  const hash = zlib.crc32 ? zlib.crc32(json).toString(16).padStart(8, "0") : String(records.length);
+  const outName = isFixture
+    ? "inscriptions-thumbs-fixture.json"
+    : `inscriptions-thumbs-${safeSlug(versions.length ? hash : "all")}.json`;
+  const outPath = path.join(packsDir, outName);
+  writeAtomic(outPath, json);
+  const rawBytes = Buffer.byteLength(json, "utf8");
+  const gzBytes = zlib.gzipSync(json).length;
+  console.log(
+    `Wrote public/packs/${outName}: ${stats.count} inscriptions (${(rawBytes / 1024).toFixed(1)} KB raw, ${(gzBytes / 1024).toFixed(1)} KB gzip; stone=${stats.stone} wood=${stats.wood} metal=${stats.metal} other=${stats.other})`,
+  );
+  return outName;
+}
+
+const { records: inscriptionRecords, versions: inscriptionVersions } = collectInscriptionRecords();
+if (inscriptionRecords.length > 0) {
+  const facetsFile = writeInscriptionsFacets(inscriptionRecords, inscriptionVersions);
   updatedMeta.inscriptionsFacets = facetsFile;
   keepFiles.add(facetsFile);
+
+  const thumbsFile = writeInscriptionsThumbs(inscriptionRecords, inscriptionVersions);
+  updatedMeta.inscriptionsThumbs = thumbsFile;
+  keepFiles.add(thumbsFile);
 }
 
 for (const name of fs.readdirSync(packsDir)) {
-  if ((/^word-index.*\.json$/i.test(name) || /^inscriptions-facets.*\.json$/i.test(name)) && !keepFiles.has(name)) {
+  if (
+    (/^word-index.*\.json$/i.test(name) ||
+      /^inscriptions-facets.*\.json$/i.test(name) ||
+      /^inscriptions-thumbs.*\.json$/i.test(name)) &&
+    !keepFiles.has(name)
+  ) {
     fs.unlinkSync(path.join(packsDir, name));
   }
 }
