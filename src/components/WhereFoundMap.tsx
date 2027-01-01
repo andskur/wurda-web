@@ -14,10 +14,9 @@ import {
   type MapPointsFile,
   type ResolvedInscriptionPoint,
 } from "../lib/mapData";
-import { defaultThumbKindFor } from "../lib/inscriptionsFacets";
+import { defaultThumbKindFor, useDefaultThumbs } from "../lib/defaultThumbs";
 import { findNearbyInscriptions } from "../lib/mapNearby";
 import type { PhotoListSets } from "../lib/photos";
-import { useInscriptionsFacets } from "../lib/useInscriptionsFacets";
 import type { InscriptionResult, InscriptionSummary } from "../wasm/pkg/web/types";
 import { InscriptionsMap } from "./InscriptionsMap";
 import { InscriptionThumb } from "./InscriptionThumb";
@@ -132,8 +131,8 @@ export default function WhereFoundMap({
   }, [inscription, pointsData, pool]);
 
   const hasNearby = nearby.length > 0;
-  const { facets, ready: facetsReady } = useInscriptionsFacets(hasNearby);
-  const thumbReady = photoListReady && facetsReady;
+  const { thumbs: defaultThumbs, ready: thumbsReady } = useDefaultThumbs(hasNearby);
+  const thumbReady = photoListReady && thumbsReady;
 
   if (!loaded || !outline || !pointsData || !selfPoint || !fitBounds) {
     return null;
@@ -187,7 +186,7 @@ export default function WhereFoundMap({
                       <InscriptionThumb
                         inscriptionId={near.id}
                         hasThumb={hasThumb}
-                        defaultKind={defaultThumbKindFor(facets, near.id)}
+                        defaultKind={defaultThumbKindFor(defaultThumbs, near.id)}
                         ready={thumbReady}
                         version={photoList?.version}
                         size={48}

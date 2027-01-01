@@ -57,7 +57,6 @@ export interface InscriptionsContextValue {
   optionalDownloadSizeBytes: number | null;
   facets: InscriptionsFacetsFile | null;
   facetsReady: boolean;
-  facetsChecked: boolean;
   facetsLoading: boolean;
   filters: InscriptionsFilterState;
   age: AgeId;
@@ -136,7 +135,6 @@ const InscriptionsContext = createContext<InscriptionsContextValue>({
   optionalDownloadSizeBytes: null,
   facets: null,
   facetsReady: false,
-  facetsChecked: false,
   facetsLoading: false,
   filters: EMPTY_FILTERS,
   age: "early",
@@ -579,7 +577,6 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       optionalDownloadSizeBytes,
       facets,
       facetsReady,
-      facetsChecked,
       facetsLoading,
       filters,
       age: filters.age,
@@ -616,7 +613,6 @@ export function InscriptionsProvider({ children }: { children: ReactNode }) {
       optionalDownloadSizeBytes,
       facets,
       facetsReady,
-      facetsChecked,
       facetsLoading,
       filters,
       region,

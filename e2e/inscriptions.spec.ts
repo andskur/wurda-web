@@ -366,7 +366,7 @@ test("Age and Region filters sync URL, Back, inscription detail, and 390px mobil
   // Inscription detail page keeps Age & Region controls (legacy dropdowns when facets are not loaded) and selecting opens the list with that choice.
   await page.goto("/inscription/dr-207");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("DR 207", { timeout: 15_000 });
-  // Facets may already be cached from WhereFoundMap, so navigating to /inscriptions switches
+  // Facets may already be cached after visiting /inscriptions, so navigating back switches
   // straight to the shared Region filter button rather than keeping #header-region-dropdown.
   await regionDropdownTrigger(page).click();
   const regionListbox = page.getByRole("listbox", { name: "Region" });

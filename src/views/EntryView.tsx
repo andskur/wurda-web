@@ -62,8 +62,7 @@ import {
 } from "../lib/pairings";
 import { formatPlaces } from "../lib/verses";
 import { recordRecentEntry } from "../lib/recentEntries";
-import { defaultThumbKindFor } from "../lib/inscriptionsFacets";
-import { useInscriptionsFacets } from "../lib/useInscriptionsFacets";
+import { defaultThumbKindFor, useDefaultThumbs } from "../lib/defaultThumbs";
 import { usePhotoListState } from "../lib/usePhotoList";
 import {
   buildEntryRequest,
@@ -248,8 +247,8 @@ export function EntryView() {
 
   const current = entryState?.key === stateKey ? entryState : null;
   const hasAttestations = Boolean(current?.found?.attestations?.length);
-  const { facets, ready: facetsReady } = useInscriptionsFacets(hasAttestations);
-  const thumbReady = photoListReady && facetsReady;
+  const { thumbs: defaultThumbs, ready: thumbsReady } = useDefaultThumbs(hasAttestations);
+  const thumbReady = photoListReady && thumbsReady;
   const foundId = current?.found?.id ?? null;
   // A word from Gotland is written in runes, and opened, with Old Norse.
   const foundLang = current?.found
@@ -743,7 +742,7 @@ export function EntryView() {
                         <InscriptionThumb
                           inscriptionId={att.inscription_id}
                           hasThumb={hasThumb}
-                          defaultKind={defaultThumbKindFor(facets, att.inscription_id)}
+                          defaultKind={defaultThumbKindFor(defaultThumbs, att.inscription_id)}
                           ready={thumbReady}
                           version={photoList?.version}
                           size={48}

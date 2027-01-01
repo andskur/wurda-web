@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_THUMB_ORDER,
   auditDefaultThumbnail,
+  buildInscriptionsThumbs,
   classifyDefaultThumbnail,
   loadDefaultThumbnailRules,
 } from "../defaultThumbnails.mjs";
@@ -170,5 +171,46 @@ describe("defaultThumbnails", () => {
     }
     expect(Array.from(unknownMaterials)).toEqual([]);
     expect(Array.from(unknownStoneObjects)).toEqual([]);
+  });
+
+  it("builds a sorted sibling thumbs payload and reports unknown inputs", () => {
+    const built = buildInscriptionsThumbs(
+      [
+        {
+          id: "x-3",
+          object: { material_type_en: "stone", object_type_en: "runestone" },
+        },
+        {
+          id: "x-1",
+          object: { material_type_en: "unseen-material", object_type_en: "amulet" },
+        },
+        {
+          id: "x-2",
+          object: { material_type_en: "stone", object_type_en: "mystery relic" },
+        },
+        {
+          id: "x-4",
+          object: { material_type_en: "wood", object_type_en: "stick" },
+        },
+        {
+          id: "x-5",
+          object: { material_type_en: "metal", object_type_en: "brooch" },
+        },
+      ],
+      rules,
+    );
+    expect(built.payload.format).toBe(1);
+    expect(built.payload.kinds).toEqual(["stone", "wood", "metal", "other"]);
+    expect(Object.keys(built.payload.entries)).toEqual(["x-1", "x-2", "x-3", "x-4", "x-5"]);
+    expect(built.payload.entries).toEqual({
+      "x-1": 3,
+      "x-2": 3,
+      "x-3": 0,
+      "x-4": 1,
+      "x-5": 2,
+    });
+    expect(built.stats).toEqual({ count: 5, stone: 1, wood: 1, metal: 1, other: 2 });
+    expect(built.unknownMaterials).toEqual(["unseen-material"]);
+    expect(built.unknownStoneObjects).toEqual(["mystery relic"]);
   });
 });

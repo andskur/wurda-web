@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { DefaultThumbKind } from "../lib/inscriptionsFacets";
+import type { DefaultThumbKind } from "../lib/defaultThumbs";
 import { thumbSrc } from "../lib/photos";
 import "../styles/inscription-thumb.css";
 

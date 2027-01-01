@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   defaultThumbKindFor,
   type DefaultThumbKind,
-  type InscriptionsFacetsFile,
-} from "../../lib/inscriptionsFacets";
+  type InscriptionsThumbsFile,
+} from "../../lib/defaultThumbs";
 import { InscriptionThumb } from "../InscriptionThumb";
 
 describe("InscriptionThumb", () => {
@@ -63,25 +63,21 @@ describe("InscriptionThumb", () => {
     }
   });
 
-  it("defaults to other when facets or thumb metadata are missing", () => {
-    const facets: InscriptionsFacetsFile = {
+  it("defaults to other when thumbs metadata or entries are missing or invalid", () => {
+    const thumbs: InscriptionsThumbsFile = {
       format: 1,
-      regions: ["sweden"],
-      subregions: [""],
-      objects: ["runestones"],
-      materials: ["stone"],
-      thumbs: ["stone", "wood", "metal", "other"],
+      kinds: ["stone", "wood", "metal", "other"],
       entries: {
-        "u-1": [0, 0, 0, 0, 0, 0],
-        "u-2": [0, 0, 0, 0, 0, 99],
-        "u-3": [0, 0, 0, 0, 0],
+        "u-1": 0,
+        "u-2": 99,
+        "u-3": -1,
       },
     };
-    expect(defaultThumbKindFor(facets, "u-1")).toBe("stone");
-    expect(defaultThumbKindFor(facets, "u-2")).toBe("other");
-    expect(defaultThumbKindFor(facets, "u-3")).toBe("other");
-    expect(defaultThumbKindFor(facets, "missing")).toBe("other");
+    expect(defaultThumbKindFor(thumbs, "u-1")).toBe("stone");
+    expect(defaultThumbKindFor(thumbs, "u-2")).toBe("other");
+    expect(defaultThumbKindFor(thumbs, "u-3")).toBe("other");
+    expect(defaultThumbKindFor(thumbs, "missing")).toBe("other");
     expect(defaultThumbKindFor(null, "u-1")).toBe("other");
-    expect(defaultThumbKindFor({ ...facets, thumbs: undefined }, "u-1")).toBe("other");
+    expect(defaultThumbKindFor({ ...thumbs, kinds: ["unknown"] }, "u-1")).toBe("other");
   });
 });

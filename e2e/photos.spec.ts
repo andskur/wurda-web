@@ -412,6 +412,25 @@ test("default drawings switch cleanly between light and dark themes", async ({ p
     .toContain("/default-thumbs/wood-dark.svg");
 });
 
+test("missing inscriptions-thumbs file falls back to other without breaking the list", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route("**/packs/inscriptions-thumbs-*.json", (route) =>
+    route.fulfill({ status: 404, body: "Not found" }),
+  );
+  await servePhotoList(page, { withPhoto: [], withThumb: [] });
+
+  await page.goto("/inscriptions");
+  const dr207Row = page
+    .locator("tr.inscriptions-row")
+    .filter({ has: page.getByRole("link", { name: "DR 207", exact: true }) });
+  await expect(dr207Row).toHaveCount(1);
+  await expect(
+    dr207Row.locator('.inscription-thumb-default[data-default-kind="other"]'),
+  ).toHaveCount(1);
+});
+
 test("word page attestation rows show default drawings matching material and object", async ({
   page,
 }) => {

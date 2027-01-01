@@ -1,6 +1,6 @@
-# Build-time inscription facet data
+# Build-time inscription data
 
-These three files feed `scripts/inscriptionFacets.mjs` and `scripts/defaultThumbnails.mjs` when `scripts/build-index.mjs` builds `public/packs/inscriptions-facets-<hash>.json`.
+These three files feed `scripts/inscriptionFacets.mjs` and `scripts/defaultThumbnails.mjs` when `scripts/build-index.mjs` builds `public/packs/inscriptions-facets-<hash>.json` and `public/packs/inscriptions-thumbs-<hash>.json`.
 
 ## `object-groups.json`
 
@@ -8,7 +8,7 @@ Maps every lowercase `object_type_en` value across the released inscription pack
 
 ## `default-thumbnail-rules.json`
 
-Maps each inscription's `material_type_en` (falling back to `material_en` when `material_type_en` is empty) and `object_type_en` to one default drawing kind (`stone`, `wood`, `metal`, or `other`) for finds without a photo. Any unknown material or unknown stone object falls into `other` and is flagged by `scripts/__tests__/defaultThumbnails.test.ts`.
+Maps each inscription's `material_type_en` (falling back to `material_en` when `material_type_en` is empty) and `object_type_en` to one default drawing kind (`stone`, `wood`, `metal`, or `other`) for finds without a photo. It writes the sibling file `public/packs/inscriptions-thumbs-<hash>.json`, leaving `inscriptions-facets-<hash>.json` unchanged. Any unknown material or unknown stone object falls into `other` and is flagged by `scripts/__tests__/defaultThumbnails.test.ts`.
 
 ## `latin-inscriptions.json`
 
