@@ -334,7 +334,10 @@ try {
     if (ogBytes >= maxOgBytes) {
       fail(`OG preview images total ${(ogBytes / (1024 * 1024)).toFixed(2)} MB (must be under 15 MB)`);
     }
-    const isFixturePack = Boolean(packMeta.version?.includes("fixture"));
+    const isFixturePack =
+      process.env.WURDA_FIXTURE_BUILD === "1" ||
+      Boolean(packMeta.version?.includes("fixture")) ||
+      Boolean(packMeta.file?.includes("fixture"));
     let checkedOgPages = 0;
     for (const rel of ogFiles) {
       const htmlPath = path.join(distDir, rel.replace(/\.png$/, ".html"));
