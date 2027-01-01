@@ -29,6 +29,7 @@ import {
   type FacetGroupKey,
 } from "../lib/inscriptionsFilter";
 import {
+  defaultThumbKindFor,
   mainRegionLabel,
   materialGroupLabel,
   moreFilterLabel,
@@ -43,7 +44,7 @@ import {
 } from "../lib/inscriptionsFormat";
 import { getHistoryKey } from "../lib/historyScroll";
 import { loadMapMeta, peekMapMeta } from "../lib/mapData";
-import { usePhotoList } from "../lib/usePhotoList";
+import { usePhotoListState } from "../lib/usePhotoList";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import {
   BinaryIndexedTree,
@@ -136,7 +137,9 @@ export function InscriptionsView() {
     optionalInscriptionsAvailable,
     optionalInscriptionsLoaded,
     optionalDownloadSizeBytes,
+    facets,
     facetsReady,
+    facetsChecked,
     facetsLoading,
     filters,
     age,
@@ -198,7 +201,8 @@ export function InscriptionsView() {
   const [widthBucket, setWidthBucket] = useState<boolean>(() => isNarrowViewport());
   const [layoutTick, setLayoutTick] = useState(0);
   const [hasMoreBelow, setHasMoreBelow] = useState(false);
-  const photoList = usePhotoList();
+  const { photoList, ready: photoListReady } = usePhotoListState();
+  const thumbReady = photoListReady && facetsChecked;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const restoringPopRef = useRef(false);
@@ -999,6 +1003,8 @@ export function InscriptionsView() {
                 optionalInscriptionsLoaded={optionalInscriptionsLoaded}
                 optionalDownloadSizeBytes={optionalDownloadSizeBytes}
                 photoList={photoList}
+                facets={facets}
+                thumbReady={thumbReady}
                 onSelectAge={selectAge}
               />
             </Suspense>
@@ -1101,6 +1107,8 @@ export function InscriptionsView() {
                       <InscriptionThumb
                         inscriptionId={ins.id}
                         hasThumb={hasThumb}
+                        defaultKind={defaultThumbKindFor(facets, ins.id)}
+                        ready={thumbReady}
                         version={photoList?.version}
                         size={56}
                       />
@@ -1185,6 +1193,8 @@ export function InscriptionsView() {
                           <InscriptionThumb
                             inscriptionId={ins.id}
                             hasThumb={hasThumb}
+                            defaultKind={defaultThumbKindFor(facets, ins.id)}
+                            ready={thumbReady}
                             version={photoList?.version}
                             size={48}
                           />

@@ -13,7 +13,9 @@ import {
 import { normalizeLemmaForDisplay } from "../lib/format";
 import { isStavelessPairing } from "../lib/pairings";
 import { buildAttestsRequest } from "../lib/requests";
-import { usePhotoList } from "../lib/usePhotoList";
+import { defaultThumbKindFor } from "../lib/inscriptionsFacets";
+import { useInscriptionsFacets } from "../lib/useInscriptionsFacets";
+import { usePhotoListState } from "../lib/usePhotoList";
 import { useWurda } from "../context/WurdaContext";
 import { InscriptionAttribution } from "./InscriptionAttribution";
 import { InscriptionThumb } from "./InscriptionThumb";
@@ -59,7 +61,9 @@ export function shouldLoadWordCarvings(expanded: boolean, mapVisible: boolean): 
 
 export function CarvedOnSection({ entryId, language, summary, sources }: CarvedOnSectionProps) {
   const { status, client, inscriptionsRevision, deferredInscriptionsLoading } = useWurda();
-  const photoList = usePhotoList();
+  const { photoList, ready: photoListReady } = usePhotoListState();
+  const { facets, ready: facetsReady } = useInscriptionsFacets(true);
+  const thumbReady = photoListReady && facetsReady;
 
   const [expanded, setExpanded] = useState(false);
   const [visibleKey, setVisibleKey] = useState<string | null>(null);
@@ -347,6 +351,8 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
                   <InscriptionThumb
                     inscriptionId={sample.inscription_id}
                     hasThumb={hasThumb}
+                    defaultKind={defaultThumbKindFor(facets, sample.inscription_id)}
+                    ready={thumbReady}
                     version={photoList?.version}
                     size={48}
                   />
@@ -473,6 +479,8 @@ export function CarvedOnSection({ entryId, language, summary, sources }: CarvedO
                           <InscriptionThumb
                             inscriptionId={att.inscription_id}
                             hasThumb={hasThumb}
+                            defaultKind={defaultThumbKindFor(facets, att.inscription_id)}
+                            ready={thumbReady}
                             version={photoList?.version}
                             size={48}
                           />

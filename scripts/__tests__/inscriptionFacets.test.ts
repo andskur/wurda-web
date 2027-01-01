@@ -83,22 +83,61 @@ describe("inscriptionFacets", () => {
     expect(hasEnglishTranslation([{ kind: "fornspr", text: "stain" }])).toBe(false);
   });
 
-  it("reports every unmapped object_type_en in buildInscriptionsFacets", () => {
+  it("reports every unmapped object_type_en and unknown default thumbnail inputs in buildInscriptionsFacets", () => {
     const table = loadObjectGroupsTable(rootDir);
-    const { payload, unmappedObjectTypes } = buildInscriptionsFacets(
+    const {
+      payload,
+      stats,
+      unmappedObjectTypes,
+      unknownThumbMaterials,
+      unknownThumbStoneObjects,
+    } = buildInscriptionsFacets(
       [
         {
           id: "x-1",
           signum: "U 1",
           corpus: "viking-age",
-          object: { object_type_en: "unseen-object-alpha", find_place: { country: "SE" }, lost: true },
+          object: {
+            object_type_en: "unseen-object-alpha",
+            material_type_en: "unseen-material",
+            find_place: { country: "SE" },
+            lost: true,
+          },
           readings: [{ kind: "english", text: "Hello" }],
+        },
+        {
+          id: "x-2",
+          signum: "U 2",
+          corpus: "viking-age",
+          object: {
+            object_type_en: "mystery relic",
+            material_type_en: "stone",
+            find_place: { country: "SE" },
+          },
+          readings: [],
+        },
+        {
+          id: "x-3",
+          signum: "U 3",
+          corpus: "viking-age",
+          object: {
+            object_type_en: "runestone",
+            material_type_en: "stone",
+            find_place: { country: "SE" },
+          },
+          readings: [],
         },
       ],
       { objectGroupsTable: table, latinIds: new Set(["x-1"]) },
     );
-    expect(unmappedObjectTypes).toEqual(["unseen-object-alpha"]);
-    expect(payload.entries["x-1"]).toEqual([0, 1, 11, 8, 7]);
+    expect(unmappedObjectTypes).toEqual(["mystery relic", "unseen-object-alpha"]);
+    expect(unknownThumbMaterials).toEqual(["unseen-material"]);
+    expect(unknownThumbStoneObjects).toEqual(["mystery relic"]);
+    expect(payload.thumbs).toEqual(["stone", "wood", "metal", "other"]);
+    expect(payload.entries["x-1"]).toEqual([0, 1, 11, 8, 7, 3]);
+    expect(payload.entries["x-2"]).toEqual([0, 1, 11, 0, 0, 3]);
+    expect(payload.entries["x-3"]).toEqual([0, 1, 0, 0, 0, 0]);
+    expect(stats.thumb).toEqual({ stone: 1, wood: 0, metal: 0, other: 2 });
   });
 
   it("covers all object types in fixture inscriptions when fixture JSON files exist", () => {

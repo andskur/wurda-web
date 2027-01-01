@@ -2,13 +2,28 @@ export const FACET_FLAG_TRANSLATION = 1;
 export const FACET_FLAG_LATIN = 2;
 export const FACET_FLAG_LOST = 4;
 
+export type DefaultThumbKind = "stone" | "wood" | "metal" | "other";
+
+const DEFAULT_THUMB_KINDS = new Set<string>(["stone", "wood", "metal", "other"]);
+
 export interface InscriptionsFacetsFile {
   format: 1;
   regions: string[];
   subregions: string[];
   objects: string[];
   materials: string[];
-  entries: Record<string, [number, number, number, number, number]>;
+  thumbs?: string[];
+  entries: Record<string, [number, number, number, number, number, number?]>;
+}
+
+export function defaultThumbKindFor(
+  facets: InscriptionsFacetsFile | null,
+  inscriptionId: string,
+): DefaultThumbKind {
+  if (!facets?.thumbs || !Object.hasOwn(facets.entries, inscriptionId)) return "other";
+  const idx = facets.entries[inscriptionId][5];
+  const kind = typeof idx === "number" ? facets.thumbs[idx] : undefined;
+  return kind && DEFAULT_THUMB_KINDS.has(kind) ? (kind as DefaultThumbKind) : "other";
 }
 
 export interface FacetChoiceDef {
@@ -110,6 +125,14 @@ export function moreFilterLabel(id: string): string {
 }
 
 const facetsCache = new Map<string, Promise<InscriptionsFacetsFile | null>>();
+const facetsValueCache = new Map<string, InscriptionsFacetsFile | null>();
+
+export function peekInscriptionsFacets(
+  fileName: string,
+): { loaded: true; data: InscriptionsFacetsFile | null } | null {
+  if (!facetsValueCache.has(fileName)) return null;
+  return { loaded: true, data: facetsValueCache.get(fileName) ?? null };
+}
 
 export function loadInscriptionsFacets(
   fileName: string,
@@ -138,7 +161,9 @@ export function loadInscriptionsFacets(
         facetsCache.delete(fileName);
         return null;
       }
-      return data as InscriptionsFacetsFile;
+      const resolved = data as InscriptionsFacetsFile;
+      facetsValueCache.set(fileName, resolved);
+      return resolved;
     })
     .catch(() => {
       facetsCache.delete(fileName);
@@ -150,4 +175,5 @@ export function loadInscriptionsFacets(
 
 export function resetInscriptionsFacetsCacheForTests(): void {
   facetsCache.clear();
+  facetsValueCache.clear();
 }

@@ -13,6 +13,7 @@ import zlib from "node:zlib";
 
 import {
   buildInscriptionsFacets,
+  loadDefaultThumbnailRules,
   loadLatinIds,
   loadObjectGroupsTable,
 } from "./inscriptionFacets.mjs";
@@ -318,13 +319,31 @@ function collectInscriptionsFacets() {
 
   const objectGroupsTable = loadObjectGroupsTable(rootDir);
   const latinIds = loadLatinIds(rootDir);
-  const { payload, stats, unmappedObjectTypes } = buildInscriptionsFacets(records, {
+  const defaultThumbRules = loadDefaultThumbnailRules(rootDir);
+  const {
+    payload,
+    stats,
+    unmappedObjectTypes,
+    unknownThumbMaterials,
+    unknownThumbStoneObjects,
+  } = buildInscriptionsFacets(records, {
     objectGroupsTable,
     latinIds,
+    defaultThumbRules,
   });
   if (unmappedObjectTypes.length > 0) {
     console.warn(
       `Warning: ${unmappedObjectTypes.length} unmapped object_type_en value(s) placed in "other": ${unmappedObjectTypes.join(", ")}`,
+    );
+  }
+  if (unknownThumbMaterials.length > 0) {
+    console.warn(
+      `Warning: ${unknownThumbMaterials.length} unknown default-thumbnail material(s) placed in "other": ${unknownThumbMaterials.join(", ")}`,
+    );
+  }
+  if (unknownThumbStoneObjects.length > 0) {
+    console.warn(
+      `Warning: ${unknownThumbStoneObjects.length} unknown default-thumbnail stone object(s) placed in "other": ${unknownThumbStoneObjects.join(", ")}`,
     );
   }
 
@@ -339,7 +358,7 @@ function collectInscriptionsFacets() {
   const rawBytes = Buffer.byteLength(json, "utf8");
   const gzBytes = zlib.gzipSync(json).length;
   console.log(
-    `Wrote public/packs/${outName}: ${stats.count} inscriptions (${(rawBytes / 1024).toFixed(1)} KB raw, ${(gzBytes / 1024).toFixed(1)} KB gzip)`,
+    `Wrote public/packs/${outName}: ${stats.count} inscriptions (${(rawBytes / 1024).toFixed(1)} KB raw, ${(gzBytes / 1024).toFixed(1)} KB gzip; default thumbs stone=${stats.thumb.stone} wood=${stats.thumb.wood} metal=${stats.thumb.metal} other=${stats.thumb.other})`,
   );
   return outName;
 }

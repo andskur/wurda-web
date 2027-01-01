@@ -1,5 +1,22 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  DEFAULT_THUMB_ORDER,
+  auditDefaultThumbnail,
+  classifyDefaultThumbnail,
+  loadDefaultThumbnailRules,
+} from "./defaultThumbnails.mjs";
+
+export {
+  DEFAULT_THUMB_ORDER,
+  auditDefaultThumbnail,
+  classifyDefaultThumbnail,
+  loadDefaultThumbnailRules,
+};
+
+const defaultRootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 export const FACET_FLAG_TRANSLATION = 1;
 export const FACET_FLAG_LATIN = 2;
@@ -206,9 +223,13 @@ export function hasEnglishTranslation(readings) {
 
 /**
  * Build compact dictionary-encoded facets JSON payload from full inscription records.
- * Each entry is [regionIdx, subregionIdx, objectIdx, materialIdx, flags].
+ * Each entry is [regionIdx, subregionIdx, objectIdx, materialIdx, flags, thumbIdx].
  */
-export function buildInscriptionsFacets(records, { objectGroupsTable, latinIds }) {
+export function buildInscriptionsFacets(
+  records,
+  { objectGroupsTable, latinIds, defaultThumbRules },
+) {
+  const thumbRules = defaultThumbRules ?? loadDefaultThumbnailRules(defaultRootDir);
   const subregionIdx = new Map([["", 0]]);
   const subregions = [""];
 
@@ -225,14 +246,18 @@ export function buildInscriptionsFacets(records, { objectGroupsTable, latinIds }
   const regionIdxMap = new Map(REGION_ORDER.map((r, i) => [r, i]));
   const objIdxMap = new Map(OBJECT_GROUP_ORDER.map((o, i) => [o, i]));
   const matIdxMap = new Map(MATERIAL_GROUP_ORDER.map((m, i) => [m, i]));
+  const thumbIdxMap = new Map(DEFAULT_THUMB_ORDER.map((t, i) => [t, i]));
 
   const entries = {};
   const unmappedObjectTypes = new Set();
+  const unknownThumbMaterials = new Set();
+  const unknownThumbStoneObjects = new Set();
   const stats = {
     count: 0,
     region: {},
     object: {},
     material: {},
+    thumb: { stone: 0, wood: 0, metal: 0, other: 0 },
     translation: 0,
     latin: 0,
     lost: 0,
@@ -250,6 +275,16 @@ export function buildInscriptionsFacets(records, { objectGroupsTable, latinIds }
       rec.object?.material_en,
       rec.object?.material_type_en,
     );
+    const thumbAudit = auditDefaultThumbnail(
+      rec.object?.material_type_en,
+      rec.object?.material_en,
+      rec.object?.object_type_en,
+      thumbRules,
+    );
+    if (thumbAudit.unknownMaterial) unknownThumbMaterials.add(thumbAudit.unknownMaterial);
+    if (thumbAudit.unknownStoneObject) {
+      unknownThumbStoneObjects.add(thumbAudit.unknownStoneObject);
+    }
 
     let flags = 0;
     if (hasEnglishTranslation(rec.readings)) {
@@ -269,12 +304,14 @@ export function buildInscriptionsFacets(records, { objectGroupsTable, latinIds }
     const sIdx = getSubIdx(subregion);
     const oIdx = objIdxMap.get(objGroup) ?? objIdxMap.get("other");
     const mIdx = matIdxMap.get(matGroup) ?? matIdxMap.get("other");
+    const tIdx = thumbIdxMap.get(thumbAudit.kind) ?? thumbIdxMap.get("other");
 
-    entries[rec.id] = [rIdx, sIdx, oIdx, mIdx, flags];
+    entries[rec.id] = [rIdx, sIdx, oIdx, mIdx, flags, tIdx];
     stats.count += 1;
     stats.region[region] = (stats.region[region] ?? 0) + 1;
     stats.object[objGroup] = (stats.object[objGroup] ?? 0) + 1;
     stats.material[matGroup] = (stats.material[matGroup] ?? 0) + 1;
+    stats.thumb[thumbAudit.kind] = (stats.thumb[thumbAudit.kind] ?? 0) + 1;
   }
 
   return {
@@ -284,9 +321,12 @@ export function buildInscriptionsFacets(records, { objectGroupsTable, latinIds }
       subregions,
       objects: OBJECT_GROUP_ORDER,
       materials: MATERIAL_GROUP_ORDER,
+      thumbs: DEFAULT_THUMB_ORDER,
       entries,
     },
     stats,
     unmappedObjectTypes: Array.from(unmappedObjectTypes).sort(),
+    unknownThumbMaterials: Array.from(unknownThumbMaterials).sort(),
+    unknownThumbStoneObjects: Array.from(unknownThumbStoneObjects).sort(),
   };
 }
