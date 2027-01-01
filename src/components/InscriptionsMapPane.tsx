@@ -27,6 +27,10 @@ import {
   type CameraState,
   type MapBounds,
 } from "../lib/mapProjection";
+import {
+  defaultThumbKindFor,
+  type InscriptionsThumbsFile,
+} from "../lib/defaultThumbs";
 import type { PhotoListSets } from "../lib/photos";
 import type { InscriptionSummary } from "../wasm/pkg/web/types";
 import { InscriptionsMap } from "./InscriptionsMap";
@@ -58,6 +62,8 @@ export interface InscriptionsMapPaneProps {
   optionalInscriptionsLoaded: boolean;
   optionalDownloadSizeBytes: number | null;
   photoList: PhotoListSets | null;
+  defaultThumbs?: InscriptionsThumbsFile | null;
+  thumbReady?: boolean;
   onSelectAge: (nextAge: AgeId) => void;
   onClearSearch?: () => void;
 }
@@ -90,6 +96,8 @@ export default function InscriptionsMapPane({
   optionalInscriptionsLoaded,
   optionalDownloadSizeBytes,
   photoList,
+  defaultThumbs = null,
+  thumbReady = true,
   onSelectAge,
 }: InscriptionsMapPaneProps) {
   const location = useLocation();
@@ -619,6 +627,8 @@ export default function InscriptionsMapPane({
                     <InscriptionThumb
                       inscriptionId={ins.id}
                       hasThumb={hasThumb}
+                      defaultKind={defaultThumbKindFor(defaultThumbs, ins.id)}
+                      ready={thumbReady}
                       version={photoList?.version}
                       size={48}
                     />

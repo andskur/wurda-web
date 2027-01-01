@@ -80,6 +80,7 @@ export interface PackMeta {
   optionalPacks?: Record<string, OptionalPackMeta>;
   inscriptionsPacks?: InscriptionsPackMeta[];
   inscriptionsFacets?: string;
+  inscriptionsThumbs?: string;
   totalInscriptions?: number;
 }
 
