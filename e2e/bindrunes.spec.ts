@@ -96,6 +96,11 @@ test("Finds show accessible bindrune notes for drawn and undrawn combinations, n
   const noteCard = runePanel.locator(".bindrune-note-card");
   await expect(noteCard).toContainText("Bindrune");
   await expect(noteCard).toContainText("ᛆ + ᚱ, a and r on one stave");
+  // Runes quoted in the note must reach the runic font before any system font.
+  await expect(noteCard.locator(".bindrune-note-body")).toHaveCSS(
+    "font-family",
+    /^Inter, "Wurda Runes", "Noto Sans Runic"/,
+  );
 
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations, JSON.stringify(axe.violations, null, 2)).toHaveLength(0);
