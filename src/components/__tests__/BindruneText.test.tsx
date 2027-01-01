@@ -22,7 +22,8 @@ describe("BindruneText components", () => {
         onSelect={() => {}}
       />,
     );
-    expect(html).toContain('<button type="button"');
+    expect(html).toContain('<span role="button" tabindex="0"');
+    expect(html).not.toContain("<button");
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain(`ᚺ${ZWJ}ᚨ`);
     expect(html).toContain("<span>ᚱ</span>");
@@ -59,10 +60,12 @@ describe("BindruneText components", () => {
       </MemoryRouter>,
     );
     expect(joined).toContain('class="inscription-token-link-group"');
+    expect(joined).toContain('<span role="button" tabindex="0"');
     expect(joined).toContain('aria-expanded="true"');
     expect(joined).toContain('aria-controls="note-1"');
-    // Button must not appear inside <a>...</a>
-    expect(joined).not.toMatch(/<a[^>]*>.*<button/s);
+    // Inline button must not appear inside <a>...</a>
+    expect(joined).not.toContain("<button");
+    expect(joined).not.toMatch(/<a[^>]*>.*role="button"/s);
   });
 
   it("renders drawn and undrawn BindruneNoteCard text", () => {

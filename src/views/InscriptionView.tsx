@@ -103,7 +103,7 @@ export function InscriptionView() {
     combinations: BindruneCombination[];
   } | null>(null);
   const bindruneNoteId = useId();
-  const bindruneTriggerRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const bindruneTriggerRefs = useRef<Map<string, HTMLElement>>(new Map());
   const loadedPackCount =
     meta?.info.inscriptions_packs?.length ?? (meta?.info.inscriptions_pack ? 1 : 0);
   const canTryLoadViking =
