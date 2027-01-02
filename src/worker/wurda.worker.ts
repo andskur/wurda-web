@@ -1,5 +1,10 @@
 import init, { verifyRelease, Wurda } from "../wasm/pkg/web/wurda_wasm.js";
 import type { VerifyReleaseResult } from "../wasm/pkg/web/types";
+import {
+  isOriginNoteGloss,
+  languagePosFallback,
+  primaryMeaningOrFallback,
+} from "../lib/glosses";
 import { languageLabel } from "../lib/pairings";
 import type {
   InscriptionsPackMeta,
@@ -1176,6 +1181,41 @@ async function handleLoadDeferredInscriptions(
   }
 }
 
+function sanitizeHitGloss<
+  T extends {
+    entry_id: string;
+    language: string;
+    pos: string;
+    lemma: string;
+    gloss_preview: string;
+  },
+>(w: Wurda, hit: T): T {
+  if (!hit.gloss_preview || !isOriginNoteGloss(hit.gloss_preview)) return hit;
+  try {
+    const res = w.entry({ id_or_lemma: hit.entry_id, with_runes: false });
+    if (res.ok && "found" in res.result) {
+      return { ...hit, gloss_preview: primaryMeaningOrFallback(res.result.found) };
+    }
+  } catch {
+    // Fall back to language and part of speech below.
+  }
+  return { ...hit, gloss_preview: languagePosFallback(hit.language, hit.pos, hit.lemma) };
+}
+
+function sanitizeHitsEnvelope(
+  w: Wurda,
+  envelope: ReturnType<Wurda["search"]> | ReturnType<Wurda["alliterate"]> | ReturnType<Wurda["rhyme"]>,
+) {
+  if (!envelope.ok || !Array.isArray(envelope.result.hits)) return envelope;
+  let changed = false;
+  const hits = envelope.result.hits.map((hit) => {
+    const clean = sanitizeHitGloss(w, hit);
+    if (clean !== hit) changed = true;
+    return clean;
+  });
+  return changed ? { ...envelope, result: { ...envelope.result, hits } } : envelope;
+}
+
 function dispatch(w: Wurda, method: WorkerMethod, arg: unknown): unknown {
   switch (method) {
     case "info":
@@ -1187,7 +1227,7 @@ function dispatch(w: Wurda, method: WorkerMethod, arg: unknown): unknown {
     case "profiles":
       return w.profiles();
     case "search":
-      return w.search(arg as Parameters<Wurda["search"]>[0]);
+      return sanitizeHitsEnvelope(w, w.search(arg as Parameters<Wurda["search"]>[0]));
     case "entry":
       return w.entry(arg as Parameters<Wurda["entry"]>[0]);
     case "etymology":
@@ -1217,9 +1257,9 @@ function dispatch(w: Wurda, method: WorkerMethod, arg: unknown): unknown {
     case "transliterate":
       return w.transliterate(arg as Parameters<Wurda["transliterate"]>[0]);
     case "alliterate":
-      return w.alliterate(arg as Parameters<Wurda["alliterate"]>[0]);
+      return sanitizeHitsEnvelope(w, w.alliterate(arg as Parameters<Wurda["alliterate"]>[0]));
     case "rhyme":
-      return w.rhyme(arg as Parameters<Wurda["rhyme"]>[0]);
+      return sanitizeHitsEnvelope(w, w.rhyme(arg as Parameters<Wurda["rhyme"]>[0]));
     case "compare":
       return w.compare(arg as Parameters<Wurda["compare"]>[0]);
     case "metre":

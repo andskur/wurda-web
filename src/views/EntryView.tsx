@@ -37,7 +37,7 @@ import {
   normalizeLemmaForDisplay,
   renderLemma,
 } from "../lib/format";
-import { primaryGloss } from "../lib/glosses";
+import { primaryMeaningOrFallback } from "../lib/glosses";
 import {
   formatCompactAttestationPlace,
   formatDatingEn,
@@ -216,7 +216,7 @@ export function EntryView() {
       recordRecentEntry({
         id: detail.id,
         lemma: detail.lemma,
-        gloss: primaryGloss(detail),
+        gloss: primaryMeaningOrFallback(detail),
         attested: detail.label.kind === "attested",
       });
       setActiveTabTitle(renderLemma(detail.lemma, detail.label));

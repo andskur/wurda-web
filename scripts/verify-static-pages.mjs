@@ -7,6 +7,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { findOfsProtoMetaIssues } from "./staticPages/ofsCheck.mjs";
+
 const require = createRequire(import.meta.url);
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = path.join(rootDir, "dist");
@@ -237,6 +239,8 @@ try {
   let inlineStyleViolations = 0;
   let labelMismatches = 0;
   const labelMismatchSample = [];
+  let ofsProtoIssues = 0;
+  const ofsProtoSample = [];
 
   function checkLinksAndStyles(html, fileLabel) {
     const bodyIdx = html.indexOf('<div id="root">');
@@ -286,6 +290,15 @@ try {
           labelMismatchSample.push(`${id}: rendered="${renderedLabel}" engine="${expectedLabel}"`);
         }
       }
+      if (lang === "ofs") {
+        const issues = findOfsProtoMetaIssues(html);
+        if (issues.length > 0) {
+          ofsProtoIssues += issues.length;
+          if (ofsProtoSample.length < 10) {
+            ofsProtoSample.push(`${id}: ${issues.join("; ")}`);
+          }
+        }
+      }
       checkedPages += 1;
     }
   }
@@ -305,6 +318,9 @@ try {
   }
   if (labelMismatches > 0) {
     fail(`Found ${labelMismatches} label mismatch(es). Sample:\n  ${labelMismatchSample.join("\n  ")}`);
+  }
+  if (ofsProtoIssues > 0) {
+    fail(`Found ${ofsProtoIssues} Old Frisian title/description meaning(s) starting with "Proto-". Sample:\n  ${ofsProtoSample.join("\n  ")}`);
   }
 
   // 8. Verify OG preview images under dist/og/ (count < 300, total size < 15 MB, every image referenced)

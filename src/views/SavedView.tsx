@@ -5,12 +5,18 @@ import { LabelPill } from "../components/LabelPill";
 import { LanguageBadge } from "../components/LanguageBadge";
 import { InscriptionAttribution } from "../components/InscriptionAttribution";
 import { SavedRowSkeleton } from "../components/PageSkeleton";
+import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useSaved } from "../context/SavedContext";
 import { useTabs } from "../context/TabsContext";
 import { useWurda } from "../context/WurdaContext";
 import { formatImportSummary } from "../lib/exportImport";
 import { entryHref, formatPosLine, renderLemma } from "../lib/format";
-import { primaryGloss } from "../lib/glosses";
+import { primaryMeaningGloss, primaryMeaningOrFallback } from "../lib/glosses";
+import {
+  isOptionalLanguage,
+  languageForEntryId,
+  OPTIONAL_LANGUAGES,
+} from "../lib/pairings";
 import { buildEntryRequest } from "../lib/requests";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/saved.css";
@@ -23,8 +29,14 @@ type ResolvedEntry =
 export function SavedView() {
   usePageTitle(formatPageTitle("Saved words"));
   const { status, client, meta } = useWurda();
+  const { packs } = useLanguage();
   const { savedWords, drafts, removeWord, removeDraft, exportJson, importJson } = useSaved();
   const { openInNewTab } = useTabs();
+  useRequiredLanguages(savedWords.map((item) => languageForEntryId(item.entryId)));
+  const packStateKey = OPTIONAL_LANGUAGES.map(
+    (l) =>
+      `${l}:${packs[l].loaded ? 1 : 0}:${packs[l].available ? 1 : 0}:${packs[l].state.error ? 1 : 0}`,
+  ).join(",");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [resolved, setResolved] = useState<Record<string, ResolvedEntry>>({});
@@ -38,6 +50,16 @@ export function SavedView() {
       const updates: Record<string, ResolvedEntry> = {};
       await Promise.all(
         savedWords.map(async (item) => {
+          const lang = languageForEntryId(item.entryId);
+          if (
+            lang &&
+            isOptionalLanguage(lang) &&
+            packs[lang].available &&
+            !packs[lang].loaded &&
+            !packs[lang].state.error
+          ) {
+            return;
+          }
           try {
             const env = await client!.entry(
               buildEntryRequest({ idOrLemma: item.entryId, withRunes: false }),
@@ -61,7 +83,7 @@ export function SavedView() {
     return () => {
       active = false;
     };
-  }, [status, client, savedWords]);
+  }, [status, client, savedWords, packs, packStateKey]);
 
   function handleExport() {
     const json = exportJson();
@@ -212,7 +234,15 @@ export function SavedView() {
               if (entry?.status === "found") {
                 const detail = entry.detail;
                 const display = renderLemma(detail.lemma, detail.label);
-                const firstGloss = primaryGloss(detail);
+                const ownGloss = primaryMeaningGloss(detail);
+                const metaText = ownGloss
+                  ? [
+                      formatPosLine(detail.pos, detail.gender, detail.class, detail.lemma),
+                      ownGloss,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : primaryMeaningOrFallback(detail);
                 return (
                   <li key={item.entryId} className="saved-row">
                     <div className="saved-row-main">
@@ -223,14 +253,7 @@ export function SavedView() {
                         <LanguageBadge language={detail.language} compact />
                         <LabelPill label={detail.label} showInscriptions={false} />
                       </div>
-                      <span className="saved-row-meta">
-                        {[
-                          formatPosLine(detail.pos, detail.gender, detail.class, detail.lemma),
-                          firstGloss,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
+                      <span className="saved-row-meta">{metaText}</span>
                     </div>
                     <div className="saved-row-actions">
                       <Link to={href} className="saved-btn">

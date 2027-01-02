@@ -1,4 +1,6 @@
 import type { EntryDetail, GlossItem } from "../wasm/pkg/web/types";
+import { formatPosLabel } from "./format";
+import { languageLabel } from "./pairings";
 
 const GLOSS_LANGUAGE_NAMES: Readonly<Record<string, string>> = {
   de: "German",
@@ -47,4 +49,24 @@ export function primaryGloss(entry: Pick<EntryDetail, "senses">): string {
 export function primaryMeaningGloss(entry: Pick<EntryDetail, "senses">): string {
   const best = ownGlossItems(entry)[0];
   return best ? glossText(best) : "";
+}
+
+/** Language and part of speech label used when a word has no own meaning to display. */
+export function languagePosFallback(
+  language?: string | null,
+  pos?: string | null,
+  lemma?: string | null,
+): string {
+  const lang = language ? languageLabel(language) : "";
+  const posLabel = pos ? (formatPosLabel(pos, lemma) ?? "") : "";
+  return [lang, posLabel].filter(Boolean).join(" ");
+}
+
+/** The first own meaning (skipping origin notes), or language and part of speech when none exists. */
+export function primaryMeaningOrFallback(
+  entry: Pick<EntryDetail, "senses"> & Partial<Pick<EntryDetail, "language" | "pos" | "lemma">>,
+): string {
+  const meaning = primaryMeaningGloss(entry);
+  if (meaning) return meaning;
+  return languagePosFallback(entry.language, entry.pos, entry.lemma);
 }
