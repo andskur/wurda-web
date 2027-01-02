@@ -26,7 +26,7 @@
     "e2e:full": "npm run build && WURDA_FULL_PACK=1 playwright test"
   },
   "dependencies": {
-    "@wurda/design": "git+https://github.com/andskur/wurda-design.git#c02542cc3624d7dffa8f4a2dc8394d5869b0e319",
+    "@wurda/design": "git+https://github.com/wurdanet/wurda-design.git#c02542cc3624d7dffa8f4a2dc8394d5869b0e319",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8"
