@@ -334,11 +334,32 @@ export function RuneView() {
 
   const matchingInscriptions = useMemo(() => {
     const ch = block?.char;
+    const sid = block?.script_id;
     const all = inscriptionsList?.inscriptions ?? [];
-    if (!ch || all.length === 0) return { total: 0, examples: [] as InscriptionSummary[] };
+    if (!ch || !sid || all.length === 0) return { total: 0, examples: [] as InscriptionSummary[] };
+    const matchesScript = (ins: InscriptionSummary): boolean => {
+      const corpus = ins.corpus ?? "";
+      const variants = (ins.rune_variant ?? []).map((v) => v.toLowerCase());
+      switch (sid) {
+        case "elder-futhark":
+          return corpus === "scandinavia" || corpus === "continental";
+        case "anglo-frisian-futhorc":
+          return corpus === "old-english";
+        case "younger-futhark.long-branch":
+          return corpus === "viking-age" && !variants.includes("staveless");
+        case "younger-futhark.short-twig":
+          return variants.includes("short-twig");
+        case "younger-futhark.staveless":
+          return variants.includes("staveless");
+        case "medieval-runes":
+          return corpus === "medieval" || corpus === "gotland-medieval";
+        default:
+          return false;
+      }
+    };
     const hits: InscriptionSummary[] = [];
     for (const ins of all) {
-      if (ins.runes && ins.runes.includes(ch)) {
+      if (matchesScript(ins) && ins.runes && ins.runes.includes(ch)) {
         hits.push(ins);
       }
     }
