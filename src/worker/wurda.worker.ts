@@ -1,4 +1,4 @@
-import init, { verifyRelease, Wurda } from "../wasm/pkg/web/wurda_wasm.js";
+import init, { openWithLore, verifyPack, verifyRelease, Wurda } from "../wasm/pkg/web/wurda_wasm.js";
 import type { VerifyReleaseResult } from "../wasm/pkg/web/types";
 import {
   isOriginNoteGloss,
@@ -25,6 +25,7 @@ const PACK_CACHE_NAME = "wurda-packs-v1";
 let engine: Wurda | null = null;
 let loadedPackMeta: PackMeta | null = null;
 let pgmcPackBytes: Uint8Array | null = null;
+let runeLoreBytes: Uint8Array | null = null;
 let baseInscriptionsBytesList: Uint8Array[] = [];
 const optionalPackBytes = new Map<string, Uint8Array>();
 const optionalInscriptionsBytes = new Map<string, Uint8Array[]>();
@@ -363,8 +364,12 @@ function buildEngine(
   primaryBytes: Uint8Array,
   optMap: Map<string, Uint8Array>,
   insBytesList: Uint8Array[],
+  loreBytes: Uint8Array | null = runeLoreBytes,
 ): Wurda {
   const packs: Uint8Array[] = [primaryBytes, ...optMap.values()];
+  if (loreBytes) {
+    return openWithLore(packs, insBytesList, loreBytes);
+  }
   return insBytesList.length > 0
     ? Wurda.withInscriptionsPacks(packs, insBytesList)
     : new Wurda(packs);
@@ -654,6 +659,7 @@ async function handleInit(forceReload = false): Promise<void> {
     engine?.free();
     engine = nextEngine;
     pgmcPackBytes = lexDownloaded.packBytes;
+    runeLoreBytes = null;
     baseInscriptionsBytesList = verifiedInsBytes;
     optionalPackBytes.clear();
     optionalInscriptionsBytes.clear();
@@ -1266,6 +1272,159 @@ function dispatch(w: Wurda, method: WorkerMethod, arg: unknown): unknown {
       return w.metre(arg as Parameters<Wurda["metre"]>[0]);
     case "metres":
       return w.metres();
+    case "rune":
+      return w.rune(arg as Parameters<Wurda["rune"]>[0]);
+    case "poem":
+      return w.poem(arg as Parameters<Wurda["poem"]>[0]);
+    case "kennings":
+      return w.kennings(arg as Parameters<Wurda["kennings"]>[0]);
+  }
+}
+
+async function handleLoadRuneLore(forceReload = false): Promise<void> {
+  if (!engine || !pgmcPackBytes || !loadedPackMeta) {
+    post({
+      type: "rune-lore-error",
+      code: "load_failed",
+      message: "The main dictionary is not ready yet.",
+      devMessage: "load-rune-lore called before init completed.",
+    });
+    return;
+  }
+
+  const rlMeta = loadedPackMeta.runeLore;
+  if (!rlMeta?.file) {
+    post({
+      type: "rune-lore-error",
+      code: "load_failed",
+      message: "Rune poems and kennings are not available in this build.",
+      devMessage: "pack-meta.json has no runeLore entry.",
+    });
+    return;
+  }
+
+  if (!forceReload && runeLoreBytes) {
+    const infoEnv = engine.info();
+    if (infoEnv.ok) {
+      post({
+        type: "rune-lore-ready",
+        payload: { openMs: 0, verifyMs: null, info: infoEnv.result },
+      });
+      return;
+    }
+  }
+
+  const fixtureBuild = __WURDA_FIXTURE_BUILD__;
+  const signed = Boolean(rlMeta.packSig);
+  if (!signed && !fixtureBuild) {
+    post({
+      type: "rune-lore-error",
+      code: "verification_failed",
+      message: "The rune-lore data could not be verified.",
+      devMessage: "pack-meta.json runeLore entry is missing packSig.",
+    });
+    return;
+  }
+
+  const tracker = new ProgressTracker(typeof rlMeta.size === "number" ? rlMeta.size : 0, (p) =>
+    post({ type: "rune-lore-progress", progress: p }),
+  );
+  if (typeof rlMeta.size === "number" && rlMeta.size > 0) {
+    tracker.setTotal("rl-pack", rlMeta.size);
+  }
+  tracker.emit("downloading");
+
+  let packRes: FetchResult;
+  let packSigRes: FetchResult | null = null;
+  try {
+    const fetchOpts = { forceReload };
+    packRes = await fetchBytesWithProgress(`/packs/${rlMeta.file}`, "rl-pack", tracker, fetchOpts);
+    if (signed) {
+      packSigRes = await fetchBytesWithProgress(
+        `/packs/${rlMeta.packSig!}`,
+        "rl-pack-sig",
+        tracker,
+        fetchOpts,
+      );
+    }
+  } catch (err) {
+    post({
+      type: "rune-lore-error",
+      code: "load_failed",
+      message: "The rune-lore data could not be downloaded.",
+      devMessage: errorMessage(err),
+    });
+    return;
+  }
+
+  let verifyMs: number | null = null;
+  if (signed && packSigRes) {
+    tracker.emit("verifying");
+    const tVerify0 = performance.now();
+    try {
+      const sigText = decoder.decode(packSigRes.bytes);
+      const env = verifyPack(packRes.bytes, sigText);
+      if (!env.ok) {
+        post({
+          type: "rune-lore-error",
+          code: "verification_failed",
+          message: "The rune-lore data could not be verified.",
+          devMessage: `verifyPack failed (${env.error.code}): ${env.error.message}`,
+        });
+        return;
+      }
+    } catch (err) {
+      post({
+        type: "rune-lore-error",
+        code: "verification_failed",
+        message: "The rune-lore data could not be verified.",
+        devMessage: `verifyPack threw: ${errorMessage(err)}`,
+      });
+      return;
+    }
+    verifyMs = Math.round((performance.now() - tVerify0) * 10) / 10;
+  }
+
+  tracker.emit("opening");
+  const allIns = [...baseInscriptionsBytesList];
+  for (const list of optionalInscriptionsBytes.values()) {
+    allIns.push(...list);
+  }
+  for (const list of deferredInscriptionsBytes.values()) {
+    allIns.push(...list);
+  }
+
+  try {
+    const t0 = performance.now();
+    const nextEngine = buildEngine(pgmcPackBytes, optionalPackBytes, allIns, packRes.bytes);
+    const infoEnv = nextEngine.info();
+    if (!infoEnv.ok) {
+      nextEngine.free();
+      throw new Error(`${infoEnv.error.code}: ${infoEnv.error.message}`);
+    }
+    const openMs = Math.round((performance.now() - t0) * 10) / 10;
+    engine.free();
+    engine = nextEngine;
+    runeLoreBytes = packRes.bytes;
+
+    if (!packRes.fromCache) {
+      void writeToPackCache(`/packs/${rlMeta.file}`, packRes.bytes, "application/octet-stream");
+    }
+    if (signed && packSigRes && !packSigRes.fromCache && rlMeta.packSig) {
+      void writeToPackCache(`/packs/${rlMeta.packSig}`, packSigRes.bytes, "text/plain");
+    }
+
+    post({
+      type: "rune-lore-ready",
+      payload: { openMs, verifyMs, info: infoEnv.result },
+    });
+  } catch (err) {
+    post({
+      type: "rune-lore-error",
+      code: "load_failed",
+      message: "The rune-lore data could not be opened.",
+      devMessage: errorMessage(err),
+    });
   }
 }
 
@@ -1277,6 +1436,10 @@ ctx.addEventListener("message", (event: MessageEvent<WorkerRequestMessage>) => {
   }
   if (msg.type === "load-language") {
     void handleLoadLanguage(msg.language, Boolean(msg.forceReload));
+    return;
+  }
+  if (msg.type === "load-rune-lore") {
+    void handleLoadRuneLore(Boolean(msg.forceReload));
     return;
   }
   if (!engine) {

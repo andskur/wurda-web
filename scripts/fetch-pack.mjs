@@ -31,6 +31,7 @@ const config = JSON.parse(fs.readFileSync(path.join(rootDir, "wurda.config.json"
 
 const LEXICON_MAGIC = Buffer.from("WURDAPK\0", "ascii");
 const INSCRIPTIONS_MAGIC = Buffer.from("WURDAIP\0", "ascii");
+const RUNE_LORE_MAGIC = Buffer.from("WURDARL\0", "ascii");
 
 const nodePkg = path.join(rootDir, "src/wasm/pkg/nodejs/wurda_wasm.js");
 if (!fs.existsSync(nodePkg)) {
@@ -38,7 +39,7 @@ if (!fs.existsSync(nodePkg)) {
   process.exit(1);
 }
 
-const { verifyRelease, Wurda } = require(nodePkg);
+const { openWithLore, verifyPack, verifyRelease, Wurda } = require(nodePkg);
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
 const PREVIEW_FLAGS = {
@@ -51,6 +52,7 @@ const PREVIEW_FLAGS = {
   "--ang-pack": "WURDA_ANG_PREVIEW_PACK",
   "--ang-finds-pack": "WURDA_ANG_FINDS_PREVIEW_PACK",
   "--ofs-pack": "WURDA_OFS_PREVIEW_PACK",
+  "--rune-lore-pack": "WURDA_RUNE_LORE_PREVIEW_PACK",
 };
 
 /** Paths of preview packs by flag, from the command line or the environment. */
@@ -138,11 +140,54 @@ async function fetchAndVerify(label, release, expectedMagic) {
   };
 }
 
+async function fetchAndVerifyRuneLore(release) {
+  const [packBytes, packSigBytes, manifestBytes, manifestSigBytes] = await Promise.all([
+    downloadBytes(release.baseUrl, release.pack),
+    downloadBytes(release.baseUrl, release.packSig),
+    release.manifest ? downloadBytes(release.baseUrl, release.manifest) : Promise.resolve(null),
+    release.manifestSig ? downloadBytes(release.baseUrl, release.manifestSig) : Promise.resolve(null),
+  ]);
+
+  if (!hasMagic(packBytes, RUNE_LORE_MAGIC)) {
+    console.error(`Rune-lore pack ${release.pack} has unexpected binary magic header.`);
+    console.error("Refusing to write pack to disk.");
+    process.exit(1);
+  }
+
+  const packSig = decoder.decode(packSigBytes);
+  const verification = verifyPack(packBytes, packSig);
+  if (!verification.ok) {
+    console.error(
+      `Rune-lore release verification FAILED (${verification.error.code}): ${verification.error.message}`,
+    );
+    console.error("Refusing to write pack to disk.");
+    process.exit(1);
+  }
+
+  const manifestNames = manifestFileNames(release.pack);
+  return {
+    file: release.pack,
+    packSigFile: release.packSig,
+    manifestFile: manifestBytes ? manifestNames.manifest : undefined,
+    manifestSigFile: manifestSigBytes ? manifestNames.manifestSig : undefined,
+    bytes: packBytes,
+    packSigBytes,
+    manifestBytes,
+    manifestSigBytes,
+    version: release.tag,
+    verification: verification.result,
+  };
+}
+
 function saveReleaseAssets(outDir, rel) {
   writeAtomic(path.join(outDir, rel.file), rel.bytes);
   writeAtomic(path.join(outDir, rel.packSigFile), rel.packSigBytes);
-  writeAtomic(path.join(outDir, rel.manifestFile), rel.manifestBytes);
-  writeAtomic(path.join(outDir, rel.manifestSigFile), rel.manifestSigBytes);
+  if (rel.manifestBytes && rel.manifestFile) {
+    writeAtomic(path.join(outDir, rel.manifestFile), rel.manifestBytes);
+  }
+  if (rel.manifestSigBytes && rel.manifestSigFile) {
+    writeAtomic(path.join(outDir, rel.manifestSigFile), rel.manifestSigBytes);
+  }
 }
 
 /** Opens a pack and returns what pack-meta.json says about it. */
@@ -261,12 +306,71 @@ for (const opt of optionalLanguages) {
   const magic = opt.kind === "inscriptions" ? INSCRIPTIONS_MAGIC : LEXICON_MAGIC;
   opt.signed = opt.release ? await fetchAndVerify(opt.label, opt.release, magic) : null;
 }
+const runeLoreSigned =
+  config.runeLoreRelease && !previewPaths["--rune-lore-pack"]
+    ? await fetchAndVerifyRuneLore(config.runeLoreRelease)
+    : null;
 
 const outDir = path.join(rootDir, "public/packs");
 fs.mkdirSync(outDir, { recursive: true });
 saveReleaseAssets(outDir, lexicon);
 for (const entry of inscriptionsReleases) {
   saveReleaseAssets(outDir, entry.release);
+}
+
+let runeLoreMeta = null;
+const runeLorePreviewPath = previewPaths["--rune-lore-pack"];
+if (runeLorePreviewPath) {
+  const absPath = path.resolve(rootDir, runeLorePreviewPath);
+  if (!fs.existsSync(absPath)) {
+    console.error(`Missing rune-lore preview pack at ${absPath}.`);
+    process.exit(1);
+  }
+  const bytes = new Uint8Array(fs.readFileSync(absPath));
+  if (!hasMagic(bytes, RUNE_LORE_MAGIC)) {
+    console.error(`${absPath} is not a rune-lore pack.`);
+    process.exit(1);
+  }
+  const core = openWithLore([lexicon.bytes], [], bytes);
+  let rlVersion;
+  try {
+    const infoEnv = core.info();
+    if (!infoEnv.ok) {
+      throw new Error(`Rune-lore preview failed to open (${infoEnv.error.code}): ${infoEnv.error.message}`);
+    }
+    rlVersion = infoEnv.result.rune_lore_pack?.data_version ?? "preview";
+  } finally {
+    core.free();
+  }
+  const file = path.basename(absPath).includes("preview")
+    ? path.basename(absPath)
+    : `preview-${path.basename(absPath)}`;
+  writeAtomic(path.join(outDir, file), bytes);
+  runeLoreMeta = { file, version: rlVersion, size: bytes.byteLength };
+  console.log(
+    `Attached UNSIGNED rune-lore preview pack ${file} (${rlVersion}, ${bytes.byteLength} bytes). Only WURDA_FIXTURE_BUILD=1 will open it.`,
+  );
+} else if (runeLoreSigned) {
+  saveReleaseAssets(outDir, runeLoreSigned);
+  const core = openWithLore([lexicon.bytes], [], runeLoreSigned.bytes);
+  let rlVersion = runeLoreSigned.version;
+  try {
+    const infoEnv = core.info();
+    if (!infoEnv.ok) {
+      throw new Error(`Rune-lore pack failed to open (${infoEnv.error.code}): ${infoEnv.error.message}`);
+    }
+    rlVersion = infoEnv.result.rune_lore_pack?.data_version ?? rlVersion;
+  } finally {
+    core.free();
+  }
+  runeLoreMeta = {
+    file: runeLoreSigned.file,
+    packSig: runeLoreSigned.packSigFile,
+    ...(runeLoreSigned.manifestFile ? { manifest: runeLoreSigned.manifestFile } : {}),
+    ...(runeLoreSigned.manifestSigFile ? { manifestSig: runeLoreSigned.manifestSigFile } : {}),
+    version: rlVersion,
+    size: runeLoreSigned.bytes.byteLength,
+  };
 }
 
 const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) => {
@@ -407,6 +511,7 @@ const meta = {
   inscriptions: inscriptionsPacks[0] ?? null,
   inscriptionsPacks,
   totalInscriptions,
+  ...(runeLoreMeta ? { runeLore: runeLoreMeta } : {}),
   ...(Object.keys(optionalPacks).length > 0 ? { optionalPacks } : {}),
 };
 writeAtomic(path.join(outDir, "pack-meta.json"), JSON.stringify(meta, null, 2) + "\n");
@@ -414,6 +519,11 @@ writeAtomic(path.join(outDir, "pack-meta.json"), JSON.stringify(meta, null, 2) +
 console.log(
   `Verified and saved ${lexicon.file} + manifest + signatures (${lexicon.verification.data_version}, ${lexicon.bytes.byteLength} bytes, sha256 ${lexicon.verification.sha256})`,
 );
+if (runeLoreSigned) {
+  console.log(
+    `Verified and saved ${runeLoreSigned.file} + signature (${runeLoreMeta.version}, ${runeLoreSigned.bytes.byteLength} bytes, sha256 ${runeLoreSigned.verification.sha256})`,
+  );
+}
 for (const { label, release } of inscriptionsReleases) {
   console.log(
     `Verified and saved ${release.file} [${label}] + manifest + signatures (${release.verification.data_version}, ${release.bytes.byteLength} bytes, sha256 ${release.verification.sha256})`,

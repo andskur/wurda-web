@@ -27,6 +27,14 @@ export interface LanguageLoadState {
   totalLoadMs: number | null;
 }
 
+export interface RuneLoreLoadState {
+  status: "idle" | "loading" | "ready" | "error";
+  progress: WorkerProgress | null;
+  error: string | null;
+  errorCode: WorkerInitErrorCode | null;
+  devError: string | null;
+}
+
 export interface WurdaContextValue {
   status: "loading" | "ready" | "error";
   error: string | null;
@@ -37,11 +45,21 @@ export interface WurdaContextValue {
   meta: WorkerReadyPayload | null;
   loadedLanguages: readonly string[];
   languageStates: Record<string, LanguageLoadState>;
+  runeLoreState: RuneLoreLoadState;
   inscriptionsRevision: number;
   deferredInscriptionsLoading: boolean;
   ensureLanguage: (language: string, options?: { forceReload?: boolean }) => Promise<boolean>;
+  ensureRuneLore: (options?: { forceReload?: boolean }) => Promise<boolean>;
   retry: () => void;
 }
+
+const IDLE_RUNE_LORE_STATE: RuneLoreLoadState = {
+  status: "idle",
+  progress: null,
+  error: null,
+  errorCode: null,
+  devError: null,
+};
 
 const WurdaContext = createContext<WurdaContextValue>({
   status: "loading",
@@ -53,9 +71,11 @@ const WurdaContext = createContext<WurdaContextValue>({
   meta: null,
   loadedLanguages: [],
   languageStates: {},
+  runeLoreState: IDLE_RUNE_LORE_STATE,
   inscriptionsRevision: 0,
   deferredInscriptionsLoading: false,
   ensureLanguage: async () => false,
+  ensureRuneLore: async () => false,
   retry: () => {},
 });
 
@@ -72,6 +92,7 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
       | "client"
       | "meta"
       | "languageStates"
+      | "runeLoreState"
       | "inscriptionsRevision"
       | "deferredInscriptionsLoading"
     >
@@ -84,15 +105,20 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
     client: null,
     meta: null,
     languageStates: {},
+    runeLoreState: IDLE_RUNE_LORE_STATE,
     inscriptionsRevision: 0,
     deferredInscriptionsLoading: false,
   });
 
   const clientRef = useRef<WurdaClient | null>(null);
   const inflightRef = useRef<Map<string, Promise<boolean>>>(new Map());
+  const runeLoreInflightRef = useRef<Promise<boolean> | null>(null);
+  const runeLoreReadyRef = useRef(false);
 
   const retry = useCallback(() => {
     inflightRef.current.clear();
+    runeLoreInflightRef.current = null;
+    runeLoreReadyRef.current = false;
     setState({
       status: "loading",
       error: null,
@@ -102,6 +128,7 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
       client: null,
       meta: null,
       languageStates: {},
+      runeLoreState: IDLE_RUNE_LORE_STATE,
       inscriptionsRevision: 0,
       deferredInscriptionsLoading: false,
     });
@@ -169,9 +196,13 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
           client,
           meta,
           languageStates: initialLangs,
+          runeLoreState: meta.info.rune_lore_pack
+            ? { ...IDLE_RUNE_LORE_STATE, status: "ready" }
+            : IDLE_RUNE_LORE_STATE,
           inscriptionsRevision: 0,
           deferredInscriptionsLoading: false,
         });
+        runeLoreReadyRef.current = Boolean(meta.info.rune_lore_pack);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -179,6 +210,7 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
         const errorCode: WorkerInitErrorCode =
           err instanceof WurdaInitError ? err.code : "load_failed";
         const devError = err instanceof WurdaInitError ? err.devMessage ?? null : null;
+        runeLoreReadyRef.current = false;
         setState({
           status: "error",
           error: message,
@@ -188,6 +220,7 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
           client: null,
           meta: null,
           languageStates: {},
+          runeLoreState: IDLE_RUNE_LORE_STATE,
           inscriptionsRevision: 0,
           deferredInscriptionsLoading: false,
         });
@@ -197,6 +230,8 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
       active = false;
       clientRef.current = null;
       inflight.clear();
+      runeLoreInflightRef.current = null;
+      runeLoreReadyRef.current = false;
       client.dispose();
     };
   }, [attempt]);
@@ -326,6 +361,77 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const ensureRuneLore = useCallback(
+    (options?: { forceReload?: boolean }): Promise<boolean> => {
+      const client = clientRef.current;
+      if (!client) return Promise.resolve(false);
+      if (runeLoreReadyRef.current && !options?.forceReload) {
+        return Promise.resolve(true);
+      }
+      if (runeLoreInflightRef.current && !options?.forceReload) {
+        return runeLoreInflightRef.current;
+      }
+      setState((prev) => ({
+        ...prev,
+        runeLoreState: {
+          status: "loading",
+          progress: prev.runeLoreState.progress,
+          error: null,
+          errorCode: null,
+          devError: null,
+        },
+      }));
+      const promise = client
+        .loadRuneLore({
+          forceReload: options?.forceReload,
+          onProgress: (progress) => {
+            if (clientRef.current !== client) return;
+            setState((prev) => ({
+              ...prev,
+              runeLoreState: {
+                ...prev.runeLoreState,
+                status: "loading",
+                progress,
+              },
+            }));
+          },
+        })
+        .then((payload) => {
+          runeLoreInflightRef.current = null;
+          if (clientRef.current !== client) return false;
+          runeLoreReadyRef.current = true;
+          setState((prev) => ({
+            ...prev,
+            meta: prev.meta ? { ...prev.meta, info: payload.info } : prev.meta,
+            runeLoreState: { ...IDLE_RUNE_LORE_STATE, status: "ready" },
+          }));
+          return true;
+        })
+        .catch((err: unknown) => {
+          runeLoreInflightRef.current = null;
+          if (clientRef.current !== client) return false;
+          const message = err instanceof Error ? err.message : String(err);
+          const errorCode: WorkerInitErrorCode =
+            err instanceof WurdaInitError ? err.code : "load_failed";
+          const devError = err instanceof WurdaInitError ? err.devMessage ?? null : null;
+          setState((prev) => ({
+            ...prev,
+            runeLoreState: {
+              status: "error",
+              progress: null,
+              error: message,
+              errorCode,
+              devError,
+            },
+          }));
+          return false;
+        });
+      runeLoreInflightRef.current = promise;
+      return promise;
+    },
+    [],
+  );
+
   const loadedLanguages = useMemo(() => {
     const out = new Set<string>();
     for (const pack of state.meta?.info.packs ?? []) {
@@ -337,7 +443,7 @@ export function WurdaProvider({ children }: { children: ReactNode }) {
   }, [state.meta]);
 
   return (
-    <WurdaContext.Provider value={{ ...state, loadedLanguages, ensureLanguage, retry }}>
+    <WurdaContext.Provider value={{ ...state, loadedLanguages, ensureLanguage, ensureRuneLore, retry }}>
       {children}
     </WurdaContext.Provider>
   );

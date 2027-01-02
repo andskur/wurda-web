@@ -49,6 +49,7 @@ import {
   buildWriteRequest,
 } from "../lib/requests";
 import { extractRuneNameMap, NO_RUNE_NAME_TEXT, orderRunesByKylver } from "../lib/runeNames";
+import { isRuneNameUncertain, isRuneScript, primaryRuneName, runeHref } from "../lib/runeRoutes";
 import { filterDefined } from "../lib/searchEmpty";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/runes.css";
@@ -1378,33 +1379,43 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                 <div className="futhark-ref" aria-label="Elder Futhark (G 88 Kylver order)">
                   <div className="futhark-ref-head">
                     <span className="runes-example-kicker">Elder Futhark</span>
-                    <span className="runes-muted">Kylver stone (G 88) order</span>
+                    <span className="runes-muted">
+                      Kylver stone (G 88) order · <Link to="/poem">Rune poems</Link>
+                    </span>
                   </div>
                   <div className="futhark-grid">
                     {paletteLetters.map((letter) => {
                       const glyph = letter.char ?? "";
                       const entries = runeNames?.get(glyph) ?? [];
-                      const nameLabel =
+                      const realName = letter.names && letter.names.length > 0 ? primaryRuneName(letter) : null;
+                      const uncertain = isRuneNameUncertain(letter);
+                      const entryLabel =
                         entries.length > 0
                           ? entries.map((en) => renderLemma(en.lemma, en.label)).join(" / ")
-                          : NO_RUNE_NAME_TEXT;
-                      const primaryEntry = entries[0] ?? null;
+                          : null;
+                      const displayLabel = realName
+                        ? uncertain
+                          ? `${realName} (uncertain)`
+                          : realName
+                        : (entryLabel ?? NO_RUNE_NAME_TEXT);
+                      const hasName = Boolean(realName || entryLabel);
                       return (
-                        <div key={glyph} className="futhark-tile" data-rune={glyph}>
+                        <Link
+                          key={glyph}
+                          to={runeHref(activeScriptId, letter.id)}
+                          className="futhark-tile futhark-tile-link"
+                          data-rune={glyph}
+                        >
                           <span className="futhark-glyph">{glyph}</span>
                           <span className="futhark-sound">{letter.translit}</span>
                           <span
                             className={
-                              entries.length > 0 ? "futhark-name" : "futhark-name futhark-name-missing"
+                              hasName ? "futhark-name" : "futhark-name futhark-name-missing"
                             }
                           >
-                            {primaryEntry ? (
-                              <Link to={entryHref(primaryEntry.id)}>{nameLabel}</Link>
-                            ) : (
-                              nameLabel
-                            )}
+                            {displayLabel}
                           </span>
-                        </div>
+                        </Link>
                       );
                     })}
                   </div>
@@ -1417,11 +1428,40 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                     </span>
                     <span className="runes-muted">
                       {paletteLetters.length} {signNoun(activePairing, paletteLetters.length)}
+                      {isRuneScript(activeScriptId) && (
+                        <>
+                          {" · "}
+                          <Link to="/poem">Rune poems</Link>
+                        </>
+                      )}
                     </span>
                   </div>
                   <div className="futhark-grid">
                     {paletteLetters.map((letter) => {
                       const glyph = letter.char ?? "";
+                      const realName =
+                        isRuneScript(activeScriptId) && letter.names && letter.names.length > 0
+                          ? primaryRuneName(letter)
+                          : null;
+                      if (isRuneScript(activeScriptId)) {
+                        return (
+                          <Link
+                            key={glyph}
+                            to={runeHref(activeScriptId, letter.id)}
+                            className="futhark-tile futhark-tile-link"
+                            data-rune={glyph}
+                          >
+                            <span
+                              className={`futhark-glyph ${activeScriptClass}`.trim()}
+                              lang={activeScriptLang}
+                            >
+                              {glyph}
+                            </span>
+                            <span className="futhark-sound">{letter.translit}</span>
+                            {realName && <span className="futhark-name">{realName}</span>}
+                          </Link>
+                        );
+                      }
                       return (
                         <div key={glyph} className="futhark-tile" data-rune={glyph}>
                           <span

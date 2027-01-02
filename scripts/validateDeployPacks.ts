@@ -25,6 +25,7 @@ export interface DeployPackMeta {
   wordIndex?: string;
   inscriptions?: DeployPackAsset | null;
   inscriptionsPacks?: DeployPackAsset[];
+  runeLore?: DeployPackAsset | null;
   optionalPacks?: Record<string, DeployOptionalPackMeta>;
 }
 
@@ -46,6 +47,7 @@ export interface DeployConfig {
   vikingInscriptionsRelease?: DeployReleaseEntry | null;
   medievalInscriptionsRelease?: DeployReleaseEntry | null;
   gotlandInscriptionsRelease?: DeployReleaseEntry | null;
+  runeLoreRelease?: DeployReleaseEntry | null;
 }
 
 function assertSignedReleaseEntry(
@@ -169,6 +171,16 @@ export function validateDeployPacksFromDir(rootDir: string, fixtureBuild: boolea
     throw new Error(
       'Deploy build requires a signed and pinned Old English inscriptions pack ("old-english") in public/packs/pack-meta.json.',
     );
+  }
+
+  if (config.runeLoreRelease) {
+    assertSignedReleaseEntry("rune-lore", config.runeLoreRelease);
+    if (!meta.runeLore) {
+      throw new Error(
+        "Deploy build requires a signed and pinned rune-lore pack in public/packs/pack-meta.json.",
+      );
+    }
+    assertSignedPackAsset(packsDir, "rune-lore pack", meta.runeLore);
   }
 
   assertSignedReleaseEntry("Old Gutnish", config.oldGutnishDataRelease);

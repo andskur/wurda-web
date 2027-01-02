@@ -43,6 +43,11 @@ import type { BindruneCombination, EntryDetail, InscriptionResult } from "../was
 const bindrunesCache = new Map<string, BindruneCombination[]>();
 
 const LazyWhereFoundMap = lazy(() => import("../components/WhereFoundMap"));
+const LazyInscriptionKenningsCard = lazy(() =>
+  import("../components/InscriptionKenningsCard").then((m) => ({
+    default: m.InscriptionKenningsCard,
+  })),
+);
 
 /** Readings longer than this get the full page width instead of half of it. */
 const LONG_READINGS_CHARS = 1500;
@@ -754,6 +759,12 @@ export function InscriptionView() {
               photoListReady={photoListReady}
             />
           </Suspense>
+
+          {detail.id.toLowerCase() === "n-a104" && (
+            <Suspense fallback={null}>
+              <LazyInscriptionKenningsCard inscriptionId={detail.id} />
+            </Suspense>
+          )}
 
           {(vikingAge || medieval) && detail.sections && detail.sections.length > 1 && (
             <section className="card" aria-label="Sections">

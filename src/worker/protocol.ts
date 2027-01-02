@@ -17,6 +17,8 @@ import type {
   InfoResult,
   InscriptionResult,
   InscriptionsListResult,
+  KenningsRequest,
+  KenningsResult,
   MetreListResult,
   MetreRequest,
   MetreResult,
@@ -25,11 +27,15 @@ import type {
   PairingSummary,
   ParadigmRequest,
   ParadigmResult,
+  PoemRequest,
+  PoemResult,
   ProfilesResult,
   ReadRequest,
   ReadResult,
   RhymeRequest,
   RhymeResult,
+  RuneRequest,
+  RuneResult,
   ScriptSummary,
   SearchRequest,
   SearchResult,
@@ -68,6 +74,15 @@ export interface OptionalPackMeta {
   deferredInscriptionsPacks?: InscriptionsPackMeta[];
 }
 
+export interface RuneLorePackMeta {
+  file: string;
+  packSig?: string;
+  manifest?: string;
+  manifestSig?: string;
+  version?: string;
+  size?: number;
+}
+
 export interface PackMeta {
   file: string;
   packSig?: string;
@@ -77,6 +92,7 @@ export interface PackMeta {
   version?: string;
   size?: number;
   inscriptions?: InscriptionsPackMeta | null;
+  runeLore?: RuneLorePackMeta | null;
   optionalPacks?: Record<string, OptionalPackMeta>;
   inscriptionsPacks?: InscriptionsPackMeta[];
   inscriptionsFacets?: string;
@@ -125,6 +141,12 @@ export interface LanguageReadyPayload {
   info: InfoResult;
 }
 
+export interface RuneLoreReadyPayload {
+  openMs: number;
+  verifyMs: number | null;
+  info: InfoResult;
+}
+
 export interface WorkerMethodMap {
   info: { arg: undefined; env: Envelope<InfoResult, "info"> };
   scripts: { arg: undefined; env: Envelope<ScriptSummary[], "scripts"> };
@@ -149,6 +171,9 @@ export interface WorkerMethodMap {
   compare: { arg: CompareRequest; env: Envelope<CompareResult, "compare"> };
   metre: { arg: MetreRequest; env: Envelope<MetreResult, "metre"> };
   metres: { arg: undefined; env: Envelope<MetreListResult, "metres"> };
+  rune: { arg: RuneRequest; env: Envelope<RuneResult, "rune"> };
+  poem: { arg: PoemRequest; env: Envelope<PoemResult, "poem"> };
+  kennings: { arg: KenningsRequest; env: Envelope<KenningsResult, "kennings"> };
 }
 
 export type WorkerMethod = keyof WorkerMethodMap;
@@ -156,6 +181,7 @@ export type WorkerMethod = keyof WorkerMethodMap;
 export type WorkerRequestMessage =
   | { type: "init"; forceReload?: boolean }
   | { type: "load-language"; language: string; forceReload?: boolean }
+  | { type: "load-rune-lore"; forceReload?: boolean }
   | { type: "call"; id: number; method: WorkerMethod; arg?: unknown };
 
 export type WorkerResponseMessage =
@@ -172,6 +198,14 @@ export type WorkerResponseMessage =
   | {
       type: "language-error";
       language: string;
+      code: WorkerInitErrorCode;
+      message: string;
+      devMessage?: string;
+    }
+  | { type: "rune-lore-progress"; progress: WorkerProgress }
+  | { type: "rune-lore-ready"; payload: RuneLoreReadyPayload }
+  | {
+      type: "rune-lore-error";
       code: WorkerInitErrorCode;
       message: string;
       devMessage?: string;

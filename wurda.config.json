@@ -127,5 +127,14 @@
     "file": "points.json",
     "bytes": 191756,
     "sha256": "f4af07e9817c8f71b074f5fb89e1540a1f59a89287fcd6b16b8987eb6843072f"
+  },
+  "runeLoreRelease": {
+    "repo": "wurdanet/wurda-rune-lore",
+    "tag": "2026.12.27-1",
+    "baseUrl": "https://github.com/wurdanet/wurda-rune-lore/releases/download/2026.12.27-1",
+    "manifest": "manifest.json",
+    "manifestSig": "manifest.json.minisig",
+    "pack": "wurda-rune-lore-2026.12.27-1.wpk",
+    "packSig": "wurda-rune-lore-2026.12.27-1.wpk.minisig"
   }
 }
