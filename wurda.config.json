@@ -130,12 +130,12 @@
   },
   "runeLoreRelease": {
     "repo": "wurdanet/wurda-rune-lore",
-    "tag": "2026.12.27-1",
-    "baseUrl": "https://github.com/wurdanet/wurda-rune-lore/releases/download/2026.12.27-1",
+    "tag": "2027.01.02-1",
+    "baseUrl": "https://github.com/wurdanet/wurda-rune-lore/releases/download/2027.01.02-1",
     "manifest": "manifest.json",
     "manifestSig": "manifest.json.minisig",
-    "pack": "wurda-rune-lore-2026.12.27-1.wpk",
-    "packSig": "wurda-rune-lore-2026.12.27-1.wpk.minisig",
-    "sha256": "afbac1e4be0e0010f4ffa3526660075d0c564085f3ccc2a25f4a4bddcfc61675"
+    "pack": "wurda-rune-lore-2027.01.02-1.wpk",
+    "packSig": "wurda-rune-lore-2027.01.02-1.wpk.minisig",
+    "sha256": "c6b327cce07270eaed92b534f83e88bf97ba8ce43d86436f62e1460269f5688b"
   }
 }
