@@ -237,6 +237,98 @@ describe("presentRuneKennings", () => {
     expect(anglo.manuscriptRows).toHaveLength(0);
   });
 
+  it("merges shared manuscript phrases with both handrit.is links and supports dotted-i runes with only manuscript phrases", () => {
+    const eBlock = makeBlock("med.e", "medieval-runes");
+    const feMed = makeBlock("med.fe", "medieval-runes");
+    const blocks = { "med.e": eBlock, "med.fe": feMed };
+    const kenningsMap = {
+      "med.fe": [
+        makeKenning({
+          id: "js43.fe.4",
+          source_kind: "manuscript",
+          letter_id: "med.fe",
+          normalised: "metorð manna",
+          manuscript: "JS 43 4to, 194v",
+          sources: [{ work_id: "js-43-4to", locator: "194v", cited_via: null, note: null }],
+        }),
+        makeKenning({
+          id: "ibr23.fe.3",
+          source_kind: "manuscript",
+          letter_id: "med.fe",
+          normalised: "metorð manna",
+          manuscript: "ÍBR 23 8vo, p. 131",
+          sources: [{ work_id: "ibr-23-8vo", locator: "p. 131", cited_via: null, note: null }],
+        }),
+      ],
+      "med.e": [
+        makeKenning({
+          id: "js43.e.1",
+          source_kind: "manuscript",
+          letter_id: "med.e",
+          normalised: "vök silunga",
+          manuscript: "JS 43 4to, 198r",
+          sources: [{ work_id: "js-43-4to", locator: "198r", cited_via: null, note: null }],
+        }),
+        makeKenning({
+          id: "ibr23.e.1",
+          source_kind: "manuscript",
+          letter_id: "med.e",
+          normalised: "vök silunga",
+          manuscript: "ÍBR 23 8vo, p. 130",
+          sources: [{ work_id: "ibr-23-8vo", locator: "p. 130", cited_via: null, note: null }],
+        }),
+        makeKenning({
+          id: "js43.e.2",
+          source_kind: "manuscript",
+          letter_id: "med.e",
+          normalised: "fiska uppdráttur",
+          manuscript: "JS 43 4to, 198r",
+          sources: [{ work_id: "js-43-4to", locator: "198r", cited_via: null, note: null }],
+        }),
+        makeKenning({
+          id: "js43.e.3",
+          source_kind: "manuscript",
+          letter_id: "med.e",
+          kind: "description",
+          normalised: "brotið borð vatna",
+          manuscript: "JS 43 4to, 198r",
+          sources: [{ work_id: "js-43-4to", locator: "198r", cited_via: null, note: null }],
+        }),
+        makeKenning({
+          id: "js43.e.4",
+          source_kind: "manuscript",
+          letter_id: "med.e",
+          kind: "description",
+          normalised: "þil lamað ósa",
+          manuscript: "JS 43 4to, 198r",
+          sources: [{ work_id: "js-43-4to", locator: "198r", cited_via: null, note: null }],
+        }),
+      ],
+    };
+
+    const fe = presentRuneKennings(feMed, blocks, kenningsMap, works);
+    expect(fe.manuscriptRows).toHaveLength(1);
+    expect(fe.manuscriptRows[0].phrase).toBe("metorð manna");
+    expect(fe.manuscriptRows[0].sources).toEqual([
+      {
+        kind: "manuscript",
+        url: "https://handrit.is/manuscript/view/is/IBR08-0023",
+        label: "ÍBR 23 8vo, p. 131",
+      },
+      {
+        kind: "manuscript",
+        url: "https://handrit.is/manuscript/view/is/JS04-0043",
+        label: "JS 43 4to, 194v",
+      },
+    ]);
+
+    const e = presentRuneKennings(eBlock, blocks, kenningsMap, works);
+    expect(e.hasPoemOrInscriptionRows).toBe(false);
+    expect(e.isEmpty).toBe(false);
+    expect(e.totalManuscriptCount).toBe(4);
+    expect(e.manuscriptRows.find((r) => r.phrase === "vök silunga")?.sources).toHaveLength(2);
+  });
+
   it("omits empty sections when a rune has no phrases", () => {
     const emptyBlock = makeBlock("fu.thorn", "anglo-frisian-futhorc");
     const res = presentRuneKennings(emptyBlock, { "fu.thorn": emptyBlock }, {}, works);
