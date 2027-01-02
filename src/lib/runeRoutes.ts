@@ -81,29 +81,6 @@ export function isRuneNameUncertain(
   return Boolean(entry?.uncertain);
 }
 
-/**
- * Existing script-level rune filter slug in `src/lib/inscriptionsFilter.ts`.
- * Returns null if an alphabet has no matching filter in the inscriptions page.
- */
-export function inscriptionRuneFilterForScript(scriptId: string): string | null {
-  switch (scriptId) {
-    case "elder-futhark":
-      return "elder-futhark";
-    case "anglo-frisian-futhorc":
-      return "anglo-saxon";
-    case "younger-futhark.long-branch":
-      return "younger-futhark";
-    case "younger-futhark.short-twig":
-      return "short-twig";
-    case "younger-futhark.staveless":
-      return "staveless";
-    case "medieval-runes":
-      return "medieval-runes";
-    default:
-      return null;
-  }
-}
-
 export function cleanRuneGloss(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();

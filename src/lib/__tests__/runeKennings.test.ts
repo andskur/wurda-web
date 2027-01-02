@@ -4,7 +4,6 @@ import { presentRuneKennings } from "../runeKennings";
 import {
   cleanRuneGloss,
   findLetterBySlug,
-  inscriptionRuneFilterForScript,
   isRuneNameUncertain,
   poemHref,
   primaryRuneName,
@@ -123,8 +122,6 @@ describe("runeRoutes", () => {
     expect(found?.letter.id).toBe("elder.pertho");
     expect(primaryRuneName(found!.letter)).toBe("*perþō");
     expect(isRuneNameUncertain(found!.letter)).toBe(true);
-    expect(inscriptionRuneFilterForScript("elder-futhark")).toBe("elder-futhark");
-    expect(inscriptionRuneFilterForScript("anglo-frisian-futhorc")).toBe("anglo-saxon");
     expect(cleanRuneGloss("wealth (disputed)")).toBe("wealth");
   });
 });

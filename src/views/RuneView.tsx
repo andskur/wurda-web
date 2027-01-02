@@ -22,7 +22,6 @@ import {
   cleanRuneGloss,
   findLetterBySlug,
   formatVerseText,
-  inscriptionRuneFilterForScript,
   isRuneNameUncertain,
   poemHref,
   primaryRuneName,
@@ -437,7 +436,6 @@ export function RuneView() {
   const isStaveless = isStavelessScript(scriptId);
   const runicClass = scriptClassForScript(scriptId);
   const runicLang = scriptLangForScript(scriptId);
-  const insFilterSlug = inscriptionRuneFilterForScript(scriptId);
   const combinedStanzas = [...stanzaGroups.own, ...stanzaGroups.related];
   const visibleStanzas = effectiveShowAllPoems ? combinedStanzas : combinedStanzas.slice(0, 2);
   const isElderOnlyStanzas =
@@ -572,14 +570,6 @@ export function RuneView() {
             <section className="card" aria-label="Inscriptions">
               <div className="rune-section-head">
                 <h2 className="section-heading">Inscriptions</h2>
-                {insFilterSlug && (
-                  <Link
-                    to={`/inscriptions?age=all&runes=${encodeURIComponent(insFilterSlug)}`}
-                    className="rune-section-link"
-                  >
-                    Show all {matchingInscriptions.total.toLocaleString("en-US")}
-                  </Link>
-                )}
               </div>
               <ul className="rune-list">
                 {matchingInscriptions.examples.map((ins) => {
