@@ -34,13 +34,11 @@ export function findLetterBySlug(
   scriptId: string,
   slug: string,
 ): { script: ScriptSummary; letter: ScriptLetter } | null {
+  if (!isRuneScript(scriptId)) return null;
   const script = scripts.find((s) => s.id === scriptId);
   if (!script) return null;
   const target = slug.toLowerCase();
-  const letter =
-    script.letters.find((l) => letterSlug(l.id).toLowerCase() === target) ??
-    script.letters.find((l) => l.id.toLowerCase() === target) ??
-    null;
+  const letter = script.letters.find((l) => letterSlug(l.id).toLowerCase() === target) ?? null;
   return letter ? { script, letter } : null;
 }
 

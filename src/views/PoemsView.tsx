@@ -63,7 +63,19 @@ export function PoemsView() {
         <Link to="/runes/alphabets">← Back to alphabets</Link>
       </div>
       <h1 className="page-title">Rune poems</h1>
-      {activeError && <ErrorBanner code={activeError.code} message={activeError.message} />}
+      {activeError && (
+        <ErrorBanner
+          code={activeError.code}
+          message={activeError.message}
+          onRetry={
+            runeLoreState.status === "error"
+              ? () => {
+                  void ensureRuneLore({ forceReload: true });
+                }
+              : undefined
+          }
+        />
+      )}
       {!poems && !activeError && <AboutSkeleton label="Loading rune poems…" />}
       {poems && (
         <section className="card" aria-label="All rune poems">

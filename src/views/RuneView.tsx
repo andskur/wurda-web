@@ -122,12 +122,11 @@ export function RuneView() {
   const routeKey = `${scriptId}/${runeSlug}`;
 
   const [loaded, setLoaded] = useState<LoadedRuneData | null>(null);
-  const [expandedKey, setExpandedKey] = useState<string>("");
-  const [showAllPoems, setShowAllPoems] = useState(false);
-  const [showAllManuscripts, setShowAllManuscripts] = useState(false);
+  const [expandedPoemsKey, setExpandedPoemsKey] = useState<string>("");
+  const [expandedManuscriptsKey, setExpandedManuscriptsKey] = useState<string>("");
 
-  const effectiveShowAllPoems = expandedKey === routeKey && showAllPoems;
-  const effectiveShowAllManuscripts = expandedKey === routeKey && showAllManuscripts;
+  const effectiveShowAllPoems = expandedPoemsKey === routeKey;
+  const effectiveShowAllManuscripts = expandedManuscriptsKey === routeKey;
 
   const matched = useMemo(
     () => (meta ? findLetterBySlug(meta.scripts, scriptId, runeSlug) : null),
@@ -453,7 +452,19 @@ export function RuneView() {
         <Link to="/poem">Rune poems</Link>
       </div>
 
-      {loadingError && <ErrorBanner code={loadingError.code} message={loadingError.message} />}
+      {loadingError && (
+        <ErrorBanner
+          code={loadingError.code}
+          message={loadingError.message}
+          onRetry={
+            runeLoreState.status === "error"
+              ? () => {
+                  void ensureRuneLore({ forceReload: true });
+                }
+              : undefined
+          }
+        />
+      )}
 
       {!block && !loadingError && <AboutSkeleton label="Loading rune details…" />}
 
@@ -672,10 +683,7 @@ export function RuneView() {
                 <button
                   type="button"
                   className="rune-expand-btn"
-                  onClick={() => {
-                    setExpandedKey(routeKey);
-                    setShowAllPoems(true);
-                  }}
+                  onClick={() => setExpandedPoemsKey(routeKey)}
                 >
                   Show all {combinedStanzas.length}
                 </button>
@@ -757,12 +765,9 @@ export function RuneView() {
                     <button
                       type="button"
                       className="rune-expand-btn"
-                      onClick={() => {
-                        setExpandedKey(routeKey);
-                        setShowAllManuscripts((prev) =>
-                          expandedKey === routeKey ? !prev : true,
-                        );
-                      }}
+                      onClick={() =>
+                        setExpandedManuscriptsKey((prev) => (prev === routeKey ? "" : routeKey))
+                      }
                     >
                       {effectiveShowAllManuscripts
                         ? "Show fewer"

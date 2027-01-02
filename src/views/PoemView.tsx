@@ -97,7 +97,19 @@ export function PoemView() {
         <Link to="/runes/alphabets">Runic alphabets</Link>
       </div>
 
-      {activeError && <ErrorBanner code={activeError.code} message={activeError.message} />}
+      {activeError && (
+        <ErrorBanner
+          code={activeError.code}
+          message={activeError.message}
+          onRetry={
+            runeLoreState.status === "error"
+              ? () => {
+                  void ensureRuneLore({ forceReload: true });
+                }
+              : undefined
+          }
+        />
+      )}
       {!poem && !activeError && <AboutSkeleton label="Loading poem…" />}
 
       {poem && (

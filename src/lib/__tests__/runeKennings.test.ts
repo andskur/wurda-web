@@ -245,4 +245,46 @@ describe("presentRuneKennings", () => {
     const res = presentRuneKennings(emptyBlock, { "fu.thorn": emptyBlock }, {}, works);
     expect(res.isEmpty).toBe(true);
   });
+
+  it("findLetterBySlug accepts only slug form on rune scripts", () => {
+    const scripts: ScriptSummary[] = [
+      {
+        id: "elder-futhark",
+        name: "Elder Futhark",
+        rule_pack_version: "1",
+        row_orders: {},
+        letters: [
+          {
+            id: "elder.fehu",
+            char: "ᚠ",
+            translit: "f",
+            aett: 1,
+            sounds: ["f"],
+            disputed: false,
+            names: [{ name: "*fehu", language: "gem-pro", source: "x" }],
+          },
+        ],
+      },
+      {
+        id: "gothic",
+        name: "Gothic",
+        rule_pack_version: "1",
+        row_orders: {},
+        letters: [
+          {
+            id: "gothic.a",
+            char: "𐌰",
+            translit: "a",
+            aett: 1,
+            sounds: ["a"],
+            disputed: false,
+            names: [{ name: "ahsa", language: "got", source: "x" }],
+          },
+        ],
+      },
+    ];
+    expect(findLetterBySlug(scripts, "elder-futhark", "fehu")?.letter.id).toBe("elder.fehu");
+    expect(findLetterBySlug(scripts, "elder-futhark", "elder.fehu")).toBeNull();
+    expect(findLetterBySlug(scripts, "gothic", "a")).toBeNull();
+  });
 });
