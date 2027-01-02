@@ -135,6 +135,7 @@
     "manifest": "manifest.json",
     "manifestSig": "manifest.json.minisig",
     "pack": "wurda-rune-lore-2026.12.27-1.wpk",
-    "packSig": "wurda-rune-lore-2026.12.27-1.wpk.minisig"
+    "packSig": "wurda-rune-lore-2026.12.27-1.wpk.minisig",
+    "sha256": "afbac1e4be0e0010f4ffa3526660075d0c564085f3ccc2a25f4a4bddcfc61675"
   }
 }

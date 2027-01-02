@@ -403,7 +403,7 @@ function buildNoticesData(wurdaDir) {
         license: "CC BY-SA 4.0 (original editions public domain)",
         licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
         notice:
-          "Rune poems, kennings, and rune meanings come from the signed wurda-rune-lore pack. The five rune poems (Old English, Norwegian, Icelandic, Swedish, and Abecedarium Nordmannicum) are drawn from public-domain historical texts and editions. The English translation of the Swedish Rune Poem is © Nordic Animism (Rune Rasmussen), used with permission. Later manuscript phrases reference JS 43 4to (1660-1680) and ÍBR 23 8vo (18th-19th century) at the National and University Library of Iceland (handrit.is); no manuscript page images are published.",
+          "Rune poems, kennings, and rune meanings come from the signed wurda-rune-lore pack. The five rune poems (Old English, Norwegian, Icelandic, Swedish, and Abecedarium Nordmannicum) are drawn from public-domain historical texts and editions. The English translation of the Swedish Rune Poem is © Nordic Animism (Rune Hjarnø Rasmussen), used with permission.",
       },
     ],
     fonts: {

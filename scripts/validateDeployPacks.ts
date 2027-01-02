@@ -7,6 +7,7 @@ export interface DeployPackAsset {
   packSig?: string;
   manifest?: string;
   manifestSig?: string;
+  sha256?: string;
 }
 
 export interface DeployOptionalPackMeta extends DeployPackAsset {
@@ -34,6 +35,7 @@ export interface DeployReleaseEntry {
   packSig?: string;
   manifest?: string;
   manifestSig?: string;
+  sha256?: string;
 }
 
 export interface DeployConfig {
@@ -175,12 +177,22 @@ export function validateDeployPacksFromDir(rootDir: string, fixtureBuild: boolea
 
   if (config.runeLoreRelease) {
     assertSignedReleaseEntry("rune-lore", config.runeLoreRelease);
+    if (!config.runeLoreRelease.sha256 || !/^[0-9a-f]{64}$/.test(config.runeLoreRelease.sha256)) {
+      throw new Error(
+        "Deploy build requires a 64-character lowercase hex sha256 pin for runeLoreRelease in wurda.config.json.",
+      );
+    }
     if (!meta.runeLore) {
       throw new Error(
         "Deploy build requires a signed and pinned rune-lore pack in public/packs/pack-meta.json.",
       );
     }
     assertSignedPackAsset(packsDir, "rune-lore pack", meta.runeLore);
+    if (meta.runeLore.sha256 !== config.runeLoreRelease.sha256) {
+      throw new Error(
+        `Deploy build rune-lore sha256 mismatch: pack-meta has "${meta.runeLore.sha256 ?? ""}", expected "${config.runeLoreRelease.sha256}".`,
+      );
+    }
   }
 
   assertSignedReleaseEntry("Old Gutnish", config.oldGutnishDataRelease);

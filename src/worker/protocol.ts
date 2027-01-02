@@ -81,6 +81,7 @@ export interface RuneLorePackMeta {
   manifestSig?: string;
   version?: string;
   size?: number;
+  sha256?: string;
 }
 
 export interface PackMeta {

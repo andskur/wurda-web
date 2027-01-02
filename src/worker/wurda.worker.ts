@@ -1315,13 +1315,22 @@ async function handleLoadRuneLore(forceReload = false): Promise<void> {
   }
 
   const fixtureBuild = __WURDA_FIXTURE_BUILD__;
-  const signed = Boolean(rlMeta.packSig);
+  const signed = Boolean(rlMeta.packSig && rlMeta.manifest && rlMeta.manifestSig);
   if (!signed && !fixtureBuild) {
     post({
       type: "rune-lore-error",
       code: "verification_failed",
       message: "The rune-lore data could not be verified.",
-      devMessage: "pack-meta.json runeLore entry is missing packSig.",
+      devMessage: "pack-meta.json runeLore entry is missing packSig, manifest, or manifestSig.",
+    });
+    return;
+  }
+  if (!fixtureBuild && (!rlMeta.sha256 || !/^[0-9a-f]{64}$/.test(rlMeta.sha256))) {
+    post({
+      type: "rune-lore-error",
+      code: "verification_failed",
+      message: "The rune-lore data could not be verified.",
+      devMessage: "pack-meta.json runeLore entry is missing a valid sha256 pin.",
     });
     return;
   }
@@ -1336,16 +1345,22 @@ async function handleLoadRuneLore(forceReload = false): Promise<void> {
 
   let packRes: FetchResult;
   let packSigRes: FetchResult | null = null;
+  let manifestRes: FetchResult | null = null;
+  let manifestSigRes: FetchResult | null = null;
   try {
     const fetchOpts = { forceReload };
     packRes = await fetchBytesWithProgress(`/packs/${rlMeta.file}`, "rl-pack", tracker, fetchOpts);
     if (signed) {
-      packSigRes = await fetchBytesWithProgress(
-        `/packs/${rlMeta.packSig!}`,
-        "rl-pack-sig",
-        tracker,
-        fetchOpts,
-      );
+      [packSigRes, manifestRes, manifestSigRes] = await Promise.all([
+        fetchBytesWithProgress(`/packs/${rlMeta.packSig!}`, "rl-pack-sig", tracker, fetchOpts),
+        fetchBytesWithProgress(`/packs/${rlMeta.manifest!}`, "rl-manifest", tracker, fetchOpts),
+        fetchBytesWithProgress(
+          `/packs/${rlMeta.manifestSig!}`,
+          "rl-manifest-sig",
+          tracker,
+          fetchOpts,
+        ),
+      ]);
     }
   } catch (err) {
     post({
@@ -1358,10 +1373,22 @@ async function handleLoadRuneLore(forceReload = false): Promise<void> {
   }
 
   let verifyMs: number | null = null;
-  if (signed && packSigRes) {
+  if (signed && packSigRes && manifestRes && manifestSigRes) {
     tracker.emit("verifying");
     const tVerify0 = performance.now();
     try {
+      const manifestSigText = decoder.decode(manifestSigRes.bytes);
+      const manifestEnv = verifyPack(manifestRes.bytes, manifestSigText);
+      if (!manifestEnv.ok) {
+        post({
+          type: "rune-lore-error",
+          code: "verification_failed",
+          message: "The rune-lore data could not be verified.",
+          devMessage: `verifyPack(manifest) failed (${manifestEnv.error.code}): ${manifestEnv.error.message}`,
+        });
+        return;
+      }
+
       const sigText = decoder.decode(packSigRes.bytes);
       const env = verifyPack(packRes.bytes, sigText);
       if (!env.ok) {
@@ -1369,7 +1396,28 @@ async function handleLoadRuneLore(forceReload = false): Promise<void> {
           type: "rune-lore-error",
           code: "verification_failed",
           message: "The rune-lore data could not be verified.",
-          devMessage: `verifyPack failed (${env.error.code}): ${env.error.message}`,
+          devMessage: `verifyPack(pack) failed (${env.error.code}): ${env.error.message}`,
+        });
+        return;
+      }
+
+      const manifest = JSON.parse(decoder.decode(manifestRes.bytes)) as Record<string, unknown>;
+      if (
+        !manifest ||
+        manifest.format_version !== 1 ||
+        manifest.pack_type !== "rune-lore" ||
+        manifest.file !== rlMeta.file ||
+        (rlMeta.version && manifest.data_version !== rlMeta.version) ||
+        manifest.size_bytes !== packRes.bytes.byteLength ||
+        typeof manifest.sha256 !== "string" ||
+        manifest.sha256 !== env.result.sha256 ||
+        (rlMeta.sha256 && env.result.sha256 !== rlMeta.sha256)
+      ) {
+        post({
+          type: "rune-lore-error",
+          code: "verification_failed",
+          message: "The rune-lore data could not be verified.",
+          devMessage: "Rune-lore manifest metadata, size, version, or sha256 did not match.",
         });
         return;
       }
@@ -1378,7 +1426,7 @@ async function handleLoadRuneLore(forceReload = false): Promise<void> {
         type: "rune-lore-error",
         code: "verification_failed",
         message: "The rune-lore data could not be verified.",
-        devMessage: `verifyPack threw: ${errorMessage(err)}`,
+        devMessage: `verifyRuneLore threw: ${errorMessage(err)}`,
       });
       return;
     }
@@ -1402,6 +1450,20 @@ async function handleLoadRuneLore(forceReload = false): Promise<void> {
       nextEngine.free();
       throw new Error(`${infoEnv.error.code}: ${infoEnv.error.message}`);
     }
+    if (
+      signed &&
+      rlMeta.version &&
+      infoEnv.result.rune_lore_pack?.data_version !== rlMeta.version
+    ) {
+      nextEngine.free();
+      post({
+        type: "rune-lore-error",
+        code: "verification_failed",
+        message: "The rune-lore data could not be verified.",
+        devMessage: `Rune-lore pack data_version "${infoEnv.result.rune_lore_pack?.data_version ?? ""}" does not match expected "${rlMeta.version}".`,
+      });
+      return;
+    }
     const openMs = Math.round((performance.now() - t0) * 10) / 10;
     engine.free();
     engine = nextEngine;
@@ -1412,6 +1474,20 @@ async function handleLoadRuneLore(forceReload = false): Promise<void> {
     }
     if (signed && packSigRes && !packSigRes.fromCache && rlMeta.packSig) {
       void writeToPackCache(`/packs/${rlMeta.packSig}`, packSigRes.bytes, "text/plain");
+    }
+    if (signed && manifestRes && !manifestRes.fromCache && rlMeta.manifest) {
+      void writeToPackCache(
+        `/packs/${rlMeta.manifest}`,
+        manifestRes.bytes,
+        "application/json",
+      );
+    }
+    if (signed && manifestSigRes && !manifestSigRes.fromCache && rlMeta.manifestSig) {
+      void writeToPackCache(
+        `/packs/${rlMeta.manifestSig}`,
+        manifestSigRes.bytes,
+        "text/plain",
+      );
     }
 
     post({
