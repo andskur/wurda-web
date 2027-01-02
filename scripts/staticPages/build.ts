@@ -11,6 +11,12 @@ import {
 } from "./fixedRoutes";
 import { applyHeadMeta, extractReleaseDate, minifyHeadTemplate } from "./meta";
 import {
+  isRuneScript,
+  letterSlug,
+  primaryRuneName,
+  scriptDisplayLabel,
+} from "../../src/lib/runeRoutes";
+import {
   buildRobotsTxt,
   buildSitemapIndexXml,
   buildUrlSetXml,
@@ -44,6 +50,7 @@ interface PackMetaJson {
   wordIndex?: string;
   inscriptions?: PackFileEntry | null;
   inscriptionsPacks?: PackFileEntry[];
+  runeLore?: PackFileEntry | null;
   optionalPacks?: Record<string, OptionalPackMeta>;
 }
 
@@ -342,15 +349,26 @@ export async function generateStaticSite(options: {
   validateEntryIds(allEntryIds);
 
   // Gather all inscription IDs and release dates via the Node wasm bindings.
-  const { Wurda } = require(nodePkg) as {
+  const { openWithLore, Wurda } = require(nodePkg) as {
+    openWithLore(packs: Uint8Array[], insPacks: Uint8Array[], runeLore: Uint8Array): {
+      info(): { ok: true; result: { packs: Array<{ languages: string[]; data_version: string }>; inscriptions_packs?: Array<{ corpus_id?: string; data_version: string }>; inscriptions_pack?: { corpus_id?: string; data_version: string } | null; rune_lore_pack?: { data_version: string } | null } } | { ok: false; error: { message: string } };
+      scripts(): { ok: true; result: Array<{ id: string; name: string; letters: Array<{ id: string; char: string | null; translit: string; sounds: string[]; names?: Array<{ name: string; language: string; source: string; uncertain?: boolean; description?: boolean }> }> }> } | { ok: false; error: { message: string } };
+      poem(req: { id?: string | null }): { ok: true; result: { poems: Array<{ id: string; name: string; language: string; date: string; stanza_count: number }> } } | { ok: false; error: { message: string } };
+      inscriptions(): { ok: true; result: { inscriptions: Array<{ id: string }> } } | { ok: false; error: { message: string } };
+      free(): void;
+    };
     Wurda: {
       new (packs: Uint8Array[]): {
-        info(): { ok: true; result: { packs: Array<{ languages: string[]; data_version: string }>; inscriptions_packs?: Array<{ corpus_id?: string; data_version: string }>; inscriptions_pack?: { corpus_id?: string; data_version: string } | null } } | { ok: false; error: { message: string } };
+        info(): { ok: true; result: { packs: Array<{ languages: string[]; data_version: string }>; inscriptions_packs?: Array<{ corpus_id?: string; data_version: string }>; inscriptions_pack?: { corpus_id?: string; data_version: string } | null; rune_lore_pack?: { data_version: string } | null } } | { ok: false; error: { message: string } };
+        scripts(): { ok: true; result: Array<{ id: string; name: string; letters: Array<{ id: string; char: string | null; translit: string; sounds: string[]; names?: Array<{ name: string; language: string; source: string; uncertain?: boolean; description?: boolean }> }> }> } | { ok: false; error: { message: string } };
+        poem(req: { id?: string | null }): { ok: true; result: { poems: Array<{ id: string; name: string; language: string; date: string; stanza_count: number }> } } | { ok: false; error: { message: string } };
         inscriptions(): { ok: true; result: { inscriptions: Array<{ id: string }> } } | { ok: false; error: { message: string } };
         free(): void;
       };
       withInscriptionsPacks(packs: Uint8Array[], insPacks: Uint8Array[]): {
-        info(): { ok: true; result: { packs: Array<{ languages: string[]; data_version: string }>; inscriptions_packs?: Array<{ corpus_id?: string; data_version: string }>; inscriptions_pack?: { corpus_id?: string; data_version: string } | null } } | { ok: false; error: { message: string } };
+        info(): { ok: true; result: { packs: Array<{ languages: string[]; data_version: string }>; inscriptions_packs?: Array<{ corpus_id?: string; data_version: string }>; inscriptions_pack?: { corpus_id?: string; data_version: string } | null; rune_lore_pack?: { data_version: string } | null } } | { ok: false; error: { message: string } };
+        scripts(): { ok: true; result: Array<{ id: string; name: string; letters: Array<{ id: string; char: string | null; translit: string; sounds: string[]; names?: Array<{ name: string; language: string; source: string; uncertain?: boolean; description?: boolean }> }> }> } | { ok: false; error: { message: string } };
+        poem(req: { id?: string | null }): { ok: true; result: { poems: Array<{ id: string; name: string; language: string; date: string; stanza_count: number }> } } | { ok: false; error: { message: string } };
         inscriptions(): { ok: true; result: { inscriptions: Array<{ id: string }> } } | { ok: false; error: { message: string } };
         free(): void;
       };
@@ -359,10 +377,19 @@ export async function generateStaticSite(options: {
 
   const lexBytes = lexFiles.map((f) => new Uint8Array(fs.readFileSync(path.join(packsDir, f))));
   const insBytes = insFiles.map((f) => new Uint8Array(fs.readFileSync(path.join(packsDir, f))));
-  const probe = insBytes.length > 0 ? Wurda.withInscriptionsPacks(lexBytes, insBytes) : new Wurda(lexBytes);
+  const rlFile = packMeta.runeLore?.file ? requirePackFile(packMeta.runeLore.file, "rune-lore pack") : null;
+  const rlBytes = rlFile ? new Uint8Array(fs.readFileSync(rlFile)) : null;
+  const probe = rlBytes
+    ? openWithLore(lexBytes, insBytes, rlBytes)
+    : insBytes.length > 0
+      ? Wurda.withInscriptionsPacks(lexBytes, insBytes)
+      : new Wurda(lexBytes);
   const langLastmod = new Map<string, string | null>();
   const corpusLastmod = new Map<string, string | null>();
   let allInscriptionIds: string[] = [];
+  let runePagesMeta: Array<{ scriptId: string; slug: string; title: string; description: string }> = [];
+  let poemPagesMeta: Array<{ id: string; title: string; description: string }> = [];
+  let runeLoreLastmod: string | null = null;
   let maxReleaseDate: string | null = null;
   const noteDate = (d: string | null) => {
     if (d && (!maxReleaseDate || d > maxReleaseDate)) {
@@ -386,6 +413,38 @@ export async function generateStaticSite(options: {
       noteDate(date);
       if (insInfo.corpus_id) {
         corpusLastmod.set(insInfo.corpus_id, date);
+      }
+    }
+    if (infoEnv.result.rune_lore_pack?.data_version) {
+      runeLoreLastmod = extractReleaseDate(infoEnv.result.rune_lore_pack.data_version);
+      noteDate(runeLoreLastmod);
+    }
+    const scriptsEnv = probe.scripts();
+    if (scriptsEnv.ok) {
+      runePagesMeta = scriptsEnv.result
+        .filter((s) => isRuneScript(s.id))
+        .flatMap((s) =>
+          s.letters.map((l) => {
+            const name = primaryRuneName(l);
+            const scriptLabel = scriptDisplayLabel(s.id);
+            const sound = l.sounds.length > 0 ? l.sounds.join(", ") : l.translit;
+            return {
+              scriptId: s.id,
+              slug: letterSlug(l.id),
+              title: `${name}, ${scriptLabel} · Wurda`,
+              description: `The rune ${l.char ? `${l.char} ` : ""}${name} in ${scriptLabel} (sound: ${sound}), with inscriptions, rune poem stanzas, kennings, and related alphabets.`,
+            };
+          }),
+        );
+    }
+    if (rlBytes) {
+      const poemEnv = probe.poem({});
+      if (poemEnv.ok) {
+        poemPagesMeta = poemEnv.result.poems.map((p) => ({
+          id: p.id,
+          title: `${p.name} · Wurda`,
+          description: `${p.name} (${p.language}, ${p.date}): ${p.stanza_count} stanzas with linked runes and English translations.`,
+        }));
       }
     }
     if (insBytes.length > 0) {
@@ -521,6 +580,51 @@ export async function generateStaticSite(options: {
     }
   }
 
+  // Write static rune and poem pages (no OG preview images).
+  const runeSitemapUrls: SitemapUrl[] = [];
+  for (const r of runePagesMeta) {
+    const outDir = path.join(distDir, "rune", r.scriptId);
+    fs.mkdirSync(outDir, { recursive: true });
+    const canonical = `${siteUrl}/rune/${r.scriptId}/${r.slug}`;
+    const html = applyHeadMeta(templateHtml, {
+      title: r.title,
+      description: r.description,
+      canonicalUrl: canonical,
+      ogUrl: canonical,
+    });
+    fs.writeFileSync(path.join(outDir, `${r.slug}.html`), html);
+    runeSitemapUrls.push({ loc: canonical, lastmod: runeLoreLastmod ?? maxReleaseDate });
+  }
+  if (runeSitemapUrls.length > 0) {
+    fs.writeFileSync(path.join(distDir, "sitemap-runes.xml"), buildUrlSetXml(runeSitemapUrls));
+    sitemapIndexEntries.push({
+      loc: `${siteUrl}/sitemap-runes.xml`,
+      lastmod: runeLoreLastmod ?? maxReleaseDate,
+    });
+  }
+
+  const poemSitemapUrls: SitemapUrl[] = [];
+  if (poemPagesMeta.length > 0) {
+    const poemDir = path.join(distDir, "poem");
+    fs.mkdirSync(poemDir, { recursive: true });
+    for (const p of poemPagesMeta) {
+      const canonical = `${siteUrl}/poem/${p.id}`;
+      const html = applyHeadMeta(templateHtml, {
+        title: p.title,
+        description: p.description,
+        canonicalUrl: canonical,
+        ogUrl: canonical,
+      });
+      fs.writeFileSync(path.join(poemDir, `${p.id}.html`), html);
+      poemSitemapUrls.push({ loc: canonical, lastmod: runeLoreLastmod ?? maxReleaseDate });
+    }
+    fs.writeFileSync(path.join(distDir, "sitemap-poems.xml"), buildUrlSetXml(poemSitemapUrls));
+    sitemapIndexEntries.push({
+      loc: `${siteUrl}/sitemap-poems.xml`,
+      lastmod: runeLoreLastmod ?? maxReleaseDate,
+    });
+  }
+
   fs.writeFileSync(path.join(distDir, "sitemap.xml"), buildSitemapIndexXml(sitemapIndexEntries));
   fs.writeFileSync(path.join(distDir, "robots.txt"), buildRobotsTxt(siteUrl));
 
@@ -529,7 +633,7 @@ export async function generateStaticSite(options: {
   const tarBytes = measureTarBytes(distDir);
 
   console.log(
-    `Generated ${allEntries.length} word pages, ${allInscriptions.length} inscription pages, ${FIXED_ROUTES.length + 1} fixed pages, ${sitemapIndexEntries.length} sitemap file(s), and robots.txt in ${elapsedSec}s (${workerCount} worker(s)).`,
+    `Generated ${allEntries.length} word pages, ${allInscriptions.length} inscription pages, ${runePagesMeta.length} rune pages, ${poemPagesMeta.length} poem pages, ${FIXED_ROUTES.length + 1} fixed pages, ${sitemapIndexEntries.length} sitemap file(s), and robots.txt in ${elapsedSec}s (${workerCount} worker(s)).`,
   );
   for (const lang of Array.from(byLangTotal.keys()).sort()) {
     const total = byLangTotal.get(lang) ?? 0;

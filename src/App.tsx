@@ -37,6 +37,15 @@ const InscriptionsView = lazy(() =>
 const LicencesView = lazy(() =>
   import("./views/LicencesView").then((m) => ({ default: m.LicencesView })),
 );
+const RuneView = lazy(() =>
+  import("./views/RuneView").then((m) => ({ default: m.RuneView })),
+);
+const PoemsView = lazy(() =>
+  import("./views/PoemsView").then((m) => ({ default: m.PoemsView })),
+);
+const PoemView = lazy(() =>
+  import("./views/PoemView").then((m) => ({ default: m.PoemView })),
+);
 
 export function App() {
   return (
@@ -75,6 +84,30 @@ export function App() {
                     <Route path="/runes" element={<RunesView section="write" />} />
                     <Route path="/runes/read" element={<RunesView section="read" />} />
                     <Route path="/runes/alphabets" element={<RunesView section="alphabets" />} />
+                    <Route
+                      path="/rune/:scriptId/:runeSlug"
+                      element={
+                        <Suspense fallback={<AboutSkeleton />}>
+                          <RuneView />
+                        </Suspense>
+                      }
+                    />
+                    <Route
+                      path="/poem"
+                      element={
+                        <Suspense fallback={<AboutSkeleton />}>
+                          <PoemsView />
+                        </Suspense>
+                      }
+                    />
+                    <Route
+                      path="/poem/:poemId"
+                      element={
+                        <Suspense fallback={<AboutSkeleton />}>
+                          <PoemView />
+                        </Suspense>
+                      }
+                    />
                     <Route path="/verse" element={<VerseView />} />
                     <Route path="/metre" element={<MetreView />} />
                     <Route

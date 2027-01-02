@@ -1,6 +1,7 @@
 import type { InfoResult } from "../wasm/pkg/web/types";
 import type {
   LanguageReadyPayload,
+  RuneLoreReadyPayload,
   WorkerInitErrorCode,
   WorkerMethod,
   WorkerMethodMap,
@@ -60,6 +61,10 @@ export class WurdaClient {
   private initReject: ((err: Error) => void) | null = null;
   private initProgress: ((progress: WorkerProgress) => void) | null = null;
   private initPromise: Promise<WorkerReadyPayload> | null = null;
+  private runeLoreResolve: ((payload: RuneLoreReadyPayload) => void) | null = null;
+  private runeLoreReject: ((err: Error) => void) | null = null;
+  private runeLoreProgress: ((progress: WorkerProgress) => void) | null = null;
+  private runeLorePromise: Promise<RuneLoreReadyPayload> | null = null;
   private deferredInscriptionsListener:
     | ((event: {
         language: string;
@@ -108,6 +113,28 @@ export class WurdaClient {
       if (!pending) return;
       this.pendingLanguages.delete(msg.language);
       pending.reject(new WurdaInitError(msg.code, msg.message, msg.devMessage));
+      return;
+    }
+    if (msg.type === "rune-lore-progress") {
+      this.runeLoreProgress?.(msg.progress);
+      return;
+    }
+    if (msg.type === "rune-lore-ready") {
+      const resolve = this.runeLoreResolve;
+      this.runeLoreResolve = null;
+      this.runeLoreReject = null;
+      this.runeLoreProgress = null;
+      this.runeLorePromise = null;
+      resolve?.(msg.payload);
+      return;
+    }
+    if (msg.type === "rune-lore-error") {
+      const reject = this.runeLoreReject;
+      this.runeLoreResolve = null;
+      this.runeLoreReject = null;
+      this.runeLoreProgress = null;
+      this.runeLorePromise = null;
+      reject?.(new WurdaInitError(msg.code, msg.message, msg.devMessage));
       return;
     }
     if (msg.type === "deferred-inscriptions-status") {
@@ -190,6 +217,29 @@ export class WurdaClient {
     return promise;
   }
 
+  loadRuneLore(options?: WurdaInitOptions): Promise<RuneLoreReadyPayload> {
+    if (this.disposed) {
+      return Promise.reject(new Error("WurdaClient has been disposed."));
+    }
+    if (!this.ready) {
+      return Promise.reject(new Error("WurdaClient is not ready yet."));
+    }
+    if (this.runeLorePromise && !options?.forceReload) {
+      if (options?.onProgress) this.runeLoreProgress = options.onProgress;
+      return this.runeLorePromise;
+    }
+    this.runeLoreProgress = options?.onProgress ?? null;
+    this.runeLorePromise = new Promise<RuneLoreReadyPayload>((resolve, reject) => {
+      this.runeLoreResolve = resolve;
+      this.runeLoreReject = reject;
+      this.worker.postMessage({
+        type: "load-rune-lore",
+        forceReload: options?.forceReload,
+      });
+    });
+    return this.runeLorePromise;
+  }
+
   private call<M extends WorkerMethod>(
     method: M,
     arg?: WorkerMethodMap[M]["arg"],
@@ -234,6 +284,9 @@ export class WurdaClient {
   compare = (req: WorkerMethodMap["compare"]["arg"]) => this.call("compare", req);
   metre = (req: WorkerMethodMap["metre"]["arg"]) => this.call("metre", req);
   metres = () => this.call("metres");
+  rune = (req: WorkerMethodMap["rune"]["arg"]) => this.call("rune", req);
+  poem = (req: WorkerMethodMap["poem"]["arg"]) => this.call("poem", req);
+  kennings = (req: WorkerMethodMap["kennings"]["arg"]) => this.call("kennings", req);
 
   setDeferredInscriptionsListener(
     listener:
@@ -259,6 +312,13 @@ export class WurdaClient {
       this.initReject = null;
     }
     this.initProgress = null;
+    if (this.runeLoreReject) {
+      this.runeLoreReject(err);
+      this.runeLoreResolve = null;
+      this.runeLoreReject = null;
+    }
+    this.runeLoreProgress = null;
+    this.runeLorePromise = null;
     for (const pendingLang of this.pendingLanguages.values()) {
       pendingLang.reject(err);
     }

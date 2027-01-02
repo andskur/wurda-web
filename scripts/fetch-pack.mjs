@@ -31,6 +31,7 @@ const config = JSON.parse(fs.readFileSync(path.join(rootDir, "wurda.config.json"
 
 const LEXICON_MAGIC = Buffer.from("WURDAPK\0", "ascii");
 const INSCRIPTIONS_MAGIC = Buffer.from("WURDAIP\0", "ascii");
+const RUNE_LORE_MAGIC = Buffer.from("WURDARL\0", "ascii");
 
 const nodePkg = path.join(rootDir, "src/wasm/pkg/nodejs/wurda_wasm.js");
 if (!fs.existsSync(nodePkg)) {
@@ -38,7 +39,7 @@ if (!fs.existsSync(nodePkg)) {
   process.exit(1);
 }
 
-const { verifyRelease, Wurda } = require(nodePkg);
+const { openWithLore, verifyPack, verifyRelease, Wurda } = require(nodePkg);
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
 const PREVIEW_FLAGS = {
@@ -51,6 +52,7 @@ const PREVIEW_FLAGS = {
   "--ang-pack": "WURDA_ANG_PREVIEW_PACK",
   "--ang-finds-pack": "WURDA_ANG_FINDS_PREVIEW_PACK",
   "--ofs-pack": "WURDA_OFS_PREVIEW_PACK",
+  "--rune-lore-pack": "WURDA_RUNE_LORE_PREVIEW_PACK",
 };
 
 /** Paths of preview packs by flag, from the command line or the environment. */
@@ -138,11 +140,135 @@ async function fetchAndVerify(label, release, expectedMagic) {
   };
 }
 
+function validateRuneLoreManifest(manifestBytes, expectedFile, expectedVersion, expectedSize, expectedSha256) {
+  let manifest;
+  try {
+    manifest = JSON.parse(decoder.decode(manifestBytes));
+  } catch (err) {
+    throw new Error(`Rune-lore manifest is not valid JSON: ${err instanceof Error ? err.message : String(err)}`, {
+      cause: err,
+    });
+  }
+  if (!manifest || typeof manifest !== "object") {
+    throw new Error("Rune-lore manifest must be a JSON object.");
+  }
+  if (manifest.format_version !== 1) {
+    throw new Error(`Unsupported rune-lore manifest format_version: ${String(manifest.format_version)}`);
+  }
+  if (manifest.pack_type !== "rune-lore") {
+    throw new Error(`Unexpected rune-lore manifest pack_type: ${String(manifest.pack_type)}`);
+  }
+  if (manifest.data_version !== expectedVersion) {
+    throw new Error(`Rune-lore manifest data_version "${String(manifest.data_version)}" does not match expected "${expectedVersion}".`);
+  }
+  if (manifest.file !== expectedFile) {
+    throw new Error(`Rune-lore manifest file "${String(manifest.file)}" does not match expected "${expectedFile}".`);
+  }
+  if (manifest.size_bytes !== expectedSize) {
+    throw new Error(`Rune-lore manifest size_bytes ${String(manifest.size_bytes)} does not match pack size ${expectedSize}.`);
+  }
+  if (typeof manifest.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(manifest.sha256)) {
+    throw new Error("Rune-lore manifest sha256 is missing or malformed.");
+  }
+  if (manifest.sha256 !== expectedSha256) {
+    throw new Error(`Rune-lore manifest sha256 "${manifest.sha256}" does not match pack sha256 "${expectedSha256}".`);
+  }
+  return manifest;
+}
+
+async function fetchAndVerifyRuneLore(release) {
+  if (!release.manifest || !release.manifestSig || !release.packSig) {
+    console.error("Rune-lore release config must specify manifest, manifestSig, and packSig.");
+    console.error("Refusing to write pack to disk.");
+    process.exit(1);
+  }
+  if (typeof release.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(release.sha256)) {
+    console.error("Rune-lore release config must specify a 64-character lowercase hex sha256 pin.");
+    console.error("Refusing to write pack to disk.");
+    process.exit(1);
+  }
+
+  const [packBytes, packSigBytes, manifestBytes, manifestSigBytes] = await Promise.all([
+    downloadBytes(release.baseUrl, release.pack),
+    downloadBytes(release.baseUrl, release.packSig),
+    downloadBytes(release.baseUrl, release.manifest),
+    downloadBytes(release.baseUrl, release.manifestSig),
+  ]);
+
+  if (!hasMagic(packBytes, RUNE_LORE_MAGIC)) {
+    console.error(`Rune-lore pack ${release.pack} has unexpected binary magic header.`);
+    console.error("Refusing to write pack to disk.");
+    process.exit(1);
+  }
+
+  const manifestSig = decoder.decode(manifestSigBytes);
+  const manifestVerification = verifyPack(manifestBytes, manifestSig);
+  if (!manifestVerification.ok) {
+    console.error(
+      `Rune-lore manifest signature verification FAILED (${manifestVerification.error.code}): ${manifestVerification.error.message}`,
+    );
+    console.error("Refusing to write pack to disk.");
+    process.exit(1);
+  }
+
+  const packSig = decoder.decode(packSigBytes);
+  const verification = verifyPack(packBytes, packSig);
+  if (!verification.ok) {
+    console.error(
+      `Rune-lore release verification FAILED (${verification.error.code}): ${verification.error.message}`,
+    );
+    console.error("Refusing to write pack to disk.");
+    process.exit(1);
+  }
+
+  if (verification.result.sha256 !== release.sha256) {
+    console.error(
+      `Rune-lore pack sha256 mismatch: got ${verification.result.sha256}, pinned ${release.sha256}.`,
+    );
+    console.error("Refusing to write pack to disk.");
+    process.exit(1);
+  }
+
+  let manifest;
+  try {
+    manifest = validateRuneLoreManifest(
+      manifestBytes,
+      release.pack,
+      release.tag,
+      packBytes.byteLength,
+      verification.result.sha256,
+    );
+  } catch (err) {
+    console.error(`Rune-lore manifest check FAILED: ${err instanceof Error ? err.message : String(err)}`);
+    console.error("Refusing to write pack to disk.");
+    process.exit(1);
+  }
+
+  const manifestNames = manifestFileNames(release.pack);
+  return {
+    file: release.pack,
+    packSigFile: release.packSig,
+    manifestFile: manifestNames.manifest,
+    manifestSigFile: manifestNames.manifestSig,
+    bytes: packBytes,
+    packSigBytes,
+    manifestBytes,
+    manifestSigBytes,
+    version: manifest.data_version,
+    sha256: verification.result.sha256,
+    verification: verification.result,
+  };
+}
+
 function saveReleaseAssets(outDir, rel) {
   writeAtomic(path.join(outDir, rel.file), rel.bytes);
   writeAtomic(path.join(outDir, rel.packSigFile), rel.packSigBytes);
-  writeAtomic(path.join(outDir, rel.manifestFile), rel.manifestBytes);
-  writeAtomic(path.join(outDir, rel.manifestSigFile), rel.manifestSigBytes);
+  if (rel.manifestBytes && rel.manifestFile) {
+    writeAtomic(path.join(outDir, rel.manifestFile), rel.manifestBytes);
+  }
+  if (rel.manifestSigBytes && rel.manifestSigFile) {
+    writeAtomic(path.join(outDir, rel.manifestSigFile), rel.manifestSigBytes);
+  }
 }
 
 /** Opens a pack and returns what pack-meta.json says about it. */
@@ -261,12 +387,77 @@ for (const opt of optionalLanguages) {
   const magic = opt.kind === "inscriptions" ? INSCRIPTIONS_MAGIC : LEXICON_MAGIC;
   opt.signed = opt.release ? await fetchAndVerify(opt.label, opt.release, magic) : null;
 }
+const runeLoreSigned =
+  config.runeLoreRelease && !previewPaths["--rune-lore-pack"]
+    ? await fetchAndVerifyRuneLore(config.runeLoreRelease)
+    : null;
 
 const outDir = path.join(rootDir, "public/packs");
 fs.mkdirSync(outDir, { recursive: true });
 saveReleaseAssets(outDir, lexicon);
 for (const entry of inscriptionsReleases) {
   saveReleaseAssets(outDir, entry.release);
+}
+
+let runeLoreMeta = null;
+const runeLorePreviewPath = previewPaths["--rune-lore-pack"];
+if (runeLorePreviewPath) {
+  const absPath = path.resolve(rootDir, runeLorePreviewPath);
+  if (!fs.existsSync(absPath)) {
+    console.error(`Missing rune-lore preview pack at ${absPath}.`);
+    process.exit(1);
+  }
+  const bytes = new Uint8Array(fs.readFileSync(absPath));
+  if (!hasMagic(bytes, RUNE_LORE_MAGIC)) {
+    console.error(`${absPath} is not a rune-lore pack.`);
+    process.exit(1);
+  }
+  const core = openWithLore([lexicon.bytes], [], bytes);
+  let rlVersion;
+  try {
+    const infoEnv = core.info();
+    if (!infoEnv.ok) {
+      throw new Error(`Rune-lore preview failed to open (${infoEnv.error.code}): ${infoEnv.error.message}`);
+    }
+    rlVersion = infoEnv.result.rune_lore_pack?.data_version ?? "preview";
+  } finally {
+    core.free();
+  }
+  const file = path.basename(absPath).includes("preview")
+    ? path.basename(absPath)
+    : `preview-${path.basename(absPath)}`;
+  writeAtomic(path.join(outDir, file), bytes);
+  runeLoreMeta = { file, version: rlVersion, size: bytes.byteLength };
+  console.log(
+    `Attached UNSIGNED rune-lore preview pack ${file} (${rlVersion}, ${bytes.byteLength} bytes). Only WURDA_FIXTURE_BUILD=1 will open it.`,
+  );
+} else if (runeLoreSigned) {
+  const core = openWithLore([lexicon.bytes], [], runeLoreSigned.bytes);
+  let rlVersion;
+  try {
+    const infoEnv = core.info();
+    if (!infoEnv.ok) {
+      throw new Error(`Rune-lore pack failed to open (${infoEnv.error.code}): ${infoEnv.error.message}`);
+    }
+    rlVersion = infoEnv.result.rune_lore_pack?.data_version;
+    if (rlVersion !== runeLoreSigned.version) {
+      throw new Error(
+        `Rune-lore pack internal data_version "${String(rlVersion)}" does not match manifest data_version "${runeLoreSigned.version}".`,
+      );
+    }
+  } finally {
+    core.free();
+  }
+  saveReleaseAssets(outDir, runeLoreSigned);
+  runeLoreMeta = {
+    file: runeLoreSigned.file,
+    packSig: runeLoreSigned.packSigFile,
+    manifest: runeLoreSigned.manifestFile,
+    manifestSig: runeLoreSigned.manifestSigFile,
+    version: rlVersion,
+    size: runeLoreSigned.bytes.byteLength,
+    sha256: runeLoreSigned.sha256,
+  };
 }
 
 const inscriptionsPacks = inscriptionsReleases.map(({ corpus, label, release }) => {
@@ -407,6 +598,7 @@ const meta = {
   inscriptions: inscriptionsPacks[0] ?? null,
   inscriptionsPacks,
   totalInscriptions,
+  ...(runeLoreMeta ? { runeLore: runeLoreMeta } : {}),
   ...(Object.keys(optionalPacks).length > 0 ? { optionalPacks } : {}),
 };
 writeAtomic(path.join(outDir, "pack-meta.json"), JSON.stringify(meta, null, 2) + "\n");
@@ -414,6 +606,11 @@ writeAtomic(path.join(outDir, "pack-meta.json"), JSON.stringify(meta, null, 2) +
 console.log(
   `Verified and saved ${lexicon.file} + manifest + signatures (${lexicon.verification.data_version}, ${lexicon.bytes.byteLength} bytes, sha256 ${lexicon.verification.sha256})`,
 );
+if (runeLoreSigned) {
+  console.log(
+    `Verified and saved ${runeLoreSigned.file} + signature (${runeLoreMeta.version}, ${runeLoreSigned.bytes.byteLength} bytes, sha256 ${runeLoreSigned.verification.sha256})`,
+  );
+}
 for (const { label, release } of inscriptionsReleases) {
   console.log(
     `Verified and saved ${release.file} [${label}] + manifest + signatures (${release.verification.data_version}, ${release.bytes.byteLength} bytes, sha256 ${release.verification.sha256})`,

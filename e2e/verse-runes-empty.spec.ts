@@ -87,7 +87,7 @@ test("Runes empty screen shows Write example and 24 Kylver-ordered runes with pa
   await palette.getByRole("button", { name: /ᚢ/ }).click();
   await expect(page.getByLabel("Runes to read")).toHaveValue("ᚨᛚᚢ");
 
-  // Alphabets page shows 24 Kylver-ordered runes with pack-only names.
+  // Alphabets page shows 24 Kylver-ordered runes with real names and rune page links.
   await page.goto("/runes/alphabets");
   await waitForPackReady(page);
   const futhark = page.getByLabel("Elder Futhark (G 88 Kylver order)");
@@ -101,17 +101,18 @@ test("Runes empty screen shows Write example and 24 Kylver-ordered runes with pa
   expect(order[23]).toBe("ᛟ");
 
   if (FULL_PACK) {
-    for (const missing of ["ᚢ", "ᚲ", "ᛈ"]) {
-      await expect(futhark.locator(`.futhark-tile[data-rune="${missing}"]`)).toContainText(
-        "no entry names it",
-      );
-    }
+    await expect(futhark.locator('.futhark-tile[data-rune="ᚠ"]')).toContainText("*fehu");
+    await expect(futhark.locator('.futhark-tile[data-rune="ᚠ"]')).toHaveAttribute(
+      "href",
+      "/rune/elder-futhark/fehu",
+    );
+    await expect(futhark.locator('.futhark-tile[data-rune="ᚢ"]')).toContainText("*ūruz");
+    await expect(futhark.locator('.futhark-tile[data-rune="ᚲ"]')).toContainText("*kauną");
+    await expect(futhark.locator('.futhark-tile[data-rune="ᛈ"]')).toContainText("*perþō");
+    await expect(futhark.locator('.futhark-tile[data-rune="ᛈ"]')).toContainText("(uncertain)");
+    await expect(futhark.locator('.futhark-tile[data-rune="ᚺ"]')).toContainText("*hagalaz");
     const visibleText = await futhark.innerText();
-    expect(visibleText.toLowerCase()).not.toContain("uruz");
-    expect(visibleText.toLowerCase()).not.toContain("kaunan");
-    expect(visibleText.toLowerCase()).not.toContain("pertho");
-    await expect(futhark.locator('.futhark-tile[data-rune="ᚠ"]')).toContainText("fehu");
-    await expect(futhark.locator('.futhark-tile[data-rune="ᚺ"]')).toContainText("haglą");
+    expect(visibleText).not.toContain("no entry names it");
   }
 
   // Phone layout: zero sideways scroll.

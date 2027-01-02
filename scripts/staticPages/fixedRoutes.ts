@@ -47,6 +47,12 @@ export const FIXED_ROUTES: readonly FixedRouteMeta[] = [
       "Explore Elder Futhark, Younger Futhark variants, medieval runes, Anglo-Saxon futhorc, and the Gothic alphabet with sounds and sources.",
   },
   {
+    route: "poem",
+    title: "Rune poems · Wurda",
+    description:
+      "Read the Old English, Norwegian, Icelandic, Swedish, and Abecedarium Nordmannicum rune poems with linked runes and translations.",
+  },
+  {
     route: "verse",
     title: "Verse · Wurda",
     description:

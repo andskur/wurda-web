@@ -1,0 +1,182 @@
+.poem-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.poem-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.poem-list-item {
+  border-top: 1px solid var(--wurda-color-border);
+}
+
+.poem-list-item:first-child {
+  border-top: 0;
+}
+
+.poem-list-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.poem-list-link:hover .poem-list-title,
+.poem-list-link:focus-visible .poem-list-title {
+  text-decoration: underline;
+}
+
+.poem-list-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--wurda-color-text-primary);
+}
+
+.poem-list-meta {
+  font-size: 13px;
+  color: var(--wurda-color-text-secondary);
+  margin-top: 2px;
+}
+
+.poem-stanzas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.poem-stanza-card {
+  scroll-margin-top: 84px;
+}
+
+.poem-stanza-card-highlight {
+  outline: 2px solid var(--wurda-color-accent);
+  outline-offset: 2px;
+}
+
+.poem-stanza-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.poem-stanza-runes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+  min-width: 44px;
+  align-items: center;
+}
+
+.poem-rune-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid var(--wurda-color-border);
+  background: var(--wurda-color-bg-card);
+  font-family: var(--wurda-font-family-runic);
+  font-size: 24px;
+  color: var(--wurda-color-text-primary);
+  text-decoration: none;
+}
+
+.poem-rune-link:hover,
+.poem-rune-link:focus-visible {
+  border-color: var(--wurda-color-accent);
+  color: var(--wurda-color-accent);
+}
+
+.poem-stanza-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.poem-stanza-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--wurda-color-text-muted);
+}
+
+.poem-stanza-heading > span:first-child {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.poem-stanza-verse {
+  margin: 0;
+  white-space: pre-line;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--wurda-color-text-primary);
+}
+
+.poem-stanza-trans {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--wurda-color-text-secondary);
+}
+
+.poem-stanza-credit {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--wurda-color-text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.poem-stanza-credit a {
+  color: var(--wurda-color-accent);
+}
+
+.poem-meta-dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.poem-meta-dl dt {
+  color: var(--wurda-color-text-muted);
+}
+
+.poem-meta-dl dd {
+  margin: 0;
+  color: var(--wurda-color-text-primary);
+}
+
+@media (max-width: 600px) {
+  .poem-stanza-layout {
+    gap: 12px;
+  }
+
+  .poem-stanza-runes {
+    min-width: 36px;
+  }
+
+  .poem-rune-link {
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+  }
+}

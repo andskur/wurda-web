@@ -46,6 +46,7 @@ export const AREAS: Readonly<Record<AreaId, AreaDefinition>> = {
       { path: "/runes", label: "Write" },
       { path: "/runes/read", label: "Read" },
       { path: "/runes/alphabets", label: "Alphabets" },
+      { path: "/poem", label: "Poems" },
     ],
     hasLanguageDropdown: true,
   },
@@ -90,6 +91,12 @@ export function classifyRoute(pathname: string): RouteClassification {
   }
   if (clean.startsWith("/inscription/")) {
     return { area: "inscriptions", activePage: null };
+  }
+  if (clean.startsWith("/rune/")) {
+    return { area: "runes", activePage: "/runes/alphabets" };
+  }
+  if (clean === "/poem" || clean.startsWith("/poem/")) {
+    return { area: "runes", activePage: "/poem" };
   }
   if (clean === "/licences") {
     return { area: "about", activePage: null };

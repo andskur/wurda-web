@@ -396,6 +396,15 @@ function buildNoticesData(wurdaDir) {
         notice:
           "Old Frisian words and German meanings in the Old Frisian lexicon pack are drawn from Karl von Richthofen, Altfriesisches Wörterbuch (Göttingen, 1840), which is in the public domain.",
       },
+      {
+        name: "Wurda Rune Lore (five rune poems, kennings, and rune meanings)",
+        provider: "Wurda project (https://github.com/wurdanet/wurda-rune-lore)",
+        url: "https://github.com/wurdanet/wurda-rune-lore",
+        license: "CC BY-SA 4.0 (original editions public domain)",
+        licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+        notice:
+          "Rune poems, kennings, and rune meanings come from the signed wurda-rune-lore pack. The five rune poems (Old English, Norwegian, Icelandic, Swedish, and Abecedarium Nordmannicum) are drawn from public-domain historical texts and editions. The English translation of the Swedish Rune Poem is © Nordic Animism (Rune Hjarnø Rasmussen), used with permission.",
+      },
     ],
     fonts: {
       license: "SIL Open Font License 1.1",

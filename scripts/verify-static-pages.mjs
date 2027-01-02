@@ -27,6 +27,7 @@ const FIXED_INDEXED = [
   "runes",
   "runes/read",
   "runes/alphabets",
+  "poem",
   "verse",
   "metre",
   "about",
