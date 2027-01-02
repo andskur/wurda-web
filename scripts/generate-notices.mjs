@@ -117,11 +117,13 @@ function collectWasmPackages(wurdaDir) {
 
     let url = pkg.repository || null;
     if (pkg.name === "wurda") {
-      url = `https://github.com/andskur/wurda/tree/${config.wurdaSha}`;
+      url = `https://github.com/wurdanet/wurda/tree/${config.wurdaSha}`;
     } else if (pkg.name === "wurda-wasm") {
-      url = `https://github.com/andskur/wurda/tree/${config.wurdaSha}/wasm`;
+      url = `https://github.com/wurdanet/wurda/tree/${config.wurdaSha}/wasm`;
     } else if (isEngine && url) {
-      url = `${url.replace(/\/+$/, "")}/tree/v${pkg.version}`;
+      // Crates published before the move to the organization still name the old account.
+      const repo = url.replace("https://github.com/andskur/", "https://github.com/wurdanet/");
+      url = `${repo.replace(/\/+$/, "")}/tree/v${pkg.version}`;
     } else if (!url) {
       url = `https://crates.io/crates/${pkg.name}/${pkg.version}`;
     }
@@ -203,8 +205,8 @@ function collectNpmPackages() {
       const resolved = lockEntry.resolved || "";
       const shaMatch = resolved.match(/#([0-9a-f]{40})/i);
       url = shaMatch
-        ? `https://github.com/andskur/wurda-design/tree/${shaMatch[1]}`
-        : "https://github.com/andskur/wurda-design";
+        ? `https://github.com/wurdanet/wurda-design/tree/${shaMatch[1]}`
+        : "https://github.com/wurdanet/wurda-design";
       license = "MIT (code and Wurda Runes); bundled third-party fonts under OFL-1.1";
       const fontNoticePath = path.join(pkgDir, "FONT-NOTICES.md");
       texts = fs.existsSync(fontNoticePath)
@@ -295,7 +297,7 @@ function buildNoticesData(wurdaDir) {
     app: {
       name: "wurda-web",
       license: "MIT",
-      url: "https://github.com/andskur/wurda-web",
+      url: "https://github.com/wurdanet/wurda-web",
       text: appLicense,
     },
     engines: {
@@ -403,7 +405,7 @@ function buildNoticesData(wurdaDir) {
           version: "1.0",
           license: "MIT License",
           copyright: "Copyright (c) Wurda contributors",
-          url: "https://github.com/andskur/wurda-design",
+          url: "https://github.com/wurdanet/wurda-design",
         },
         {
           name: "Inter",

@@ -91,7 +91,7 @@ jobs:
 
       - name: Check if identical tree already passed
         id: green
-        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        uses: wurdanet/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
         with:
           mode: check
           job-key: lint-test-build-ubuntu-latest
@@ -170,7 +170,7 @@ jobs:
 
       - name: Record green marker
         if: success() && steps.green.outputs.hit != 'true'
-        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        uses: wurdanet/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
         with:
           mode: record
           job-key: lint-test-build-ubuntu-latest
@@ -189,7 +189,7 @@ jobs:
 
       - name: Check if identical tree already passed
         id: green
-        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        uses: wurdanet/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
         with:
           mode: check
           job-key: e2e-fixture-ubuntu-latest
@@ -321,7 +321,7 @@ jobs:
 
       - name: Record green marker
         if: success() && steps.green.outputs.hit != 'true'
-        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        uses: wurdanet/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
         with:
           mode: record
           job-key: e2e-fixture-ubuntu-latest
@@ -349,7 +349,7 @@ jobs:
 
       - name: Check if identical tree already passed
         id: green
-        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        uses: wurdanet/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
         with:
           mode: check
           job-key: e2e-full-ubuntu-latest
@@ -458,7 +458,7 @@ jobs:
 
       - name: Check if identical tree already passed
         id: green
-        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        uses: wurdanet/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
         with:
           mode: check
           job-key: e2e-full-ubuntu-latest
@@ -467,7 +467,7 @@ jobs:
 
       - name: Record green marker
         if: success() && steps.green.outputs.hit != 'true'
-        uses: andskur/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
+        uses: wurdanet/wurda-ci/.github/actions/already-green@66631040a5de14f017783450a4643086d57275f0 # already-green
         with:
           mode: record
           job-key: e2e-full-ubuntu-latest

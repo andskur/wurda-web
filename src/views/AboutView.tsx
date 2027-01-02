@@ -6,10 +6,10 @@ import { useWurda } from "../context/WurdaContext";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
 import "../styles/about.css";
 
-const REPO_URL = "https://github.com/andskur/wurda-web";
-const ENGINE_URL = `https://github.com/andskur/wurda/tree/${config.wurdaSha}`;
+const REPO_URL = "https://github.com/wurdanet/wurda-web";
+const ENGINE_URL = `https://github.com/wurdanet/wurda/tree/${config.wurdaSha}`;
 const DOCS_URL = "https://wurda.net/docs/";
-const ISSUES_URL = "https://github.com/andskur/wurda-web/issues";
+const ISSUES_URL = "https://github.com/wurdanet/wurda-web/issues";
 const LEXICON_RELEASE_URL = `https://github.com/${config.dataRelease.repo}/releases/tag/${config.dataRelease.tag}`;
 const INSCRIPTIONS_RELEASE_URL = `https://github.com/${config.inscriptionsRelease.repo}/releases/tag/${config.inscriptionsRelease.tag}`;
 const OLD_ENGLISH_FINDS = config.oldEnglishInscriptionsRelease as {
@@ -73,13 +73,13 @@ export function AboutView() {
           <li>
             Web app source:{" "}
             <a href={REPO_URL} target="_blank" rel="noreferrer">
-              github.com/andskur/wurda-web
+              github.com/wurdanet/wurda-web
             </a>
           </li>
           <li>
             Wurda engine source (pinned):{" "}
             <a href={ENGINE_URL} target="_blank" rel="noreferrer">
-              github.com/andskur/wurda
+              github.com/wurdanet/wurda
             </a>
           </li>
           <li>
