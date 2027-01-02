@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useWurda } from "../context/WurdaContext";
 import { scriptClassForScript, scriptLangForScript } from "../lib/pairings";
 import { primaryRuneName, runeHref } from "../lib/runeRoutes";
+import "../styles/rune.css";
 import type { LoreKenning, ScriptLetter } from "../wasm/pkg/web/types";
 
 export interface InscriptionKenningsCardProps {
@@ -22,18 +23,33 @@ export function InscriptionKenningsCard({ inscriptionId }: InscriptionKenningsCa
   }, [status, client, runeLoreState.status, ensureRuneLore]);
 
   useEffect(() => {
-    if (status !== "ready" || !client || runeLoreState.status !== "ready") return;
+    if (status !== "ready" || !client || runeLoreState.status !== "ready" || !meta) return;
     let active = true;
-    void client
-      .kennings({ query: inscriptionId, all: true })
-      .then((env) => {
+    const medScript = meta.scripts.find((s) => s.id === "medieval-runes");
+    const letters = medScript?.letters ?? [];
+    Promise.all(
+      letters.map((l) =>
+        client.kennings({ query: l.id, script: "medieval-runes", all: true }).catch(() => null),
+      ),
+    )
+      .then((results) => {
         if (!active) return;
-        if (env.ok) {
-          const matches = env.result.items.filter(
-            (k) => k.inscription_id?.toLowerCase() === inscriptionId.toLowerCase(),
-          );
-          setItems(matches);
+        const seen = new Set<string>();
+        const matches: LoreKenning[] = [];
+        for (const env of results) {
+          if (!env || !env.ok) continue;
+          for (const k of env.result.items) {
+            if (
+              k.inscription_id?.toLowerCase() === inscriptionId.toLowerCase() &&
+              !seen.has(k.id)
+            ) {
+              seen.add(k.id);
+              matches.push(k);
+            }
+          }
         }
+        matches.sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+        setItems(matches);
       })
       .catch(() => {
         if (active) setItems([]);
@@ -41,7 +57,7 @@ export function InscriptionKenningsCard({ inscriptionId }: InscriptionKenningsCa
     return () => {
       active = false;
     };
-  }, [status, client, inscriptionId, runeLoreState.status]);
+  }, [status, client, meta, inscriptionId, runeLoreState.status]);
 
   if (!items || items.length === 0) return null;
 

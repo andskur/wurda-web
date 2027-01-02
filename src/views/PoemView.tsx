@@ -7,6 +7,7 @@ import { useWurda } from "../context/WurdaContext";
 import { scriptClassForScript, scriptLangForScript } from "../lib/pairings";
 import { formatVerseText, runeHref } from "../lib/runeRoutes";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
+import "../styles/rune.css";
 import "../styles/poem.css";
 import type { LorePoem } from "../wasm/pkg/web/types";
 

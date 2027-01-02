@@ -6,6 +6,7 @@ import { AboutSkeleton } from "../components/PageSkeleton";
 import { useWurda } from "../context/WurdaContext";
 import { poemHref } from "../lib/runeRoutes";
 import { formatPageTitle, usePageTitle } from "../lib/usePageTitle";
+import "../styles/rune.css";
 import "../styles/poem.css";
 import type { LorePoemSummary } from "../wasm/pkg/web/types";
 

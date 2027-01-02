@@ -108,10 +108,16 @@
 
 .poem-stanza-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
+  gap: 4px 8px;
   font-size: 13px;
   color: var(--wurda-color-text-muted);
+}
+
+.poem-stanza-heading > span:first-child {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .poem-stanza-verse {
