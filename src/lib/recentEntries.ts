@@ -34,3 +34,16 @@ export function recordRecentEntry(
   });
   return next;
 }
+
+export function updateRecentEntries(
+  updater: (existing: readonly RecentEntry[]) => RecentEntry[],
+  maxItems = DEFAULT_MAX_RECENT,
+): RecentEntry[] {
+  const latest = readStoredData();
+  const next = updater(latest.recentEntries).slice(0, Math.max(0, maxItems));
+  writeStoredData({
+    ...latest,
+    recentEntries: next,
+  });
+  return next;
+}

@@ -24,6 +24,7 @@ import {
   buildUrlSetXml,
   splitSitemapUrls,
 } from "../staticPages/sitemap";
+import { findOfsProtoMetaIssues } from "../staticPages/ofsCheck.mjs";
 import { validateEntryIds, validateInscriptionIds } from "../staticPages/validate";
 
 function mkEntry(overrides: Partial<EntryDetail> = {}): EntryDetail {
@@ -717,5 +718,27 @@ describe("sitemaps and fixed routes", () => {
       inscriptionSourceByCorpus: new Map(),
     });
     expect(bodyHtml).toContain("Proto-West Germanic *ahu");
+  });
+
+  it("flags Old Frisian titles and descriptions whose meaning starts with Proto-", () => {
+    const cleanHtml =
+      '<html><head><title>achte, German: die acht · Wurda</title><meta name="description" content="Old Frisian noun, feminine. German: die acht. Runes (convention): ᚨ" /></head></html>';
+    expect(findOfsProtoMetaIssues(cleanHtml)).toEqual([]);
+
+    const fallbackHtml =
+      '<html><head><title>ā, Old Frisian noun · Wurda</title><meta name="description" content="Old Frisian noun, feminine. Runes (convention): ᚨ" /></head></html>';
+    expect(findOfsProtoMetaIssues(fallbackHtml)).toEqual([]);
+
+    const badTitleHtml =
+      '<html><head><title>ā, Proto-West Germanic *ahu “river” · Wurda</title><meta name="description" content="Old Frisian noun, feminine." /></head></html>';
+    expect(findOfsProtoMetaIssues(badTitleHtml)).toEqual([
+      'title meaning starts with "Proto-": "Proto-West Germanic *ahu “river”"',
+    ]);
+
+    const badDescHtml =
+      '<html><head><title>ā, Old Frisian noun · Wurda</title><meta name="description" content="Old Frisian noun, feminine. Proto-West Germanic *ahu &quot;river&quot;." /></head></html>';
+    expect(findOfsProtoMetaIssues(badDescHtml)).toEqual([
+      'description meaning starts with "Proto-": "Proto-West Germanic *ahu "river"."',
+    ]);
   });
 });

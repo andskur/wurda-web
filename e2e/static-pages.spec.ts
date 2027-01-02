@@ -211,6 +211,7 @@ test("back position works when visit starts directly on a plain / word page", as
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/entry/gem-pro/leubaz-1");
   await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 25_000 });
+  await expect(page.locator("[data-prerender='true']")).toHaveCount(0, { timeout: 25_000 });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 });
 
   const link = page.getByRole("link", { name: /SG[- ]104/i }).first();
@@ -265,4 +266,68 @@ test("words whose runes fail with unmapped_input still load without the rune pan
       page.off("pageerror", onPageError);
     }
   }
+});
+
+test("Old Frisian origin notes are hidden in Saved, Search, and stale Recent entries", async ({
+  page,
+}) => {
+  test.skip(!FULL_PACK, "Uses full-pack Old Frisian entries ofs/achte-1, ofs/a-6, and ofs/adel-1");
+
+  const seeded = {
+    version: 1,
+    windows: {},
+    lastActiveWindowId: null,
+    savedWords: [
+      { entryId: "ofs/achte-1", savedAt: "2026-12-31T00:00:00.000Z" },
+      { entryId: "ofs/a-6", savedAt: "2026-12-31T00:00:00.000Z" },
+    ],
+    drafts: [],
+    activeDraftId: null,
+    recentEntries: [
+      {
+        id: "ofs/achte-1",
+        lemma: "achte",
+        gloss: "Proto-West Germanic *ą̄htu “persecution”",
+        attested: true,
+      },
+    ],
+    languageChoice: "ofs",
+  };
+
+  await page.addInitScript((data) => {
+    window.localStorage.setItem("wurda.web.v1", JSON.stringify(data));
+  }, seeded);
+
+  // Saved words: downloads ofs pack and renders German meaning + language/pos fallback.
+  await page.goto("/saved");
+  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 25_000 });
+  const savedSection = page.getByRole("region", { name: "Saved words" });
+  await expect(savedSection).toContainText("German: die acht", { timeout: 20_000 });
+  await expect(savedSection).toContainText("Old Frisian noun");
+  await expect(savedSection).not.toContainText("Proto-West Germanic");
+
+  // Search: origin notes replaced in worker search results.
+  await page.goto("/");
+  await expect(page.locator("footer")).toContainText(/\.wpk · \S+/, { timeout: 25_000 });
+  const searchInput = page.getByRole("searchbox").first();
+  const searchBtn = page.getByRole("button", { name: "Search", exact: true });
+  await searchInput.fill("achte");
+  await searchBtn.click();
+  const results = page.getByRole("region", { name: "Search results" });
+  await expect(results).toContainText("German: die acht", { timeout: 20_000 });
+  await expect(results).not.toContainText("Proto-West Germanic");
+
+  await searchInput.fill("adel");
+  await searchBtn.click();
+  await expect(results).toContainText("Old Frisian noun", { timeout: 20_000 });
+  await expect(results).not.toContainText("Proto-West Germanic");
+
+  // Recently opened: stale origin note migrated to German: die acht when ofs is loaded.
+  await page.goto("/entry");
+  const recentCard = page.getByRole("region", { name: "Recently opened" });
+  await expect(recentCard).toContainText("German: die acht", { timeout: 20_000 });
+  await expect(recentCard).not.toContainText("Proto-West Germanic");
+  const storedRaw = await page.evaluate(() => window.localStorage.getItem("wurda.web.v1") ?? "");
+  expect(storedRaw).toContain("German: die acht");
+  expect(storedRaw).not.toContain("Proto-West Germanic");
 });

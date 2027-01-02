@@ -35,7 +35,7 @@ import {
   type DraftRecord,
 } from "../lib/draft";
 import { entryHref, normalizeLemmaForDisplay, renderLemma } from "../lib/format";
-import { primaryGloss } from "../lib/glosses";
+import { primaryMeaningOrFallback } from "../lib/glosses";
 import { inscriptionHref } from "../lib/inscriptionsFormat";
 import { draftToMetreWords } from "../lib/metre";
 import {
@@ -941,7 +941,7 @@ export function DraftView() {
                   <div className="draft-word-meta">
                     {item.kind === "entry" && entry && (
                       <>
-                        <span>{primaryGloss(entry.detail)}</span>
+                        <span>{primaryMeaningOrFallback(entry.detail)}</span>
                         <Link to={entryHref(item.entryId)}>
                           {renderLemma(entry.detail.lemma, entry.detail.label)}
                         </Link>

@@ -10,7 +10,7 @@ import { useLanguage, useRequiredLanguages } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import { RUNES_WRITE_EXAMPLE_BY_LANGUAGE } from "../lib/featured";
 import { entryHref, renderLemma } from "../lib/format";
-import { primaryGloss } from "../lib/glosses";
+import { primaryMeaningOrFallback } from "../lib/glosses";
 import {
   GOTHIC_PAIRING,
   GOTHIC_RUNES_NOTE,
@@ -793,8 +793,8 @@ export function RunesView({ section = "write" }: { section?: RunesSection }) {
                     <Link to={entryHref(currentWriteExample.entry.id)} className="runes-example-lemma">
                       {renderLemma(currentWriteExample.entry.lemma, currentWriteExample.entry.label)}
                     </Link>
-                    {primaryGloss(currentWriteExample.entry) && (
-                      <span className="runes-muted">{primaryGloss(currentWriteExample.entry)}</span>
+                    {primaryMeaningOrFallback(currentWriteExample.entry) && (
+                      <span className="runes-muted">{primaryMeaningOrFallback(currentWriteExample.entry)}</span>
                     )}
                   </div>
                   <LabelPill label={currentWriteExample.entry.label} showInscriptions={false} />

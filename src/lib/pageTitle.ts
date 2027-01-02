@@ -1,8 +1,7 @@
 import type { EntryDetail, InscriptionResult } from "../wasm/pkg/web/types";
-import { displayLemma, formatPosLabel } from "./format";
-import { primaryMeaningGloss } from "./glosses";
+import { displayLemma } from "./format";
+import { languagePosFallback, primaryMeaningGloss } from "./glosses";
 import { formatDetailFindPlace, formatObjectTypeEn } from "./inscriptionsFormat";
-import { languageLabel } from "./pairings";
 
 export const DEFAULT_PAGE_TITLE = "Wurda · Old Germanic dictionary and runes";
 
@@ -98,9 +97,7 @@ export function formatEntryPageTitle(
   const rawGloss = primaryMeaningGloss(entry).trim();
   const shortGloss = splitFirstClauseOutsideQuotes(rawGloss);
   if (!shortGloss) {
-    const lang = entry.language ? languageLabel(entry.language) : "";
-    const pos = entry.pos ? formatPosLabel(entry.pos, entry.lemma) : "";
-    const fallback = [lang, pos].filter(Boolean).join(" ");
+    const fallback = languagePosFallback(entry.language, entry.pos, entry.lemma);
     return fallback ? formatPageTitle(`${lemma}, ${fallback}`) : formatPageTitle(lemma);
   }
   return formatPageTitle(`${lemma}, ${capTitleGloss(shortGloss)}`);

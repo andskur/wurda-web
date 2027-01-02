@@ -16,7 +16,7 @@ import {
   normalizeLemmaForDisplay,
   renderLemma,
 } from "../lib/format";
-import { primaryGloss } from "../lib/glosses";
+import { primaryMeaningOrFallback } from "../lib/glosses";
 import {
   formatDatingEn,
   formatSummaryFindPlace,
@@ -680,8 +680,8 @@ export function VerseView() {
                       {renderLemma(visibleExamples.worked.entry.lemma, visibleExamples.worked.entry.label)}
                     </Link>
                     <LabelPill label={visibleExamples.worked.entry.label} showInscriptions={false} />
-                    {primaryGloss(visibleExamples.worked.entry) && (
-                      <span className="verse-meta">{primaryGloss(visibleExamples.worked.entry)}</span>
+                    {primaryMeaningOrFallback(visibleExamples.worked.entry) && (
+                      <span className="verse-meta">{primaryMeaningOrFallback(visibleExamples.worked.entry)}</span>
                     )}
                   </div>
                 </div>
@@ -736,8 +736,8 @@ export function VerseView() {
                         <LabelPill label={item.entry.label} showInscriptions={false} />
                       )}
                     </div>
-                    {primaryGloss(item.entry) && (
-                      <span className="verse-easy-gloss">{primaryGloss(item.entry)}</span>
+                    {primaryMeaningOrFallback(item.entry) && (
+                      <span className="verse-easy-gloss">{primaryMeaningOrFallback(item.entry)}</span>
                     )}
                     <span className="verse-easy-counts">
                       {item.rhymeTotal} rhyme{item.rhymeTotal === 1 ? "" : "s"} · {item.allitTotal}{" "}

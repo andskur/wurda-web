@@ -7,9 +7,12 @@
 
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import zlib from "node:zlib";
+
+import { build as viteBuild } from "vite";
 
 import {
   buildInscriptionsThumbs,
@@ -59,6 +62,35 @@ const insBytesList = insMetas
 
 const { Wurda } = require(nodePkg);
 const lexBytes = new Uint8Array(fs.readFileSync(lexPath));
+
+async function loadGlossHelpers() {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "wurda-glosses-"));
+  try {
+    await viteBuild({
+      configFile: false,
+      logLevel: "error",
+      root: rootDir,
+      build: {
+        outDir: tmpDir,
+        emptyOutDir: true,
+        target: "node22",
+        ssr: true,
+        minify: false,
+        rollupOptions: {
+          input: path.join(rootDir, "src/lib/glosses.ts"),
+          output: { format: "es", entryFileNames: "glosses.mjs" },
+        },
+      },
+      ssr: { noExternal: ["@wurda/design"] },
+    });
+    return await import(pathToFileURL(path.join(tmpDir, "glosses.mjs")).href);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+const { isOriginNoteGloss, languagePosFallback, primaryMeaningOrFallback } =
+  await loadGlossHelpers();
 
 function writeAtomic(dest, data) {
   const tmp = `${dest}.tmp.${process.pid}`;
@@ -131,6 +163,16 @@ function buildPackIndex(bytes, extraInsBytesList, options) {
       { language: options.language },
     );
 
+    const scrubbedEntries = entries.map((e) => {
+      if (!e.gloss || !isOriginNoteGloss(e.gloss)) return e;
+      const entryEnv = core.entry({ id_or_lemma: e.id, with_runes: false });
+      const gloss =
+        entryEnv.ok && "found" in entryEnv.result
+          ? primaryMeaningOrFallback(entryEnv.result.found)
+          : languagePosFallback(options.language, e.pos, e.lemma);
+      return { ...e, gloss };
+    });
+
     const companionReleases = Object.fromEntries(
       info.packs.slice(1).map((p) => [p.languages[0], p.data_version]),
     );
@@ -140,9 +182,9 @@ function buildPackIndex(bytes, extraInsBytesList, options) {
       lexiconRelease,
       inscriptionsRelease,
       ...(options.companions?.length ? { companionReleases } : {}),
-      count: entries.length,
+      count: scrubbedEntries.length,
       fields: ["id", "lemma", "pos", "class", "gloss", "attested"],
-      entries: entries.map((e) => [e.id, e.lemma, e.pos, e.class, e.gloss, e.attested]),
+      entries: scrubbedEntries.map((e) => [e.id, e.lemma, e.pos, e.class, e.gloss, e.attested]),
     };
 
     const json = JSON.stringify(payload);

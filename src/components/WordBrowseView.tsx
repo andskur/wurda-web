@@ -13,9 +13,11 @@ import { Link, useLocation, useNavigationType, useSearchParams } from "react-rou
 import { useLanguage } from "../context/LanguageContext";
 import { useWurda } from "../context/WurdaContext";
 import { entryHref, renderLemma } from "../lib/format";
+import { isOriginNoteGloss, primaryMeaningOrFallback } from "../lib/glosses";
 import { entryLanguageCode, languageLabel } from "../lib/pairings";
-import { readRecentEntries, type RecentEntry } from "../lib/recentEntries";
+import { readRecentEntries, updateRecentEntries, type RecentEntry } from "../lib/recentEntries";
 import { isOptionalLanguage } from "../lib/pairings";
+import { buildEntryRequest } from "../lib/requests";
 import {
   countByWordKind,
   formatLetterHeading,
@@ -133,12 +135,63 @@ export function WordBrowseView({
 }) {
   const location = useLocation();
   const navigationType = useNavigationType();
-  const { status, meta } = useWurda();
+  const { status, client, meta } = useWurda();
   const { languageChoice, packs } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const [indexAttempt, setIndexAttempt] = useState(0);
-  const [recentEntries] = useState<RecentEntry[]>(() => readRecentEntries());
+  const [recentEntries, setRecentEntries] = useState<RecentEntry[]>(() => readRecentEntries());
+  const migratedRecentIdsRef = useRef<Set<string>>(new Set());
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    if (status !== "ready" || !client) return;
+    const resolvable = recentEntries.filter((item) => {
+      if (!item.gloss || !isOriginNoteGloss(item.gloss)) return false;
+      if (migratedRecentIdsRef.current.has(item.id)) return false;
+      const lang = entryLanguageCode(item.id);
+      if (!lang || !isOptionalLanguage(lang)) return true;
+      return Boolean(packs[lang]?.loaded);
+    });
+    if (resolvable.length === 0) return;
+
+    for (const item of resolvable) {
+      migratedRecentIdsRef.current.add(item.id);
+    }
+
+    let active = true;
+    void Promise.all(
+      resolvable.map(async (item) => {
+        try {
+          const env = await client.entry(
+            buildEntryRequest({ idOrLemma: item.id, withRunes: false }),
+          );
+          if (env.ok && "found" in env.result) {
+            return [item.id, primaryMeaningOrFallback(env.result.found)] as const;
+          }
+        } catch {
+          // Leave unresolved; render-time fallback still hides the origin note.
+        }
+        return null;
+      }),
+    ).then((pairs) => {
+      if (!active) return;
+      const resolvedMap = new Map<string, string>();
+      for (const pair of pairs) {
+        if (pair) resolvedMap.set(pair[0], pair[1]);
+      }
+      if (resolvedMap.size === 0) return;
+      const updated = updateRecentEntries((existing) =>
+        existing.map((item) =>
+          resolvedMap.has(item.id) ? { ...item, gloss: resolvedMap.get(item.id)! } : item,
+        ),
+      );
+      setRecentEntries(updated);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [status, client, packs, recentEntries]);
 
   const activeKind = parseWordKind(searchParams.get("kind"));
   const urlLetter = searchParams.get("letter");
@@ -1267,6 +1320,13 @@ export function WordBrowseView({
               <ul className="word-recent-list">
                 {recentEntries.map((item) => {
                   const label = labelForFlag(item.attested);
+                  const displayGloss =
+                    item.gloss && isOriginNoteGloss(item.gloss)
+                      ? (() => {
+                          const lang = entryLanguageCode(item.id);
+                          return lang ? languageLabel(lang) : "";
+                        })()
+                      : item.gloss;
                   return (
                     <li key={item.id} className="word-recent-item">
                       <div className="word-recent-head">
@@ -1281,7 +1341,7 @@ export function WordBrowseView({
                           <LabelPill label={ATTESTED_LABEL} showInscriptions={false} />
                         )}
                       </div>
-                      {item.gloss && <span className="word-recent-gloss">{item.gloss}</span>}
+                      {displayGloss && <span className="word-recent-gloss">{displayGloss}</span>}
                     </li>
                   );
                 })}

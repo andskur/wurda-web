@@ -24,7 +24,7 @@ import {
   renderLemma,
   scriptFontClass,
 } from "../lib/format";
-import { primaryGloss } from "../lib/glosses";
+import { primaryMeaningOrFallback } from "../lib/glosses";
 import { formatDatingEn, inscriptionHref, splitBySpan } from "../lib/inscriptionsFormat";
 import {
   entryLanguageCode,
@@ -658,7 +658,7 @@ export function SearchView() {
                     </Link>
                     <LabelPill label={visibleEmptyData.wordOfTheDay.entry.label} showInscriptions={false} />
                   </div>
-                  <p className="search-wotd-gloss">{primaryGloss(visibleEmptyData.wordOfTheDay.entry)}</p>
+                  <p className="search-wotd-gloss">{primaryMeaningOrFallback(visibleEmptyData.wordOfTheDay.entry)}</p>
                   {(() => {
                     const posLine = formatPosLine(
                       visibleEmptyData.wordOfTheDay.entry.pos,
@@ -743,8 +743,8 @@ export function SearchView() {
                       </Link>
                       <LabelPill label={item.entry.label} showInscriptions={false} />
                     </div>
-                    {primaryGloss(item.entry) && (
-                      <p className="search-carved-gloss">{primaryGloss(item.entry)}</p>
+                    {primaryMeaningOrFallback(item.entry) && (
+                      <p className="search-carved-gloss">{primaryMeaningOrFallback(item.entry)}</p>
                     )}
                     <div className="search-carved-meta">
                       <Link
@@ -786,8 +786,8 @@ export function SearchView() {
                               <LabelPill label={entry.label} showInscriptions={false} />
                             )}
                           </div>
-                          {primaryGloss(entry) && (
-                            <span className="search-meaning-gloss">{primaryGloss(entry)}</span>
+                          {primaryMeaningOrFallback(entry) && (
+                            <span className="search-meaning-gloss">{primaryMeaningOrFallback(entry)}</span>
                           )}
                         </li>
                       ))}
