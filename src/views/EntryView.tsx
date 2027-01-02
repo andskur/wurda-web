@@ -184,62 +184,66 @@ export function EntryView() {
     if (waiting) return;
     let active = true;
 
-    client
-      .entry(buildEntryRequest({ idOrLemma: targetId, withRunes: true }))
-      .then(async (env) => {
+    async function load() {
+      let env = await client!.entry(buildEntryRequest({ idOrLemma: targetId, withRunes: true }));
+      if (!active) return;
+      if (!env.ok && env.error.code === "unmapped_input") {
+        env = await client!.entry(buildEntryRequest({ idOrLemma: targetId, withRunes: false }));
         if (!active) return;
-        if (!env.ok) {
-          setEntryState({
-            key: stateKey,
-            found: null,
-            ambiguous: null,
-            paradigm: null,
-            error: env.error,
-          });
-          return;
-        }
-        if ("ambiguous" in env.result) {
-          setEntryState({
-            key: stateKey,
-            found: null,
-            ambiguous: env.result.ambiguous,
-            paradigm: null,
-            error: null,
-          });
-          return;
-        }
-        const detail = env.result.found;
-        writeLastEntry(detail.id);
-        recordRecentEntry({
-          id: detail.id,
-          lemma: detail.lemma,
-          gloss: primaryGloss(detail),
-          attested: detail.label.kind === "attested",
-        });
-        setActiveTabTitle(renderLemma(detail.lemma, detail.label));
-        const parEnv = await client.paradigm(buildParadigmRequest(detail.id));
-        if (!active) return;
-        setEntryState({
-          key: stateKey,
-          found: detail,
-          ambiguous: null,
-          paradigm: parEnv.ok ? parEnv.result : null,
-          error: null,
-        });
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
+      }
+      if (!env.ok) {
         setEntryState({
           key: stateKey,
           found: null,
           ambiguous: null,
           paradigm: null,
-          error: {
-            code: "worker_error",
-            message: err instanceof Error ? err.message : String(err),
-          },
+          error: env.error,
         });
+        return;
+      }
+      if ("ambiguous" in env.result) {
+        setEntryState({
+          key: stateKey,
+          found: null,
+          ambiguous: env.result.ambiguous,
+          paradigm: null,
+          error: null,
+        });
+        return;
+      }
+      const detail = env.result.found;
+      writeLastEntry(detail.id);
+      recordRecentEntry({
+        id: detail.id,
+        lemma: detail.lemma,
+        gloss: primaryGloss(detail),
+        attested: detail.label.kind === "attested",
       });
+      setActiveTabTitle(renderLemma(detail.lemma, detail.label));
+      const parEnv = await client!.paradigm(buildParadigmRequest(detail.id));
+      if (!active) return;
+      setEntryState({
+        key: stateKey,
+        found: detail,
+        ambiguous: null,
+        paradigm: parEnv.ok ? parEnv.result : null,
+        error: null,
+      });
+    }
+
+    load().catch((err: unknown) => {
+      if (!active) return;
+      setEntryState({
+        key: stateKey,
+        found: null,
+        ambiguous: null,
+        paradigm: null,
+        error: {
+          code: "worker_error",
+          message: err instanceof Error ? err.message : String(err),
+        },
+      });
+    });
 
     return () => {
       active = false;
@@ -272,9 +276,16 @@ export function EntryView() {
     let active = true;
     client
       .entry(buildEntryRequest({ idOrLemma: foundId, language: foundLang, withRunes: true }))
-      .then((env) => {
-        if (!active || !env.ok || !("found" in env.result)) return;
-        const refreshed = env.result.found;
+      .then(async (env) => {
+        if (!active) return;
+        let resolved = env;
+        if (!resolved.ok && resolved.error.code === "unmapped_input") {
+          resolved = await client.entry(
+            buildEntryRequest({ idOrLemma: foundId, language: foundLang, withRunes: false }),
+          );
+        }
+        if (!active || !resolved.ok || !("found" in resolved.result)) return;
+        const refreshed = resolved.result.found;
         setEntryState((prev) =>
           prev && prev.key === stateKey && prev.found?.id === refreshed.id
             ? { ...prev, found: refreshed }

@@ -50,7 +50,106 @@ describe("page title helpers", () => {
     expect(formatEntryPageTitle(makeEntry("*harjaz", "army, host; warband", true))).toBe(
       "*harjaz, army · Wurda",
     );
-    expect(formatEntryPageTitle(makeEntry("wulfaz", ""))).toBe("*wulfaz · Wurda");
+    expect(formatEntryPageTitle(makeEntry("wulfaz", ""))).toBe(
+      "*wulfaz, Proto-Germanic noun · Wurda",
+    );
+    expect(
+      formatEntryPageTitle({
+        lemma: "wulfaz",
+        label: { kind: "reconstructed", inscriptions: [], checked_against: null },
+        senses: [],
+      }),
+    ).toBe("*wulfaz · Wurda");
+  });
+
+  it("skips origin-note glosses in titles and never cuts inside quotation marks", () => {
+    const mkOfs = (glosses: Array<{ lang: string; text: string }>, pos = "noun"): EntryDetail =>
+      ({
+        id: "ofs/test-1",
+        language: "ofs",
+        lemma: "bārna",
+        pos,
+        label: { kind: "attested", inscriptions: [], checked_against: null },
+        senses: [
+          {
+            id: "s1",
+            tags: [],
+            glosses: glosses.map((g) => ({
+              ...g,
+              source: { kind: "wiktionary" },
+              review: { status: "unreviewed", by: null, date: null },
+            })),
+          },
+        ],
+      }) as unknown as EntryDetail;
+
+    // Origin note + own English meaning -> uses own English meaning.
+    expect(
+      formatEntryPageTitle(
+        mkOfs([
+          { lang: "en", text: "Proto-West Germanic *brannijan “to cause to burn, ignite”" },
+          { lang: "en", text: "to burn" },
+        ]),
+      ),
+    ).toBe("bārna, to burn · Wurda");
+
+    // Origin note + Richthofen German meaning -> uses German meaning marked as German.
+    expect(
+      formatEntryPageTitle(
+        mkOfs([
+          { lang: "de", text: "die acht" },
+          { lang: "en", text: "Proto-West Germanic *ą̄htu “persecution”" },
+        ]),
+      ),
+    ).toBe("bārna, German: die acht · Wurda");
+
+    // Origin note only (including multi-word reconstruction) -> language and part of speech.
+    expect(
+      formatEntryPageTitle(
+        mkOfs([{ lang: "en", text: "Proto-West Germanic *fimf tigiwi “fifty”" }], "num"),
+      ),
+    ).toBe("bārna, Old Frisian numeral · Wurda");
+
+    // Never splits at commas/semicolons inside quotes or cuts inside quotation marks.
+    const curly = formatEntryPageTitle(
+      makeEntry(
+        "testa",
+        "meaning with a very long introductory phrase “one, two; three, four”",
+        true,
+      ),
+    );
+    expect(curly).not.toMatch(/“[^”]*…/);
+    expect(curly).toBe("testa, meaning with a very long introductory phrase… · Wurda");
+
+    const curlyInside = formatEntryPageTitle(
+      makeEntry(
+        "testd",
+        "meaning of the old word “one, two; three, four, five, six”",
+        true,
+      ),
+    );
+    expect(curlyInside).not.toMatch(/“[^”]*…/);
+    expect(curlyInside).toBe("testd, meaning of the old word · Wurda");
+
+    const straight = formatEntryPageTitle(
+      makeEntry(
+        "testb",
+        'sense describing something called "alpha, beta; gamma, delta"',
+        true,
+      ),
+    );
+    expect(straight).not.toMatch(/"[^"]*…/);
+    expect(straight).toBe("testb, sense describing something called · Wurda");
+
+    const singleCurly = formatEntryPageTitle(
+      makeEntry(
+        "testc",
+        "sense describing something called ‘alpha, beta; gamma, delta’",
+        true,
+      ),
+    );
+    expect(singleCurly).not.toMatch(/‘[^’]*…/);
+    expect(singleCurly).toBe("testc, sense describing something called · Wurda");
   });
 
   it("formats inscription titles with signum, object, and place", () => {
